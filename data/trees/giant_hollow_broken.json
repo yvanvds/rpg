@@ -1,0 +1,37 @@
+{
+	"_comment": "What a storm left of a giant, some 13 m: a dead, hollow tower between its buttresses, open to the sky.",
+	"name": "GiantHollowBroken",
+	"seed": 406,
+	"bark_material": "res://assets/trees/giant_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 260,
+	"bark_brightness": [0.7, 1.0],
+	"collision_max_height": 14.0,
+	"buttresses": {"count": 6, "reach": 7.6, "height": 4.4, "thick": 0.78, "depth": 1.8, "forks": 0.5},
+	"hollow": {
+		"height": 3.4,
+		"width": 1.7,
+		"wall": 0.4,
+		"facing": 0.0,
+		"arch": 0.8,
+		"broken": 0.75,
+		"through": {"height": 2.7, "width": 1.3, "turn": 120.0},
+		"material": "res://assets/trees/giant_hollow.tres"
+	},
+	"trunk": {
+		"height": 13.0,
+		"radius_bottom": 2.25,
+		"radius_top": 1.75,
+		"lean": 0.4,
+		"wobble": 0.3,
+		"quality": 3,
+		"flare": 0.3,
+		"flare_height": 0.2,
+		"flare_lobes": 1.0,
+		"sink_depth": 2.0
+	},
+	"branch_levels": [
+		{"count": 7, "terminal": false, "start": 0.5, "end": 0.8, "angle": 80.0, "length": 0.14, "radius": 0.16, "segments": 3, "gnarl": 0.5, "up_force": 0.0, "broken_chance": 0.6}
+	],
+	"foliage": {"type": "none"}
+}

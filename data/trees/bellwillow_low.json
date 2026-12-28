@@ -1,0 +1,39 @@
+{
+	"_comment": "A young bellwillow, some 5 m, bent over as if it listened.",
+	"name": "BellwillowLow",
+	"seed": 434,
+	"bark_material": "res://assets/trees/willow_bark.tres",
+	"leaf_material": "res://assets/trees/bellwillow_leaves.tres",
+	"texel_density": 360,
+	"bark_brightness": [0.7, 1.05],
+	"collision_max_height": 2.4,
+	"trunk": {
+		"height": 3.0,
+		"radius_bottom": 0.16,
+		"radius_top": 0.07,
+		"lean": 1.5,
+		"wobble": 0.5,
+		"quality": 2,
+		"flare": 0.7,
+		"flare_height": 0.16,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.5
+	},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.4, "end": 1.0, "angle": 50.0, "length": 0.85, "radius": 0.5, "segments": 4, "gnarl": 0.5, "up_force": -0.15},
+		{"count": 4, "terminal": true, "start": 0.3, "end": 1.0, "angle": 56.0, "length": 0.45, "radius": 0.45, "segments": 2, "gnarl": 0.4, "up_force": -0.5}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.7,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 6,
+		"leaf_size": 1.6,
+		"leaf_start": 0.15,
+		"leaf_angle": 70.0,
+		"leaf_double": false,
+		"leaf_gravity": 0.94
+	}
+}

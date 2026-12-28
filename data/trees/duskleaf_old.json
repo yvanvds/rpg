@@ -1,0 +1,45 @@
+{
+	"_comment": "An old duskleaf, some 15 m: a thick, twisted trunk with low boughs, hung with moss.",
+	"name": "DuskleafOld",
+	"seed": 414,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/duskleaf_leaves.tres",
+	"texel_density": 360,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.55,
+	"collision_max_height": 2.4,
+	"hangs": [
+		{"material": "res://assets/trees/hanging_moss.tres", "count": 46, "size": 1.7, "wide": 0.75, "from": 2.5, "to": 11.0, "clear": 2.0}
+	],
+	"trunk": {
+		"height": 8.5,
+		"radius_bottom": 0.55,
+		"radius_top": 0.24,
+		"lean": 1.1,
+		"wobble": 0.8,
+		"quality": 2,
+		"flare": 0.9,
+		"flare_height": 0.16,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.5,
+		"roots": {"count": 7, "start": 0.0, "end": 0.03, "angle": 84.0, "length": 0.28, "radius": 0.4, "segments": 4, "gnarl": 0.8, "up_force": -0.7}
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.26, "end": 0.98, "angle": 62.0, "length": 0.85, "radius": 0.5, "segments": 5, "gnarl": 0.7, "up_force": 0.12, "length_curve": [[0, 1], [1, 0.75]]},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 0.97, "angle": 55.0, "length": 0.46, "radius": 0.5, "segments": 3, "gnarl": 0.5, "up_force": 0.0},
+		{"count": 4, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.0}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.5,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

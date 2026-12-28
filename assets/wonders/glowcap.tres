@@ -1,0 +1,26 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/mushroom.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/beech_bark_albedo.webp" id="2_skin_texture"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/beech_bark_normal.webp" id="3_skin_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="4_moss_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/skin_texture = ExtResource("2_skin_texture")
+shader_parameter/skin_normal = ExtResource("3_skin_normal")
+shader_parameter/moss_texture = ExtResource("4_moss_texture")
+shader_parameter/cap_middle = Color(0.62, 0.72, 0.68, 1)
+shader_parameter/cap_outer = Color(0.76, 0.86, 0.81, 1)
+shader_parameter/cap_edge = Color(0.88, 0.96, 0.92, 1)
+shader_parameter/gill_colour = Color(0.7, 0.93, 0.85, 1)
+shader_parameter/stem_low = Color(0.52, 0.55, 0.5, 1)
+shader_parameter/stem_high = Color(0.8, 0.88, 0.84, 1)
+shader_parameter/roughness = 0.4
+shader_parameter/gills = 26.0
+shader_parameter/skin_strength = 0.25
+shader_parameter/thin = 1.5
+shader_parameter/through_color = Vector3(0.6, 1.0, 0.88)
+shader_parameter/glow_colour = Color(0.3, 0.95, 0.75, 1)
+shader_parameter/glow = Vector3(1.6, 0.6, 0.35)
+shader_parameter/glow_by_day = 0.2

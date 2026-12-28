@@ -26,6 +26,7 @@ AHEAD = (1.0, 7.0)  # metres from its middle between which the way to its openin
 WAY = 0.9  # metres to both sides of that way
 WAYS = 16  # so many are looked at
 ALIKE = (450.0, 3.0)  # and up to how far from the next one of the same shape
+NEEDS = 3.22  # metres of ground that one needs at least: as much as the largest oak
 LOOSE = 2.2  # metres round the middle in which there are no roots over the ground, nor branches
 
 
@@ -182,8 +183,9 @@ def make(forest, kinds, land, trees, lying, may_stand, species=SPECIES):
             if other in how["becomes"].get(had, []):
                 become(tree, names.index(other), trees.size[tree])
 
-    # How much ground a hollow tree needs at most.
-    needs = max(kinds[name]["free"] * kinds[name]["size"][1] for name in looks)
+    # How much ground a hollow tree of this forest needs at most: one of another changes nothing.
+    own = {kind for some in how["becomes"].values() for kind in some} | {kind for one in parts if one["hollow"] for kind in one["hollow"]["kinds"]}
+    needs = max([NEEDS] + [kinds[name]["free"] * kinds[name]["size"][1] for name in own])
     old = np.isin(trees.kind, [names.index(name) for name in how["becomes"]]) & ~is_hollow
     old &= (land.at(land.slope, trees.x, trees.z) < STEEPEST) & (part > 0)
     old = np.flatnonzero(old)

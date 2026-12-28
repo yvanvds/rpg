@@ -64,26 +64,35 @@ static func scene_of(id: String) -> String:
 
 ## The rocks that are built in the folder [param world], or null if there are none.
 static func open(world: String) -> RockField:
-	var path := world.path_join("rocks/rocks.json")
-	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	if not facts is Dictionary or int(facts.count) == 0:
-		return null
-	var bytes := FileAccess.get_file_as_bytes(world.path_join("rocks/rocks.bin"))
-	var table_bytes := 4 * int(facts.squares) * TreeField.ROW
-	if bytes.size() != table_bytes + 4 * int(facts.count) * NUMBERS:
-		return null
 	var field := RockField.new()
-	field.ground = facts.ground
-	field.landmarks = facts.landmarks
+	var facts := field._open(world.path_join("rocks/rocks"))
+	if facts.is_empty():
+		field.free()
+		return null
 	var lies: Dictionary = facts.tones
 	var colours := FileAccess.get_file_as_bytes(world.path_join("rocks/tones.bin"))
 	if colours.size() != 3 * int(lies.count) ** 2:
+		field.free()
 		return null
 	field.tones = ImageTexture.create_from_image(Image.create_from_data(int(lies.count), int(lies.count), false, Image.FORMAT_RGB8, colours))
 	field.tones_lie = Vector4(lies.x, lies.z, 1.0 / (lies.cell * lies.count), 1.0 / (lies.cell * lies.count))
-	field._cell = facts.cell
-	field._read(facts.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())
 	return field
+
+
+## Reads what is in the files [param path].json and .bin, and returns what the first says; empty if there is nothing.
+func _open(path: String) -> Dictionary:
+	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(path + ".json")) if FileAccess.file_exists(path + ".json") else null
+	if not facts is Dictionary or int(facts.count) == 0:
+		return {}
+	var bytes := FileAccess.get_file_as_bytes(path + ".bin")
+	var table_bytes := 4 * int(facts.squares) * TreeField.ROW
+	if bytes.size() != table_bytes + 4 * int(facts.count) * NUMBERS:
+		return {}
+	ground = facts.ground
+	landmarks = facts.landmarks
+	_cell = facts.cell
+	_read(facts.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())
+	return facts
 
 
 ## Draws them for [param camera], with shadows from [param sun], and has them solid round [param who].
@@ -105,7 +114,9 @@ func _exit_tree() -> void:
 
 ## Has the ground's own rock be of the colour of the rocks that lie on it, or no longer.
 func _tint_ground(tints: bool) -> void:
-	if tints and tones != null:
+	if tones == null:
+		return
+	if tints:
 		RenderingServer.global_shader_parameter_set(&"rock_tones", tones)
 	RenderingServer.global_shader_parameter_set(&"rock_tones_lie", tones_lie if tints else Vector4.ZERO)
 

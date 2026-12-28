@@ -1,0 +1,43 @@
+{
+	"_comment": "A duskleaf of two trunks that lean apart, some 11 m, with a wide, low crown.",
+	"name": "DuskleafForked",
+	"seed": 413,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/duskleaf_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.55,
+	"collision_max_height": 2.2,
+	"trunk": {
+		"height": 6.6,
+		"radius_bottom": 0.25,
+		"radius_top": 0.11,
+		"lean": 1.5,
+		"wobble": 0.6,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.12,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"amount": 2,
+		"spread": 0.6
+	},
+	"branch_levels": [
+		{"count": 6, "terminal": true, "start": 0.35, "end": 0.98, "angle": 60.0, "length": 0.7, "radius": 0.5, "segments": 4, "gnarl": 0.6, "up_force": 0.1, "length_curve": [[0, 1], [1, 0.8]]},
+		{"count": 5, "terminal": true, "start": 0.25, "end": 0.97, "angle": 55.0, "length": 0.46, "radius": 0.5, "segments": 3, "gnarl": 0.45, "up_force": 0.0},
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.0}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.4,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

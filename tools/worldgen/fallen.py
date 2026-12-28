@@ -34,7 +34,7 @@ SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "fallen.json")
 ASSETS = os.path.join(HERE, "..", "..", "assets", "fallen")
 EVEN = 0.24  # metres that the ground under a long piece can be higher or lower than the piece lies, unless its kind says otherwise
 KIND = {"long": [0.0, 0.0], "wide": None, "foot": 0.0, "loose": False, "stands": False, "even": EVEN, "high": [0.9, 1.12]}
-SET = {"by": "land", "at": [0.0, 0.0], "moves": 3.0, "likes": {}, "patches": None, "lies": "any", "moss": [0.0, 0.5], "fits": {}, "last": False, "pieces": None}
+SET = {"by": "land", "at": [0.0, 0.0], "moves": 3.0, "likes": {}, "patches": None, "lies": "any", "over": 5.0, "moss": [0.0, 0.5], "fits": {}, "last": False, "pieces": None}
 PIECE = {"kinds": None, "kin": False, "count": [1, 1], "at": [0.0, 0.0], "points": "any", "size": [0.9, 1.1]}
 BY, LIES, POINTS = ("land", "old_trees"), ("any", "storm", "across"), ("any", "out")
 NUMBERS = 12  # of each piece in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss, damp
@@ -265,7 +265,7 @@ def _propose(middle, how, kinds, settings, land, trees, old, old_places, tree_na
         way = chance.uniform(0.0, 2.0 * np.pi)
     if how["lies"] == "storm" and moves > 3.0:
         # In a glade it lies over the middle of it, not from there on.
-        x, z = middle[0] + (x - middle[0]) * 0.4 - 5.0 * np.cos(way), middle[1] + (z - middle[1]) * 0.4 - 5.0 * np.sin(way)
+        x, z = middle[0] + (x - middle[0]) * 0.4 - how["over"] * np.cos(way), middle[1] + (z - middle[1]) * 0.4 - how["over"] * np.sin(way)
     moss = chance.uniform(*how["moss"])
     found, big = [], 0.0
     for piece in how["pieces"]:

@@ -81,8 +81,8 @@ the rules behind them, are in [The nature of the continent](nature.md#the-forest
 - **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, and
   `northfirs.larch` for a kind with colours of its own in that forest: a palette `<forest>.<family>` is for the kinds of that family (#411), so there larches are golden, birches pale
   yellow, pines lighter than firs, and the Winter Mothers blue-white. A palette has its main colours with their weights, its less natural ones and
-  the share of trees that have those, and how wide its drifts are. Those of the Elderwood, the Brookwood and the Northfirs are tuned by eye; the others are a first guess, for the
-  issues that make those forests.
+  the share of trees that have those, and how wide its drifts are. Those of the Elderwood, the Brookwood, the Northfirs and the Gloamwood are tuned by eye; the Southwood's is a first guess, for the
+  issue that makes that forest.
 - **A tree's colour follows from its place** (x and z) and the palette's `seed`, worked out by `LeafPalette`
   ([`scripts/world/leaf_palette.gd`](../../scripts/world/leaf_palette.gd)), so it is the same after every load and in every LOD:
   - the forest is divided into **drifts** of uneven outline, in the Elderwood about 30 m across, and each has one of the main colours. They mix a little
@@ -147,6 +147,7 @@ meet the same tree again. Where they stand and what is in them is in [Hollow tre
 | `oak_hollow_split` | 3.7 m, 1.5 m, and one behind of 3.1 m, 1.4 m | one walks right through it |
 | `oak_hollow_broken` | 2.7 m, 1.5 m | dead, without bark or leaves; broken off at some 6 m in splinters, and open to the sky |
 | `fir_hollow`, `fir_hollow_broken` | 2.7 m, 1.3 m | a very old fir, and what is left of one (#411) |
+| `giant_hollow`, `giant_hollow_broken` | 3.6 m, 1.7 m; 3.4 m, 1.7 m, and one behind of 2.7 m, 1.3 m | a giant between two of whose roots one goes in; and the stump of one, 13 m high, open to the sky (#412) |
 
 The keys of `"hollow"`, in metres and degrees: `height` and `width` of the opening, the `wall`, which way it is `facing`, and the `material` of the inside. Beside those can be given: `through`, a second opening with its `height`,
 `width` and how far it is turned from the first (`turn`); `arch`, how pointed the opening is; and `broken`, from 0 to 1, how deep the splinters go of a trunk that is open at its top.
@@ -209,6 +210,30 @@ the *twigs* of those scans are used, as the pictures on its cards. A full-grown 
 `tools/generate_tree_scans.py` cuts whole sprays of needles out of the scans' twig textures (`SPRAYS`), makes the thin needles a little thicker, or they vanish at some distance, and
 puts four different clusters of them on a card, as with leaves. The larch's tufts are drawn in code, for there is no scan of one. The leaf map has a grey for each spray.
 
+## The trees of the Gloamwood
+
+Made in #412: the tallest trees of the continent, and the first between whose roots one can walk.
+
+| Kind | Species (`data/trees/`) | What tells it from the others |
+|---|---|---|
+| Gloamwood giant | `giant_sapling` 3 m, `giant_young` 19 m, `giant` 52 m, `giant_broad` 44 m, `giant_old` 62 m; `giant_vines` | buttress roots of 5 to 8 m, higher than a person; the first branches at 15 to 20 m; blue-green leaves, silver from below |
+| Duskleaf | `duskleaf_sapling` 2 m, `duskleaf_young` 7 m, `duskleaf` 14 m, `duskleaf_forked` 13 m, `duskleaf_old` 17 m | blue, and violet where it turns; a smooth, dark trunk |
+| Alder | `alder_young` 6 m, `alder` 15 m, `alder_stems` 12 m | teal, upright, on a few roots over the wet ground |
+| Willow | `willow` 11 m, `willow_old` 10 m | its twigs hang down to the ground |
+| Bellwillow | `bellwillow` 10 m, `bellwillow_broad` 9 m, `bellwillow_low` 6 m | silver, full of pale pods that glow a little |
+| Giant fern | `giant_fern_young` 1.3 m, `giant_fern` 2.4 m, `giant_fern_tall` 4.9 m | fronds of 4 m that arch over one's head |
+
+What the generator had not yet, and a species can now have. Each is described above [`tools/generate_trees.gd`](../../tools/generate_trees.gd):
+
+- **`buttresses`**: roots like walls round the foot of the trunk: how many, how far they reach (`reach`), how high and thick they are where they leave the trunk, how deep in the ground (`depth`), and how many of them fork (`forks`). They are part of the bark in every
+  LOD, and **solid as they are drawn**: `TreeField` takes the faces of such a tree, as of a hollow one, and not a round trunk. Between two there is room for a person up to the trunk.
+- **`hangs`**: what hangs from the branches, moss or vines, on cards of their own: how many, how long, from which height to which, and how far above the ground they end (`clear`).
+- **`fronds`**: the leaves of a fern, each a strip that rises and arches over. The trunk can be nothing but a foot in the ground.
+- **Moss on the bark** ([`mossy_bark.gdshader`](../../scenes/world/mossy_bark.gdshader)): the moss of the ground climbs the foot of the giants and lies on what faces up.
+- **Silver below**: `under_color` and `under_strength` of a leaf material colour a leaf that is seen from behind.
+
+**So high a tree is a tree for longer**: one stands right below it while its crown is 40 m up. From a height of 36 m on, a tree has its levels of detail and its picture farther away, in proportion (`TALL` in `trees.glsl`, #412).
+
 ## The undergrowth
 
 Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
@@ -244,7 +269,7 @@ A new plant needs a function there, and a list in the shader (`SHAPES` in `grass
 
 ## Dead wood and boulders
 
-Made in #400, and for the Northfirs in #411. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 41 kinds into `assets/fallen/`, each a scene with three levels of detail
+Made in #400, for the Northfirs in #411 and for the Gloamwood in #412. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 50 kinds into `assets/fallen/`, each a scene with three levels of detail
 and its solid shapes:
 
 - **Made in code, in the barks of our own trees**: the uprooted oak, beech and birch, with a root plate that has earth and roots on it, their logs, snags and branches, and the roots of oak and beech. So a fallen beech is a beech.
@@ -253,9 +278,11 @@ and its solid shapes:
 - **What people sawed** (#410, for the Brookwood): `oak_sawn` and `beech_sawn`, stumps with a flat, light cut; `sawn_log`; and `cordwood`, short pieces stacked between two stakes. Made in code too, in the same barks.
 - **Of firs** (#411): `fir_trunk`, long and straight; `fir_hung`, which broke at the height of a man and still hangs on its stump; logs, snags and branches; and for the woodcutters `fir_sawn`, `fir_pole` and
   `log_stack`, a pile of trunks 6.6 m long.
+- **Of the Gloamwood** (#412): `giant_trunk`, 34 m of a fallen giant: its roots stand up higher than a house's door, and its far end has sunk into the ground, so that one steps onto it there and walks up along its back; `giant_log` and
+  `giant_bough`; and trunks, logs and branches of duskleaf and alder.
 - **Three huge boulders** (`crag_a` to `crag_c`), as large as a small house, which the owner asked for: other proportions of three of the scans, with four times the triangles, and a coarser structure of rock over the texture (`crags.tres`), which would be
   blurred at that size.
-- **What is solid** of a scan is its nearest mesh itself, so that one stands on what one sees; of what is made here, convex shapes along the trunk and the thicker branches.
+- **What is solid** of a scan is its nearest mesh itself, so that one stands on what one sees, and so are the trunk and the logs of a giant (`as_drawn`); of what else is made here, convex shapes along the trunk and the thicker branches.
 - **One shader** ([`fallen.gdshader`](../../scenes/world/fallen.gdshader)) makes each belong to its place: the ground's own moss grows on what faces up and hangs down its sides, how much is up to the piece, earth lies at its foot, and rain wets it.
 
 ```sh
@@ -287,6 +314,17 @@ godot --headless -s tools/generate_rocks.gd -- --only granite_tor            # t
 ```
 
 A new kind needs an entry in `KINDS` of `generate_rocks.gd`, and one in `"kinds"` and a set of `rocks.json`.
+
+## Mushrooms, crystals and ice
+
+Made in code (#419), by [`tools/generate_wonders.gd`](../../tools/generate_wonders.gd), in `assets/wonders/`; where they stand is in [World building](world-building.md#mushrooms-crystals-and-ice). No library that we may use had scans of them, but for the cracks in the
+ice. Glow, shape and size mark what is magic about them, and not their colour.
+
+- **Mushrooms**: a stem that bends, a cap that is turned round it, uneven, with gills below, and for some a ring or tiers; each level of detail is made anew with fewer sides. The gills of a large one are really there near by. `mushroom.gdshader` gives them their
+  fibres (of the bark of a beech), warts and moss, and lets the sun through the cap.
+- **Crystals**: prisms of six sides that grow out of a boulder of `assets/fallen/` or `assets/rocks/`, close together in the middle and small round it. `crystal.gdshader` looks up the cracks some way behind each face, so that one sees into them.
+- **Ice**: shapes of [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py), as the towers of [the rocks](#rocks), with their rock apart, so that each has its own look. `ice.gdshader`: blue where it is thick, white where it is thin, and snow on top.
+- **What glows** has a last surface with `halo.gdshader`, a shine that turns to the camera and is there only at night.
 
 ## The water plants
 
@@ -358,7 +396,8 @@ their holes, tears and brown edges, and [`tools/generate_tree_scans.py`](../../t
 - **The leaf map** comes out of the same drawing.
 - **Compound leaves and berries** (#409): the bramble's and the elder's leaves are put together from single ones, and berries lie over them.
 - **[Needles](#needles)** (#411): sprays of the scanned twigs of a fir and a pine.
-- **Barks**, as an albedo and a normal map: fir, pine, beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind. The emberroot's has in its alpha
+- **Fronds** (#412): a frond of the giant fern is put together from whole fronds of the scan fern_02. **Hanging moss** is drawn in code, in threads, and so are the bellwillow's pods.
+- **Barks**, as an albedo and a normal map: giant, willow, duskleaf, fir, pine, beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind. The emberroot's has in its alpha
   where it glows, and the palewood's is bare wood (#410).
 - **Only how light a leaf is comes from the scan.** Its colour is that of the kind (`color`), which shows when a tree has no palette.
 

@@ -456,6 +456,10 @@ status (`draft` or `approved`), in
   work going on); check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`
   and `build_trees.py`: they keep clear of the roads, the water, the settlements and the forests that have trees, so run it again when one of
   those changes. See [The rocks](docs/design/world-building.md#the-rocks).
+- **The mushrooms, the crystals and the ice** (#419): `tools/worldgen/build_wonders.py` places them between those, by
+  [`data/world/wonders.json`](data/world/wonders.json), in 3 to 4 minutes and up to 3 GB of memory (2026-12-28, 7 at a time, with other
+  work going on); check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
+  changes: brackets grow on the trunks. See [Mushrooms, crystals and ice](docs/design/world-building.md#mushrooms-crystals-and-ice).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
   125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies

@@ -1,0 +1,16 @@
+The mushrooms, the crystals and the ice, with their textures and materials.
+
+Made for this project by tools/generate_wonders.gd, tools/generate_rock_shapes.py
+and tools/generate_wonder_textures.py, in code and partly from CC0 scans:
+- Ice004 of ambientCG (https://ambientcg.com/a/Ice004), by Lennart Demes: the
+  cracks in the ice and in the crystals
+- the boulders that the crystals grow out of: see ../rocks/LICENSE.txt and
+  ../fallen/LICENSE.txt
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these models, textures and materials.

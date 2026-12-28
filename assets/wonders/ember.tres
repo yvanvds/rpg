@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/crystal.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/ice_albedo.webp" id="2_cracks_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/cracks_texture = ExtResource("2_cracks_texture")
+shader_parameter/deep = Color(0.2, 0.03, 0.01, 1)
+shader_parameter/colour = Color(0.74, 0.18, 0.02, 1)
+shader_parameter/tip = Color(1.0, 0.5, 0.12, 1)
+shader_parameter/glow_colour = Color(1.0, 0.33, 0.07, 1)
+shader_parameter/glow = 1.7
+shader_parameter/glow_by_day = 0.4
+shader_parameter/glow_up = 0.3

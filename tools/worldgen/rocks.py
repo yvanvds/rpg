@@ -33,13 +33,13 @@ SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "rocks.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "rocks", "sizes.json")
 # Beside the causes of the ground: how much of a place is bare rock or scree, snow, sand, and the rock of a coast; and how steep and how level it is.
 LAYERS = (*causes.NAMES, "rocky", "snowy", "sandy", "sea_rock", "steep", "level")
-KIND = {"tilt": 0.75, "sink": [0.0, 0.15], "steep": 47.0, "high": [0.9, 1.12], "turns": True}
+KIND = {"tilt": 0.75, "sink": [0.0, 0.15], "steep": 47.0, "high": [0.9, 1.12], "turns": True, "soft": False}
 SET = {"likes": {}, "patches": None, "lies": "any", "in_sea": False, "above_sea": None, "pieces": None}
 PIECE = {"kinds": None, "count": [1, 1], "at": [0.0, 0.0], "size": None, "small": 1.6, "touches": 0.5}
-REGION = {"seed": None, "area": None, "needs": {}, "way": [0.0, 180.0], "cover": None, "tone": [1.0, 1.0, 1.0], "parts_metres": 420.0, "parts": None}
+REGION = {"seed": None, "area": None, "needs": {}, "way": [0.0, 180.0], "cover": None, "tone": [1.0, 1.0, 1.0], "parts_metres": 420.0, "forest": None, "feet": [], "grows_in": [], "parts": None}
 PART = {"strength": 0.0, "likes": {}, "moss": [0.0, 0.2], "sets": {}}
 LANDMARK = {"id": None, "name": None, "kind": None, "at": None, "way": 0.0, "size": 1.0, "from": None, "clear": 40.0, "in_sea": False}
-LIES = ("any", "down", "way")
+LIES = ("any", "down", "way", "faces", "ring")
 NUMBERS = 12  # of each rock in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss below the point and before it how many centimetres it is in the ground, and what _packed() makes
 RAGGED = 90.0  # metres by which the edge of a region goes in and out
 TRIES = 5
@@ -50,27 +50,29 @@ OFF_FOREST = 25.0  # metres that they stay away from a forest that has trees
 OFF_TREES = 1.4  # and from a tree
 
 
-def read_settings(path=SETTINGS, sizes=SIZES):
+def read_settings(path=SETTINGS, sizes=SIZES, more=()):
+    """The settings in the file [path], for the kinds whose [sizes] are in that file. The names in [more] can be in it too, and are given as they are."""
+    file, folder = os.path.basename(path), os.path.basename(os.path.dirname(os.path.abspath(sizes)))
     with open(path, encoding="utf-8") as f:
         settings = json.load(f)
     with open(sizes, encoding="utf-8") as f:
         measured = json.load(f)
-    if set(settings) - {"_comment"} != {"kinds", "sets", "regions", "landmarks"}:
-        raise stands.SettingsError("rocks.json must have \"kinds\", \"sets\", \"regions\" and \"landmarks\"")
+    if set(settings) - {"_comment"} != {"kinds", "sets", "regions", "landmarks", *more}:
+        raise stands.SettingsError(f"{file} must have " + ", ".join(f'"{name}"' for name in ("kinds", "sets", "regions", "landmarks", *more)))
 
     def filled(what, found, keys, may_be_none=()):
         missing = {key for key, value in keys.items() if value is None and key not in may_be_none} - set(found)
         if missing or set(found) - set(keys):
-            raise stands.SettingsError(f"rocks.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
+            raise stands.SettingsError(f"{file}: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
         return {**keys, **found}
 
     def known(what, found, names):
         if set(found) - set(names):
-            raise stands.SettingsError(f"rocks.json: {what} has an unknown {', '.join(sorted(set(found) - set(names)))}")
+            raise stands.SettingsError(f"{file}: {what} has an unknown {', '.join(sorted(set(found) - set(names)))}")
 
     for name, kind in settings["kinds"].items():
         if name not in measured:
-            raise stands.SettingsError(f"rocks.json: there is no {name} in assets/rocks/sizes.json")
+            raise stands.SettingsError(f"{file}: there is no {name} in assets/{folder}/sizes.json")
         settings["kinds"][name] = {**filled(f"the kind {name}", kind, KIND), **{("top" if key == "high" else key): value for key, value in measured[name].items()}}
         settings["kinds"][name]["covers"] = _circles(measured[name]["foot"])
     for name, one in settings["sets"].items():
@@ -81,7 +83,7 @@ def read_settings(path=SETTINGS, sizes=SIZES):
             piece = one["pieces"][i] = filled(f"a piece of {name}", piece, PIECE)
             known(f"a piece of {name}", piece["kinds"], settings["kinds"])
     for name, region in settings["regions"].items():
-        region = settings["regions"][name] = filled(f"the region {name}", region, REGION, ("cover",))
+        region = settings["regions"][name] = filled(f"the region {name}", region, REGION, ("cover", "forest"))
         known(f"the region {name}", {**region["needs"], **({region["cover"]: 0} if region["cover"] else {})}, LAYERS)
         for part, one in region["parts"].items():
             one = region["parts"][part] = filled(f"{part} of {name}", one, PART)
@@ -175,7 +177,7 @@ def lay(settings, regions, land, box, may_stand, lying):
         each = np.array([part["sets"].get(name, 0.0) for part in all_parts])
         if each.max(initial=0.0) <= 0.0:
             continue
-        seed = [417, number]
+        seed = [settings.get("seed", 417), number]
         middles = _middles(settings, regions, name, how, each, firsts, land, box, seed)
         for attempt in range(TRIES):
             if not middles:
@@ -238,7 +240,7 @@ def _middles(settings, regions, name, how, each, firsts, land, box, seed):
         share = share * ((height > how["above_sea"][0]) & (height < how["above_sea"][1]))
     if how["patches"]:
         metres, covers, strays = how["patches"]
-        inside = smoothstep((fractal(x, z, 417, f"rocks_{name}", metres, 2) + stands.below(covers)) / 0.1 + 0.5)
+        inside = smoothstep((fractal(x, z, seed[0], f"rocks_{name}", metres, 2) + stands.below(covers)) / 0.1 + 0.5)
         share = share * (strays + (1.0 - strays) * inside) / (strays + (1.0 - strays) * covers)
     return [(x[i], z[i], part[i], region[i], tuple(int(some) for some in own[i])) for i in np.flatnonzero(chance < share)]
 
@@ -256,18 +258,27 @@ def _propose(middle, how, settings, all_parts, land, seed):
     steep = np.degrees(np.arctan(np.hypot(east, south)))
     way = np.radians(region["way"][0] + region["way"][1] * np.clip(chance.normal(), -2.0, 2.0)) if how["lies"] == "way" else chance.uniform(0.0, 2.0 * np.pi)
     moss, light = chance.uniform(*all_parts[part]["moss"]), chance.uniform(0.86, 1.04)
+    if how["lies"] == "faces":
+        # The z axis of the first of it down the slope.
+        way = down - np.pi / 2.0
+    ring = [chance.uniform(*how["pieces"][0]["at"]), chance.uniform(0.0, 2.0 * np.pi)] if how["lies"] == "ring" else None
     found = []
     for piece in how["pieces"]:
         names, weights = list(piece["kinds"]), np.cumsum(list(piece["kinds"].values()))
-        for _ in range(chance.integers(piece["count"][0], piece["count"][1] + 1)):
+        count = chance.integers(piece["count"][0], piece["count"][1] + 1)
+        for one in range(count):
             kind = names[int(np.searchsorted(weights / weights[-1], chance.random()))]
             about = settings["kinds"][kind]
             low, high = piece["size"]
             size = low * (high / low) ** (chance.random() ** piece["small"])
-            points = way + chance.normal() * 0.06 if how["lies"] == "way" else chance.uniform(0.0, 2.0 * np.pi)
+            points = way + chance.normal() * 0.06 if how["lies"] == "way" or how["lies"] == "faces" and not found else chance.uniform(0.0, 2.0 * np.pi)
             circles, wide = covered(about, size, points)
             off = np.zeros(2)
-            if found:
+            if ring and piece is how["pieces"][0]:
+                # Evenly round, but not quite, and none of it in the middle.
+                turn = ring[1] + 2.0 * np.pi * (one + chance.uniform(-0.3, 0.3)) / count
+                off = ring[0] * chance.uniform(0.93, 1.07) * np.array([np.cos(turn), np.sin(turn)])
+            elif found:
                 away = chance.uniform(*piece["at"])
                 turn = chance.uniform(0.0, 2.0 * np.pi)
                 if how["lies"] == "down":
@@ -289,7 +300,7 @@ def _rock(kind, about, x, z, way, size, chance, light, moss, cover):
     circles, wide = covered(about, size, way)
     high = chance.uniform(*about["high"])
     return {"kind": kind, "about": about, "x": x, "z": z, "way": way, "size": size, "high": high, "sink": chance.uniform(*about["sink"]), "light": light, "moss": moss,
-            "cover": cover, "circles": circles + (x, z), "wide": wide, "loose": about["top"] * size * high <= STEPPED_OVER}
+            "cover": cover, "circles": circles + (x, z), "wide": wide, "loose": about["soft"] or about["top"] * size * high <= STEPPED_OVER}
 
 
 def covered(about, size, way):

@@ -34,6 +34,47 @@
 				{"name": "violet", "color": "#66468f", "weight": 1}
 			]}
 		},
+		"gloamwood.giant": {
+			"seed": 9, "drift_m": 60, "odd": 0.1, "differs": 0.4,
+			"main": [
+				{"name": "deep blue-green", "color": "#255a50", "weight": 3},
+				{"name": "deep green", "color": "#2b5c3a", "weight": 2}
+			],
+			"uncommon": {"share": 0.14, "drift_m": 30, "colors": [
+				{"name": "dark teal", "color": "#1f5562", "weight": 1}
+			]}
+		},
+		"gloamwood.duskleaf": {
+			"seed": 10, "drift_m": 34, "odd": 0.1, "differs": 0.6,
+			"main": [
+				{"name": "dusk blue", "color": "#3f5683", "weight": 2},
+				{"name": "violet", "color": "#5d4b80", "weight": 2}
+			],
+			"uncommon": {"share": 0.12, "drift_m": 14, "colors": [
+				{"name": "red violet", "color": "#70476f", "weight": 1}
+			]}
+		},
+		"gloamwood.alder": {
+			"seed": 11, "drift_m": 34, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "deep green", "color": "#34603a", "weight": 1},
+				{"name": "teal", "color": "#2f6a5c", "weight": 1}
+			]
+		},
+		"gloamwood.willow": {
+			"seed": 12, "drift_m": 34, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "grey green", "color": "#6b8f70", "weight": 1},
+				{"name": "pale teal", "color": "#5a8f86", "weight": 1}
+			]
+		},
+		"gloamwood.fern": {
+			"seed": 13, "drift_m": 24, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "fern green", "color": "#3f7a46", "weight": 2},
+				{"name": "sea green", "color": "#2f7a66", "weight": 1}
+			]
+		},
 		"northfirs": {
 			"seed": 4, "drift_m": 40, "odd": 0.1, "differs": 0.4,
 			"main": [

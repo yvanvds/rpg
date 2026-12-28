@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/ice.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/ice_albedo.webp" id="2_ice_texture"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/ice_normal.webp" id="3_ice_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_soft_albedo.webp" id="4_cover_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/ice_texture = ExtResource("2_ice_texture")
+shader_parameter/ice_normal = ExtResource("3_ice_normal")
+shader_parameter/cover_texture = ExtResource("4_cover_texture")
+shader_parameter/through_color = Vector3(0.45, 0.8, 1.0)
+shader_parameter/frosted = 0.28
+shader_parameter/ice_size = 2.6
+shader_parameter/streaks = 0.6
+shader_parameter/band_metres = 0.9
+shader_parameter/deep = Color(0.1, 0.38, 0.54, 1)

@@ -35,6 +35,7 @@ const GENERATED_DIRS: Array[String] = [
 	"res://assets/plants/",
 	"res://assets/fallen/",
 	"res://assets/rocks/",
+	"res://assets/wonders/",
 	"res://assets/ground/",
 	# The cleaned output of the AI asset pipeline (tools/blender/cleanup_generated.py),
 	# once a batch is committed.

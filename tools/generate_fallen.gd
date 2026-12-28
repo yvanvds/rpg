@@ -47,6 +47,15 @@ const KINDS := {
 	"fir_sawn": ["_sawn", {"bark": "fir_bark", "high": 0.32, "thick": Vector2(0.32, 0.27)}],
 	"fir_pole": ["_log", {"bark": "fir_bark", "long": 7.5, "thick": Vector2(0.24, 0.17), "crooked": 0.03, "stubs": 0, "ends": SAWN}],
 	"log_stack": ["_stack", {"bark": "fir_bark", "long": 6.0, "thick": Vector2(0.19, 0.25), "wide": 5}],
+	"giant_trunk": ["_fallen_giant", {"bark": "giant_bark", "long": 34.0, "thick": Vector2(1.5, 0.95), "plate": 3.7, "neck": 0.42, "crooked": 0.9, "as_drawn": true}],
+	"giant_log": ["_log", {"bark": "giant_bark", "long": 7.0, "thick": Vector2(0.72, 0.62), "crooked": 0.2, "stubs": 1, "as_drawn": true}],
+	"giant_bough": ["_branch", {"bark": "giant_bark", "long": 7.5, "thick": 0.17, "crooked": 0.22, "twigs": 10}],
+	"duskleaf_trunk": ["_uprooted", {"bark": "duskleaf_bark", "long": 6.4, "thick": Vector2(0.23, 0.14), "plate": 0.95, "crooked": 0.4, "stubs": 6, "limbs": 3}],
+	"duskleaf_log": ["_log", {"bark": "duskleaf_bark", "long": 3.2, "thick": Vector2(0.21, 0.18), "crooked": 0.14, "stubs": 2}],
+	"duskleaf_branch": ["_branch", {"bark": "duskleaf_bark", "long": 2.8, "thick": 0.06, "crooked": 0.3, "twigs": 8}],
+	"alder_trunk": ["_snapped", {"bark": "alder_bark", "long": 8.5, "thick": Vector2(0.21, 0.08), "crooked": 0.15, "stubs": 12, "limbs": 1}],
+	"alder_snag": ["_snag", {"bark": "alder_bark", "high": 2.6, "thick": Vector2(0.22, 0.18)}],
+	"alder_log": ["_log", {"bark": "alder_bark", "long": 3.6, "thick": Vector2(0.2, 0.17), "crooked": 0.08, "stubs": 3}],
 	"stump_a": ["_stump", {"scan": "tree_stump_01", "material": "stump_a"}],
 	"stump_b": ["_stump", {"scan": "tree_stump_02", "material": "stump_b"}],
 	"old_log": ["_scanned_log", {"scan": "dead_tree_trunk", "material": "log", "down": 0.04}],
@@ -66,7 +75,7 @@ const KINDS := {
 ## How far the splinters of what was sawn stand out, against its radius.
 const SAWN := Vector2(0.03, 0.03)
 ## Metres that one turn of a bark's texture covers, as on the trees; and of the wood and the earth.
-const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "fir_bark": 1.7, "wood": 0.8, "earth": 1.6}
+const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "fir_bark": 1.7, "giant_bark": 3.9, "duskleaf_bark": 2.4, "alder_bark": 1.9, "wood": 0.8, "earth": 1.6}
 ## The most triangles of the meshes of a scan, and of one that is as large as a house.
 const SCAN_TRIANGLES: Array[int] = [2600, 700, 180]
 const CRAG_TRIANGLES: Array[int] = [9000, 3500, 1100]
@@ -122,6 +131,7 @@ static func make(id: String) -> Node3D:
 			var wood := Wood.new(id, level)
 			match how[0]:
 				"_uprooted": _uprooted(wood, how[1])
+				"_fallen_giant": _fallen_giant(wood, how[1])
 				"_snapped": _snapped(wood, how[1])
 				"_log": _log(wood, how[1])
 				"_snag": _snag(wood, how[1])
@@ -136,13 +146,13 @@ static func make(id: String) -> Node3D:
 			for material in surfaces:
 				_add_surface(mesh, surfaces[material], material)
 			if level == 0:
-				for hull in wood.hulls:
+				for hull: PackedVector3Array in wood.hulls if not how[1].has("as_drawn") else ([] as Array[PackedVector3Array]):
 					solid.append(ConvexPolygonShape3D.new())
 					solid[-1].points = hull
 		if mesh == null:
 			root.free()
 			return null
-		if level == 0 and how[1].has("scan"):
+		if level == 0 and (how[1].has("scan") or how[1].has("as_drawn")):
 			solid.append(mesh.create_trimesh_shape())
 		var part := MeshInstance3D.new()
 		part.name = "%s_LOD%d" % [root.name, level]
@@ -189,6 +199,44 @@ static func _uprooted(wood: Wood, how: Dictionary) -> void:
 			path.append(from + Vector3(-0.1 - 0.24 * sin(PI * minf(t * 1.4, 1.0)) + 0.3 * t * t * wood.rng.randf_range(-0.6, 1.0), 0, 0) + way * (0.12 + long * t))
 		var thick := wood.rng.randf_range(0.055, 0.12)
 		wood.limb(path, _taper(path.size(), thick, thick * 0.14), how.bark, 6)
+
+
+## A tree so large that one walks on it (#412): the wall of its roots is higher than a house's door, and its trunk has sunk so far into the ground that one can step on it
+## at its broken end, and go up along it. It is solid as it is drawn ("as_drawn").
+static func _fallen_giant(wood: Wood, how: Dictionary) -> void:
+	var rng := wood.rng
+	var plate: float = how.plate
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	var sways := rng.randf_range(0, TAU)
+	var steps := 26
+	for step in steps + 1:
+		var t := float(step) / steps
+		var thick: float = lerpf(how.thick.x, how.thick.y, t) * lerpf(1.3, 1.0, smoothstep(0.0, 0.1, t))
+		# How high its back is: into the ground at its end.
+		var back := lerpf(3.0, 1.75, smoothstep(0.0, 0.45, t)) - 0.55 * smoothstep(0.4, 0.8, t) - 1.55 * smoothstep(0.78, 1.0, t)
+		radii.append(thick)
+		path.append(Vector3(how.long * t, back - thick, how.crooked * (sin(sways + t * 4.2) - sin(sways)) * minf(t * 3.0, 1.0)))
+	wood.limb(path, radii, how.bark, 26, 0.0, 0.5)
+	var from := Vector3(0.0, 0.42 * plate, 0.0)
+	wood.plate(from + Vector3(0.1, 0, 0), plate, how.neck)
+	# Its roots, the walls between which one walked while it stood.
+	for i in 17:
+		var turn := TAU * (i + rng.randf_range(-0.3, 0.3)) / 17.0
+		var out_ := Vector3(0, cos(turn), sin(turn))
+		var long := plate * rng.randf_range(0.85, 1.45)
+		var bend := rng.randf_range(-0.8, 0.8)
+		var root := PackedVector3Array()
+		for step in 7:
+			var t := step / 6.0
+			root.append(from + Vector3(-0.15 - 0.7 * sin(PI * minf(t * 1.3, 1.0)) + 0.9 * t * t * rng.randf_range(-0.7, 1.0), 0, 0) + out_.rotated(Vector3.RIGHT, bend * t * t) * (0.4 + long * t))
+		var thick := rng.randf_range(0.17, 0.4)
+		wood.limb(root, _taper(root.size(), thick, thick * 0.16), how.bark, 8)
+	# Of its boughs there are stumps, to both sides: none on its back, where one walks.
+	for i in 6:
+		var t := lerpf(0.42, 0.8, (i + rng.randf_range(0.2, 0.8)) / 6.0)
+		var side := 1.0 if i % 2 == 0 else -1.0
+		_bough(wood, how.merged({"crooked": 0.1}, true), _along(path, t), Vector3(0.8, 0.22, side).normalized(), rng.randf_range(3.0, 6.5), rng.randf_range(0.24, 0.42), rng.randf_range(0.1, 0.5), 0)
 
 
 ## A slender tree that broke: the end by its stub is splintered.

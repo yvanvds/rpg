@@ -1,5 +1,5 @@
 {
-	"_comment": "The caves (#383): docs/design/world-building.md, 'A cave'. 'mouth' is x and z, in metres from the middle of the continent, and 'heading' the way in, in degrees from north over east. 'way' is the middle of the floor, from the mouth inwards: metres ahead, metres to the right, metres up from the ground at the mouth, and how wide and how high it is there. A chamber is round: its middle in the same way, how far across and how high. 'daylight' is how many metres in the last daylight ends, and another 'seed' gives other bumps in the rock. A lamp stands on the floor, so many metres ahead and to the right, and the last number is how bright it is.",
+	"_comment": "The caves (#383): docs/design/world-building.md, 'A cave'. 'mouth' is x and z, in metres from the middle of the continent, and 'heading' the way in, in degrees from north over east. 'way' is the middle of the floor, from the mouth inwards: metres ahead, metres to the right, metres up from the ground at the mouth, and how wide and how high it is there. A chamber is round: its middle in the same way, how far across and how high. 'daylight' is how many metres in the last daylight ends, and another 'seed' gives other bumps in the rock. A lamp stands on the floor, so many metres ahead and to the right, and the last number is how bright it is. Crystals grow on the floor: metres ahead and to the right, the id of an asset of assets/wonders/, its size, and how it is turned, in degrees.",
 	"caves": [
 		{
 			"id": "trial_cave",
@@ -21,7 +21,8 @@
 			],
 			"daylight": 17,
 			"seed": 5,
-			"lamps": [[21.9, 12.5, 0.6], [36, 13.5, 1], [50, 25, 1]]
+			"lamps": [[21.9, 12.5, 0.6], [36, 13.5, 1], [50, 25, 1]],
+			"crystals": [[50, 13.5, "ember_a", 1.25, 40], [48, 30, "ember_c", 0.9, 200], [34.5, 27.5, "amethyst_b", 1.3, 100]]
 		}
 	]
 }

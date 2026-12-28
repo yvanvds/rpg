@@ -1,0 +1,40 @@
+{
+	"_comment": "A young duskleaf, some 6 m, whose crown goes nearly down to the ground.",
+	"name": "DuskleafYoung",
+	"seed": 411,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/duskleaf_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.4,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 4.4,
+		"radius_bottom": 0.085,
+		"radius_top": 0.03,
+		"lean": 0.6,
+		"wobble": 0.35,
+		"quality": 1,
+		"flare": 0.4,
+		"flare_height": 0.1,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 11, "terminal": true, "start": 0.22, "end": 0.98, "angle": 60.0, "length": 0.44, "radius": 0.5, "segments": 3, "gnarl": 0.5, "up_force": 0.15, "length_curve": [[0, 1], [1, 0.6]]},
+		{"count": 4, "terminal": true, "start": 0.2, "end": 0.95, "angle": 52.0, "length": 0.5, "radius": 0.5, "segments": 2, "gnarl": 0.4, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.0,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

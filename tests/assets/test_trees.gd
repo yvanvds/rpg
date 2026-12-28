@@ -566,3 +566,85 @@ func test_bark_with_a_normal_map_gets_tangents() -> void:
 		assert_lt(tangent.dot(place[first].direction_to(place[first + 2])), -0.7, "LOD%d: round the trunk, as the texture runs" % lod)
 	tree.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MATERIAL))
+
+
+## The Gloamwood's giants, moss and ferns (#412).
+func _giant_sample() -> Dictionary:
+	var data := _sample_data()
+	data.trunk.erase("roots")
+	data.trunk.merge({"radius_bottom": 1.0, "radius_top": 0.6, "height": 6.0, "quality": 2, "lean": 0.0, "wobble": 0.0}, true)
+	data.buttresses = {"count": 6.0, "reach": 4.0, "height": 2.4, "thick": 0.4, "depth": 1.0, "forks": 0.0}
+	return data
+
+
+func test_buttresses_are_solid_walls_with_room_between_them() -> void:
+	var tree := GenerateTrees.build(_species(_giant_sample()).species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var wide := 0.0
+		for place: Vector3 in _bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX]:
+			assert_true(place.is_finite())
+			if place.y > 0.0 and place.y < 0.5:
+				wide = maxf(wide, Vector2(place.x, place.z).length())
+		assert_gt(wide, 2.8, "LOD%d has them" % lod)
+	var faces := (tree.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).shape.get_faces() as PackedVector3Array
+	# In a ring round the trunk: where a wall is, and where it is free.
+	var changes := 0
+	for step in 361:
+		var from := Vector3(2.2, 0.6, 0).rotated(Vector3.UP, TAU * step / 360.0)
+		var to := Vector3(2.2, 0.6, 0).rotated(Vector3.UP, TAU * (step + 1) / 360.0)
+		for t in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, to, faces[t], faces[t + 1], faces[t + 2]) != null:
+				changes += 1
+				break
+	assert_between(changes, 8, 14, "into most of the six, and out again")
+	tree.free()
+
+
+func test_moss_hangs_from_the_branches_and_stays_clear_of_the_ground() -> void:
+	var data := _sample_data()
+	data.hangs = [{"material": data.leaf_material, "count": 40.0, "size": 1.0, "wide": 0.5, "from": 1.0, "to": 20.0, "clear": 1.2}]
+	var tree := GenerateTrees.build(_species(data).species)
+	var cards := []
+	for lod in GenerateTrees.LOD_COUNT:
+		var mesh := (tree.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+		var places: PackedVector3Array = mesh.surface_get_arrays(mesh.surface_find_by_name("hang_0"))[Mesh.ARRAY_VERTEX]
+		cards.append(places.size() / 4)
+		for i in range(0, places.size(), 4):
+			if places[i].y <= places[i + 2].y or places[i + 2].y < 1.15:
+				fail_test("it hangs down, and not lower than it may: %s to %s" % [places[i], places[i + 2]])
+				break
+	assert_true(cards[0] > cards[1] and cards[1] > cards[2] and cards[2] > 0, "%s" % [cards])
+	tree.free()
+
+
+func test_the_fronds_of_a_fern_arch_over() -> void:
+	var data := _sample_data()
+	data.foliage = {"type": "none"}
+	data.fronds = {"count": 10.0, "long": 3.0, "wide": 0.4, "rise": 55.0, "droop": 150.0}
+	var tree := GenerateTrees.build(_species(data).species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var places: PackedVector3Array = _foliage(tree, lod)[Mesh.ARRAY_VERTEX]
+		var pieces: int = GenerateTrees.FROND_PIECES[lod]
+		var row := 3 * (pieces + 1)
+		assert_eq(places.size() % row, 0)
+		# Those outside: the young ones in the middle stand up.
+		for i in range(0, places.size() / row / 2 * row, row):
+			var root := places[i + 1]
+			var end := places[i + row - 2]
+			var highest := root.y
+			for k in range(i + 1, i + row, 3):
+				highest = maxf(highest, places[k].y)
+			if highest < root.y + 0.4 or end.y > highest - 0.05:
+				fail_test("LOD%d: a frond that does not rise and hang over: %s to %s, at most %.2f" % [lod, root, end, highest])
+				break
+	tree.free()
+
+
+func test_what_is_missing_of_buttresses_moss_and_fronds_is_reported() -> void:
+	var data := _giant_sample()
+	data.buttresses.erase("reach")
+	data.fronds = {"count": 3.0}
+	data.hangs = [{"material": data.leaf_material, "count": 4.0}]
+	var errors := "\n".join(_species(data).errors)
+	for wrong: String in ["buttresses: it needs a \"reach\"", "fronds: it needs a \"long\"", "hangs[0]: it needs a \"size\""]:
+		assert_string_contains(errors, wrong)

@@ -1,0 +1,40 @@
+{
+	"_comment": "A young alder, some 6 m: a straight stem, narrow, with its branches nearly down to the ground.",
+	"name": "AlderYoung",
+	"seed": 420,
+	"bark_material": "res://assets/trees/alder_bark.tres",
+	"leaf_material": "res://assets/trees/alder_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.3,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 4.8,
+		"radius_bottom": 0.07,
+		"radius_top": 0.02,
+		"lean": 0.3,
+		"wobble": 0.2,
+		"quality": 1,
+		"flare": 0.4,
+		"flare_height": 0.1,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 15, "terminal": true, "start": 0.15, "end": 0.98, "angle": 58.0, "length": 0.32, "radius": 0.5, "segments": 3, "gnarl": 0.3, "up_force": 0.25, "length_curve": [[0, 1], [1, 0.4]]},
+		{"count": 3, "terminal": true, "start": 0.25, "end": 0.95, "angle": 50.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 0.85,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

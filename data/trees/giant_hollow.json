@@ -1,0 +1,47 @@
+{
+	"_comment": "A giant, some 46 m, whose trunk is hollow at its foot: a room between its buttresses.",
+	"name": "GiantHollow",
+	"seed": 405,
+	"bark_material": "res://assets/trees/giant_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 260,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.35,
+	"lod_trunk_share": 0.3,
+	"collision_max_height": 8.0,
+	"buttresses": {"count": 6, "reach": 7.4, "height": 4.6, "thick": 0.78, "depth": 1.8, "forks": 0.5},
+	"hangs": [
+		{"material": "res://assets/trees/hanging_moss.tres", "count": 60, "size": 3.4, "wide": 0.7, "from": 16.0, "to": 42.0, "clear": 8.0}
+	],
+	"hollow": {"height": 3.6, "width": 1.7, "wall": 0.42, "facing": 0.0, "arch": 0.9, "material": "res://assets/trees/giant_hollow.tres"},
+	"trunk": {
+		"height": 39.0,
+		"radius_bottom": 2.15,
+		"radius_top": 0.4,
+		"lean": 1.2,
+		"wobble": 0.7,
+		"quality": 3,
+		"flare": 0.35,
+		"flare_height": 0.06,
+		"flare_lobes": 1.0,
+		"sink_depth": 2.0
+	},
+	"branch_levels": [
+		{"count": 14, "terminal": true, "start": 0.48, "end": 0.95, "angle": 66.0, "length": 0.37, "radius": 0.42, "segments": 5, "gnarl": 0.5, "up_force": 0.2, "length_curve": [[0, 0.8], [0.3, 1], [0.75, 0.98], [1, 0.72]]},
+		{"count": 6, "terminal": true, "start": 0.28, "end": 0.98, "angle": 54.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.35, "up_force": 0.1},
+		{"count": 2, "terminal": true, "start": 0.2, "end": 0.9, "angle": 50.0, "length": 0.55, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.8,
+		"leaf_inner_ao": 0.5,
+		"leaf_count": 4,
+		"leaf_size": 4.0,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

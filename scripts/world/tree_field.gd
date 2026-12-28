@@ -43,6 +43,8 @@ const GONE := 75.0
 const FIELD_BYTES := 8 * 16
 ## Room for the shadows that pictures throw, as in trees.glsl.
 const MOST_FAR_SHADOWS := 8192
+## The height in metres from which on a tree has its levels of detail farther away, as in trees.glsl.
+const TALL := 36.0
 ## Metres from the walker up to which a trunk is solid: at most so many more in each step, and near by always.
 const SOLID_WITHIN := 24.0
 const SOLID_AT_ONCE := 5.0
@@ -94,9 +96,9 @@ var _pictured: Array[String] = []
 var _own_leaves := PackedVector3Array()
 ## Of each kind, as [method glow_of] has it.
 var _glows := PackedVector3Array()
-## Of each kind: the corners of its trunk; or, of one that one can go into, its faces.
+## Of each kind: the corners of its trunk; or, of one that is solid as it is drawn, its faces.
 var _trunks: Array[PackedVector3Array] = []
-var _hollow: Array[bool] = []
+var _as_drawn: Array[bool] = []
 ## The number of a tree -> its solid trunk.
 var _solid: Dictionary[int, StaticBody3D] = {}
 var _was_at := Vector2.INF
@@ -218,8 +220,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		# Before the walker's own step.
 		process_physics_priority = who.process_physics_priority - 1
 	for id in _kinds:
-		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
-		_hollow.append(species is Dictionary and species.has("hollow"))
+		_as_drawn.append(is_as_drawn(id))
 		_pictured.append(pictured(id))
 		var tree: ProceduralTree = (load(TREES % id) as PackedScene).instantiate()
 		_levels.append(meshes_of(tree))
@@ -230,7 +231,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
 		tree.free()
-		_trunks.append(faces if _hollow[-1] or faces.is_empty() else trunk(faces))
+		_trunks.append(faces if _as_drawn[-1] or faces.is_empty() else trunk(faces))
 	if fallen != null:
 		fallen.begin()
 	var glows: Dictionary[String, Vector3] = {}
@@ -246,6 +247,15 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 static func pictured(id: String) -> String:
 	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
 	return species.get("like", id) if species is Dictionary else id
+
+
+## Whether the kind [param id], or the one that it is like, is solid as it is drawn: one that one can go into (#426), or between whose roots one can (#412).
+static func is_as_drawn(id: String) -> bool:
+	for one: String in [id, pictured(id)]:
+		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % one))
+		if species is Dictionary and (species.has("hollow") or species.has("buttresses")):
+			return true
+	return false
 
 
 ## The camera that sees them.
@@ -352,7 +362,10 @@ func _make_lists() -> void:
 
 ## The most trees of a kind that can be near enough to be more than a picture: those of three by three squares as large as that is far.
 func _room(kind: int) -> int:
-	var reach: float = QUALITY[quality].ends.z * 1.1
+	var highest := 0.0
+	for tree in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
+		highest = maxf(highest, _trees[tree * NUMBERS + 5])
+	var reach: float = QUALITY[quality].ends.z * 1.1 * maxf(highest * _levels[kind][0].get_aabb().end.y / TALL, 1.0)
 	var side := ceilf(reach / _cell) * _cell
 	var crowds := {}
 	for square: Vector2i in _crowds[kind]:
@@ -510,7 +523,7 @@ func _solid_trunk(tree: int) -> StaticBody3D:
 	var kind := _number_of_kind(tree)
 	var corners := Transform3D(stands.basis, Vector3.ZERO) * _trunks[kind]
 	var shape: Shape3D
-	if _hollow[kind]:
+	if _as_drawn[kind]:
 		shape = ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(corners)

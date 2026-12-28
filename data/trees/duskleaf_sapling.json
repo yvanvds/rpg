@@ -1,0 +1,37 @@
+{
+	"_comment": "A duskleaf a little higher than a person: a whip with large leaves.",
+	"name": "DuskleafSapling",
+	"seed": 410,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/duskleaf_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"trunk": {
+		"height": 1.7,
+		"radius_bottom": 0.02,
+		"radius_top": 0.006,
+		"lean": 0.2,
+		"wobble": 0.15,
+		"quality": 1,
+		"flare": 0.0,
+		"flare_height": 0.1,
+		"flare_lobes": 0.0,
+		"sink_depth": 0.1
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.2, "end": 0.96, "angle": 55.0, "length": 0.42, "radius": 0.5, "segments": 2, "gnarl": 0.35, "up_force": 0.2, "length_curve": [[0, 1], [1, 0.5]]}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.5,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": true
+	}
+}

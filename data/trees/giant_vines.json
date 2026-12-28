@@ -1,0 +1,10 @@
+{
+	"_comment": "The same giant, with ivy up its trunk, and vines that hang from its boughs.",
+	"like": "giant",
+	"name": "GiantVines",
+	"ivy": {"material": "res://assets/trees/ivy_leaves.tres", "height": 17.0, "strands": 9, "size": 1.05},
+	"hangs": [
+		{"material": "res://assets/trees/hanging_moss.tres", "count": 50, "size": 3.4, "wide": 0.7, "from": 16.0, "to": 46.0, "clear": 8.0},
+		{"material": "res://assets/trees/hanging_vines.tres", "count": 34, "size": 10.0, "wide": 0.4, "from": 16.0, "to": 40.0, "clear": 4.0}
+	]
+}

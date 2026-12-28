@@ -44,6 +44,10 @@ void vertex() {
 	// It lies with its own level on the ground.
 	above = VERTEX.y * length(MODEL_MATRIX[1].xyz);
 	sky_open = canopy_open(place);
+	if (COLOR.a < 0.5) {
+		// Of RockField: how the ground lies there, and no colour.
+		COLOR = vec4(1.0);
+	}
 }
 
 void fragment() {

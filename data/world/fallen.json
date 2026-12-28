@@ -2,7 +2,7 @@
 	"_comment": "The dead wood and the boulders of the woods (#400): what there is, and in which sets it lies. How many of each set there are is up to the parts and the glades of a forest, in forests.json (\"fallen\"). What each setting means: docs/design/world-building.md, \"Dead wood and boulders\". tools/worldgen/build_trees.py places them, with the trees.",
 	"storm": [65, 30],
 	"steep": 27,
-	"gives_way": ["bramble", "bramble_large", "oak_sapling", "beech_sapling", "birch_sapling", "fir_sapling", "fir_young"],
+	"gives_way": ["bramble", "bramble_large", "oak_sapling", "beech_sapling", "birch_sapling", "fir_sapling", "fir_young", "duskleaf_sapling", "giant_sapling", "giant_fern", "giant_fern_young"],
 	"kinds": {
 		"oak_trunk": {"long": [0.0, 11.2], "wide": 0.55, "foot": 1.6},
 		"beech_trunk": {"long": [0.0, 14.8], "wide": 0.5, "foot": 1.5},
@@ -44,7 +44,16 @@
 		"fir_branch": {"long": [-1.4, 1.4], "wide": 0.1, "loose": true},
 		"fir_sawn": {"wide": 0.4},
 		"fir_pole": {"long": [-3.75, 3.75], "wide": 0.25},
-		"log_stack": {"long": [-1.9, 1.9], "wide": 1.35}
+		"log_stack": {"long": [-1.9, 1.9], "wide": 1.35},
+		"giant_trunk": {"long": [0.0, 34.0], "wide": 1.6, "foot": 4.6, "even": 0.9, "high": [0.98, 1.04]},
+		"giant_log": {"long": [-3.9, 3.9], "wide": 0.8, "even": 0.4},
+		"giant_bough": {"long": [-3.8, 3.7], "wide": 0.2, "loose": true, "even": 0.4},
+		"duskleaf_trunk": {"long": [0.0, 7.6], "wide": 0.3, "foot": 1.0},
+		"duskleaf_log": {"long": [-1.7, 1.7], "wide": 0.22},
+		"duskleaf_branch": {"long": [-1.5, 1.5], "wide": 0.1, "loose": true},
+		"alder_trunk": {"long": [0.0, 10.4], "wide": 0.25, "even": 0.35},
+		"alder_snag": {"wide": 0.35, "stands": true},
+		"alder_log": {"long": [-1.9, 1.9], "wide": 0.22}
 	},
 	"sets": {
 		"uprooted": {
@@ -166,6 +175,49 @@
 				{"kinds": {"boulder_b": 0.6, "boulder_e": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [0, 2], "at": [2.5, 6.0], "size": [0.6, 1.3]},
 				{"kinds": {"boulder_e": 1.0, "boulder_f": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [1, 5], "at": [2.0, 6.5], "size": [0.35, 0.8]}
 			]
+		},
+		"fallen_giant": {
+			"lies": "storm", "over": 15.0, "moss": [0.55, 0.75],
+			"pieces": [
+				{"kinds": {"giant_trunk": 1.0}, "size": [0.98, 1.06]},
+				{"kinds": {"giant_bough": 1.0}, "count": [2, 4], "at": [20.0, 36.0], "size": [0.9, 1.3]}
+			]
+		},
+		"giant_logs": {
+			"likes": {"wet": 0.4}, "lies": "across", "moss": [0.55, 1.0],
+			"pieces": [
+				{"kinds": {"giant_log": 1.0}, "size": [0.8, 1.25]},
+				{"kinds": {"giant_bough": 1.0}, "count": [0, 1], "at": [2.5, 6.0], "size": [0.6, 0.9]}
+			]
+		},
+		"giant_boughs": {
+			"patches": [60, 0.5, 0.3], "moss": [0.2, 0.8],
+			"pieces": [{"kinds": {"giant_bough": 1.0}, "count": [1, 2], "at": [0.0, 4.0], "size": [0.6, 1.2]}]
+		},
+		"duskleaf_down": {
+			"lies": "storm", "moss": [0.2, 0.7],
+			"pieces": [
+				{"kinds": {"duskleaf_trunk": 1.0}, "size": [0.85, 1.35]},
+				{"kinds": {"duskleaf_branch": 1.0}, "count": [0, 3], "at": [2.0, 7.0], "size": [0.7, 1.2]}
+			]
+		},
+		"duskleaf_logs": {
+			"lies": "across", "patches": [60, 0.5, 0.3], "moss": [0.35, 0.95],
+			"pieces": [
+				{"kinds": {"duskleaf_log": 1.0}, "size": [0.9, 1.7]},
+				{"kinds": {"duskleaf_branch": 1.0}, "count": [0, 2], "at": [1.0, 3.5], "size": [0.7, 1.1]}
+			]
+		},
+		"alders_down": {
+			"moss": [0.4, 0.95],
+			"pieces": [
+				{"kinds": {"alder_snag": 1.0}, "size": [0.8, 1.3]},
+				{"kinds": {"alder_trunk": 1.0}, "points": "out", "size": [0.8, 1.2]}
+			]
+		},
+		"alder_logs": {
+			"moss": [0.45, 1.0],
+			"pieces": [{"kinds": {"alder_log": 1.0}, "count": [1, 2], "at": [0.0, 2.5], "size": [0.8, 1.5]}]
 		}
 	}
 }

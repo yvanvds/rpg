@@ -1,0 +1,46 @@
+{
+	"_comment": "A giant of the Gloamwood, some 52 m: a trunk like a tower, buttresses that one can walk between, and its first boughs twenty metres up.",
+	"name": "Giant",
+	"seed": 402,
+	"bark_material": "res://assets/trees/giant_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 260,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.35,
+	"lod_trunk_share": 0.3,
+	"collision_max_height": 8.0,
+	"buttresses": {"count": 7, "reach": 7.2, "height": 4.6, "thick": 0.8, "depth": 1.8, "forks": 0.6},
+	"hangs": [
+		{"material": "res://assets/trees/hanging_moss.tres", "count": 70, "size": 3.4, "wide": 0.7, "from": 16.0, "to": 46.0, "clear": 8.0}
+	],
+	"trunk": {
+		"height": 44.0,
+		"radius_bottom": 1.75,
+		"radius_top": 0.4,
+		"lean": 1.2,
+		"wobble": 0.7,
+		"quality": 3,
+		"flare": 0.35,
+		"flare_height": 0.06,
+		"flare_lobes": 1.0,
+		"sink_depth": 2.0
+	},
+	"branch_levels": [
+		{"count": 15, "terminal": true, "start": 0.47, "end": 0.95, "angle": 66.0, "length": 0.36, "radius": 0.42, "segments": 5, "gnarl": 0.45, "up_force": 0.2, "length_curve": [[0, 0.8], [0.3, 1], [0.75, 0.98], [1, 0.72]]},
+		{"count": 6, "terminal": true, "start": 0.28, "end": 0.98, "angle": 54.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.35, "up_force": 0.1},
+		{"count": 2, "terminal": true, "start": 0.2, "end": 0.9, "angle": 50.0, "length": 0.55, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.8,
+		"leaf_inner_ao": 0.5,
+		"leaf_count": 4,
+		"leaf_size": 4.0,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

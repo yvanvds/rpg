@@ -14,7 +14,9 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --no-grass                  # the bare ground
 ##     godot scenes/debug/world_walk.tscn -- --no-trees                  # without the trees
 ##     godot scenes/debug/world_walk.tscn -- --no-rocks                  # without the rocks
+##     godot scenes/debug/world_walk.tscn -- --no-wonders                # without the mushrooms, the crystals and the ice
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
+##     godot scenes/debug/world_walk.tscn -- --hour 23                   # by the sun and the moons at that hour, and it stays that hour
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places, with a search bar.
 ## G takes the grass away and brings it back. V goes from the wind that the clock gives to a calm, a breeze and so on to
@@ -24,7 +26,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--wind LEVEL|0..1]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--wind LEVEL|0..1] [--hour HOUR]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -32,7 +34,7 @@ const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\n" + BUILD_REGIONS + "\ntools/worldgen/build_water.py"
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS + "\ntools/worldgen/build_water.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
 const SEE := 30000.0
@@ -74,8 +76,12 @@ const CLEAR_OF_TRUNKS := 2.0
 @export var with_trees := true
 ## With the rocks outside the forests (#417).
 @export var with_rocks := true
+## With the mushrooms, the crystals and the ice (#419).
+@export var with_wonders := true
 ## How strong the wind is, 0 to 1; it goes by the clock if not a number.
 @export var wind_strength := NAN
+## The hour that it stays, 0 to 24; the light of a clear day if not a number.
+@export var hour := NAN
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -98,6 +104,8 @@ var grass: GrassField
 var trees: TreeField
 ## The rocks outside the forests, or null.
 var rocks: RockField
+## The mushrooms, the crystals and the ice, or null.
+var wonders: WonderField
 ## The tracks in snow and sand.
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
@@ -153,6 +161,7 @@ func _ready() -> void:
 		_show_problem()
 		return
 	_open_world(facts)
+	_let_there_be_light()
 	wind = Wind.new()
 	wind.fixed = wind_strength
 	add_child(wind)
@@ -162,6 +171,8 @@ func _ready() -> void:
 		_open_trees(facts)
 	if with_rocks:
 		_open_rocks(facts)
+	if with_wonders:
+		_open_wonders(facts)
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
@@ -179,6 +190,7 @@ func _arrive() -> void:
 
 
 func _exit_tree() -> void:
+	SunCycle.show_twilight(0.0)
 	for action: StringName in KEYS:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
@@ -401,6 +413,8 @@ func _make_ground_solid() -> void:
 		trees.solidify_near(player.global_position)
 	if rocks != null:
 		rocks.solidify_near(player.global_position)
+	if wonders != null:
+		wonders.solidify_near(player.global_position)
 
 
 func _move_in_flight(delta: float) -> void:
@@ -423,7 +437,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 	with_grass = not "--no-grass" in args
 	with_trees = not "--no-trees" in args
 	with_rocks = not "--no-rocks" in args
-	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks"]))
+	with_wonders = not "--no-wonders" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -436,6 +451,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 			wind_strength = Wind.LEVELS[value]
 		elif args[i] == "--wind" and value.is_valid_float() and value.to_float() >= 0.0 and value.to_float() <= 1.0:
 			wind_strength = value.to_float()
+		elif args[i] == "--hour" and value.is_valid_float() and value.to_float() >= 0.0 and value.to_float() <= 24.0:
+			hour = value.to_float()
 		else:
 			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
 			return
@@ -447,6 +464,20 @@ static func _coordinates(text: String) -> Vector2:
 	if parts.size() != 2 or not (parts[0].strip_edges().is_valid_float() and parts[1].strip_edges().is_valid_float()):
 		return Vector2.INF
 	return Vector2(parts[0].to_float(), parts[1].to_float())
+
+
+## The light of [member hour], or that of the day: without a [SunCycle], what goes by it takes it for night, as what glows does. The game has a cycle of its own, which sets it anew.
+func _let_there_be_light() -> void:
+	if is_nan(hour):
+		SunCycle.show_twilight(1.0)
+		return
+	var clock := get_node(^"/root/GameClock")
+	clock.paused = true
+	clock.hour = fposmod(hour, 24.0)
+	var cycle := SunCycle.new()
+	cycle.name = "SunCycle"
+	cycle.world_environment = light
+	add_child(cycle)
 
 
 func _open_world(facts: Dictionary) -> void:
@@ -509,6 +540,17 @@ func _open_rocks(facts: Dictionary) -> void:
 			grass.map.rocks = rocks
 
 
+func _open_wonders(facts: Dictionary) -> void:
+	if wonders == null or wonders.ground != facts.ground or wonders.trees != WonderField.trees_of(world):
+		player.show_message("Mushrooms, crystals and ice", "Not built" if wonders == null else "Of an earlier ground, or of other trees", "Run tools/worldgen/build_wonders.py.",
+				BvToasts.KIND_WARNING)
+	if wonders != null:
+		add_child(wonders)
+		wonders.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
+		if grass != null:
+			grass.map.wonders = wonders
+
+
 func _read_places() -> void:
 	var spec := BuiltRegions.read_json(layout)
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
@@ -536,6 +578,10 @@ func _read_places() -> void:
 	rocks = RockField.open(world) if with_rocks else null
 	for rock: Dictionary in rocks.landmarks if rocks != null else []:
 		_layout[rock.id] = {"id": rock.id, "name": rock.name, "type": "rock", "at": rock.from, "look": rock.look}
+	# The large mushrooms, the crystals and the ice that one goes to see (#419).
+	wonders = WonderField.open(world) if with_wonders else null
+	for place: Dictionary in wonders.landmarks if wonders != null else []:
+		_layout[place.id] = {"id": place.id, "name": place.name, "type": "wonder", "at": place.from, "look": place.look}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
@@ -625,7 +671,7 @@ func _can_stand(at: Vector2) -> bool:
 	for step: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		if not absf(GroundHeight.at(terrain, place + step) - place.y) <= STEEPEST:
 			return false
-	if rocks != null and rocks.is_in_the_way(place, CLEAR_OF_TRUNKS):
+	if rocks != null and rocks.is_in_the_way(place, CLEAR_OF_TRUNKS) or wonders != null and wonders.is_in_the_way(place, CLEAR_OF_TRUNKS):
 		return false
 	return trees == null or not Array(trees.near(place, CLEAR_OF_TRUNKS)).any(trees.is_solid)
 

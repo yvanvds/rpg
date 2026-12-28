@@ -68,7 +68,31 @@
 		"juniper_low": {"crown": 1.2, "free": 1.1, "size": [0.7, 1.3], "likes": {"light": 0.6}},
 		"wintermother": {"crown": 11.0, "free": 4.0, "size": [0.9, 1.1]},
 		"wintermother_broad": {"crown": 12.0, "free": 4.5, "size": [0.9, 1.1]},
-		"wintermother_twin": {"crown": 10.5, "free": 4.5, "size": [0.9, 1.1]}
+		"wintermother_twin": {"crown": 10.5, "free": 4.5, "size": [0.9, 1.1]},
+		"giant_sapling": {"crown": 0.9, "free": 0.5, "size": [0.6, 1.5]},
+		"giant_young": {"crown": 4.4, "free": 1.9, "size": [0.6, 1.12]},
+		"giant": {"crown": 16.5, "free": 6.0, "size": [0.86, 1.12]},
+		"giant_broad": {"crown": 18.5, "free": 6.4, "size": [0.86, 1.05], "likes": {"ridge": 0.4}},
+		"giant_old": {"crown": 21.0, "free": 6.6, "size": [0.95, 1.05]},
+		"giant_vines": {"crown": 16.5, "free": 6.0, "size": [0.86, 1.12]},
+		"giant_hollow": {"crown": 15.5, "free": 6.0, "size": [0.94, 1.08]},
+		"giant_hollow_broken": {"crown": 3.0, "free": 6.0, "size": [0.92, 1.1]},
+		"duskleaf_sapling": {"crown": 0.6, "free": 0.5, "size": [0.6, 1.4], "likes": {"light": 0.4}},
+		"duskleaf_young": {"crown": 2.1, "free": 0.8, "size": [0.75, 1.2]},
+		"duskleaf": {"crown": 4.6, "free": 1.1, "size": [0.8, 1.15]},
+		"duskleaf_forked": {"crown": 4.8, "free": 1.4, "size": [0.8, 1.12]},
+		"duskleaf_old": {"crown": 6.0, "free": 2.2, "size": [0.85, 1.15]},
+		"alder_young": {"crown": 1.5, "free": 0.8, "size": [0.7, 1.25], "likes": {"wet": 1.0}},
+		"alder": {"crown": 4.0, "free": 1.4, "size": [0.8, 1.15], "likes": {"wet": 1.0}},
+		"alder_stems": {"crown": 4.2, "free": 1.6, "size": [0.8, 1.15], "likes": {"wet": 1.5}},
+		"willow": {"crown": 5.0, "free": 1.4, "size": [0.8, 1.15], "likes": {"wet": 1.5}},
+		"willow_old": {"crown": 5.6, "free": 2.2, "size": [0.85, 1.15], "likes": {"wet": 1.5}},
+		"bellwillow": {"crown": 4.4, "free": 1.3, "size": [0.85, 1.15]},
+		"bellwillow_broad": {"crown": 5.0, "free": 1.6, "size": [0.85, 1.15]},
+		"bellwillow_low": {"crown": 2.6, "free": 1.0, "size": [0.8, 1.2]},
+		"giant_fern": {"crown": 2.6, "free": 0.7, "size": [0.72, 1.2], "family": "fern"},
+		"giant_fern_young": {"crown": 1.3, "free": 0.5, "size": [0.7, 1.3], "family": "fern"},
+		"giant_fern_tall": {"crown": 2.6, "free": 0.75, "size": [0.8, 1.35], "family": "fern"}
 	},
 	"forests": {
 		"elderwood": {
@@ -987,6 +1011,192 @@
 					"more": {"hollow": 0.5, "ridge": -0.5}
 				}
 			]
+		},
+		"gloamwood": {
+			"palette": "gloamwood",
+			"seed": 4120,
+			"grows_in": ["rainmother"],
+			"layers": [
+				{
+					"id": "giants", "pitch": 14, "share": 0.96, "apart": 0.93,
+					"kinds": {"giant": 3.0, "giant_broad": 1.3},
+					"stands": [140, 0.3],
+					"thin": [110, 0.04]
+				},
+				{
+					"id": "roof", "pitch": 4.6, "share": 0.9, "apart": 0.75,
+					"kinds": {"duskleaf": 2.0, "duskleaf_forked": 1.0, "duskleaf_old": 0.4, "alder": 1.0, "alder_stems": 0.8, "willow": 0.6, "willow_old": 0.4},
+					"stands": [45, 0.6],
+					"thin": [48, 0.1]
+				},
+				{
+					"id": "young", "pitch": 4.0, "share": 0.4, "apart": 0.85, "kin": 1.0,
+					"kinds": {"duskleaf_young": 1.4, "giant_young": 0.4, "alder_young": 0.8},
+					"stands": [35, 1.0],
+					"groups": [26, 0.24, 0.05]
+				},
+				{
+					"id": "ferns", "pitch": 2.7, "share": 0.95, "apart": 0.62,
+					"kinds": {"giant_fern": 1.2, "giant_fern_young": 0.6, "giant_fern_tall": 0.5},
+					"stands": [22, 0.6],
+					"groups": [30, 0.2, 0.02],
+					"more": {"wet": 0.4}
+				},
+				{
+					"id": "saplings", "pitch": 2.4, "share": 0.4, "apart": 1.0, "kin": 0.8,
+					"kinds": {"duskleaf_sapling": 1.0, "giant_sapling": 0.4},
+					"stands": [25, 1.0],
+					"groups": [14, 0.2, 0.03]
+				}
+			],
+			"ivy": {"on": {"giant": "giant_vines"}, "share": 0.8, "groups": [90, 0.35, 0.1]},
+			"hollow": {
+				"apart": 110,
+				"becomes": {"giant": ["giant_hollow", "giant_hollow_broken"], "giant_vines": ["giant_hollow", "giant_hollow_broken"], "giant_broad": ["giant_hollow_broken"]}
+			},
+			"rare": {
+				"bellwillows": {
+					"kinds": {"bellwillow": 1.4, "bellwillow_broad": 1.0, "bellwillow_low": 0.8}, "groups": 40, "apart": 130, "count": [2, 4], "within": 15,
+					"parts": {"alder_swamp": 1.6, "fern_sea": 0.5, "duskleaf_wood": 0.4, "giants_halls": 0.3},
+					"likes": {"wet": 2.5, "by_glade": 2.0, "light": 1.5, "hollow": 0.6}
+				}
+			},
+			"named": [
+				{"id": "rainmother_eldest", "name": "The Rainmother", "why": "The oldest tree of the west, and the grove has her name. It drips from her leaves for a day after every rain, and the elves count their years by the rains that she kept.", "kind": "giant_old", "at": [-5306, -1424], "size": 1.12, "here": true},
+				{"id": "rain_daughter", "name": "The Rain's Daughter", "why": "She came up out of a root of the Rainmother, and is only a thousand years younger.", "kind": "giant_old", "at": [-5268, -1376], "size": 0.94, "here": true},
+				{"id": "rain_widow", "name": "The Grey Widow", "why": "The moss on her is as long as a banner. The elves take none of it, but for the hair of a bride's mother.", "kind": "giant_broad", "at": [-5338, -1378], "size": 1.12, "here": true},
+				{"id": "rain_listener", "name": "The Listener", "why": "Who stands between her roots hears the Gloam, which is a mile away.", "kind": "giant_old", "at": [-5300, -1345], "size": 0.9, "here": true},
+				{"id": "chime_mother", "name": "The Chime Mother", "why": "The widest of the bellwillows. The children of Evenbough learn to sing by her.", "kind": "bellwillow_broad", "at": [-5672, -2336], "size": 1.5, "here": true},
+				{"id": "blue_old_man", "name": "The Old Blue Man", "why": "No duskleaf is as old. He turns violet a week before the others do, and the others follow.", "kind": "duskleaf_old", "at": [-4900, -2350], "size": 1.45}
+			],
+			"ground": {"firs": -400},
+			"glades": {
+				"apart": 105, "rim": 12, "ways_in": [2, 24],
+				"kinds": {
+					"rain_grove": {
+						"size": [56, 62], "at": [[-5300, -1400, 58]],
+						"rim": {"ferns": {"share": 1.0, "groups": [0.5, 0.1]}},
+						"plants": {
+							"duskbell": {"cover": 0.3, "strays": 0.03, "over": [0.0, 1.0], "wood": [0.0, 1.0]},
+							"ladys_lantern": {"each": 0.6, "cover": 0.16, "strays": 0.01, "larger": 1.2, "over": [0.0, 1.0], "wood": [0.0, 1.0]}
+						},
+						"fallen": {"stones": 3},
+						"ground": {"loose": -1.4, "damp": 1.3, "favours": {"grassland": 7.0, "leaf_wood": -3.0, "earth": -4.0}}
+					},
+					"fallen_giant": {
+						"size": [19, 23], "long": 1.7, "at": [[-5480, -2480, 22], [-4571, -2308, 22], [-4140, -2097, 21], [-5930, -2560, 21], [-5399, -2858, 22], [-5700, -1400, 21]],
+						"rim": {
+							"young": {"share": 1.8, "groups": [0.6, 0.2], "kinds": {"duskleaf_young": 1.0, "giant_young": 0.8}},
+							"saplings": {"share": 2.0, "groups": [0.7, 0.3], "kinds": {"giant_sapling": 1.0, "duskleaf_sapling": 0.6}},
+							"ferns": {"share": 0.8, "groups": [0.4, 0.05], "kinds": {"giant_fern_young": 1.0}}
+						},
+						"plants": {
+							"foxglove": {"each": 0.7, "cover": 0.4, "strays": 0.06}, "fern_young": {"each": 0.3, "cover": 0.4, "strays": 0.08},
+							"ladys_lantern": {"cover": 0.12, "strays": 0.02}
+						},
+						"fallen": {"fallen_giant": 1, "giant_boughs": 2},
+						"ground": {"loose": -0.8, "damp": 0.6, "favours": {"grassland": 8.0, "leaf_wood": -3.0, "earth": -2.0}}
+					},
+					"light_well": {
+						"size": [9, 15], "likes": {"level": 1.0},
+						"rim": {"saplings": {"share": 1.8, "groups": [0.6, 0.2]}, "young": {"share": 1.3, "groups": [0.4, 0.1]}},
+						"plants": {"foxglove": {"each": 0.6, "cover": 0.4, "strays": 0.06}, "fern": {"each": 0.4, "cover": 0.3, "strays": 0.05, "larger": 1.3}},
+						"fallen": {"giant_logs": 1, "stones": 0.6},
+						"ground": {"loose": -0.8, "damp": 0.5, "favours": {"grassland": 6.0, "leaf_wood": -2.0, "earth": -1.0}}
+					},
+					"dusk_lawn": {
+						"size": [11, 18], "likes": {"level": 2.0, "south": 1.0},
+						"rim": {"saplings": {"share": 1.2, "groups": [0.4, 0.06], "kinds": {"duskleaf_sapling": 1.0}}},
+						"plants": {"bluebell": {"cover": 0.7, "strays": 0.08, "over": [0.0, 1.0], "wood": [0.0, 1.0]}, "duskbell": {"cover": 0.2, "strays": 0.02, "over": [0.0, 1.0], "wood": [0.0, 1.0]}},
+						"fallen": {"duskleaf_logs": 0.8, "stones": 0.6},
+						"ground": {"loose": -1.0, "damp": 0.5, "favours": {"grassland": 7.0, "leaf_wood": -3.0, "earth": -3.0}}
+					},
+					"black_pool": {
+						"size": [10, 18], "long": 1.5, "likes": {"wet": 3.0, "level": 3.0},
+						"rim": {"young": {"share": 1.4, "groups": [0.5, 0.1], "kinds": {"alder_young": 1.0}}, "ferns": {"share": 0.8, "groups": [0.35, 0.05], "kinds": {"giant_fern_young": 1.0, "giant_fern": 0.5}}},
+						"plants": {},
+						"fallen": {"alder_logs": 2, "alders_down": 0.7},
+						"ground": {"loose": -1.0, "damp": 1.6, "stones": -1.6, "favours": {"marsh": 51.0, "leaf_wood": 8.0, "grassland": -8.0, "earth": -6.0, "plains": -8.0, "heath": -5.0}}
+					}
+				}
+			},
+			"parts": {
+				"giants_halls": {
+					"share": 0.34, "likes": {"level": 1.0, "deep_wood": 1.6, "wet": -1.0},
+					"glades": {"light_well": 6},
+					"layers": {
+						"giants": {},
+						"roof": {"share": 0.05, "apart": 1.4, "thin": 0.3, "kinds": {"duskleaf": 1.0, "duskleaf_forked": 0.6}},
+						"young": {"share": 0.16, "groups": [0.08, 0.01], "kinds": {"giant_young": 1.0}},
+						"ferns": {"share": 0.8, "groups": [0.1, 0.012], "kinds": {"giant_fern": 1.0, "giant_fern_young": 1.4}},
+						"saplings": {"share": 0.5, "groups": [0.1, 0.01], "kinds": {"giant_sapling": 1.0}}
+					},
+					"ivy": {"share": 1.0},
+					"plants": {"fern": {"each": 0.5, "cover": 0.2, "strays": 0.02, "larger": 1.3, "wood": [0.0, 1.0], "over": [0.0, 1.0]}, "duskbell": {"cover": 0.14, "strays": 0.012, "wood": [0.0, 1.0], "over": [0.0, 1.0]}},
+					"fallen": {"giant_logs": 3.0, "giant_boughs": 9, "stones": 3, "rocks": 2.2, "crags": 0.05},
+					"hollow": {"each": 15, "kinds": {"giant_hollow": 1.6, "giant_hollow_broken": 1.0}},
+					"ground": {"loose": -1.6, "damp": 1.6, "favours": {"leaf_wood": 1.6, "earth": -3.0, "grassland": 0.6}},
+					"bears": {"grassland": 1.0, "earth": 1.0}
+				},
+				"duskleaf_wood": {
+					"share": 0.26, "likes": {"south": 1.6, "ridge": 1.6, "wet": -2.0, "edge_of_wood": 1.0},
+					"glades": {"dusk_lawn": 10, "light_well": 2},
+					"layers": {
+						"giants": {"share": 0.16, "apart": 1.5, "kinds": {"giant": 1.0}},
+						"roof": {"share": 1.0, "apart": 0.95, "thin": 0.1, "kinds": {"duskleaf": 2.4, "duskleaf_forked": 1.4, "duskleaf_old": 0.6}},
+						"young": {"share": 1.0, "groups": [0.35, 0.06], "kinds": {"duskleaf_young": 1.0}},
+						"ferns": {"share": 0.5, "groups": [0.08, 0.01], "kinds": {"giant_fern_young": 1.0}},
+						"saplings": {"share": 1.0, "groups": [0.24, 0.04], "kinds": {"duskleaf_sapling": 1.0}}
+					},
+					"plants": {"bluebell": {"cover": 0.3, "strays": 0.02, "wood": [0.0, 1.0]}, "fern_young": {"each": 0.25, "cover": 0.2, "strays": 0.03}, "duskbell": {"cover": 0.1, "strays": 0.01}},
+					"fallen": {"duskleaf_down": 3, "duskleaf_logs": 8, "stones": 3, "rocks": 1.2, "giant_boughs": 1},
+					"hollow": {"each": 3, "kinds": {"giant_hollow_broken": 1.0}},
+					"ground": {"loose": 0.4, "damp": 0.3, "favours": {"leaf_wood": 2.5, "earth": -1.5}},
+					"bears": {"grassland": 1.0, "earth": 1.0}
+				},
+				"fern_sea": {
+					"share": 0.2, "likes": {"north": 1.6, "hollow": 1.6, "wet": 1.0},
+					"glades": {"light_well": 4},
+					"layers": {
+						"giants": {"share": 0.7, "apart": 1.22, "kinds": {"giant": 1.0, "giant_broad": 0.4}},
+						"roof": {"share": 0.05, "apart": 1.4, "thin": 0.3, "kinds": {"duskleaf": 1.0, "alder": 0.5}},
+						"ferns": {"share": 1.0, "groups": [0.8, 0.3]},
+						"saplings": {"share": 0.2, "groups": [0.08, 0.01], "kinds": {"giant_sapling": 1.0}}
+					},
+					"ivy": {"share": 1.2},
+					"plants": {"fern": {"each": 0.6, "cover": 0.7, "strays": 0.15, "larger": 1.35, "wood": [0.0, 1.0], "over": [0.0, 1.0]}, "fern_young": {"each": 0.3, "cover": 0.4, "strays": 0.08, "wood": [0.0, 1.0], "over": [0.0, 1.0]}},
+					"fallen": {"giant_logs": 3.5, "giant_boughs": 4, "stones": 1.5, "rocks": 1.0},
+					"hollow": {"each": 7, "kinds": {"giant_hollow": 1.0, "giant_hollow_broken": 1.0}},
+					"ground": {"loose": -1.4, "damp": 1.5, "favours": {"leaf_wood": 2.0, "earth": -2.0}},
+					"bears": {"grassland": 1.0, "earth": 1.0}
+				},
+				"alder_swamp": {
+					"share": 0.2, "likes": {"wet": 5.0, "level": 4.0, "by_water": 2.0, "hollow": 1.0},
+					"glades": {"black_pool": 26},
+					"layers": {
+						"giants": {"share": 0.05, "apart": 1.6, "kinds": {"giant": 1.0}},
+						"roof": {"share": 0.75, "apart": 1.15, "thin": 0.16, "kinds": {"alder": 2.2, "alder_stems": 1.6, "willow": 1.0, "willow_old": 0.7}},
+						"young": {"share": 0.9, "groups": [0.3, 0.05], "kinds": {"alder_young": 1.0}},
+						"ferns": {"share": 0.7, "groups": [0.16, 0.02], "kinds": {"giant_fern": 0.8, "giant_fern_young": 1.0, "giant_fern_tall": 0.3}}
+					},
+					"plants": {"fern": {"each": 0.4, "cover": 0.2, "strays": 0.03, "wood": [0.0, 1.0], "over": [0.0, 1.0]}},
+					"fallen": {"alders_down": 7, "alder_logs": 16},
+					"ground": {"loose": -1.2, "damp": 1.6, "favours": {"marsh": 50.0, "leaf_wood": 12.0, "grassland": -8.0, "earth": -5.0, "plains": -8.0, "heath": -5.0}},
+					"bears": {"marsh": 1.0, "grassland": 1.0, "earth": 1.0}
+				},
+				"rainmother": {
+					"at": [[-5300, -1400, 130]],
+					"layers": {
+						"giants": {"share": 0.9, "apart": 1.1, "larger": 1.05, "kinds": {"giant": 1.0, "giant_broad": 1.0}},
+						"young": {"share": 0.1, "groups": [0.06, 0.01], "kinds": {"giant_young": 1.0}},
+						"ferns": {"share": 0.9, "groups": [0.22, 0.03], "kinds": {"giant_fern": 1.0, "giant_fern_tall": 0.8}}
+					},
+					"plants": {"duskbell": {"cover": 0.24, "strays": 0.02, "wood": [0.0, 1.0], "over": [0.0, 1.0]}, "fern": {"each": 0.4, "cover": 0.16, "strays": 0.02, "larger": 1.3, "wood": [0.0, 1.0], "over": [0.0, 1.0]}},
+					"fallen": {"giant_logs": 2, "stones": 5, "rocks": 5},
+					"ground": {"loose": -1.8, "damp": 1.8, "favours": {"leaf_wood": 1.6, "earth": -3.0, "grassland": 0.6}},
+					"bears": {"grassland": 1.0, "earth": 1.0}
+				}
+			}
 		}
 	}
 }

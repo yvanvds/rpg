@@ -1,0 +1,41 @@
+{
+	"_comment": "A duskleaf, some 12 m: a slender, winding trunk of slate, and leaves in layers.",
+	"name": "Duskleaf",
+	"seed": 412,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/duskleaf_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.55,
+	"collision_max_height": 2.2,
+	"trunk": {
+		"height": 8.0,
+		"radius_bottom": 0.24,
+		"radius_top": 0.1,
+		"lean": 1.0,
+		"wobble": 0.7,
+		"quality": 2,
+		"flare": 0.6,
+		"flare_height": 0.12,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.32, "end": 0.98, "angle": 62.0, "length": 0.62, "radius": 0.5, "segments": 4, "gnarl": 0.6, "up_force": 0.12, "length_curve": [[0, 1], [1, 0.75]]},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 0.97, "angle": 55.0, "length": 0.46, "radius": 0.5, "segments": 3, "gnarl": 0.45, "up_force": 0.0},
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.0}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.35,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

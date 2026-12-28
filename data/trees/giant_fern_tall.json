@@ -1,0 +1,26 @@
+{
+	"_comment": "A giant fern on a trunk of its own, some 5 m: its fronds are a roof.",
+	"name": "GiantFernTall",
+	"seed": 442,
+	"bark_material": "res://assets/trees/fern_bark.tres",
+	"leaf_material": "res://assets/trees/giant_fern_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.8, 1.1],
+	"takes_leaf_palette": true,
+	"fronds": {"count": 18, "long": 3.4, "wide": 0.44, "rise": 44.0, "droop": 112.0},
+	"collision_max_height": 2.2,
+	"trunk": {
+		"height": 3.4,
+		"radius_bottom": 0.19,
+		"radius_top": 0.13,
+		"lean": 0.6,
+		"wobble": 0.2,
+		"quality": 2,
+		"flare": 0.3,
+		"flare_height": 0.2,
+		"flare_lobes": 0.6,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

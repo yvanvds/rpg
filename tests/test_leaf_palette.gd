@@ -117,6 +117,7 @@ func test_a_place_and_a_seed_give_one_colour() -> void:
 func test_a_family_of_trees_can_have_colours_of_its_own_in_a_forest() -> void:
 	assert_eq(LeafPalette.of(&"northfirs", "larch"), LeafPalette.named(&"northfirs.larch"))
 	assert_eq(LeafPalette.of(&"northfirs", "fir"), LeafPalette.named(&"northfirs"), "or else those of the forest")
+	assert_eq(LeafPalette.of(&"gloamwood", "duskleaf"), LeafPalette.named(&"gloamwood.duskleaf"))
 	assert_eq(LeafPalette.of(&"elderwood", "larch"), LeafPalette.named(&"elderwood"), "which are not those of another")
 
 

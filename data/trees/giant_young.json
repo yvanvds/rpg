@@ -1,0 +1,41 @@
+{
+	"_comment": "A young giant, some 19 m: a straight, slim trunk with its first buttresses, and a high, narrow crown.",
+	"name": "GiantYoung",
+	"seed": 401,
+	"bark_material": "res://assets/trees/giant_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 340,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.4,
+	"collision_max_height": 2.6,
+	"buttresses": {"count": 5, "reach": 1.7, "height": 1.5, "thick": 0.17, "depth": 0.8, "forks": 0.0},
+	"trunk": {
+		"height": 15.0,
+		"radius_bottom": 0.36,
+		"radius_top": 0.09,
+		"lean": 0.5,
+		"wobble": 0.35,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.08,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 17, "terminal": true, "start": 0.36, "end": 0.98, "angle": 58.0, "length": 0.27, "radius": 0.42, "segments": 3, "gnarl": 0.3, "up_force": 0.25, "length_curve": [[0, 1], [0.35, 1], [0.75, 0.72], [1, 0.45]]},
+		{"count": 5, "terminal": true, "start": 0.25, "end": 0.97, "angle": 50.0, "length": 0.5, "radius": 0.5, "segments": 2, "gnarl": 0.3, "up_force": 0.1}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.9,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

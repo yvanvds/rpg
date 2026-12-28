@@ -1,0 +1,305 @@
+extends GutTest
+## The mushrooms, the crystals and the ice (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"): tools/worldgen/build_wonders.py puts the same ones there each time,
+## between the trees and none in one, on a road, in water, in a settlement or at the mouth of a cave; rings are round, brackets are on the bark, and what a forest has is there only when that
+## forest has trees. On the kilometre that worldgen_trees_test.gd makes too, never on the continent. It needs the virtual environment of "The detailed ground"; without it (CI has
+## none) its tests are pending.
+
+const World := preload("res://tests/assets/worldgen_trees_test.gd")
+const TREES := "res://tools/worldgen/build_trees.py"
+const BUILD := "res://tools/worldgen/build_wonders.py"
+const CHECK := "res://tools/worldgen/check_wonders.py"
+const SCRATCH := "user://test_worldgen_wonders/"
+## Where the wood is, and where a giant stands, put there by hand.
+const WOOD := Rect2(250, -500, 150, 1000)
+const COURT := Vector2(-440, 430)
+
+static var _is_made := false
+
+
+func before_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
+	DirAccess.make_dir_recursive_absolute(_scratch(""))
+
+
+func after_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
+
+
+func _scratch(path: String) -> String:
+	return ProjectSettings.globalize_path(SCRATCH).path_join(path)
+
+
+func _python() -> String:
+	var venv := OS.get_environment("RPG_WORLDGEN_VENV")
+	return (venv if not venv.is_empty() else OS.get_environment("HOME").path_join(".cache/rpg-worldgen/ground")).path_join("bin/python")
+
+
+func _write(name: String, facts: Dictionary) -> void:
+	FileAccess.open(_scratch(name), FileAccess.WRITE).store_string(JSON.stringify(facts))
+
+
+## Rings and troops in the wood, crystals in the west.
+func _wonders() -> Dictionary:
+	return {
+		"seed": 5,
+		"kinds": {"redcap_a": {"soft": true, "tilt": 0.9}, "ember_c": {}, "giant_russet": {"tilt": 0.1, "steep": 20}, "bracket_a": {"soft": true}, "bracket_glow": {"soft": true}},
+		"sets": {
+			"embers": {"pieces": [{"kinds": {"ember_c": 1}, "size": [0.6, 1.2]}]},
+			"rings": {"lies": "ring", "pieces": [{"kinds": {"redcap_a": 1}, "count": [10, 14], "at": [1.5, 3.0], "size": [0.8, 1.2]}]},
+			"troops": {"pieces": [{"kinds": {"redcap_a": 1}, "count": [3, 6], "at": [0.4, 2.0], "size": [0.8, 1.2]}]},
+		},
+		"regions": {
+			"west": {"seed": 3, "area": {"line": [[-300, -600], [-300, 600]], "within": 300}, "parts": {"all": {"sets": {"embers": 8}}}},
+			"wood": {"seed": 4, "area": {"feature": "wood"}, "forest": "wood", "parts": {"dark": {"sets": {"troops": 30}}, "*": {"sets": {"rings": 12}}}},
+		},
+		"landmarks": [],
+		"places": [{"id": "court", "name": "The Court", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
+			"round": [{"kinds": {"redcap_a": 1}, "count": [5, 5], "at": [2.0, 6.0], "size": [1.0, 1.5]}]}],
+		"brackets": {"wood": {"trees": ["oak_tall"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [1, 3], "size": [0.6, 1.2], "high": [0.4, 2.4],
+				"parts": {"dark": [0.6, 0.5], "*": [0.2, 0.0]}}},
+	}
+
+
+func _run(tool: String, more: Array[String]) -> Array:
+	var output := []
+	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(tool), "--world", _scratch("world"), "--layout", _scratch("layout.json"),
+			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json")] + more), output, true)
+	return [code, "".join(output)]
+
+
+func _build(wonders: Dictionary, jobs := 2) -> Array:
+	_write("wonders.json", wonders)
+	return _run(BUILD, ["--wonders", _scratch("wonders.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()])
+
+
+## Makes the world and its trees, once for all tests. Without the environment the test is pending.
+func _has_world() -> bool:
+	if _is_made:
+		return true
+	var output := []
+	if OS.execute(_python(), PackedStringArray(["-c", "import landlab"]), output, true) != 0:
+		pending("there is no virtual environment with Landlab: " + _python())
+		return false
+	output.clear()
+	_write("places.json", {"lake": [World.LAKE.x, World.LAKE.y, World.LAKE.z], "lake_level": World.LAKE_LEVEL, "wall": [World.WALL.x, World.WALL.y],
+			"wood_x": World.WOOD_X, "river_z": World.RIVER_Z, "river_banks": World.RIVER_BANKS, "brook_z": World.BROOK_Z, "brook_wide": World.BROOK_WIDE,
+			"road_z": World.ROAD_Z, "road_wide": World.ROAD_WIDE})
+	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", World.MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world"), _scratch("places.json")]), output, true)
+	assert_eq(code, 0, "".join(output))
+	_write("layout.json", {
+		"features": [{"id": "wood", "type": "forest", "outline": [[250, -500], [400, -500], [400, 500], [250, 500]]}],
+		"settlements": [{"id": "hamlet", "at": [World.HAMLET.x, World.HAMLET.y], "radius": World.HAMLET.z},
+				{"id": "town", "at": [60, 190], "outline": World.TOWN.map(func(corner: Vector2) -> Array: return [corner.x, corner.y])}],
+	})
+	_write("caves.json", {"caves": [{"id": "cave", "mouth": [World.MOUTH.x, World.MOUTH.y]}]})
+	_write("forests.json", {"grounds": {"leaf_wood": 1.0, "earth": 0.6, "grassland": 0.6}, "steep": [30, 41], "kinds": {"oak_tall": {"crown": 6.0, "free": 1.6, "size": [0.9, 1.1]}},
+			"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [{"id": "old", "pitch": 6.0, "share": 0.8, "apart": 0.7, "kinds": {"oak_tall": 1.0}}],
+				"parts": {"dark": {"share": 0.5}, "light": {"share": 0.5}}}}})
+	_is_made = code == 0
+	return _is_made
+
+
+func test_without_trees_a_forest_has_none_and_with_them_they_stand_between() -> void:
+	if not _has_world():
+		return
+	var built := _build(_wonders())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var field: WonderField = autofree(WonderField.open(_scratch("world")))
+	assert_gt(field.count(), 50)
+	assert_eq(field.trees, "")
+	assert_true(range(field.count()).all(func(one: int) -> bool: return not WOOD.has_point(_flat(field, one))), "nothing in the wood without trees")
+
+	built = _run(TREES, ["--jobs", "2", "--godot", OS.get_executable_path()])
+	assert_eq(built[0], 0, built[1])
+	var trees := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin"))
+	assert_ne(WonderField.trees_of(_scratch("world")), field.trees, "the game sees that they are of other trees")
+	built = _build(_wonders())
+	assert_eq(built[0], 0, built[1])
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) == trees, "the trees stay as they are")
+	field = autofree(WonderField.open(_scratch("world")))
+	assert_eq(WonderField.trees_of(_scratch("world")), field.trees)
+	_check_none_is_in_the_way(field)
+	_check_the_rings(field)
+	_check_the_brackets(field)
+	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Court"])
+	assert_eq(field.landmarks[0].look, 0.0)
+	assert_eq(Array(field.near(Vector3(COURT.x, 0, COURT.y), 8.0)).size(), 6, "the giant, with five round it")
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json")])
+	assert_eq(checked[0], 0, checked[1])
+
+	var once := FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin"))
+	assert_eq(_build(_wonders(), 1)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin")) == once, "the same again, however many parts at once")
+	var other := _wonders()
+	other.seed = 6
+	assert_eq(_build(other)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin")) != once, "another seed puts others there")
+
+
+static func _flat(field: WonderField, one: int) -> Vector2:
+	var at := field.transform_of(one).origin
+	return Vector2(at.x, at.z)
+
+
+func _check_none_is_in_the_way(field: WonderField) -> void:
+	var trees: TreeField = autofree(TreeField.open(_scratch("world")))
+	var town := PackedVector2Array(World.TOWN)
+	var in_way: Array[String] = []
+	for one in field.count():
+		var kind := field.kind_of(one)
+		if kind.begins_with("bracket"):
+			continue
+		var at := _flat(field, one)
+		if absf(at.y - World.ROAD_Z) < World.ROAD_WIDE / 2.0 or absf(at.y - World.RIVER_Z) < World.RIVER_BANKS or absf(at.y - World.BROOK_Z) < World.BROOK_WIDE / 2.0 \
+				or at.distance_to(Vector2(World.HAMLET.x, World.HAMLET.y)) < World.HAMLET.z or Geometry2D.is_point_in_polygon(at, town) \
+				or at.distance_to(World.MOUTH) < 4.0 or not trees.near(Vector3(at.x, 0, at.y), 0.5).is_empty():
+			in_way.append("%s at %s" % [kind, at])
+	assert_eq(in_way, [] as Array[String], "none on a road, in water, in a settlement, in a cave or in a tree")
+
+
+## Each of the light part is of a ring: there are others at its other side, and nothing in its middle.
+func _check_the_rings(field: WonderField) -> void:
+	var parts: ForestParts = (autofree(TreeField.open(_scratch("world"))) as TreeField).parts
+	var rings := 0
+	for one in field.count():
+		var place := field.transform_of(one).origin
+		if field.kind_of(one) != "redcap_a" or parts.at(place) != "light":
+			continue
+		var round_it := Array(field.near(place, 6.5)).filter(func(other: int) -> bool: return field.kind_of(other) == "redcap_a")
+		if round_it.size() < 10 or round_it.size() > 14:
+			continue  # Two that lie by each other, or a part of one where a tree stood.
+		var middle := Vector2.ZERO
+		for other: int in round_it:
+			middle += _flat(field, other) / round_it.size()
+		var away := round_it.map(func(other: int) -> float: return _flat(field, other).distance_to(middle))
+		rings += int(away.min() > 0.8 and away.max() < 3.8)
+	assert_gt(rings, 20, "of so many the middle is free")
+
+
+func _check_the_brackets(field: WonderField) -> void:
+	var trees: TreeField = autofree(TreeField.open(_scratch("world")))
+	var count := 0
+	var glowing := 0
+	var off := 0
+	for one in field.count():
+		var kind := field.kind_of(one)
+		if not kind.begins_with("bracket"):
+			continue
+		var lies := field.transform_of(one)
+		count += 1
+		glowing += int(kind == "bracket_glow")
+		var by := trees.near(lies.origin, 1.4)
+		if by.is_empty():
+			off += 1
+			continue
+		var tree := trees.transform_of(by[0])
+		# On the bark, facing away from the trunk, and level.
+		var out := (lies.origin - tree.origin) * Vector3(1, 0, 1)
+		if out.length() < 0.15 or lies.basis.z.normalized().dot(out.normalized()) < 0.3 or lies.basis.y.normalized().dot(Vector3.UP) < 0.999 \
+				or lies.origin.y < tree.origin.y + 0.2 or lies.origin.y > tree.origin.y + 3.4:
+			off += 1
+	# One to three on the share of the trees that the part they stand in says.
+	var expected := 0.0
+	for tree in trees.count():
+		expected += 2.0 * (0.6 if trees.parts.at(trees.transform_of(tree).origin) == "dark" else 0.2)
+	assert_between(float(count), 0.6 * expected, 1.2 * expected, "as many as wonders.json says")
+	assert_between(glowing, 5, count - 5)
+	assert_eq(off, 0, "all are on the bark")
+
+
+## At the foot of the giants, between their roots, by the pools and on a giant that lies there; but none in a pool, and none in a root (the Gloamwood, #412).
+func test_they_grow_at_the_foot_of_giants_and_by_pools() -> void:
+	if not _has_world():
+		return
+	var plain := FileAccess.get_file_as_string(_scratch("forests.json"))
+	var forests: Dictionary = JSON.parse_string(plain)
+	forests.forests.wood.seed = 5  # A whole number, which JSON made a fraction.
+	forests.kinds["giant"] = {"crown": 16.0, "free": 6.0, "size": [0.9, 1.1]}
+	forests.forests.wood.layers.push_front({"id": "giants", "pitch": 40.0, "share": 0.8, "apart": 0.9, "kinds": {"giant": 1.0}})
+	forests.forests.wood.layers[1].share = 0.2
+	forests.forests.wood["glades"] = {"apart": 60, "kinds": {"pool": {"size": [12, 15], "ground": {"stones": -1.6}},
+			"gap": {"size": [20, 22], "long": 1.6, "fallen": {"fallen_giant": 1}}}}
+	for part: String in forests.forests.wood.parts:
+		forests.forests.wood.parts[part]["glades"] = {"pool": 7, "gap": 4}
+		forests.forests.wood.parts[part]["layers"] = {"giants": {}, "old": {}}
+	_write("forests.json", forests)
+	var built := _run(TREES, ["--jobs", "2", "--godot", OS.get_executable_path()])
+	assert_eq(built[0], 0, built[1])
+	var wonders := _wonders()
+	wonders.places = []
+	wonders.regions.erase("west")
+	wonders.regions.wood.area = {"line": [[0, -600], [0, 600]], "within": 700}
+	wonders.regions.wood["feet"] = ["giant"]
+	wonders.regions.wood.parts = {"foot": {"sets": {"troops": 120}}, "by_pool": {"sets": {"troops": 60}}, "glade_pool": {"sets": {"troops": 60}}, "*": {}}
+	wonders.brackets.wood = [
+		{"trees": ["giant"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [3, 5], "size": [1.0, 2.0], "high": [0.6, 5.0], "from": 11.0, "parts": {"*": [1.0, 0.5]}},
+		{"fallen": ["giant_trunk"], "kinds": {"redcap_a": 1}, "glowing": {"redcap_a": 1}, "count": [12, 16], "size": [1.0, 1.5], "high": [0.4, 0.8], "from": 4.5, "top": true, "parts": {"*": [1.0, 0.0]}},
+	]
+	built = _build(wonders)
+	assert_eq(built[0], 0, built[1])
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json"), "--godot", OS.get_executable_path()])
+	assert_eq(checked[0], 0, checked[1])
+	_check_the_foot_and_the_pools()
+	_write("forests.json", JSON.parse_string(plain))
+	DirAccess.remove_absolute(_scratch("world/trees/trees.json"))
+
+
+func _check_the_foot_and_the_pools() -> void:
+	var field: WonderField = autofree(WonderField.open(_scratch("world")))
+	var trees: TreeField = autofree(TreeField.open(_scratch("world")))
+	var woods := {}
+	var found := {"root": 0, "pool": 0, "top": 0, "bracket": 0}
+	var wrong: Array[String] = []
+	for one in field.count():
+		var place := field.transform_of(one).origin
+		if field.kind_of(one).begins_with("bracket"):
+			found.bracket += 1
+			continue
+		if Array(trees.fallen.near(place, 40.0)).any(func(piece: int) -> bool: return trees.fallen.kind_of(piece) == "giant_trunk" and _is_on(trees.fallen.transform_of(piece), place)):
+			found.top += 1
+			continue
+		var giants := Array(trees.near(place, 11.0)).filter(func(tree: int) -> bool: return trees.kind_of(tree) == "giant")
+		for tree: int in giants:
+			if not woods.has("giant"):
+				woods.giant = preload("res://tools/worldgen/place_on_wood.gd")._wood(TreeField.TREES % "giant", false)
+			var lies := trees.transform_of(tree)
+			var back := lies.affine_inverse()
+			# From beside it to the middle there is bark, and from outside to it none.
+			var out := ((place - lies.origin) * Vector3(1, 0, 1)).normalized()
+			if not (woods.giant as TriangleMesh).intersect_segment(back * (place + out * 14.0 + Vector3.UP * 0.4), back * (place + Vector3.UP * 0.4)).is_empty():
+				wrong.append("in a root at %s" % place)
+			found.root += 1
+		for glade in trees.parts.glades:
+			if glade.kind == "pool" and Vector2(glade.x, glade.z).distance_to(_flat(field, one)) < glade.size + 9.0:
+				found.pool += 1
+				if Vector2(glade.x, glade.z).distance_to(_flat(field, one)) < 0.5 * glade.size:
+					wrong.append("in a pool at %s" % place)
+	assert_eq(wrong, [] as Array[String])
+	for where: String in found:
+		assert_gt(found[where], 10, "some at a %s: %s" % [where, found])
+
+
+## Whether [param place] is on top of the giant that [param lies] there, 34 m long.
+static func _is_on(lies: Transform3D, place: Vector3) -> bool:
+	var at := lies.affine_inverse() * place
+	return at.x > 0.0 and at.x < 34.0 and at.z > -2.0 and at.z < 4.5 and at.y > 0.8
+
+
+func test_what_is_wrong_with_the_settings_is_said() -> void:
+	if not _has_world():
+		return
+	for wrong: Array in [
+		[func(wonders: Dictionary) -> void: wonders.kinds["toadstool"] = {}, "there is no toadstool"],
+		[func(wonders: Dictionary) -> void: wonders.erase("places"), "wonders.json must have"],
+		[func(wonders: Dictionary) -> void: wonders.sets.rings.lies = "square", "unknown square"],
+		[func(wonders: Dictionary) -> void: wonders.places[0].pieces[0].kind = "oak", "unknown oak"],
+		[func(wonders: Dictionary) -> void: wonders.places[0].pieces[0].at = [0, World.ROAD_Z], "of court can't stand"],
+		[func(wonders: Dictionary) -> void: wonders.brackets.wood.erase("parts"), "the brackets of wood needs parts"],
+	]:
+		var wonders := _wonders()
+		wrong[0].call(wonders)
+		var built := _build(wonders)
+		assert_ne(built[0], 0)
+		assert_string_contains(built[1], wrong[1])

@@ -108,6 +108,8 @@ const float OVER = 0.07;
 // The height from which on a tree has its levels as far as they go, and what the smallest has of that.
 const float HIGH = 22.0;
 const float LEAST = 0.42;
+// And the height, in metres, from which on it has them farther still: one stands right below a giant (#412) while its crown is that far away. TreeField.TALL is the same.
+const float TALL = 36.0;
 
 bool is_hidden(vec3 middle, float margin) {
 	for (int i = 0; i < 4; i++) {
@@ -178,7 +180,8 @@ void main() {
 		vec4 packed = unpackUnorm4x8(floatBitsToUint(looks.w));
 		piece.custom.z = packed.x;
 		piece.custom.y = fract(looks.z);
-		piece.colour = vec4(packed.yz, 0.01 * floor(looks.z), 1.0);
+		// Without an alpha: this is no colour (fallen.gdshader, whose mossy boulders lie among the rocks too).
+		piece.colour = vec4(packed.yz, 0.01 * floor(looks.z), 0.0);
 	}
 	uint room = kind.room & 0xffffu;
 	if (!is_hidden(middle, reach)) {
@@ -213,7 +216,7 @@ void main() {
 	vec3 middle = stands.xyz + vec3(0.0, 0.5 * high, 0.0);
 	float away = distance(middle, field.eye.xyz);
 	// As far away as a tall tree would have to be to look as large.
-	float size = clamp(high / HIGH, LEAST, 1.0);
+	float size = clamp(high / HIGH, LEAST, 1.0) * max(high / TALL, 1.0);
 	float as_tall = away / size;
 	bool seen = !is_hidden(middle, reach);
 	float c = cos(stands.w);
