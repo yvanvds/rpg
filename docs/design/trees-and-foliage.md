@@ -249,9 +249,9 @@ and its solid shapes:
 
 - **Made in code, in the barks of our own trees**: the uprooted oak, beech and birch, with a root plate that has earth and roots on it, their logs, snags and branches, and the roots of oak and beech. So a fallen beech is a beech.
 - **From CC0 scans of Poly Haven**: eight mossy boulders (`rock_moss_set_01` and `02`), two old stumps, an old log and an old limb. [`tools/generate_fallen_scans.py`](../../tools/generate_fallen_scans.py) downloads them and makes their
-  textures softer and calmer, as [the leaves and the barks](#leaves-and-bark-from-scans) were. The red `boulder_01` and the root clusters, which stand in red earth, were left out.
+  textures softer and calmer, as [the leaves and the barks](#leaves-and-bark-from-scans) were. They are imported with mipmaps and compressed for the GPU, as those of the rocks: without mipmaps they shimmer from afar (#432). The red `boulder_01` and the root clusters, which stand in red earth, were left out.
 - **What people sawed** (#410, for the Brookwood): `oak_sawn` and `beech_sawn`, stumps with a flat, light cut; `sawn_log`; and `cordwood`, short pieces stacked between two stakes. Made in code too, in the same barks.
-- **Of firs** (#411): `fir_trunk`, long and straight; `fir_hung`, which broke at the height of a man and still hangs on its stump,; logs, snags and branches; and for the woodcutters `fir_sawn`, `fir_pole` and
+- **Of firs** (#411): `fir_trunk`, long and straight; `fir_hung`, which broke at the height of a man and still hangs on its stump; logs, snags and branches; and for the woodcutters `fir_sawn`, `fir_pole` and
   `log_stack`, a pile of trunks 6.6 m long.
 - **Three huge boulders** (`crag_a` to `crag_c`), as large as a small house, which the owner asked for: other proportions of three of the scans, with four times the triangles, and a coarser structure of rock over the texture (`crags.tres`), which would be
   blurred at that size.

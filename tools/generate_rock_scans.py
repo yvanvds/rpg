@@ -142,16 +142,8 @@ def make(name):
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     for res, some, quality, params in zip(files(name), (values, normal * 0.5 + 0.5), (86, 88), ({}, {"compress/normal_map": 1})):
         Image.fromarray(np.rint(some * 255.0).astype(np.uint8)).save(asset_manifest.abs_path(res), quality=quality, method=6)
-        write_import(res, {"compress/mode": 2, "mipmaps/generate": True, "detect_3d/compress_to": 0} | params)
+        fallen.write_import(res, params)
     return scan
-
-
-def write_import(res, params):
-    """How Godot imports [res], if it has no .import file yet; it adds the rest itself."""
-    path = asset_manifest.abs_path(res) + ".import"
-    if not os.path.exists(path):
-        with open(path, "w", encoding="utf-8") as f:
-            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n' + "".join(f"{key}={str(value).lower()}\n" for key, value in params.items()))
 
 
 def files(name):
