@@ -1816,11 +1816,12 @@ tools/worldgen/check_wonders.py    # looks at every one of them, and counts them
 water, settlements and caves. What is different:
 
 - **They stand between what is there** and move none of it: a small one up to a trunk or a stone, a large one with room round it, and none before a hollow tree.
-- **A region can be a `"forest"`**: then its parts are [those that the forest has](#the-parts-of-a-forest), `"glade_<kind>"` or `"glade_*"` are its glades, `"by_<kind>"` is the edge of such a glade, 7 m wide, and `"*"` is every other part. **While a forest has no trees there is nothing of it**, and what is in
-  the file for the Southwood is there once it does: run `build_wonders.py` again after `build_trees.py`. The walk says so when they are of other trees.
-- **At the foot of giants** (`"foot"`): up to 3.4 m from the roots of the trees that the region names under `"feet"`. Their roots reach 2 to 11 m, each way another distance, so Godot measures them on the mesh; the same for the trunk of a fallen giant, which is not straight.
+- **A region can be a `"forest"`**: then its parts are [those that the forest has](#the-parts-of-a-forest), `"glade_<kind>"` or `"glade_*"` are its glades, `"by_<kind>"` is the edge of such a glade, 7 m wide, and `"*"` is every other part. **While a forest has no trees there is nothing of it**: run `build_wonders.py` again after
+  `build_trees.py`. The walk says so when they are of other trees.
+- **A forest reaches past its outline**, the Southwood by up to 500 m on its shore, so the `"area"` of that region has lines along its edges beside the outline, and its part `"*"` is empty: nothing of it stands in the open land.
+- **At the foot of giants** (`"foot"`), and of the lantern oaks: up to 3.4 m from the roots of the trees that the region names under `"feet"`. Their roots reach 2 to 11 m, each way another distance, so Godot measures them on the mesh; the same for the trunk of a fallen giant, which is not straight.
 - **Nothing stands in a black pool**: those are drawn on the ground, so for all else they are ground.
-- **A grove that counts as a settlement** keeps them out, unless the region names it under `"grows_in"`, as the Gloamwood does the Rainmother.
+- **A grove that counts as a settlement** keeps them out, unless the region names it under `"grows_in"`, as the Gloamwood does the Rainmother and the Southwood the Lantern Oaks.
 - **A set can lie in a `"ring"`**, with nothing in the middle, or be one that `"faces"` down the slope, as a frozen fall does.
 - **`"brackets"`** says in each part of a forest on which share of the old trees there are some, on 1.6 times as many of the fallen trunks and stumps, and how many of them glow. Only the mesh of a tree says where its bark is, so Godot looks for that (`place_on_wood.gd`). A forest can have several of these, and
   one with `"top"` grows on top of what fell: rows of glowcaps along the fallen giants.
@@ -1832,6 +1833,7 @@ water, settlements and caves. What is different:
 | Elderwood | each part has its own: chanterelles and boletes in the beech halls, violet caps among the bluebells, redcaps under the birches, glowcaps in the wet hollows and in the ancient heart, which has ember-crystal too; rings mostly in the glades |
 | Brookwood | redcaps, boletes, violet caps and chanterelles everywhere, with now and then a young russet; rings of redcaps in the glades |
 | Gloamwood | the most that glows: bells and mushrooms in tiers, glowcaps and bonnets at the foot of the giants; the same round the black pools and the Rainmother's grove; rows of glowcaps on the fallen giants; brackets on giants, duskleaves, alders and willows, most of which glow; some mere crystal, most in the swamp and by the pools; rings in the glades |
+| Southwood | few, and each part its own: boletes, chanterelles and now and then a redcap in the oak park; violet caps in the wine wood, with rings in its lawns; the most in the beech hollow, chanterelles, bonnets, some glowcaps and mushrooms in tiers, and the only brackets that glow; a rare ring in the flower meadows; a few boletes and sun crystal on the pine shore; glowcaps at the feet of the lantern oaks, but nothing on the lawn in their middle |
 | Northfirs | redcaps, boletes and bonnets, brackets on the firs, larches and pines, a few glowcaps, and hardly any frost crystal |
 | Moss Fens | glowcaps, and bells that glow |
 | Frostspine, where snow lies | blue ice, spires, hanging ice or frost crystals, each in parts of its own, and hardly any in between |
@@ -1843,7 +1845,7 @@ water, settlements and caves. What is different:
 there on any setting: a ring with gaps is none.
 
 **At night** what glows shines brighter, with a shine round it that shows from farther than it does itself, and it is drawn three times as far away as something else of its size. The nearest light the ground round them too: at most 2, 3, 5 or 6 lights at once, on
-Low to Ultra, without shadows, within 42 m; what stands together shares one, and a light goes out before it comes up somewhere else.
+Low to Ultra, without shadows, within 42 m; what stands together shares one, and a light goes out before it comes up somewhere else. Those of [the trees that glow](trees-and-foliage.md#the-trees-of-the-southwood) come beside them: 2 on Low, 6 above.
 
 **What they cost**: GPU time of a frame without → with them, by turns in one run, at night, when they shine, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
 
