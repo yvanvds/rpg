@@ -198,12 +198,15 @@ func test_the_same_input_gives_the_same_roads() -> void:
 	if not _island():
 		return
 	assert_eq(OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("again")])), 0)
-	for file: String in ["roads.json", "roads.npy"]:
+	const FILES: Array[String] = ["roads.json", "roads.npy", "height_x1z1.npy", "height_x2z1.npy", "water.json"]
+	for file in FILES:
 		DirAccess.remove_absolute(_scratch("again/ground/" + file))
 	var result := _run("build_ground.py", ["--spec", _scratch("layout.json"), "--out", _scratch("again"), "--tile", "1024", "--jobs", "2"])
 	assert_eq(result[0], 0, result[1])
-	for file: String in ["roads.json", "roads.npy", "x1z1.npy", "x2z1.npy", "water.json"]:
-		assert_true(FileAccess.get_file_as_bytes(_scratch("again/ground/" + file)) == FileAccess.get_file_as_bytes(_scratch("island/ground/" + file)), file)
+	for file in FILES:
+		var first := FileAccess.get_file_as_bytes(_scratch("island/ground/" + file))
+		assert_gt(first.size(), 0, file + " is there")
+		assert_true(FileAccess.get_file_as_bytes(_scratch("again/ground/" + file)) == first, file)
 
 
 ## Beside the road is its own ground, and the red of the colour says how far its middle is.
