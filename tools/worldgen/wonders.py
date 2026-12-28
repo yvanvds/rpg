@@ -151,7 +151,8 @@ def tries(settings, regions, wood):
             # On what fell there is more of it.
             for tree, glows in zip(may[(chance := fallen._chances(own, [settings["seed"], 3000, number, is_fallen])) < share[:, 0] * (1.6 if is_fallen else 1.0)],
                                    (fallen._chances(own, [settings["seed"], 3001, number, is_fallen]) < share[:, 1])[chance < share[:, 0] * (1.6 if is_fallen else 1.0)]):
-                draw = np.random.default_rng([settings["seed"], 3002, number, is_fallen, int(tree)])
+                # By where it stands, and not by which number it has: that changes when another forest gets its trees.
+                draw = np.random.default_rng([settings["seed"], 3002, number, is_fallen, *(int(round(float(numbers[tree, i]) * 100.0)) & 0xFFFFFFFF for i in (0, 2))])
                 some = how["glowing"] if glows else how["kinds"]
                 weights = np.cumsum(list(some.values()))
                 side, at = draw.uniform(0.0, 2.0 * np.pi), draw.uniform(*how["high"])

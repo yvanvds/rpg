@@ -11,6 +11,8 @@ const OF_TRY := 8
 const FROM := 2.6
 ## The bark there faces aside, no steeper than this, up or down.
 const ASIDE := 0.75
+## Farther than this from the middle it is a low branch, and not the trunk. check_wonders.py allows as much.
+const AT_TRUNK := 1.6
 
 
 func _init() -> void:
@@ -42,10 +44,10 @@ func _run(world: String, raw: String) -> String:
 		var from := back * (to + out * FROM)
 		var hit: Dictionary = (woods[kind] as TriangleMesh).intersect_segment(from, back * to)
 		var facing := Vector3.ZERO if hit.is_empty() else (lies.basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
-		if hit.is_empty() or absf(facing.y) > ASIDE or facing.dot(out) < 0.3:
+		var at := Vector3.ZERO if hit.is_empty() else lies * (hit.position as Vector3)
+		if hit.is_empty() or absf(facing.y) > ASIDE or facing.dot(out) < 0.3 or at.distance_to(to) > AT_TRUNK:
 			found.append_array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 			continue
-		var at: Vector3 = lies * (hit.position as Vector3)
 		found.append_array([at.x, at.y, at.z, facing.x, facing.y, facing.z])
 		many += 1
 	field.free()
