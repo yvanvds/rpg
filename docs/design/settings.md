@@ -156,6 +156,43 @@ The painterly shaders' fill at dusk, at sunset and at night:
 
 ![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](../images/settings_sdfgi_night_fill.jpg)
 
+## What the presets cost on the continent
+
+Low takes 41 to 51 % of what Medium does (#421). GPU time of a frame at 1920 × 1080 in [the walk](world-building.md#a-walk-on-the-continent), the presets by turns, on the owner's
+laptop (RTX 5070 Laptop, 2026-12-28, no other render going on; the middle one of three turns, which mostly differed by less than 0.1 ms):
+
+| At, and looking to | Low | Medium | High |
+|---|---|---|---|
+| deep in the forest, the dearest of the three measured there (`-1200,-3000`, 90°) | 3.6 ms | 9.0 ms | 24.9 ms |
+| deep in the forest, elsewhere (`-125,-1650`, 90°) | 2.9 ms | 6.6 ms | 17.1 ms |
+| a brook in the wood (`-1863,-3730`, 90°) | 2.2 ms | 4.7 ms | 14.0 ms |
+| the forest's edge (`-900,-470`, 323°) | 3.6 ms | 7.2 ms | 15.1 ms |
+| the shore of Mirrormere (`mirrormere`, 0°) | 4.8 ms | 9.4 ms | 16.5 ms |
+
+It adds up from everything that Low lowers. At the first place, of Medium's 9.0 ms, by itself: shadow quality saves 1.8 ms, a render scale of 75 % 1.9 ms, no MSAA 1.5 ms (1.2 with SMAA in its place)
+and model detail 1.3 ms. There are no clouds in the walk; with them Low saves [more](#clouds).
+
+## Measuring what a frame costs
+
+**Compare only times of a GPU that is at work all the time.** The clock of a GPU follows its load, so one that rests between frames takes now less and now far longer for the same frame. That is most likely how Low
+once came out as dearer than Medium (#421): the tool showed its frames, and under Xvfb that takes 50 ms for each, of which the GPU had something to do for only 5 to 15 %. The same frame of Low then took anything from
+2.4 to 10 ms, and the mean of a turn 3.0 to 5.6 ms in one night and 10.8 ms the day before. Drawn one right after another, it was 3.3 ms in every turn.
+
+- **[`tools/gpu_time.gd`](../../tools/gpu_time.gd) does it right**: `GpuTime.of(viewport)` draws frames one right after another without showing them, and `GpuTime.doubt(spent)` says so when the GPU rested
+  all the same. Use it in a new tool.
+- **By turns, in one run**, and then the middle turn: a laptop's GPU also slows down as it gets warm or reaches its power limit. `GpuTime.told(times)` says it, and how far the turns
+  lie apart.
+- **With nothing else on the GPU**: a game that runs at the same time doubles the times. `heavy-run --status` shows only the renders that go through it; the list at the end of `nvidia-smi` shows any.
+- **The clock that `nvidia-smi` gives doesn't settle it**: it is a snapshot, which jumps between 540 and 2220 MHz while the times stay the same.
+- **In the game the same happens** and does no harm: at the cap of 60 fps the GPU rests between frames, most of all on Low, so a time that is read there says little about how much faster it could go.
+
+To compare settings, each a preset, or `owner`, and after it others of the settings, at places of the walk:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/measure_world_walk.gd -- --out DIR \
+    --at -1200,-3000 90 --settings low --settings medium --settings medium,msaa=off,render_scale=0.75
+```
+
 ## Clouds
 
 The [clouds](sky-and-weather.md#the-clouds) are looked at in steps along each line of sight, and from each step towards the light (#386). They are always there: they change the light, so a

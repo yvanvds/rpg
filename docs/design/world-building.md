@@ -1437,27 +1437,28 @@ So it costs the CPU next to nothing, and more of them mostly cost where they are
 
 #### What the trees cost
 
-GPU time of a frame without → with the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on), before the forest had [parts](#what-the-parts-cost):
+GPU time of a frame without → with the trees, the middle one of three turns, [with the GPU at work all the time](settings.md#measuring-what-a-frame-costs), on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render
+going on), with the undergrowth, the [parts](#the-parts-of-a-forest) and the glades, before the [dead wood and the boulders](#dead-wood-and-boulders):
 
-| At | Pictures drawn | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| At, and looking to | Pictures drawn | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
 | - | - | - | - |
-| the most trees within 115 m (`-1200,-3000`) | 40,700 | 7.2 → 6.7 ms | 19.9 → 19.7 ms |
-| the most trees within 60 m (`-125,-1650`) | 47,100 | 6.1 → 6.8 ms | 19.4 → 20.7 ms |
-| a brook in the wood (`-1863,-3730`) | 88,600 | 5.5 → 7.3 ms | 14.7 → 19.0 ms |
-| the edge, from Mossbrook's side (`-900,-470`) | 91,200 | 6.2 → 5.6 ms | 17.0 → 15.9 ms |
+| the most trees within 115 m, when there were no parts (`-1200,-3000,90`) | 36,100 | 7.4 → 8.3 ms | 22.7 → 24.0 ms |
+| the most within 60 m, then (`-125,-1650,90`) | 18,600 | 7.6 → 6.3 ms | 22.2 → 21.3 ms |
+| a brook in the wood (`-1863,-3730,90`) | 32,500 | 7.4 → 6.2 ms | 23.7 → 20.2 ms |
+| the edge, from Mossbrook's side (`-900,-470,323`) | 74,200 | 6.1 → 5.9 ms | 19.7 → 19.2 ms |
 
-With the trees a frame took between 0.6 ms less and 1.8 ms more on Medium, and between 1.1 ms less and 4.3 ms more with the owner's settings. The trees hide ground and grass, which may be why some places come out
-cheaper, but the GPU's clock was not fixed. In this tool the GPU is idle most of the time (on Low and Medium it mostly ran at 510 to 910 of its 3090 MHz), and a clock that follows the load blurs small differences.
-An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 10 to 13 ms on Medium, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). The CPU takes 0.7 to 1.6 ms for the whole frame.
+So the trees take at most 1.3 ms more, and in most places less than the ground and the grass that they hide. An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 11 to 15 ms on Medium, and with
+[clouds](settings.md#clouds) up to 4 ms more: about the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware), which allows 33 ms in the heaviest places. The CPU takes 0.7 to 2.1 ms for the whole frame. What the other presets take is in [Settings](settings.md#what-the-presets-cost-on-the-continent): Low about half of Medium or less.
 
-**Not solved yet**: the preset Low takes more of the GPU than Medium, with and without the trees (#421).
+**Times of the forest from before #421 are rough**, those of the [parts](#what-the-parts-cost), the [glades](#the-glades), the [undergrowth](#the-undergrowth) and the [dead wood](#dead-wood-and-boulders) among them: `render_forest.gd` then measured a GPU that rested most of the time.
+It gave Medium up to 2 ms less than one that is at work all the time takes, and Low sometimes more than Medium.
 
 #### To look at it and to test it
 
 Walk there with `godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --look 10`: on the path into the wood. From the hill at `-1150,-1420` (`--look 180`) one looks out over it, out of a glade that was put there for that (#423), and
 `old_grove`, `hollowheart`, `elder_cradle` and `kilncote` lie in it.
 
-[`tools/render_forest.gd`](../../tools/render_forest.gd) takes pictures and films in it, with the player who walks, and measures what the trees cost (`--time 1`). A view is one of its own, or `x,z,degrees`:
+[`tools/render_forest.gd`](../../tools/render_forest.gd) takes pictures and films in it, with the player who walks, and measures what the trees cost (`--time 1`, and with `--fallen 0` too what the dead wood and the boulders do). A view is one of its own, or `x,z,degrees`:
 
 ```sh
 XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
@@ -1521,7 +1522,7 @@ GPU time of a frame before #424 → with the parts, all trees and plants drawn, 
 | ferns up to the waist (`-2868,-3072`) | 6.6 → 5.6 ms | 18.3 → 15.6 ms |
 | where the most trees stood before (`-1200,-3000`) | 6.9 → 6.6 ms | 20.1 → 19.6 ms |
 
-So it is no dearer than before, and measured 0.2 to 2.8 ms less, of which part may be the GPU's clock, which was not fixed (see [the trees](#what-the-trees-cost)). There are fewer saplings in all (61,000, and 151,000 before), and in most
+So it is no dearer than before, and measured 0.2 to 2.8 ms less, of which part may be the GPU's clock, which was low and not steady (see [the trees](#what-the-trees-cost)). There are fewer saplings in all (61,000, and 151,000 before), and in most
 parts fewer young trees. Over the whole forest the crowns cover 59 % of the ground, and 65 % before: the halls are nearly as dark as that land was, and the brambles, the wet hollows and the ancient heart became lighter.
 
 #### To look at the parts and to test them
@@ -1624,7 +1625,7 @@ GPU time of a frame before #409 → with all of it (small plants, bushes, saplin
 | the path from Mossbrook (`path`) | 6.7 → 6.7 ms | 19.2 → 18.5 ms |
 | deep in the wood (`deep`) | 6.9 → 7.1 ms | 19.7 → 19.5 ms |
 
-So it is within what two runs differ, up to 0.7 ms: the GPU's clock was not fixed (see [the trees](#what-the-trees-cost)). The small plants by themselves, by turns in one run, took 0 to 0.3 ms on Medium and nothing that could be
+So it is within what two runs differ, up to 0.7 ms: the GPU's clock was not steady (see [the trees](#what-the-trees-cost)). The small plants by themselves, by turns in one run, took 0 to 0.3 ms on Medium and nothing that could be
 measured with the owner's settings. **The extremes** at `deep`, by turns in one run: a closed carpet of bluebells (9,100 drawn) 6.8 → 8.4 ms and 18.9 → 21.0 ms; ferns up to the waist everywhere took no more time than none.
 
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) has a small wood of its own, with a glade, a road, settlements and the sea; where plants stand it sees only with a display (`xvfb-run`, without `--headless`).
@@ -2201,6 +2202,8 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
   ```sh
   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/measure_world_walk.gd -- --out DIR
   ```
+
+  With `--settings` it [compares presets and settings](settings.md#measuring-what-a-frame-costs).
 
 Its test, [`tests/assets/test_world_walk.gd`](../../tests/assets/test_world_walk.gd),
 walks and swims over a small world that it makes itself, and runs in CI too. The water's tests

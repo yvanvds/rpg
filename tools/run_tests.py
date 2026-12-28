@@ -207,9 +207,13 @@ TOOLS = {
                   # What finish_trees.gd writes for, and by.
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
     },
+    "gpu_time": {
+        "tests": ["test_gpu_time.gd"],
+        "paths": ["tools/gpu_time.gd"],
+    },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
-        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
+        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres", "scenes/world/brook_material.tres",
                   "scripts/world/brook_water.gd", "scripts/world/brook_stones.gd", "scenes/world/brook_stone.gdshader", "scenes/world/brook_stone_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",

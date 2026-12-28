@@ -12,6 +12,7 @@ extends SceneTree
 ## that one looks and walks from there, from north over east. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400). --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
 ## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders.
 
+const GpuTime := preload("res://tools/gpu_time.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const SIZE := Vector2i(1920, 1080)
 ## View -> the way that one walks, and how far up one looks, in radians.
@@ -25,8 +26,6 @@ const VIEWS := {
 	"road": {"way": [Vector2(-1300, -704), Vector2(-1224, -720), Vector2(-1190, -780)], "up": 0.03},
 }
 const TURN := 1.6  # Radians in a second.
-const OWNER := {"gi": "sdfgi", "ssao": "medium", "ssil": "high", "ssr": "medium", "volumetric_fog": "medium",
-	"contact_shadows": "medium", "screen_aa": "fxaa"}
 
 var _walk: Node3D
 
@@ -56,10 +55,10 @@ func _run() -> void:
 	root.size = Vector2i(2560, 1440) if given["--settings"].begins_with("owner") and given["--time"] == "1" else SIZE
 	var settings: Node = root.get_node(^"GameSettings")
 	settings.reset()
-	var set_to: PackedStringArray = given["--settings"].split(",")
-	settings.set_values(OWNER if set_to[0] == "owner" else SettingsCatalog.PRESETS[set_to[0]])
-	for one in set_to.slice(1):
-		settings.set_value(one.get_slice("=", 0), one.get_slice("=", 1))
+	var set_to := GpuTime.settings_in(given["--settings"])
+	if set_to.is_empty():
+		return _fail("there are no such settings: %s" % given["--settings"])
+	settings.set_values(set_to)
 	Engine.max_fps = 0
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -158,21 +157,21 @@ func _steer(way: Array[Vector2]) -> void:
 
 ## Times it with and without [param what].
 func _measure(named: String, what: Node3D) -> void:
-	const TURNS := 6
+	const TURNS := 3
 	const SETTLE := 20
-	const TIMED := 60
-	var viewport := root.get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	var sums := [0.0, 0.0, 0.0]  # The GPU without them and with them, and the CPU with them.
+	var times: Array[Array] = [[], [], []]  # The GPU without them and with them, and the CPU with them.
 	for turn in TURNS * 2:
 		what.visible = turn % 2 == 1
-		for frame in SETTLE + TIMED:
+		for frame in SETTLE:
 			await process_frame
-			if frame >= SETTLE:
-				sums[turn % 2] += RenderingServer.viewport_get_measured_render_time_gpu(viewport) / TIMED / TURNS
-				if turn % 2 == 1:
-					sums[2] += (RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu()) / TIMED / TURNS
-	print("%s: gpu %.2f ms without the %s, %.2f with them; cpu %.2f; %s drawn" % [named, sums[0], "trees" if what == _walk.trees else "dead wood and the boulders", sums[1], sums[2], what.drawn()])
+		var spent := GpuTime.of(root.get_viewport_rid())
+		if not GpuTime.doubt(spent).is_empty():
+			print("%s: %s" % [named, GpuTime.doubt(spent)])
+		times[turn % 2].append(spent.gpu)
+		if turn % 2 == 1:
+			times[2].append(spent.cpu)
+	print("%s: gpu %s without the %s, %s with them; cpu %s; %s drawn" % [named, GpuTime.told(times[0]),
+			"trees" if what == _walk.trees else "dead wood and the boulders", GpuTime.told(times[1]), GpuTime.told(times[2]), what.drawn()])
 
 
 func _picture(file: String) -> void:
