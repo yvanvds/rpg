@@ -124,7 +124,8 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast):
     grid = grids.Grid(-tiles.size / 2, -tiles.size / 2, WIDE, round(tiles.size / WIDE))
     there, height = forest_parts.land_seen(painter, tiles, folder, grid)
     x, z = grid.places()
-    lake = painter._coarse_at(painter.lake_level, x, z, 0)
+    # Of the small ones only the water itself: behind the low rim of a pond the land can lie lower than that.
+    lake = np.maximum(painter._coarse_at(painter.lake_level, x, z, 0), painter.small_lakes.level_at(x, z, 0.0))
     in_lake = (lake > -1e5) & (height < lake)
     if in_lake.any():
         there["by_water"] = np.maximum(there["by_water"], causes.between(ndimage.distance_transform_edt(~in_lake) * WIDE, forest_parts.BY_WATER))

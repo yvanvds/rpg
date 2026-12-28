@@ -2344,9 +2344,11 @@ in each a few kinds dominate. Between a third and a half of each region is a pla
 
 [`tools/worldgen/build_meadows.py`](../../tools/worldgen/build_meadows.py) lays out the parts and places the bushes, by [`meadows.json`](../../data/world/meadows.json), and writes `world_build/meadows/`: the map of the parts
 (`meadows.jpg` is a picture of it) and the bushes. Run it last, after the trees, the rocks and the wonders, and again when one of those, the ground, the water, the roads or the settlements changes.
+It needs the bushes imported (`godot --headless --import`).
 
 - **The land decides**: each region's parts are laid out [as those of a forest](#the-parts-of-a-forest), by what they like (`high`, `ridge`, `south`, `wet`, `level`, `by_road`, `by_sea` and so on). A place is in the region whose area is nearest, but
-  a strip of 150 m along the sea has a region of its own, colder in the north. Where a forest or the desert has parts, the open land has none.
+  a strip of 150 m along the sea has a region of its own, colder in the north. Where a forest or the desert has parts, the open land has none. [The small lakes](#the-small-lakes) count as
+  water too: round the larger ones the land can be of a part that likes `by_water`.
 - **By hand** are only Poppy Ring, Snow Cup, Tansyfield and the Foam Garden. They have a sharp edge, and flowers also where the layout has a grove.
 - **The bushes** are drawn [as the trees are](#the-trees), by a `TreeField` of their own. They keep clear of roads, water, settlements, caves, trees, rocks and each other, and stand in groups, whose place hangs on the noise and never on their number.
   **Hedges** go along both sides of the roads, in the parts that have `hedges`, with gaps.
@@ -2378,7 +2380,7 @@ Start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGRE
 **A walk through five parts, 700 m**: from `-990,-138`, `--look 160`, straight on, some two minutes at a run: a wet meadow with starmallow and buttercups along the brook, banks of wild roses, a hollow with foxgloves and bramble,
 a heather moor, and scabious on the slope.
 
-**By hand**: Poppy Ring `-4400,1530`, Tansyfield `5956,-2943` (`--look -158`), Snow Cup `-1420,-4690`, the Foam Garden `-3050,7040`. **Hedges**: `-4668,1024` (`90`), `1451,1845` (`117`), `-2240,3851` (`-142`). **Moonberries**, with `--hour 23`: `300,-848` (`20`),
+**By hand**: Poppy Ring `-4400,1530`, Tansyfield `5956,-2943` (`--look -158`), Snow Cup `-1420,-4690`, the Foam Garden `-3050,7040`. **By a small lake** (#443): `-4452,3982` (`90`), `1750,262` (`210`), `-840,6460` (`285`). **Hedges**: `-4668,1024` (`90`), `1451,1845` (`117`), `-2240,3851` (`-142`). **Moonberries**, with `--hour 23`: `300,-848` (`20`),
 `6024,-1516`.
 
 | Region | A place in each part |
@@ -2388,12 +2390,12 @@ a heather moor, and scabious on the slope.
 | Moss vale | plain `-1528,-176`, bluewick `344,280`, daisies `844,-1232`, wet meadow `580,-748`, roses `40,-144`, moonberries `304,-868` |
 | Long Acres | plain `1184,1436`, cornflowers `2252,-716`, sunthread `952,2164`, yarrow `756,1868`, hedge lanes `1451,1845` (`117`) |
 | North vale | plain `1096,-3284`, lupins `1276,-3064` (`180`), thistles `1592,-3588`, juniper `-988,-3576`, blue flags `32,-3572` |
-| Eastern Downs | plain `2548,-2128`, scabious `3036,-2108`, clover and sunthread `3232,-3092`, juniper `3496,-1764`, thistles `3176,-1012` |
+| Eastern Downs | plain `2548,-2128`, scabious `3036,-2108`, clover and sunthread `2276,-1748`, juniper `3496,-1764`, thistles `3176,-1012` |
 | Frostspine | bare `-1332,-4884` (`300`), crocuses `-5900,-3964`, heather `-1880,-3876`, juniper `-2204,-5712` |
 | North coast | plain `1452,-5920`, asters `3468,-6616`, heather `-1196,-6720`, blue flags `-2620,-5900` |
 | Western crags | plain `-3568,-1148`, gorse `-5640,-684`, heather `-6384,-1732`, starmallow `-6104,-128`, foxgloves `-3204,-656` |
 | Gear Hills | plain `1120,3624`, yarrow `-188,2248`, roses `-1636,4448`, heather `-1096,4128`, thistles `-1732,2684`, moonberries `1204,4012` |
-| Sedge land | plain `-5604,4168`, bluewick `-1820,4460`, tansy `-2820,6908`, blue flags `-1804,3652`, brambles `-3316,4252`, hedge lanes `-2240,3851` (`-142`) |
+| Sedge land | plain `-5604,4168`, bluewick `-1820,4460`, tansy `-2196,3376`, blue flags `-1804,3652`, brambles `-3316,4252`, hedge lanes `-2240,3851` (`-142`) |
 | Dry south | plain `5068,5724`, lavender `2312,4516`, sunthread `2964,5944`, juniper `1932,3096` |
 | East coast | plain `6352,2156`, tansy `6584,-2556` (`180`), lupins `6348,-1556`, asters `6156,3052`, moonberries `6024,-1516`, roses `6416,1548` |
 | Ironback | plain `3524,392`, heather `3052,2564`, gorse `5264,2168`, asters `3320,-828` |

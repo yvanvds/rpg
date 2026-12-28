@@ -5,6 +5,9 @@ extends "res://tests/assets/worldgen_trees_test.gd"
 
 const MEADOWS := "res://tools/worldgen/build_meadows.py"
 const SPOT := Vector3(-400, 400, 40)
+## What presses small lakes into that kilometre and looks at them (#443), and one that is far from its other water.
+const SmallLakes := preload("res://tests/assets/test_worldgen_trees_lakes.gd")
+const POND := Vector3(-70, 50, 40)
 
 
 ## Gorse in the one, hedges in the other, and a place chosen by hand.
@@ -126,3 +129,39 @@ func test_a_forest_keeps_its_own_ground_and_no_bush_is_in_a_tree() -> void:
 	var bushes := _bushes("world")
 	assert_gt(bushes.count(), 20)
 	assert_eq(range(bushes.count()).filter(func(one: int) -> bool: return not wood.near(bushes.transform_of(one).origin, 0.6).is_empty()), [], "none is in a tree")
+
+
+## The small lakes (#443) are finer than the coarse map, and in no other list of water: what likes water has to know of them all the same, and what doesn't stand in it too.
+func test_the_meadows_go_by_the_small_lakes_too() -> void:
+	if not _has_world() or not _make("pond", -600.0):
+		return
+	var settings := _meadows()
+	settings.regions.mead.parts = {"damp": {"share": 0.5, "likes": {"by_water": 4.0}, "bushes": {"gorse": {"each": 400, "groups": [30, 1.0, 1.0]}}},
+			"dry": {"share": 0.5, "bushes": {"gorse": {"each": 400, "groups": [30, 1.0, 1.0]}}}}
+	var damp_round := func() -> int:
+		var parts := Meadows.open(_scratch("pond"))
+		return range(12).filter(func(i: int) -> bool:
+			var off := Vector2.from_angle(TAU * i / 12.0) * (POND.z + 10.0)
+			return parts.at(Vector3(POND.x + off.x, 0, POND.y + off.y)) == "damp").size()
+	var built := _lay(settings, "pond")
+	assert_eq(built[0], 0, built[1])
+	assert_lt(damp_round.call(), 6, "far from all water it is dry")
+
+	_write("small_lakes.json", {"kinds": {"pool": {"depth": 1.5, "ragged": 0.2}}, "by_hand": [{"id": "pond", "kind": "pool", "line": [[POND.x - 6, POND.y, POND.z], [POND.x + 6, POND.y, POND.z]]}]})
+	_python_run("pond", SmallLakes.PRESS, "small_lakes.json")
+	built = _lay(settings, "pond")
+	assert_eq(built[0], 0, built[1])
+	assert_gt(damp_round.call(), 9, "round the pond it is damp")
+	var bushes := _bushes("pond")
+	var places := range(bushes.count()).map(func(one: int) -> Vector2: return _flat(bushes.transform_of(one).origin))
+	_write("ask.json", {"at": places.map(func(at: Vector2) -> Array: return [at.x, at.y])})
+	var inside: Array = JSON.parse_string(_python_run("pond", SmallLakes.ASK, "ask.json").strip_edges().split("\n")[-1])[0]
+	assert_eq(inside.filter(func(much: float) -> bool: return much > 0.0), [], "no bush stands in it")
+	assert_gt(inside.filter(func(much: float) -> bool: return much > -25.0).size(), 5, "but some are near it")
+
+
+func _python_run(world: String, program: String, file: String) -> String:
+	var output := []
+	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", program, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch(world), _scratch(file)]), output, true)
+	assert_eq(code, 0, "".join(output))
+	return "".join(output) if code == 0 else ""
