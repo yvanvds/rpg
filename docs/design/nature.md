@@ -236,7 +236,7 @@ Each kind has two or three shapes, so that one doesn't meet the same tree again.
 
 Each region of the open land has flowers and bushes of its own, and is laid out in [parts](world-building.md#the-meadows) of some hundreds of metres, as the forests are (#416): the owner asked on 2026-12-27 for variety
 within a region too, "a meadow blue with one flower, a slope of gorse, a stretch of plain grass". In each part one or two kinds dominate, most kinds are missing from most parts, and the largest part of each region is grass with next to nothing in it. The land decides where a part lies. What each has is data, in
-[`meadows.json`](../../data/world/meadows.json); all of it is **made** and **placed** (draft).
+[`meadows.json`](../../data/world/meadows.json); all of it is **made** and **placed** (approved by the owner on 2026-12-28).
 
 | Region | Mostly plain | Its flowers | Its bushes | Rare, or by hand |
 |---|---|---|---|---|
@@ -302,15 +302,15 @@ within a region too, "a meadow blue with one flower, a slope of gorse, a stretch
 
 | Bush | State |
 |---|---|
-| Bramble | **made** (#409, approved) and **placed** in the Elderwood, nearly all in the bramble wilderness, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land too, in hollows and hedges (#416, draft) |
-| Hawthorn | the same: `hawthorn`, with red haws; leaves from LeafSet016. In the open land single ones, and in **hedges** along the roads of the Goldmead, the Long Acres and the sedge land (#416, draft) |
-| Elder | the same: `elder`, with black umbels, mostly where it is damp; leaves from LeafSet001. In damp places of the open land too (#416, draft) |
+| Bramble | **made** (#409, approved) and **placed** in the Elderwood, nearly all in the bramble wilderness, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land too, in hollows and hedges (#416, approved) |
+| Hawthorn | the same: `hawthorn`, with red haws; leaves from LeafSet016. In the open land single ones, and in **hedges** along the roads of the Goldmead, the Long Acres and the sedge land (#416, approved) |
+| Elder | the same: `elder`, with black umbels, mostly where it is damp; leaves from LeafSet001. In damp places of the open land too (#416, approved) |
 | Berry bushes | a sample, `berry_bush`, is a draft (#92), made with `tools/generate_trees.gd`; the one to gather from is #333. The bramble, the elder and the hawthorn have berries to look at (#409) |
-| Gorse, heather | **made** and **placed** on the heather edge of the Brookwood (#410, draft), the heather on the pine heath of the Northfirs too (#411), with `tools/generate_trees.gd` from `gorse`, `gorse_low` and `heather`; leaves from the scans LeafSet019 and LeafSet002, with yellow and purple flowers. In the open land on slopes and ridges (#416, draft), the heather among `ling`, a low one of `tools/generate_plants.gd` that makes a whole moor purple |
-| Wild roses | **made** and **placed** on banks, in thickets, hedges and dunes (#416, draft), with `tools/generate_trees.gd` from `wild_rose` and `wild_rose_low`; leaves from the scan LeafSet001, with open pink flowers |
-| Juniper | **made** and **placed** in the Northfirs, most on the pine heath and high up, and in the mountains (#411, draft), with `tools/generate_trees.gd` from `juniper`, upright, and `juniper_low`; needles from the scan fir_tree_01, with blue berries. In the open land too, most on slopes and in the dry south (#416, draft) |
+| Gorse, heather | **made** and **placed** on the heather edge of the Brookwood (#410, draft), the heather on the pine heath of the Northfirs too (#411), with `tools/generate_trees.gd` from `gorse`, `gorse_low` and `heather`; leaves from the scans LeafSet019 and LeafSet002, with yellow and purple flowers. In the open land on slopes and ridges (#416, approved), the heather among `ling`, a low one of `tools/generate_plants.gd` that makes a whole moor purple |
+| Wild roses | **made** and **placed** on banks, in thickets, hedges and dunes (#416, approved), with `tools/generate_trees.gd` from `wild_rose` and `wild_rose_low`; leaves from the scan LeafSet001, with open pink flowers |
+| Juniper | **made** and **placed** in the Northfirs, most on the pine heath and high up, and in the mountains (#411, draft), with `tools/generate_trees.gd` from `juniper`, upright, and `juniper_low`; needles from the scan fir_tree_01, with blue berries. In the open land too, most on slopes and in the dry south (#416, approved) |
 | Desert scrub | **made** and **placed** in the Ochre Waste (#415, draft): `scrub_a` and `scrub_b`, from the scan Wild Rooibos Bush, and tufts of dry grass, `dry_grass_a`, drawn |
-| **Moonberry**, invented: pale berries that glow at night | **made** and **placed** in a few dells of the Moss vale, the Gear Hills, the east coast and the Moss Fens (#416, draft), with `tools/generate_trees.gd` from `moonberry`; leaves from the scan LeafSet015. It is the only plant of the open land that glows |
+| **Moonberry**, invented: pale berries that glow at night | **made** and **placed** in a few dells of the Moss vale, the Gear Hills, the east coast and the Moss Fens (#416, approved), with `tools/generate_trees.gd` from `moonberry`; leaves from the scan LeafSet015. It is the only plant of the open land that glows |
 
 ## Cacti
 
@@ -335,17 +335,17 @@ Those of the open land are built and drawn in code by `tools/generate_plants.gd`
 
 | Flower | Places already decided | State |
 |---|---|---|
-| Poppies | Poppy Ring | **made** and **placed** there, and in fields of the Goldmead and the Long Acres (#416, draft): `poppy` |
+| Poppies | Poppy Ring | **made** and **placed** there, and in fields of the Goldmead and the Long Acres (#416, approved): `poppy` |
 | Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, as the carpet of the bluebell wood: `bluebell` of `tools/generate_plants.gd` |
 | Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
 | Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. In the open land in a few banks and hollows (#416). In Thimble Dell they are half as large again, so that many are as high as a man (#410) |
-| Irises | banks | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `yellow_iris` and `blue_iris` of `tools/generate_water_plants.gd`. On damp meadows `blue_flag`, a lower one (#416, draft) |
+| Irises | banks | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `yellow_iris` and `blue_iris` of `tools/generate_water_plants.gd`. On damp meadows `blue_flag`, a lower one (#416, approved) |
 | Gazanias | the Wadi Garden, the Glasswater | **made** and **placed** there (#415, draft): `gazania_a` of `tools/generate_wonders.gd`, from the scan Flower Gazania |
-| Tansy | Tansyfield | **made** and **placed** round it, along the east coast and in the sedge land (#416, draft): `tansy` |
-| Thrift | the Foam Garden | **made** and **placed** there, along the cold shore and high up (#416, draft): `thrift`. That it glows after a storm, as the layout says, is not made |
-| Daisies, yarrow, lavender | the Southwood: daisies on short grass, yarrow in the meadows, lavender on the shore | **made** and **placed** there (#413, draft): `daisy`, `yarrow` and `lavender` of `tools/generate_plants.gd`, drawn in code. In the open land daisies and yarrow in many regions, lavender in the dry south and on the warm shore (#416, draft) |
-| Cornflowers, buttercups, lupins, thistles, asters, crocuses, scabious | | **made** and **placed**, each in [some regions](#the-open-land) (#416, draft): `cornflower`, `buttercup`, `lupin`, `thistle`, `aster`, `crocus`, `scabious` |
-| Clover | the Goldmead, by Honeywell | the same, in the north vale, on the Downs and in the sedge land too (#416, draft): `clover` |
+| Tansy | Tansyfield | **made** and **placed** round it, along the east coast and in the sedge land (#416, approved): `tansy` |
+| Thrift | the Foam Garden | **made** and **placed** there, along the cold shore and high up (#416, approved): `thrift`. That it glows after a storm, as the layout says, is not made |
+| Daisies, yarrow, lavender | the Southwood: daisies on short grass, yarrow in the meadows, lavender on the shore | **made** and **placed** there (#413, draft): `daisy`, `yarrow` and `lavender` of `tools/generate_plants.gd`, drawn in code. In the open land daisies and yarrow in many regions, lavender in the dry south and on the warm shore (#416, approved) |
+| Cornflowers, buttercups, lupins, thistles, asters, crocuses, scabious | | **made** and **placed**, each in [some regions](#the-open-land) (#416, approved): `cornflower`, `buttercup`, `lupin`, `thistle`, `aster`, `crocus`, `scabious` |
+| Clover | the Goldmead, by Honeywell | the same, in the north vale, on the Downs and in the sedge land too (#416, approved): `clover` |
 
 ### Invented flowers
 
@@ -353,13 +353,13 @@ None of them is special.
 
 | Flower | What it is | Where | State |
 |---|---|---|---|
-| Bluewick | upright blue spikes | meadows | **made** and **placed** in the flower meadows of the Southwood (#413, draft): `bluewick` of `tools/generate_plants.gd`. In the open land in the Moss vale, the Gear Hills and the sedge land (#416, draft) |
-| Pennybright | small copper discs | along roads | **made** and **placed** beside the roads of eight regions (#416, draft): `pennybright` of `tools/generate_plants.gd` |
+| Bluewick | upright blue spikes | meadows | **made** and **placed** in the flower meadows of the Southwood (#413, draft): `bluewick` of `tools/generate_plants.gd`. In the open land in the Moss vale, the Gear Hills and the sedge land (#416, approved) |
+| Pennybright | small copper discs | along roads | **made** and **placed** beside the roads of eight regions (#416, approved): `pennybright` of `tools/generate_plants.gd` |
 | Lady's lantern | hanging orange bells | wood edges | **made** (#409, approved) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
-| Starmallow | large, pale pink stars | damp ground | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `starmallow` of `tools/generate_water_plants.gd`; leaves from the scan LeafSet017. On damp land away from water `starmallow_damp` of `tools/generate_plants.gd` (#416, draft) |
+| Starmallow | large, pale pink stars | damp ground | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `starmallow` of `tools/generate_water_plants.gd`; leaves from the scan LeafSet017. On damp land away from water `starmallow_damp` of `tools/generate_plants.gd` (#416, approved) |
 | Duskbell | dark purple | deep shade | **made** (#409, approved) and **placed** in the Elderwood: `duskbell` of `tools/generate_plants.gd` |
-| Foamcup | white and turquoise | coast | **made** and **placed** along the warm shore, and in the Foam Garden (#416, draft): `foamcup` of `tools/generate_plants.gd` |
-| Sunthread | thin yellow tufts | dry plains, desert | **made** and **placed** in the Ochre Waste (#415, draft): `sunthread_a` of `tools/generate_wonders.gd`, drawn. On the dry plains `sunthread` of `tools/generate_plants.gd` (#416, draft) |
+| Foamcup | white and turquoise | coast | **made** and **placed** along the warm shore, and in the Foam Garden (#416, approved): `foamcup` of `tools/generate_plants.gd` |
+| Sunthread | thin yellow tufts | dry plains, desert | **made** and **placed** in the Ochre Waste (#415, draft): `sunthread_a` of `tools/generate_wonders.gd`, drawn. On the dry plains `sunthread` of `tools/generate_plants.gd` (#416, approved) |
 
 ## Other plants
 
@@ -371,7 +371,7 @@ None of them is special.
 | Reeds, bulrushes | the shallows of Reedwater, the Moss Fens and other slow water | **made** (#418, draft) and **placed**: `reed`, up to some 3 m, and `bulrush` of `tools/generate_water_plants.gd` |
 | Water lilies | still water | **made** (#418, draft) and **placed**: `water_lily`, white to pink, and `yellow_water_lily` of `tools/generate_water_plants.gd` |
 | **Giant fern**, invented | Gloamwood | **made** and **placed** (#412, draft), as a tree without branches, with `tools/generate_trees.gd` from `giant_fern_young`, `giant_fern` (to over one's head) and `giant_fern_tall`, on a trunk; fronds from the scan fern_02 |
-| **Snowbell**, invented: flowers through the snow | Frostspine, Snow Cup | **made** and **placed** at Snow Cup (#416, draft): `snowbell` of `tools/generate_plants.gd` |
+| **Snowbell**, invented: flowers through the snow | Frostspine, Snow Cup | **made** and **placed** at Snow Cup (#416, approved): `snowbell` of `tools/generate_plants.gd` |
 | **Emberwort**, invented: a low, dark tuft with buds that glow | at the foot of [emberroots](#invented-trees), so near ember-crystal | **made** and **placed** (#410, draft), with `tools/generate_trees.gd` from `emberwort`; leaves from LeafSet013 |
 
 ## Rocks
