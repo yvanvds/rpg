@@ -1,0 +1,19 @@
+{
+	"_comment": "A young oak, some 5 m, with a crooked stem that forks low.",
+	"name": "OakYoungBent",
+	"seed": 207,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 1000,
+	"bark_brightness": [0.5, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"winds": {"by": 0.25, "each": 3.5},
+	"trunk": {"height": 2.7, "radius_bottom": 0.08, "radius_top": 0.035, "lean": 0.7, "wobble": 0.6, "quality": 1, "flare": 0.5, "flare_height": 0.12, "flare_lobes": 1.0, "sink_depth": 0.12},
+	"branch_levels": [
+		{"count": 4, "terminal": true, "start": 0.3, "end": 0.95, "angle": 44.0, "length": 0.8, "radius": 0.75, "segments": 4, "gnarl": 0.7, "up_force": 0.45},
+		{"count": 4, "terminal": true, "start": 0.2, "end": 1, "angle": 48.0, "length": 0.5, "radius": 0.6, "segments": 2, "gnarl": 0.5, "up_force": 0.15}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 0.75, "leaf_start": 0.15, "leaf_angle": 55.0}
+}

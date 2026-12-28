@@ -190,6 +190,25 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ![The four kinds of the Elderwood beside a person](../images/trees_kinds.jpg)
 
+### Shapes of the same kind
+
+Made in #439 (draft), because the Elderwood and the Brookwood looked too much alike, and the same tree stood beside itself: 18 more species, and four of them with ivy. The approved ones stay as they are and stand among them.
+[Where each stands](world-building.md#shapes-of-the-same-kind) follows from the place.
+
+| For | Species | What tells it from the others |
+|---|---|---|
+| Elderwood: tall oaks | `oak_crooked`, `oak_forked`, `oak_stag` (19 to 21 m) | a trunk that winds; one that parts in two above one's head; a stag-headed one, whose top is dead and bare |
+| Elderwood: broad oaks | `oak_leaning`, `oak_burly` (15 to 17 m) | one that leans over; one with a short, very thick trunk |
+| Elderwood: beeches | `beech_mossy`, `beech_forked`, `beech_gnarled` (17 to 23 m) | thick, winding, forked or low, with moss up to some 4 m |
+| Brookwood: beeches | `beech_slender`, `beech_slender_tall`, `beech_slender_twin`, `beech_slender_bent`, `beech_airy` (25 to 32 m) | pale, clean trunks, bare for 10 to 17 m, below a small, light crown: straight, very tall, two on one foot, bent; and an old one that is open |
+| Several forests | `oak_bent`, `oak_young_bent`, `beech_young_bent`, `birch_twin`, `birch_leaning` | lopsided, leaning, or two on one foot |
+
+- **`winds`** in a species' data: a trunk that goes from side to side in soft curves, `by` so many metres and from curve to curve `each` so many metres up, with its branches, its leaves and what is solid of it. The generator's `wobble` gives corners when it is large.
+- **`bare_above`**: from about that height on the branches have no leaves.
+- **The moss** on their bark is that of the willows and the alders of [the Gloamwood](#the-trees-of-the-gloamwood) (`oak_mossy_bark.tres`, `beech_mossy_bark.tres`).
+- **They are solid as they are drawn** (`solid_as_drawn`): round a trunk that leans or forks, a plain hull would stop one where nothing is. [`tests/test_tree_shapes.gd`](../../tests/test_tree_shapes.gd) walks against them.
+- **They have about as many triangles** as the kinds that they stand for, 10,000 to 24,000 near by, the forked and the broad ones up to a fifth more than those.
+
 ## The trees of the Northfirs
 
 Made in #411: conifers, and the first with a tall, straight trunk and branches in whorls down it.

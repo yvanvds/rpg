@@ -2,6 +2,7 @@ extends GutTest
 ## What the player meets at the trees of the forests (docs/design/trees-and-foliage.md, #407): a trunk stops who walks
 ## into it, and the hollow oak lets them in through its opening, and no further.
 
+const PLAYER := preload("res://scenes/player/player.tscn")
 const TREES := "res://assets/trees/"
 const FROM := 5.0
 
@@ -10,19 +11,22 @@ var _walker: CharacterBody3D
 
 func before_each() -> void:
 	_walker = CharacterBody3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.3
-	capsule.height = 1.8
+	# The body of the player itself: a capsule gets under an arch that stops its flat top (#428).
+	var player: Node = PLAYER.instantiate()
+	var body: CollisionShape3D = player.get_node(^"CollisionShape3D")
 	var shape := CollisionShape3D.new()
-	shape.shape = capsule
-	shape.position.y = 0.95
+	shape.shape = body.shape
+	# Off the ground, for this one goes straight on, where the player walks up over the flat tip of a root.
+	shape.position = body.position + Vector3.UP * 0.15
+	player.free()
 	_walker.add_child(shape)
 	add_child_autofree(_walker)
 
 
-## How far from the middle of the trunk of [param id] one comes who walks at it from [param way].
-func _nearest(id: String, way: Vector3) -> float:
+## How far from the middle of the trunk of [param id] one comes who walks at it from [param way], where it stands that [param size].
+func _nearest(id: String, way: Vector3, size := 1.0) -> float:
 	var tree := (load(TREES + id + ".scn") as PackedScene).instantiate() as Node3D
+	tree.scale = Vector3.ONE * size
 	add_child_autofree(tree)
 	await wait_physics_frames(2)
 	_walker.global_position = way * FROM
@@ -58,8 +62,10 @@ func test_a_trunk_stops_the_player() -> void:
 
 
 func test_one_can_go_into_the_hollow_oak_only_through_its_opening() -> void:
-	assert_lt(await _nearest("oak_hollow", Vector3.BACK), 0.3, "through the opening, up to its middle")
-	assert_gt(await _nearest("oak_hollow", Vector3.FORWARD), 1.0, "not through the back")
+	var sizes: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/world/forests.json")) as Dictionary).kinds.oak_hollow.size
+	for size: float in [sizes[0], 1.0, sizes[1], 1.3]:
+		assert_lt(await _nearest("oak_hollow", Vector3.BACK, size), 0.3, "through the opening, up to its middle, at size %s" % size)
+		assert_gt(await _nearest("oak_hollow", Vector3.FORWARD, size), 1.0, "not through the back, at size %s" % size)
 
 
 ## The grove of the Northfirs (#411): its branches reach the ground, but one goes under them up to the trunk.

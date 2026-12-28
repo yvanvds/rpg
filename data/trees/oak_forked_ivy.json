@@ -1,0 +1,6 @@
+{
+	"_comment": "The oak_forked with ivy up its trunk: all but that is the same tree.",
+	"name": "OakForkedIvy",
+	"like": "oak_forked",
+	"ivy": {"material": "res://assets/trees/ivy_leaves.tres", "height": 5.5, "strands": 8, "size": 0.62}
+}

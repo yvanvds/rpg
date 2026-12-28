@@ -8,8 +8,8 @@ const WORLD := "user://test_hollow_trees"
 ## Shape -> where it stands, with its opening to the south; one goes into all but the last.
 const SHAPES := {"oak_hollow": Vector3(0, 0, 0), "beech_hollow": Vector3(60, 0, 0), "oak_hollow_split": Vector3(120, 0, 0), "oak_hollow_broken": Vector3(180, 0, 0),
 		"oak_hollow_low": Vector3(240, 0, 0)}
-## Too tight for the player's body: the low one is meant to be, and the approved hollow oak at this size is not (#428).
-const NOT_ENTERED := ["oak_hollow_low", "oak_hollow"]
+## Too tight for the player's body, as it is meant to be.
+const NOT_ENTERED := ["oak_hollow_low"]
 
 var _field: TreeField
 var _player: Player

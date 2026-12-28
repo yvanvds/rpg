@@ -1415,6 +1415,7 @@ outline there says which land is its own.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
 
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
+- **`shapes`**: which other kinds stand for a kind, for more variation: [shapes of the same kind](#shapes-of-the-same-kind).
 - **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
 - **`glades`**: its open places: [the glades](#the-glades).
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
@@ -1425,7 +1426,7 @@ outline there says which land is its own.
   thins out into single trees. Scree and rock bear few trees or none besides, so the mountain firs need no parts of their own.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 128 kinds** in all forests together (`MOST_KINDS`; 96 are taken), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 118 are taken), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1434,6 +1435,26 @@ outline there says which land is its own.
 Everything follows from the place and the seed, for the whole forest at once: the same data gives the same trees, and a piece has the trees that the whole forest has there. `build_trees.py`
 places them ([`stands.py`](../../tools/worldgen/stands.py)), and [`finish_trees.gd`](../../tools/worldgen/finish_trees.gd), which it runs in Godot, sinks each trunk into its slope, works out the colours,
 and makes the map of [the roof](trees-and-foliage.md#under-the-trees).
+
+#### Shapes of the same kind
+
+A forest's `shapes` says for a kind which others can stand in its place there, and how common each is (#439), such as `"oak_tall": {"oak_tall": 0.8, "oak_crooked": 1.2, "oak_forked": 1.0}`. A kind that is to stay among them is named too.
+
+- **It moves nothing**: it is settled last of all, by the place of each tree, and changes only which model stands there. The hollow trees and those with a name stay as they are, and so do the parts, the glades and the dead wood.
+- **Neighbours differ**: a shape is less likely by each of the eight nearest trees that have it, most by the nearest. One with ivy counts as the kind that it is `like`.
+- **The leaves keep their colour**, which comes from the place too.
+- The Elderwood and the Brookwood have them for all their common trees; the birches of the Northfirs, the few oaks round Hazelwick, and the small oaks and beeches of the Southwood have some of them.
+
+**What they cost** (2026-12-28, GPU time of a frame at 14 h, without the shapes → with them, where the most grown trees stand within 60 m):
+
+| At, and looking to | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| the Elderwood (`-1989,-2071,90`) | 9.0 → 8.1 ms | 26.1 → 26.3 ms |
+| the Brookwood (`-1227,608,60`) | 5.3 → 4.5 ms | 22.6 → about 19.5 ms (18 to 21, as another render ran beside it) |
+
+So they take no more time. Each kind takes about 3 MB of graphics memory for its pictures from afar, some 56 MB for the 18 that have pictures of their own, and 1.2 MB in the repo. A higher limit costs nothing until there are more kinds.
+
+After a change, build the trees and then the [mushrooms on the trunks](#mushrooms-crystals-and-ice) again. The ground doesn't change, so its regions stay.
 
 #### In the game
 
@@ -1481,6 +1502,7 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
 
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it. It sees that a wood ends at its tree line and grows in no settlement but a grove (#411).
 The `test_worldgen_trees_*.gd` beside it, for the parts and glades, the dead wood, the hollow and rare trees and the settings, use the same ground; they were one script of 265 s, and run side by side since #411.
+[`tests/assets/test_worldgen_trees_shapes.gd`](../../tests/assets/test_worldgen_trees_shapes.gd) sees that other shapes move no tree and that neighbours differ (#439).
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
 
 ### The parts of a forest
@@ -1977,7 +1999,7 @@ opening, not through the wood; the next day it has grown back, as [everywhere](i
 
 **How often one passes one**, worked out over 4,000 straight ways of ten minutes, for those within 40 m: 1.5 on a walk (1.6 m/s), 3.2 of them in the ancient heart, and 2.9 for who also runs now and then (3 m/s on average). The next one is mostly of another shape: in 7 % it is the same.
 
-**Not yet**: the opening of the approved oak (`oak_hollow`) is too tight for the player's body where it stands small, about a third of them, so there one reaches what lies in it but can't walk in, until #428. Into the large ones, as in the ancient heart, and into the three new shapes with room for a person one can.
+**All with room for a person can be walked into**, at every size at which they stand. Until #428 the oak with a high opening (`oak_hollow`) was too tight for the player's body where it stood small.
 
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: an oak with a high opening in a glade of the ancient heart `-1219,-1138` (`--look 342`), a hollow beech in the beech halls `-1939,-2579` (331), a low opening `-941,-1063` (336), a split trunk `-954,-1029` (3) and a broken one `-2253,-2102` (272).
 

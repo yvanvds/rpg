@@ -1,0 +1,20 @@
+{
+	"_comment": "An old beech of the Brookwood, some 25 m: a smooth, pale column that opens high up like a vase, so that the light falls through it.",
+	"name": "BeechAiry",
+	"seed": 225,
+	"bark_material": "res://assets/trees/beech_bark.tres",
+	"leaf_material": "res://assets/trees/beech_light_leaves.tres",
+	"texel_density": 380,
+	"bark_brightness": [0.98, 1.18],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"leaves_lie": 0.4,
+	"trunk": {"height": 12.5, "radius_bottom": 0.58, "radius_top": 0.3, "lean": 0.5, "wobble": 0.4, "quality": 2, "flare": 0.55, "flare_height": 0.1, "flare_lobes": 0.9, "sink_depth": 0.35},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.66, "end": 0.99, "angle": 36.0, "length": 0.6, "radius": 0.55, "segments": 6, "gnarl": 0.35, "up_force": 0.25, "length_curve": [[0.6, 1], [1, 0.85]]},
+		{"count": 6, "terminal": true, "start": 0.35, "end": 1, "angle": 52.0, "length": 0.4, "radius": 0.5, "segments": 3, "gnarl": 0.3, "up_force": 0.05},
+		{"count": 3, "terminal": true, "start": 0.1, "end": 0.95, "angle": 48.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.2, "up_force": 0.0}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 6, "leaf_size": 1.5, "leaf_start": 0.05, "leaf_angle": 52.0, "leaf_double": false}
+}

@@ -10,7 +10,7 @@
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
-a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Godot, without a display or a GPU, then works out
+a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). At last some get another shape of their kind (#439). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
@@ -189,6 +189,7 @@ class Builder:
         trees = trees.only(~gone)
         kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
         trees, named = rarities.make(forest, self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
+        stands.with_shapes(trees, forest["shapes"], self.settings["kinds"], forest["seed"], named)
         if forest["only"] is not None:
             named = [one for one in named if settlements.inside((one["x"], one["z"]), forest["only"])]
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))

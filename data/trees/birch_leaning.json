@@ -1,0 +1,20 @@
+{
+	"_comment": "An old birch, some 17 m, that a storm once pushed over: it leans, bends up again, and its twigs hang free.",
+	"name": "BirchLeaning",
+	"seed": 232,
+	"bark_material": "res://assets/trees/birch_bark.tres",
+	"leaf_material": "res://assets/trees/birch_leaves.tres",
+	"texel_density": 640,
+	"bark_brightness": [0.8, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"winds": {"by": 0.5, "each": 12.0},
+	"trunk": {"height": 13.0, "radius_bottom": 0.24, "radius_top": 0.07, "lean": 3.4, "wobble": 0.3, "quality": 2, "flare": 0.6, "flare_height": 0.06, "flare_lobes": 1.0, "sink_depth": 0.3},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.34, "end": 0.98, "angle": 48.0, "length": 0.38, "radius": 0.5, "segments": 5, "gnarl": 0.55, "up_force": 0.4, "length_curve": [[0, 0.8], [0.4, 1], [1, 0.65]], "broken_chance": 0.08},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 1, "angle": 50.0, "length": 0.42, "radius": 0.45, "segments": 4, "gnarl": 0.3, "up_force": -1.6},
+		{"count": 2, "terminal": true, "start": 0.3, "end": 0.95, "angle": 30.0, "length": 0.6, "radius": 0.5, "segments": 2, "gnarl": 0.2, "up_force": -2.0}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.1, "leaf_start": 0.05, "leaf_angle": 32.0, "leaf_gravity": 0.5}
+}

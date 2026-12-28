@@ -202,7 +202,7 @@ TOOLS = {
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
                   "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_trees.gd",
-                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_settings.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd"],
+                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
@@ -392,6 +392,7 @@ SECONDS = {
     "tests/assets/test_worldgen_trees_fallen.gd": 70,
     "tests/assets/test_worldgen_trees_rare.gd": 110,
     "tests/assets/test_worldgen_trees_settings.gd": 30,
+    "tests/assets/test_worldgen_trees_shapes.gd": 40,
     "tests/assets/test_worldgen_rocks.gd": 30,
     "tests/assets/test_worldgen_wonders.gd": 40,
     "tests/assets/test_world_walk.gd": 161,

@@ -67,7 +67,7 @@ Which trees each has, and in which colours. The colours are data, in [`leaf_pale
 | Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
 |---|---|---|---|---|---|---|
 | Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | **made** (#408): oak, beech, birch and hazel, with young ones, bushes and flowers below them (#409), in [parts](#the-parts-of-the-elderwood) (#424); rowan, and [rarely](#how-common-the-special-trees-are) emberroot and palewood (#410) |
-| Brookwood | beech, hazel | oak, birch | huge old trees with a name | yellow, orange | rose | **made** (#410), in [parts](#the-parts-of-the-brookwood); its colours are tuned by eye too |
+| Brookwood | beech, hazel | oak, birch | huge old trees with a name | lemon yellow, fresh green, straw (#439) | pale rose | **made** (#410), in [parts](#the-parts-of-the-brookwood); its colours are tuned by eye too |
 | Gloamwood | giants, alder | duskleaf, willow | bellwillow | deep green, teal | blue, violet | **made** (#412), in [parts](#the-parts-of-the-gloamwood); its colours are tuned by eye too |
 | Northfirs | fir, larch | pine, birch, rowan | wintermother | dark fir green, golden larches | ice-blue firs | **made** (#411), in [parts](#the-parts-of-the-northfirs); its colours are tuned by eye too |
 | Southwood | oak | pine, beech | lantern oak | russet, olive | wine red, magenta | **made** (#413), in [parts](#the-parts-of-the-southwood); its colours are tuned by eye too |
@@ -101,7 +101,13 @@ of all on the birch heights. Something small lies in a few of them. How they wor
 ### The parts of the Brookwood
 
 **Made in #410**, as a proposal that the owner still has to walk through. It is a wood that people use: light, with much grass below, and long views between the trees, so clearly less dense than the
-Elderwood. Who comes out of the one into the other sees yellow and orange instead of gold and copper.
+Elderwood. Who comes out of the one into the other sees lemon yellow and fresh green instead of gold and copper.
+
+**One look should tell which of the two woods one stands in** (#439). In the first version the owner found their trees too much alike: the same beeches, and the same range from yellow to orange. Now:
+
+- **The Elderwood is old, dark and heavy**: crooked, forked and leaning oaks, some dead at the top, and thick beeches, with moss up their trunks. Its colours, its density and its parts are as they were approved.
+- **The Brookwood is light and slender**: beeches with smooth, pale trunks without moss, bare up to their high crowns, single or two on one foot. Its colours stay clear of the Elderwood's: no gold, no orange and no red but a pale rose.
+- **Neighbours differ in shape** in both: the common trees have [two to four shapes each](trees-and-foliage.md#shapes-of-the-same-kind), and a tree has seldom the shape of the one beside it.
 
 ![The parts of the Brookwood](../images/brookwood_parts.jpg)
 
@@ -229,9 +235,9 @@ Each kind has two or three shapes, so that one doesn't meet the same tree again.
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved). `oak_spreading`, wide and low, for the open land of the Southwood (#413, draft) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved). In the Southwood since #413 |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** in the three forests, in the Northfirs small ones in the bog, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). Seven [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, draft). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved). `oak_spreading`, wide and low, for the open land of the Southwood (#413, draft) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved). In the Southwood since #413. Nine [more shapes](trees-and-foliage.md#shapes-of-the-same-kind), four dark ones for the Elderwood and five pale ones for the Brookwood (#439, draft) |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** in the three forests, in the Northfirs small ones in the bog, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved). `birch_twin` and `birch_leaning` are [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, draft) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans. **Cut as coppice**, in rows round Hazelwick and in the Brookwood (#410, draft): `stool_cut`, `stool_young` and `stool_grown`, one, three and seven years after the axe |
 | Alder | the Gloamwood; rivers and the Moss Fens planned (#414) | **made** and **placed** in the swamp of the Gloamwood (#412, draft), with `tools/generate_trees.gd` from `alder_young`, `alder` and `alder_stems`, with several trunks; leaves from the scan LeafSet014, in the willow's bark, darker |
 | Willow | the same; osiers at Withybridge planned (#414) | the same (#412, draft): `willow` and `willow_old`, whose twigs hang down; leaves from LeafSet013, bark from bark_willow_02 |

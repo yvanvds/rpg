@@ -1,0 +1,21 @@
+{
+	"_comment": "Two slim beeches of the Brookwood from one foot, some 25 m, that lean away from each other.",
+	"name": "BeechSlenderTwin",
+	"seed": 223,
+	"bark_material": "res://assets/trees/beech_bark.tres",
+	"leaf_material": "res://assets/trees/beech_light_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [1.0, 1.2],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"leaves_lie": 0.4,
+	"winds": {"by": 0.25, "each": 15.0},
+	"trunk": {"height": 19.0, "radius_bottom": 0.27, "radius_top": 0.08, "lean": 2.2, "wobble": 0.25, "quality": 2, "flare": 0.6, "flare_height": 0.05, "flare_lobes": 0.8, "sink_depth": 0.3, "amount": 2, "spread": 0.8},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.52, "end": 0.97, "angle": 48.0, "length": 0.24, "radius": 0.5, "segments": 4, "gnarl": 0.3, "up_force": 0.3, "length_curve": [[0.5, 0.9], [0.75, 1], [1, 0.6]]},
+		{"count": 4, "terminal": true, "start": 0.25, "end": 1, "angle": 48.0, "length": 0.44, "radius": 0.55, "segments": 3, "gnarl": 0.25, "up_force": 0.05},
+		{"count": 3, "terminal": true, "start": 0.1, "end": 0.95, "angle": 46.0, "length": 0.5, "radius": 0.5, "segments": 1, "gnarl": 0.2, "up_force": 0.0}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 5, "leaf_size": 1.4, "leaf_start": 0.05, "leaf_angle": 52.0, "leaf_double": false}
+}

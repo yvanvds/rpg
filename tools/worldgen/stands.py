@@ -19,6 +19,9 @@ In the glades (#423; glades.py) none stands, of any layer, but one that is meant
 over the edge. From some sides one sees a glade between the trunks from afar: in those ways in only the old trees stand, the first layer. In the rim
 round it a kind of glade says what is other in the layers, as a part does, on top of what the part says.
 
+A kind can have several shapes (#439): under "shapes" a forest says for a kind which others stand in its place there, and how common each is. That is settled last of all, after
+the hollow and the rare trees, and moves nothing: with_shapes().
+
 At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are. Then, when the dead wood lies,
 some become hollow (#426; hollows.py), and at last the rare ones come (#410; rarities.py).
 
@@ -48,7 +51,7 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": []}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"palette": "", "share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
@@ -62,8 +65,10 @@ OVER_GLADE = 0.5  # how much of the way from its trunk to the end of its crown c
 RAGGED = 0.16  # how much noise moves the borders of thin places and groups, over so many metres each
 HIGHER = 0.09  # how much higher or lower than it is wide a tree can be, against its kind
 HEIGHT_RAGGED = (70.0, 170.0, 3)  # metres by which noise moves the heights between which a forest grows, how long that is, and its octaves
-MOST_KINDS = 128  # as many as scenes/world/tree_far.gdshader has room for
+MOST_KINDS = 192  # as many as scenes/world/tree_far.gdshader has room for
 OUT_OF_ROW = 0.22  # how much of a step what is planted in rows can stand out of them
+BESIDE = (8, 32.0)  # so many of its neighbours a tree looks at, up to so many metres away, to have another shape than they have
+UNLIKE = 6.0  # and how much one right beside it counts against its shape, where 1 makes a shape 2.7 times less common; one twice as far as the nearest a fourth of that
 ROUNDS = 24  # in so many it is settled which of the trees that are too near each other stay
 
 
@@ -125,6 +130,11 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             unknown = {*ivy["on"], *ivy["on"].values()} - set(settings["kinds"])
             if unknown:
                 raise SettingsError(f"forests.json: the ivy of {name} has an unknown kind {', '.join(sorted(unknown))}")
+        unknown = {*forest["shapes"], *(shape for shapes in forest["shapes"].values() for shape in shapes)} - set(settings["kinds"])
+        if unknown:
+            raise SettingsError(f"forests.json: the shapes of {name} have an unknown kind {', '.join(sorted(unknown))}")
+        if any(not shapes or min(shapes.values()) <= 0 for shapes in forest["shapes"].values()):
+            raise SettingsError(f"forests.json: a kind among the shapes of {name} has none, or one that is not there at all")
         check_ground(f"the ground of {name}", forest["ground"])
         layers = {layer["id"]: layer for layer in forest["layers"]}
 
@@ -398,6 +408,48 @@ def _with_ivy(trees, ivy, parts, names, land, seed):
     for name, other in ivy["on"].items():
         becomes[names.index(name)] = names.index(other)
     trees.kind = np.where(has, becomes[trees.kind], trees.kind)
+
+
+def with_shapes(trees, shapes, kinds, seed, named=(), species=SPECIES):
+    """Gives each of the [trees] of a kind in [shapes] one of the shapes that has there, by how common each is and by its place, and as far as that goes another one than its
+    neighbours have. A tree with ivy has the shape of the one that it is like. Those that are [named], by "x" and "z", stay as they are. It sets nothing but their kind."""
+    names = list(kinds)
+    if not shapes or not len(trees):
+        return
+    looks = {}
+    for name in names:
+        with open(os.path.join(species, f"{name}.json"), encoding="utf-8") as f:
+            looks[name] = json.load(f).get("like", name)
+    look_of = [looks[name] for name in names]
+    can = {names.index(name): [(names.index(shape), looks[shape], float(np.log(much))) for shape, much in some.items()] for name, some in shapes.items()}
+    columns, rows = np.rint(trees.x * 100.0), np.rint(trees.z * 100.0)
+    changes = np.isin(trees.kind, list(can))
+    for one in named:
+        changes &= np.hypot(trees.x - one["x"], trees.z - one["z"]) > 0.1
+    # Who can look alike: these, and what stands there with one of their shapes.
+    alike = {look for some in can.values() for _, look, _ in some}
+    some = np.flatnonzero(changes | np.isin(trees.kind, [i for i, look in enumerate(look_of) if look in alike]))
+    mine = np.flatnonzero(changes)
+    if not len(mine):
+        return
+    standing = cKDTree(trees.places()[some])
+    away, near = (values.reshape(len(mine), -1) for values in standing.query(trees.places()[mine], k=min(BESIDE[0] + 1, len(some)), distance_upper_bound=BESIDE[1]))
+    most = max(len(some) for some in can.values())
+    luck = np.column_stack([chances(columns[mine], rows[mine], seed, 70 + i) for i in range(most)])
+    luck = (-np.log(-np.log(np.clip(luck, 1e-9, 1.0 - 1e-9)))).tolist()
+    has = [None if change else look_of[kind] for change, kind in zip(changes[some], trees.kind[some])]
+    others = np.where(away < 0.01, np.inf, away)  # Without the tree itself.
+    against = (UNLIKE * np.clip(1.0 - away / BESIDE[1], 0.0, 1.0) * (np.minimum(others.min(axis=1, keepdims=True), BESIDE[1]) / np.maximum(away, 0.01)) ** 2).tolist()
+    where, near = np.searchsorted(some, mine).tolist(), near.tolist()
+    kind = trees.kind.copy()
+    for i in np.argsort(chances(columns[mine], rows[mine], seed, 69), kind="stable").tolist():
+        beside = {}
+        for other, much in zip(near[i], against[i]):
+            if other < len(some) and has[other] is not None:
+                beside[has[other]] = beside.get(has[other], 0.0) + much
+        found, look, _ = max(((one, look, common + chance - beside.get(look, 0.0)) for (one, look, common), chance in zip(can[int(trees.kind[mine[i]])], luck[i])), key=lambda one: one[2])
+        kind[mine[i]], has[where[i]] = found, look
+    trees.kind = kind
 
 
 def below(share):
