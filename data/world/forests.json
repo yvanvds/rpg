@@ -27,7 +27,11 @@
 		"oak_tall_ivy": {"crown": 6.0, "free": 1.6, "size": [0.86, 1.1]},
 		"oak_broad_ivy": {"crown": 8.8, "free": 2.2, "size": [0.85, 1.12]},
 		"beech_tall_ivy": {"crown": 6.6, "free": 1.6, "size": [0.84, 1.08]},
-		"beech_old_ivy": {"crown": 9.6, "free": 2.2, "size": [0.85, 1.08]}
+		"beech_old_ivy": {"crown": 9.6, "free": 2.2, "size": [0.85, 1.08]},
+		"beech_hollow": {"crown": 9.6, "free": 2.9, "size": [0.92, 1.08]},
+		"oak_hollow_low": {"crown": 8.8, "free": 2.4, "size": [0.95, 1.12]},
+		"oak_hollow_split": {"crown": 8.0, "free": 2.9, "size": [0.95, 1.1]},
+		"oak_hollow_broken": {"crown": 2.2, "free": 2.8, "size": [0.9, 1.15]}
 	},
 	"forests": {
 		"elderwood": {
@@ -86,6 +90,15 @@
 			"ivy": {
 				"on": {"oak_tall": "oak_tall_ivy", "oak_broad": "oak_broad_ivy", "beech_tall": "beech_tall_ivy", "beech_old": "beech_old_ivy"},
 				"share": 0.75, "groups": [55, 0.3, 0.06], "more": {"wet": 0.4}
+			},
+			"hollow": {
+				"apart": 55,
+				"becomes": {
+					"beech_old": ["beech_hollow"], "beech_old_ivy": ["beech_hollow"], "beech_tall": ["beech_hollow", "oak_hollow_broken"], "birch_old": ["oak_hollow_broken"],
+					"oak_tall": ["oak_hollow_broken", "oak_hollow", "oak_hollow_split"], "oak_tall_ivy": ["oak_hollow_broken", "oak_hollow", "oak_hollow_split"],
+					"oak_broad": ["oak_hollow_low", "oak_hollow", "oak_hollow_split", "oak_hollow_broken"], "oak_broad_ivy": ["oak_hollow_low", "oak_hollow", "oak_hollow_split"],
+					"oak_hollow": ["oak_hollow_low", "oak_hollow_split", "oak_hollow_broken"]
+				}
 			},
 			"ground": {"firs": -400},
 			"glades": {
@@ -175,6 +188,7 @@
 					"ivy": {"share": 0.4, "groups": [0.25, 0.03]},
 					"plants": {"duskbell": {"cover": 0.1, "strays": 0.01}},
 					"fallen": {"uprooted": 0.7, "snapped": 0.7, "old_logs": 1.5, "stones": 0.5, "boughs": 0.08, "roots": 0.35},
+					"hollow": {"each": 17, "kinds": {"beech_hollow": 4.0, "oak_hollow_broken": 1.0}},
 					"ground": {"loose": 0.6, "favours": {"leaf_wood": 0.8, "earth": -1.0}}
 				},
 				"fern_oakwood": {
@@ -192,6 +206,7 @@
 						"fern_young": {"each": 0.25, "cover": 0.6, "strays": 0.15}
 					},
 					"fallen": {"uprooted": 1.6, "snapped": 2.0, "old_logs": 7, "stumps": 4, "rocks": 1.5, "boughs": 0.2, "roots": 0.2},
+					"hollow": {"each": 23, "kinds": {"oak_hollow": 1.2, "oak_hollow_low": 1.2, "oak_hollow_split": 1.0, "oak_hollow_broken": 0.6}},
 					"ground": {"damp": 0.35, "favours": {"leaf_wood": 0.6}}
 				},
 				"bluebell_wood": {
@@ -205,6 +220,7 @@
 					"ivy": {"share": 0.3},
 					"plants": {"bluebell": {"cover": 0.86, "strays": 0.25, "wood": [0.2, 1.0]}},
 					"fallen": {"uprooted": 0.8, "snapped": 1.2, "old_logs": 4, "stumps": 5, "boughs": 0.12},
+					"hollow": {"each": 19, "kinds": {"oak_hollow": 1.0, "oak_hollow_low": 1.0, "oak_hollow_split": 1.0, "oak_hollow_broken": 0.7}},
 					"ground": {"favours": {"leaf_wood": 0.6}}
 				},
 				"hazel_thicket": {
@@ -224,6 +240,7 @@
 						"ladys_lantern": {}
 					},
 					"fallen": {"snapped": 1.0, "old_logs": 6, "stumps": 10, "stones": 2, "boughs": 0.2},
+					"hollow": {"each": 18, "kinds": {"oak_hollow": 1.0, "oak_hollow_low": 1.0, "oak_hollow_split": 1.0, "oak_hollow_broken": 1.0, "beech_hollow": 1.0}},
 					"ground": {"favours": {"leaf_wood": 1.0, "grassland": -0.6}}
 				},
 				"birch_heights": {
@@ -240,6 +257,7 @@
 						"ladys_lantern": {"cover": 0.08}
 					},
 					"fallen": {"snapped": 5, "old_logs": 3, "rocks": 4.5, "stones": 6, "boughs": 0.2},
+					"hollow": {"each": 17, "kinds": {"oak_hollow_broken": 2.0, "oak_hollow": 1.0, "oak_hollow_split": 0.7}},
 					"ground": {"favours": {"grassland": 4.0, "leaf_wood": -0.5, "plains": 1.0}},
 					"bears": {"grassland": 1.0, "plains": 0.6}
 				},
@@ -257,6 +275,7 @@
 						"fern": {"each": 0.5, "cover": 0.4, "strays": 0.08, "larger": 1.4, "wood": [0.08, 1.0]}
 					},
 					"fallen": {"uprooted": 2.0, "snapped": 2.5, "rocks": 15, "old_logs": 9, "stumps": 2, "stones": 9, "boughs": 0.2},
+					"hollow": {"each": 20, "kinds": {"oak_hollow_low": 1.0, "oak_hollow_split": 1.0, "oak_hollow_broken": 1.4, "oak_hollow": 0.6}},
 					"ground": {"damp": 0.9, "loose": -0.4}
 				},
 				"bramble_wilderness": {
@@ -271,6 +290,7 @@
 					},
 					"plants": {"nettle": {"cover": 0.45, "strays": 0.12, "wood": [0.05, 1.0]}},
 					"fallen": {"uprooted": 12, "snapped": 10, "old_logs": 18, "stumps": 5, "boughs": 0.4},
+					"hollow": {"each": 24, "kinds": {"oak_hollow_broken": 1.2, "oak_hollow_split": 1.0, "oak_hollow": 0.8}},
 					"ground": {"favours": {"leaf_wood": 1.0, "earth": 1.0, "grassland": -1.5}}
 				},
 				"ancient_heart": {
@@ -286,6 +306,7 @@
 						"duskbell": {"cover": 0.14}
 					},
 					"fallen": {"uprooted": 3.5, "rocks": 15, "old_logs": 6, "stones": 10, "boughs": 0.25, "roots": 0.75},
+					"hollow": {"each": 80, "kinds": {"oak_hollow": 2.0, "oak_hollow_split": 1.4, "oak_hollow_low": 1.0, "oak_hollow_broken": 0.7}},
 					"ground": {"damp": 0.95, "loose": -0.5, "favours": {"leaf_wood": 1.0, "grassland": -1.0}}
 				}
 			}

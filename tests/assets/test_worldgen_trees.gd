@@ -1,7 +1,7 @@
 extends GutTest
 ## The trees of the forests (#408; docs/design/world-building.md, "The trees"): tools/worldgen/build_trees.py gives the same
 ## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, lays out the parts of a
-## forest (#424) and goes by them, leaves its glades open (#423), lays dead wood and boulders where there is room (#400), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
+## forest (#424) and goes by them, leaves its glades open (#423), lays dead wood and boulders where there is room (#400), has hollow trees of several shapes and a list of them (#426), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
 ## environment of "The detailed ground"; without it (CI has none) its tests are pending.
 
 const BUILD := "res://tools/worldgen/build_trees.py"
@@ -675,6 +675,103 @@ func test_what_is_wrong_with_what_fell_is_said() -> void:
 		assert_string_contains(built[1], part)
 
 
+## The wood with dead wood in it, in one part, in which there are hollow trees.
+func _with_hollows(each := 45) -> Dictionary:
+	var forests := _with_fallen()
+	for kind: String in ["oak_hollow", "oak_hollow_low", "oak_hollow_split", "oak_hollow_broken"]:
+		forests.kinds[kind] = {"crown": 6.0, "free": 2.8, "size": [0.95, 1.1]}
+	var wood: Dictionary = forests.forests.wood
+	wood["hollow"] = {"apart": 45, "becomes": {"oak_tall": ["oak_hollow", "oak_hollow_low", "oak_hollow_split", "oak_hollow_broken"], "oak_hollow": ["oak_hollow_low"]}}
+	wood["parts"] = {"wood": {"share": 1.0, "layers": {"old": {}, "young": {}, "briars": {}}, "fallen": wood.fallen}}
+	if each > 0:
+		wood.parts.wood["hollow"] = {"each": each, "kinds": {"oak_hollow": 1.0, "oak_hollow_low": 1.0, "oak_hollow_split": 1.0, "oak_hollow_broken": 1.0}}
+	return forests
+
+
+func test_some_old_trees_are_hollow_and_nothing_else_changes() -> void:
+	if not _has_world():
+		return
+	assert_eq(_build(_with_hollows(0))[0], 0)
+	var field := _trees()
+	assert_eq(field.hollows.all.size(), 0)
+	var before := {}
+	for tree in field.count():
+		before[_flat(field.transform_of(tree).origin)] = [field.kind_of(tree), field.transform_of(tree)]
+	var lying := FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin"))
+
+	var built := _build(_with_hollows())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin")) == lying, "what lies there lies as it did")
+	field = _trees()
+	assert_eq(field.count(), before.size())
+	var changed := {}
+	var wrong := PackedStringArray()
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var was: Array = before.get(_flat(stands.origin), ["none", null])
+		var kind := field.kind_of(tree)
+		if kind.begins_with("oak_hollow"):
+			changed[_flat(stands.origin)] = kind
+			wrong.append_array([] if was[0] == "oak_tall" else ["%s was %s" % [kind, was[0]]])
+		elif was[0] != kind or was[1] != stands:
+			wrong.append("%s at %s was %s" % [kind, stands.origin, was])
+	assert_eq(wrong.slice(0, 4), PackedStringArray(), "only old trees became something else, where they stood")
+	await _check_the_list(field, changed)
+
+	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json"))
+	assert_eq(_build(_with_hollows(), 1)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json")) == once, "the same data gives the same ids")
+	# For the other tests there are none.
+	assert_eq(_build(_forests())[0], 0)
+
+
+## Each hollow tree is in the list, they are not alike nor beside each other, and there is room in each.
+func _check_the_list(field: TreeField, changed: Dictionary) -> void:
+	var all := field.hollows.all
+	assert_gt(changed.size(), 20)
+	assert_eq(all.size(), changed.size(), "every one is in the list")
+	var ids := {}
+	var kinds := {}
+	var looks := {}
+	for hollow in all:
+		ids[hollow.id] = true
+		kinds[hollow.kind] = kinds.get(hollow.kind, 0) + 1
+		looks[roundi(rad_to_deg(hollow.looks[0].signed_angle_to(Vector3.FORWARD, Vector3.UP)) / 90.0)] = true
+		assert_eq(hollow.part, "wood")
+		assert_eq(hollow.looks.size(), 2 if hollow.kind == "oak_hollow_split" else 1)
+		assert_eq(hollow.holds, HollowTrees.SMALL if hollow.kind == "oak_hollow_low" else HollowTrees.PERSON)
+		assert_eq(field.hollows.near(hollow.place, 44.0).size(), 1, "none is beside another")
+	assert_eq(ids.size(), all.size(), "each has an id of its own")
+	assert_eq(kinds.size(), 4, "%s" % kinds)
+	assert_gt(kinds.values().min(), all.size() / 8, "%s" % kinds)
+	assert_gt(looks.size(), 2, "their openings look different ways")
+
+	# The solid trunks, as the game has them.
+	add_child(field)
+	field.begin(null, null, null)
+	var in_the_wood := PackedStringArray()
+	for hollow in all:
+		field.solidify_near(hollow.place)
+		await wait_physics_frames(2)
+		var room := CylinderShape3D.new()
+		room.radius = hollow.wide
+		room.height = hollow.high - 0.1
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = room
+		query.transform.origin = hollow.place + Vector3.UP * (0.1 + room.height / 2.0)
+		if not field.get_world_3d().direct_space_state.intersect_shape(query).is_empty():
+			in_the_wood.append(hollow.id)
+		# And out through each opening.
+		for way in hollow.looks:
+			var ray := PhysicsRayQueryParameters3D.create(hollow.place + Vector3.UP * 0.35, hollow.place + Vector3.UP * 0.35 + way * 4.0)
+			if not field.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				in_the_wood.append("%s, to %s" % [hollow.id, way])
+	assert_eq(in_the_wood, PackedStringArray(), "what is put there touches no wood")
+	remove_child(field)
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -695,6 +792,11 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"the glade lawn of wood has an unknown layer middle": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.rim["middle"] = {},
 		"the glade lawn of wood goes by an unknown moon": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn["likes"] = {"moon": 1.0},
 		"the glade lawn of wood needs size": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.erase("size"),
+		"the hollow trees of wood needs becomes": func(forests: Dictionary) -> void: forests.forests.wood["hollow"] = {"apart": 50},
+		"the hollow trees of wood have an unknown kind yew": func(forests: Dictionary) -> void: forests.forests.wood["hollow"] = {"apart": 50, "becomes": {"yew": ["birch"]}},
+		"the hollow trees in the part halls of wood have a kind that is not hollow: birch": func(forests: Dictionary) -> void:
+			forests.forests.wood["hollow"] = {"apart": 50, "becomes": {"oak_tall": ["birch"]}}
+			forests.forests.wood["parts"] = {"halls": {"share": 1.0, "hollow": {"each": 5, "kinds": {"birch": 1.0}}}},
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:

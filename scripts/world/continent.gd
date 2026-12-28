@@ -46,6 +46,8 @@ var weather: Weather
 var falling: FallingWeather
 ## The magic dust that one can gather, after a dust fall.
 var dust: SettledDust
+## What one can gather in the hollow trees, or null where there are no trees.
+var finds: HollowFinds
 ## What the sky does, and its clouds that lie low.
 var sky: SkyWeather
 var low_clouds: LowClouds
@@ -55,6 +57,8 @@ var _has_place := false
 var _was_flying := false
 ## What the save has of the dust that was gathered.
 var _saved_dust: Variant = null
+## And of what was gathered in the hollow trees.
+var _saved_finds: Variant = null
 var _clock_was_paused := false
 var _loading := false
 ## The hour of the sky that the water mirrors, counted from the first day on: far from any before the first.
@@ -197,6 +201,13 @@ func _arrive() -> void:
 	dust.player = player
 	dust.load_state(_saved_dust)
 	add_child(dust)
+	if trees != null:
+		finds = HollowFinds.new()
+		finds.hollows = trees.hollows
+		finds.terrain = terrain
+		finds.player = player
+		finds.load_state(_saved_finds)
+		add_child(finds)
 
 
 ## The middle of a settlement of the layout, as x and z, or Vector2.INF.
@@ -241,12 +252,15 @@ func _save_player() -> Dictionary:
 	var gathered := dust.save_state()
 	if not gathered.is_empty():
 		state.dust = gathered
+	if finds != null and not finds.save_state().is_empty():
+		state.hollow_trees = finds.save_state()
 	return state
 
 
 func _load_player(data: Dictionary) -> void:
 	_has_place = player.load_state(data)
 	_saved_dust = data.get("dust") if _has_place else null
+	_saved_finds = data.get("hollow_trees") if _has_place else null
 	_was_flying = _has_place and data.get("flying", false) == true
 
 

@@ -1404,7 +1404,7 @@ outline there says which land is its own.
 - **`forests`**: the palette of its [leaf colours](trees-and-foliage.md#leaf-colours), its seed, and its **layers**, one after another: in the Elderwood the old
   trees, the young ones, the hazels, the bushes and the saplings (#409), and at the end more hazels and brambles for the parts that are full of them (#424). A layer goes by the ones before it, so a new one at the end leaves those as they are. Of each layer:
   - `pitch`: there can be a tree in each square of so many metres, and `share` is how many of those become one;
-  - `kinds`, with how common each is. The hollow oak is a find: 47 in the whole forest;
+  - `kinds`, with how common each is. The few hollow oaks here are the first of [the hollow trees](#hollow-trees);
   - `apart`: how near two of the layer may stand, as a share of their crowns;
   - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
   - `thin`: how wide the places are where this layer is missing, and on which share of the land (what grows below it fills them; the open places are [the glades](#the-glades)); `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
@@ -1415,6 +1415,7 @@ outline there says which land is its own.
 - **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
 - **`glades`**: its open places: [the glades](#the-glades).
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
+- **`hollow`**: what can become [a hollow tree](#hollow-trees), and how far two are apart.
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1487,6 +1488,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 | `bears` | how many trees a ground bears there, where that is other than `grounds` says |
 | `glades` | which kinds of [glades](#the-glades) it has, and how many of each in a square kilometre |
 | `fallen` | which sets of [dead wood and boulders](#dead-wood-and-boulders) lie there, and how many of each |
+| `hollow` | how many [hollow trees](#hollow-trees) there are in a square kilometre (`each`), and how common each shape is (`kinds`) |
 
 **What a part does not name doesn't grow in it**: a layer with `kinds` has only those, and of the small plants only those that it lists. A layer that all parts but one leave at nothing, as `briars`, is that part's own.
 
@@ -1682,6 +1684,50 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
 [`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them.
+
+### Hollow trees
+
+A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
+([what they look like](trees-and-foliage.md#hollow-trees)):
+
+| Shape | Room for | Where | How many |
+| - | - | - | - |
+| An oak with a high opening (`oak_hollow`) | a person | most parts, and the still glades | 53 |
+| A hollow beech (`beech_hollow`) | a person | beech halls, hazel thicket | 38 |
+| An oak with a low opening (`oak_hollow_low`) | something small | oakwood, bluebell wood, hazel thicket, wet hollows, the ancient heart | 42 |
+| A split trunk, open on two sides (`oak_hollow_split`) | a person | all but the beech halls | 49 |
+| A broken, dead trunk, open to the sky (`oak_hollow_broken`) | a person | everywhere, most on the birch heights | 54 |
+
+- **Which trees**: [`hollows.py`](../../tools/worldgen/hollows.py) makes some of the old trees hollow when all else has its place. So no tree and no piece of dead wood moved for them. Each part of the forest says how many
+  it has and of which shapes, the most in the ancient heart; the forest says what can become what (`becomes`) and how far a new one is from the next at least (`apart`, 55 m). They spread evenly, and two of one shape are farther
+  apart still. An old hollow oak that the layers grew can get another shape, but not one in the middle of [a glade](#the-glades).
+- **Where the opening looks** is by chance, so now and then away from the path. But there is always a way to it, without a trunk, a boulder or a bank before it, and the ground there is nearly level.
+- **Always the same**: the same data gives the same trees and the same ids.
+
+**The list for the game** is `trees.hollows`, a [`HollowTrees`](../../scripts/world/hollow_trees.gd), from `world_build/trees/trees.json`:
+
+- `near(place, reach)` gives those round a place, the nearest first; with `HollowTrees.PERSON` or `HollowTrees.SMALL` after it only those with that much room. `named(id)` gives one, and `all` has all;
+- each has its `id` (`elderwood_-1149_-1139`, by its place in metres), its `forest`, `part` and `kind`, the `place` on the ground inside, how `wide` (from the middle) and how `high` it is free there, what it `holds`
+  (a person or only something small), and `looks`: the way out of its opening, or of both. `is_open_to(place)` says whether somebody there is in it or before an opening.
+- [`finish_trees.gd`](../../tools/worldgen/finish_trees.gd) measures that room on the wood that stops the player, so what one puts there doesn't touch it.
+
+Nothing hides in them yet: animals, monsters and travellers are for later.
+
+**What lies in them**: in about one of five there is a material to gather, by [`hollow_finds.json`](../../data/world/hollow_finds.json): an owl feather, glowmoss or a glowcap, which give a little light. The others are empty, so
+that looking stays exciting. Which ones have something follows from their ids, so it is the same in every game. [`HollowFinds`](../../scripts/world/hollow_finds.gd) lays it there while the player is near. One gathers it through the
+opening, not through the wood; the next day it has grown back, as [everywhere](items.md), and what was gathered is saved.
+
+**How often one passes one**, worked out over 4,000 straight ways of ten minutes, for those within 40 m: 1.5 on a walk (1.6 m/s), 3.2 of them in the ancient heart, and 2.9 for who also runs now and then (3 m/s on average). The next one is mostly of another shape: in 7 % it is the same.
+
+**Not yet**: the opening of the approved oak (`oak_hollow`) is too tight for the player's body where it stands small, about a third of them, so there one reaches what lies in it but can't walk in, until #428. Into the large ones, as in the ancient heart, and into the three new shapes with room for a person one can.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: an oak with a high opening in a glade of the ancient heart `-1219,-1138` (`--look 342`), a hollow beech in the beech halls `-1939,-2579` (331), a low opening `-941,-1063` (336), a split trunk `-954,-1029` (3) and a broken one `-2253,-2102` (272).
+
+**What they cost**: nothing that can be told, for there are as many trees as before: 6.1 → 5.9 ms of the GPU for a frame in the ancient heart (`-2354,-2098`), on Medium at 1920 × 1080 (one run each, 2026-12-28). On the
+owner's settings it is not measured.
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
+[`tests/test_hollow_trees.gd`](../../tests/test_hollow_trees.gd) walks into each shape and out again with the player and their camera, and gathers what lies there.
 
 ### Tracks in snow and sand
 

@@ -43,6 +43,10 @@ extends SceneTree
 ##   [code]wall[/code], how thick the wood is, and [code]facing[/code], the
 ##   way it looks, in degrees round the trunk; its inside has the bark material's
 ##   neighbour [code]material[/code]. The collider is then open too: one can go in.
+##   It can also have [code]through[/code], a second opening with a [code]height[/code] and a [code]width[/code] of its own,
+##   [code]turn[/code] degrees on from the first; [code]arch[/code] (default 0.7), how much an opening narrows on its way up, where 1.4
+##   is a cleft; and [code]broken[/code], for a trunk that broke off: 0 to 1, how far down its splinters go. That one is
+##   open to the sky.
 ## - [code]like[/code] (optional): the id of another species, whose settings it has where it has none of its own. With the same
 ##   seed it is the same tree.
 ## - [code]ivy[/code] (optional): ivy up its trunk, as a surface of its own, "ivy": its leaf [code]material[/code], up to which
@@ -95,6 +99,12 @@ const UNSEEN: Array[float] = [0.0, 0.03, 0.06]
 const HOLLOW_SIDES: Array[int] = [26, 16, 8]
 const HOLLOW_ROWS: Array[int] = [14, 8, 4]
 const HOLLOW_KEYS: Array[String] = ["height", "width", "wall", "facing", "material"]
+## What is solid of a trunk that one can walk into is open up to so many metres, and so far to both sides of the middle: a head may touch the arch over it.
+const DOOR := Vector2(0.62, 2.4)
+const THROUGH_KEYS: Array[String] = ["height", "width", "turn"]
+## A trunk that broke has so many times as many sides, for its splinters, and a row each so many metres above its opening in each LOD.
+const SPLINTERED := 2
+const BROKEN_ROWS: Array[float] = [0.3, 0.6, 1.2]
 
 ## Metres along a strand of ivy from one clump of leaves to the next; and for each LOD, of how many clumps one is there, and how much larger.
 const IVY_STEP := 0.3
@@ -197,6 +207,7 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"takes_leaf_palette", data.get("takes_leaf_palette", false) == true)
 	preset.set_meta(&"leaves_lie", float(data.get("leaves_lie", 0.0)))
 	preset.set_meta(&"hollow", _with_material("hollow", data.get("hollow"), HOLLOW_KEYS, errors))
+	_check_openings(preset.get_meta(&"hollow"), errors)
 	preset.set_meta(&"ivy", _with_material("ivy", data.get("ivy"), IVY_KEYS, errors))
 	preset.texel_density = float(data.texel_density)
 	preset.create_trunk = bool(data.get("create_trunk", true))
@@ -260,6 +271,19 @@ static func _with_material(named: String, value: Variant, keys: Array[String], e
 		errors.append("%s.material: %s is not a material" % [named, given.material])
 		return {}
 	return given.merged({"material": material}, true)
+
+
+## Reports what is wrong with what a [param hollow] can have beside what it needs.
+static func _check_openings(hollow: Dictionary, errors: Array[String]) -> void:
+	for key: String in hollow:
+		if key not in HOLLOW_KEYS + (["through", "arch", "broken"] as Array[String]):
+			errors.append("hollow: unknown \"%s\"" % key)
+	for key: String in ["arch", "broken"]:
+		if hollow.has(key) and not hollow[key] is float:
+			errors.append("hollow.%s: %s is not a number" % [key, JSON.stringify(hollow[key])])
+	if hollow.has("through") and not (hollow.through is Dictionary
+			and THROUGH_KEYS.all(func(key: String) -> bool: return hollow.through.get(key) is float)):
+		errors.append("hollow.through: it needs a \"height\", a \"width\" and a \"turn\"")
 
 
 ## Reports a leaf [param material] whose [code]leaf_light[/code] is not that of its texture.
@@ -558,6 +582,9 @@ static func _hollow_out(tree: Node3D, species: CosmoTreePreset) -> void:
 			var mesh := node.mesh as ArrayMesh
 			var surface := mesh.surface_find_by_name("bark")
 			var arrays := mesh.surface_get_arrays(surface)
+			if hollow.has("broken"):
+				arrays[Mesh.ARRAY_VERTEX] = _from_the_wall(arrays, bark, tube, hollow.wall)
+				arrays[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX])
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			var branches := PackedInt32Array()
@@ -582,7 +609,7 @@ static func _hollow_out(tree: Node3D, species: CosmoTreePreset) -> void:
 	var reach: float = species.get_meta(&"collision_max_height")
 	for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 		var faces := PackedVector3Array()
-		var trunk := _hollow_trunk(bark, tube, hollow, HOLLOW_SIDES[1], HOLLOW_ROWS[1])
+		var trunk := _hollow_trunk(bark, tube, hollow, HOLLOW_SIDES[1], HOLLOW_ROWS[1], true)
 		for part: Array in [trunk.bark, trunk.inside]:
 			for t in range(0, part[Mesh.ARRAY_INDEX].size(), 3):
 				var corners: Array = [0, 1, 2].map(func(k: int) -> Vector3: return part[Mesh.ARRAY_VERTEX][part[Mesh.ARRAY_INDEX][t + k]])
@@ -591,13 +618,51 @@ static func _hollow_out(tree: Node3D, species: CosmoTreePreset) -> void:
 		(shape.shape as ConcavePolygonShape3D).set_faces(faces)
 
 
+## The vertices of the bark of a LOD, [param arrays], whose branches start on the axis of the trunk, the [param tube] of [param bark]: what of them would
+## hang in its open middle is drawn into its [param wall].
+static func _from_the_wall(arrays: Array, bark: Array, tube: Dictionary, wall: float) -> PackedVector3Array:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
+	var of_trunk: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
+	var trunk := _tube_axis(tube, of_trunk)
+	# How far a place is outside the middle of the wall; below 0 inside it.
+	var outside := func(place: Vector3) -> float:
+		var ring := 0
+		while ring < trunk.size() - 2 and trunk[ring + 1].y < place.y:
+			ring += 1
+		var up := clampf((place.y - trunk[ring].y) / (trunk[ring + 1].y - trunk[ring].y), 0.0, 1.0)
+		var middle := trunk[ring].lerp(trunk[ring + 1], up)
+		var first: int = tube.first + ring * (tube.columns + 1)
+		var radius := lerpf(trunk[ring].distance_to(of_trunk[first]), trunk[ring + 1].distance_to(of_trunk[first + tube.columns + 1]), up)
+		return Vector2(place.x - middle.x, place.z - middle.z).length() - radius + 0.5 * wall
+	# The first is the trunk.
+	for branch: Dictionary in bark_tubes(arrays).slice(1):
+		var axis := _tube_axis(branch, arrays[Mesh.ARRAY_VERTEX])
+		var out := 0
+		while out < axis.size() - 1 and outside.call(axis[out]) < 0.0:
+			out += 1
+		if out == 0:
+			continue
+		var from := axis[out]
+		for step in 21:
+			from = axis[out - 1].lerp(axis[out], step / 20.0)
+			if outside.call(from) >= 0.0:
+				break
+		var each: int = branch.columns + 1
+		for ring in out:
+			for column in each:
+				vertices[branch.first + ring * each + column] = arrays[Mesh.ARRAY_VERTEX][branch.first + out * each + column] - axis[out] + from
+	return vertices
+
+
 ## A trunk like the [param tube] of [param arrays], open as [param hollow] says, with [param sides] round it and
-## [param rows] up to the top of the opening: {"bark", "inside"}, the arrays of its two surfaces.
-static func _hollow_trunk(arrays: Array, tube: Dictionary, hollow: Dictionary, sides: int, rows: int) -> Dictionary:
+## [param rows] up to the top of the opening: {"bark", "inside"}, the arrays of its two surfaces. With [param is_solid] it is the one that stops
+## who walks: its opening is a [constant DOOR], without lips.
+static func _hollow_trunk(arrays: Array, tube: Dictionary, hollow: Dictionary, sides: int, rows: int, is_solid := false) -> Dictionary:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var axis := _tube_axis(tube, vertices)
 	var columns: int = tube.columns
+	var is_broken := hollow.has("broken")
 	# A place on the trunk: [param ring] and [param turn] (0 to 1, round it) need not be whole.
 	var bark_at := func(ring: float, turn: float) -> Array:
 		var low := mini(int(ring), tube.rings - 2)
@@ -615,17 +680,26 @@ static func _hollow_trunk(arrays: Array, tube: Dictionary, hollow: Dictionary, s
 			if y < axis[ring + 1].y:
 				return ring + clampf((y - axis[ring].y) / (axis[ring + 1].y - axis[ring].y), 0.0, 1.0)
 		return axis.size() - 1.0
+	# Which column looks where an opening does.
+	var turn_to := func(facing: float) -> float:
+		var looks := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(facing))
+		var best := -INF
+		var found := 0.0
+		for step in 360:
+			var place: Array = bark_at.call(ring_at.call(1.0), step / 360.0)
+			var towards := (place[0] - place[2] as Vector3).normalized().dot(looks)
+			if towards > best:
+				best = towards
+				found = step / 360.0
+		return found
 	var foot: Vector3 = axis[0]
-	# Which way round the columns go, and which one looks where the opening does.
-	var looks := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(hollow.facing))
-	var middle := 0.0
-	var best := -INF
-	for step in 360:
-		var place: Array = bark_at.call(ring_at.call(1.0), step / 360.0)
-		var towards := (place[0] - place[2] as Vector3).normalized().dot(looks)
-		if towards > best:
-			best = towards
-			middle = step / 360.0
+	# Each opening: which column it is at, how high and wide it is, and where in the noise its edge is.
+	var openings: Array[Dictionary] = [{"turn": turn_to.call(hollow.facing), "height": hollow.height, "width": hollow.width, "own": 0.0}]
+	if hollow.has("through"):
+		openings.append({"turn": turn_to.call(hollow.facing + hollow.through.turn), "height": hollow.through.height, "width": hollow.through.width, "own": 20.0})
+		openings[1].turn += 1.0 if openings[1].turn < openings[0].turn else 0.0
+	var highest: float = openings.map(func(one: Dictionary) -> float: return one.height).max()
+	var arch: float = hollow.get("arch", 0.7)
 	var uneven := FastNoiseLite.new()
 	uneven.frequency = 0.9
 	uneven.seed = tube.columns
@@ -633,84 +707,150 @@ static func _hollow_trunk(arrays: Array, tube: Dictionary, hollow: Dictionary, s
 	# Row by row from the foot. In the opening a row goes round as a C: the bark, the lip, the inside and the other lip.
 	var heights := PackedFloat32Array([foot.y])
 	for row in rows + 1:
-		heights.append(hollow.height * (1.0 - pow(1.0 - float(row) / rows, 1.5)))
+		heights.append(highest * (1.0 - pow(1.0 - float(row) / rows, 1.5)))
+	for opening in openings:
+		# One that is lower ends at a row too.
+		if opening.height < highest:
+			var nearest := 1
+			for row in range(1, heights.size() - 1):
+				if absf(heights[row] - opening.height) < absf(heights[nearest] - opening.height):
+					nearest = row
+			heights[nearest] = opening.height
 	var last_open := heights.size() - 1
-	var over: float = hollow.height
-	for ring in range(1, axis.size()):
-		if axis[ring].y > over + 0.3:
-			heights.append(axis[ring].y)
-	var outer := {"place": PackedVector3Array(), "uv": PackedVector2Array(), "index": PackedInt32Array()}
-	var inner := {"place": PackedVector3Array(), "uv": PackedVector2Array(), "index": PackedInt32Array()}
+	if is_broken:
+		var each: float = BROKEN_ROWS[HOLLOW_SIDES.find(sides)]
+		var above := maxi(roundi((axis[-1].y - highest) / each), 2)
+		for row in above:
+			heights.append(lerpf(highest, axis[-1].y, (row + 1.0) / above))
+		last_open = heights.size() - 1
+	else:
+		for ring in range(1, axis.size()):
+			if axis[ring].y > highest + 0.3:
+				heights.append(axis[ring].y)
+	# How high a row is at that turn: the upper ones of a trunk that broke go up and down with its splinters.
+	var height_at := func(row: int, turn: float) -> float:
+		var over := heights[row] - highest - 0.1
+		if not is_broken or over <= 0.0:
+			return heights[row]
+		var way := Vector2.from_angle(turn * TAU)
+		var torn := 0.5 + 0.9 * uneven.get_noise_2d(way.x * 1.1 + 40.0, way.y * 1.1)
+		var splinters := absf(uneven.get_noise_2d(way.x * 6.0 - 40.0, way.y * 6.0))
+		return highest + 0.1 + over * (1.0 - hollow.broken * clampf(0.75 * torn + 0.9 * splinters, 0.0, 1.0))
 	const LIP := 3
+	var strips := openings.size()
+	var of_strip := maxi(ceili(float(sides) / strips), 4) * (SPLINTERED if is_broken else 1)
+	var across := of_strip + 1 + 2 * LIP
+	# Of each strip of wood, from one opening to the next, its two sides.
+	var parts: Array[Array] = []
+	for strip in strips:
+		parts.append([{"place": PackedVector3Array(), "uv": PackedVector2Array()}, {"place": PackedVector3Array(), "uv": PackedVector2Array()}])
 	for row in heights.size():
-		var ring: float = ring_at.call(heights[row])
-		var up := clampf(heights[row] / hollow.height, 0.0, 1.0)
-		var sample: Array = bark_at.call(ring, middle)
-		var radius: float = (sample[0] - sample[2] as Vector3).length()
-		# A pointed arch that is widest near the ground.
-		var open: float = hollow.width * 0.5 * pow(1.0 - up * up, 0.7) * (1.0 + 0.35 * uneven.get_noise_1d(heights[row] * 1.5))
-		var side_shift: float = 0.12 * hollow.width * uneven.get_noise_2d(heights[row], 50.0) * (1.0 - up)
-		var gap: float = open / radius / TAU
-		var from: float = middle + side_shift / radius / TAU + gap
-		var span: float = 1.0 - 2.0 * gap
-		var on_row := func(turn: float, deep: float) -> Array:
-			var place: Array = bark_at.call(ring, turn)
-			var wall: float = hollow.wall * deep
-			var out: Vector3 = place[0] - place[2]
-			# The wood has grown thicker round the opening, all the way over it.
-			var near := minf(absf(turn - from), absf(turn - from - span)) * TAU * radius
-			var lip := exp(-pow(near / 0.16, 2.0)) * smoothstep(1.35, 0.95, heights[row] / hollow.height)
-			out *= 1.0 + (0.07 * lip if deep < 0.5 else 0.0) - wall * (1.0 + 0.3 * uneven.get_noise_2d(turn * 9.0, heights[row] * 2.0)) / out.length()
-			return [place[2] + out, place[1]]
-		var is_open := minf(open / 0.04, 1.0)
-		for part: Dictionary in [outer, inner] if row <= last_open else [outer]:
-			var side := 0.0 if part == outer else 1.0
-			for column in sides + 1 + 2 * LIP:
-				var turn := from + span * clampf(float(column - LIP) / sides, 0.0, 1.0)
-				var deep := side
-				if column < LIP or column > sides + LIP:
-					# The lip is rolled: a quarter of a circle from the bark, and one from the inside.
-					var round_it := PI * 0.5 * (LIP - column if column < LIP else column - sides - LIP) / LIP
-					deep = lerpf(side, 0.5, (1.0 - cos(round_it)) * is_open)
-					var bulge: float = 0.45 * hollow.wall * sin(round_it) / radius / TAU * is_open
-					turn += -bulge if column < LIP else bulge
-				var place: Array = on_row.call(turn, deep)
-				if open == 0.0 and column >= sides + LIP:
-					place[0] = part.place[part.place.size() - column + LIP]  # Exactly, or the light shows a seam.
-				part.place.append(place[0])
-				part.uv.append(place[1])
-	var across := sides + 1 + 2 * LIP
-	for part: Dictionary in [outer, inner]:
-		for row in part.place.size() / across - 1:
-			for column in across - 1:
-				var a: int = row * across + column
-				var quad: Array = [a + across + 1, a + across, a, a + across + 1, a, a + 1]
-				if part == inner:
-					quad.reverse()
-				part.index.append_array(PackedInt32Array(quad))
-		# Its top: the trunk's tip, and the chamber's roof.
-		var top: int = part.place.size() - across
-		var end := Vector3.ZERO
-		for column in across:
-			end += part.place[top + column] / across
-		var size: float = end.distance_to(part.place[top])
-		part.place.append(end + Vector3.UP * size)
-		part.uv.append(part.uv[top + across / 2] + Vector2(0.0, -0.3))
-		for column in across - 1:
-			var cap: Array = [top + across, top + column, top + column + 1]
-			if part == inner:
-				cap.reverse()
-			part.index.append_array(PackedInt32Array(cap))
+		# Where each opening begins and ends in this row, and how open it is.
+		var edges: Array[Dictionary] = []
+		for opening in openings:
+			var up := clampf(heights[row] / opening.height, 0.0, 1.0)
+			var sample: Array = bark_at.call(ring_at.call(heights[row]), opening.turn)
+			var radius: float = (sample[0] - sample[2] as Vector3).length()
+			# A pointed arch that is widest near the ground.
+			var open: float = opening.width * 0.5 * pow(1.0 - up * up, arch) * (1.0 + 0.35 * uneven.get_noise_1d(heights[row] * 1.5 + opening.own))
+			var side_shift: float = 0.12 * opening.width * uneven.get_noise_2d(heights[row], 50.0 + opening.own) * (1.0 - up)
+			var is_door: bool = is_solid and opening.height > DOOR.y
+			if is_door and heights[row] < DOOR.y:
+				open = maxf(open, DOOR.x)
+				side_shift = 0.0
+			edges.append({"open": open, "radius": radius, "middle": opening.turn + side_shift / radius / TAU, "gap": open / radius / TAU,
+					"is_open": minf(open / 0.04, 1.0) if not is_door else 0.0,
+					"lip": smoothstep(1.35, 0.95, heights[row] / opening.height) if not is_door else 0.0})
+		for strip in strips:
+			var one := edges[strip]
+			var other := edges[(strip + 1) % strips]
+			var from: float = one.middle + one.gap
+			var to: float = other.middle - other.gap + (1.0 if strip == strips - 1 else 0.0)
+			var on_row := func(turn: float, deep: float) -> Array:
+				var place: Array = bark_at.call(ring_at.call(height_at.call(row, turn)), turn)
+				var wall: float = hollow.wall * deep
+				var out: Vector3 = place[0] - place[2]
+				# The wood has grown thicker round the opening, all the way over it.
+				var lip := maxf(exp(-pow(absf(turn - from) * TAU * one.radius / 0.16, 2.0)) * one.lip,
+						exp(-pow(absf(turn - to) * TAU * other.radius / 0.16, 2.0)) * other.lip)
+				out *= 1.0 + (0.07 * lip if deep < 0.5 else 0.0) - wall * (1.0 + 0.3 * uneven.get_noise_2d(turn * 9.0, heights[row] * 2.0)) / out.length()
+				return [place[2] + out, place[1]]
+			for side in 2:
+				if side == 1 and row > last_open:
+					continue
+				var part: Dictionary = parts[strip][side]
+				for column in across:
+					var turn := from + (to - from) * clampf(float(column - LIP) / of_strip, 0.0, 1.0)
+					var deep := float(side)
+					if column < LIP or column > of_strip + LIP:
+						# The lip is rolled: a quarter of a circle from the bark, and one from the inside.
+						var edge := one if column < LIP else other
+						var round_it := PI * 0.5 * (LIP - column if column < LIP else column - of_strip - LIP) / LIP
+						deep = lerpf(side, 0.5, (1.0 - cos(round_it)) * edge.is_open)
+						var bulge: float = 0.45 * hollow.wall * sin(round_it) / edge.radius / TAU * edge.is_open
+						turn += -bulge if column < LIP else bulge
+					var place: Array = on_row.call(turn, deep)
+					part.place.append(place[0])
+					part.uv.append(place[1])
+		for strip in strips:
+			var next := (strip + 1) % strips
+			if edges[next].open != 0.0:
+				continue
+			for side in 2:
+				if side == 1 and row > last_open:
+					continue
+				for column in range(of_strip + LIP, across):
+					# Exactly, or the light shows a seam.
+					parts[strip][side].place[row * across + column] = parts[next][side].place[row * across]
+	if is_broken:
+		# Over its broken edge, from the inside to the bark.
+		for strip in strips:
+			var top := (heights.size() - 1) * across
+			for column in across:
+				parts[strip][1].place.append(parts[strip][0].place[top + column])
+				parts[strip][1].uv.append(parts[strip][1].uv[top + column] + Vector2(0.0, -hollow.wall))
 	var out := {}
-	for named: String in ["bark", "inside"]:
-		var part := outer if named == "bark" else inner
+	for side in 2:
+		var places := PackedVector3Array()
+		var coordinates := PackedVector2Array()
+		var indices := PackedInt32Array()
+		for strip in strips:
+			var part: Dictionary = parts[strip][side]
+			var first := places.size()
+			places.append_array(part.place)
+			coordinates.append_array(part.uv)
+			for row in part.place.size() / across - 1:
+				for column in across - 1:
+					var a: int = first + row * across + column
+					var quad: Array = [a + across + 1, a + across, a, a + across + 1, a, a + 1]
+					if side == 1:
+						quad.reverse()
+					indices.append_array(PackedInt32Array(quad))
+		if not is_broken:
+			# Its top: the trunk's tip, and the chamber's roof.
+			var rim := PackedInt32Array()
+			var first := 0
+			for strip in strips:
+				first += parts[strip][side].place.size()
+				rim.append_array(PackedInt32Array(range(first - across, first)))
+			var end := Vector3.ZERO
+			for i in rim:
+				end += places[i] / rim.size()
+			var size: float = end.distance_to(places[rim[0]])
+			places.append(end + Vector3.UP * (size if side == 0 else minf(size, 0.5 * highest)))
+			coordinates.append(coordinates[rim[across / 2]] + Vector2(0.0, -0.3))
+			for i in rim.size() - 1:
+				var cap: Array = [places.size() - 1, rim[i], rim[i + 1]]
+				if side == 1:
+					cap.reverse()
+				indices.append_array(PackedInt32Array(cap))
 		var made := []
 		made.resize(Mesh.ARRAY_MAX)
-		made[Mesh.ARRAY_VERTEX] = part.place
-		made[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(part.place, part.index)
-		made[Mesh.ARRAY_TEX_UV] = part.uv
-		made[Mesh.ARRAY_INDEX] = part.index
-		out[named] = made
+		made[Mesh.ARRAY_VERTEX] = places
+		made[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(places, indices)
+		made[Mesh.ARRAY_TEX_UV] = coordinates
+		made[Mesh.ARRAY_INDEX] = indices
+		out["bark" if side == 0 else "inside"] = made
 	return out
 
 

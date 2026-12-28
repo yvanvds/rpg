@@ -13,7 +13,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera, the `map` they are on, whether they are `flying`, which heaps of the [magic dust](sky-and-weather.md#magical-weather) that lies there they gathered (`dust`), and the name chosen in the
+    (position, facing, camera, the `map` they are on, whether they are `flying`, which heaps of the [magic dust](sky-and-weather.md#magical-weather) that lies there they gathered (`dust`), what they took from which [hollow tree](world-building.md#hollow-trees), with the day (`hollow_trees`), and the name chosen in the
     [character creator](player-character.md)), `appearance` (the player's
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
     hair colours, hairstyle and beard ids), `inventory` (the player's pack: its stacks,

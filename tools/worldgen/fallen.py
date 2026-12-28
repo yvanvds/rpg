@@ -173,6 +173,17 @@ def lay(forest, kinds_of_trees, settings, land, trees, may_stand):
     return kind, np.array([numbers for _, numbers in found], np.float64).reshape(-1, NUMBERS), gone
 
 
+def lines(kind, numbers, kinds):
+    """Of what lay() gave: where each piece begins and ends (x and z of both), how far it reaches to both sides, and whether one steps over it."""
+    names = list(kinds)
+    long = np.array([kinds[name]["long"] for name in names], np.float64)[kind] * numbers[:, 3:4]
+    y, z, w = numbers[:, 5], numbers[:, 6], numbers[:, 7]
+    along = np.column_stack([1.0 - 2.0 * (y * y + z * z), 2.0 * (numbers[:, 4] * z - y * w)])
+    middle = numbers[:, [0, 2]]
+    wide = np.array([kinds[name]["wide"] for name in names], np.float64)[kind] * numbers[:, 3]
+    return middle + long[:, :1] * along, middle + long[:, 1:] * along, wide, np.array([kinds[name]["loose"] for name in names], bool)[kind]
+
+
 def _middles(forest, parts, name, how, land, trees, tree_names, old, seed):
     """Where the sets of that [name] are to lie: of each x, z, how far round it may move, two numbers of its own, and the glade or the old tree that it goes by, or -1."""
     each = np.array([part["fallen"].get(name, 0.0) for part in parts])

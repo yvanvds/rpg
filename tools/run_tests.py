@@ -205,7 +205,7 @@ TOOLS = {
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
                   # What finish_trees.gd writes for, and by.
-                  "scripts/world/tree_field.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
+                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -227,7 +227,7 @@ TOOLS = {
                   "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
                   "data/world/strewn.json",
                   "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
-                  "scripts/world/tree_field.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
@@ -297,7 +297,7 @@ SECONDS = {
     "tests/test_character_face.gd": 4,
     "tests/test_character_gear.gd": 7,
     "tests/test_check_scripts_py.gd": 26,
-    "tests/test_continent.gd": 71,
+    "tests/test_continent.gd": 82,
     "tests/test_ci_import_cache_py.gd": 16,
     "tests/test_conversation.gd": 28,
     "tests/test_fallen_field.gd": 18,
@@ -311,6 +311,7 @@ SECONDS = {
     "tests/test_ground_tracks.gd": 19,
     "tests/test_hearing_village.gd": 27,
     "tests/test_inventory_recipe_book_village.gd": 5,
+    "tests/test_hollow_trees.gd": 36,
     "tests/test_items_village.gd": 14,
     "tests/test_journal_village.gd": 3,
     "tests/test_law_village.gd": 5,
@@ -360,7 +361,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
-    "tests/assets/test_worldgen_trees.gd": 115,
+    "tests/assets/test_worldgen_trees.gd": 165,
     "tests/assets/test_world_walk.gd": 161,
 }
 

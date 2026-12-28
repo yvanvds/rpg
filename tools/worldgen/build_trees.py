@@ -10,7 +10,7 @@
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
-a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400). Godot, without a display or a GPU, then works out
+a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), and hollows.py makes some of the old trees hollow (#426). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
@@ -18,7 +18,7 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts;
-- trees.json: what is in those files, and which ground it was made for. It is written last.
+- trees.json: what is in those files, the list of the hollow trees, and which ground it was made for. It is written last.
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
 
@@ -47,6 +47,7 @@ import causes  # noqa: E402
 import fallen  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
+import hollows  # noqa: E402
 import paint  # noqa: E402
 import ribbons  # noqa: E402
 import roads  # noqa: E402
@@ -172,6 +173,7 @@ class Builder:
         trees = stands.grow(forest, self.settings["kinds"], land, may_stand)
         kind, numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, may_stand)
         trees = trees.only(~gone)
+        hollows.make(forest, self.settings["kinds"], land, trees, fallen.lines(kind, numbers, self.fallen["kinds"]), may_stand)
         if forest["only"] is not None:
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
             here = settlements.inside((numbers[:, 0], numbers[:, 2]), forest["only"])
@@ -191,7 +193,8 @@ def numbers_of(trees, land, seed):
     chance = [stands.chances(columns, rows, seed, which) for which in range(40, 43)]
     slope = np.tan(np.radians(land.at(land.slope, x, z)))
     high = trees.size * (1.0 + stands.HIGHER * (2.0 * chance[1] - 1.0))
-    return np.column_stack([x, land.at(land.height, x, z), z, chance[0] * 2.0 * np.pi, trees.size, high, slope, chance[2]])
+    turn = np.where(np.isnan(trees.turn), chance[0] * 2.0 * np.pi, trees.turn)
+    return np.column_stack([x, land.at(land.height, x, z), z, turn, trees.size, high, slope, chance[2]])
 
 
 def squares_of(kind, numbers, forest):

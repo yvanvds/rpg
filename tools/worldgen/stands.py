@@ -18,7 +18,8 @@ In the glades (#423; glades.py) none stands, of any layer, but one that is meant
 over the edge. From some sides one sees a glade between the trunks from afar: in those ways in only the old trees stand, the first layer. In the rim
 round it a kind of glade says what is other in the layers, as a part does, on top of what the part says.
 
-At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are.
+At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are. Then, when the dead wood lies,
+some become hollow (#426; hollows.py).
 
 Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
 also when only a part of them is kept.
@@ -34,6 +35,7 @@ from scipy.spatial import cKDTree
 import causes
 import forest_parts
 import glades
+import hollows
 from noise import _hash as hashed
 from noise import fractal, smoothstep
 
@@ -44,9 +46,9 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
-PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}}
+PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
 # them; the share where it is thin; and how much larger its trees are.
 IN_PART = {"share": 1.0, "apart": 1.0, "kinds": {}, "groups": [], "thin": -1.0, "larger": 1.0}
@@ -150,6 +152,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
                 raise SettingsError(f"forests.json: {what} has an unknown glade {', '.join(sorted(set(part['glades']) - set(forest['glades'].get('kinds', {}))))}")
             if part["ivy"]:
                 part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
+    hollows.check(settings, filled, species)
     return settings
 
 
@@ -190,10 +193,11 @@ class Land:
 
 
 class Trees:
-    """Trees that stand: x and z, the number of the kind of each, and how large it is against its kind."""
+    """Trees that stand: x and z, the number of the kind of each, how large it is against its kind, and how it is turned (radians), where that is not up to chance: else no number."""
 
-    def __init__(self, x, z, kind, size):
+    def __init__(self, x, z, kind, size, turn=None):
         self.x, self.z, self.kind, self.size = x, z, kind, size
+        self.turn = np.full(len(x), np.nan) if turn is None else turn
 
     def __len__(self):
         return len(self.x)
@@ -202,10 +206,13 @@ class Trees:
         return np.column_stack([self.x, self.z])
 
     def only(self, which):
-        return Trees(*(values[which] for values in (self.x, self.z, self.kind, self.size)))
+        return Trees(*(values[which] for values in self._all()))
 
     def and_also(self, others):
-        return Trees(*(np.concatenate(both) for both in zip((self.x, self.z, self.kind, self.size), (others.x, others.z, others.kind, others.size))))
+        return Trees(*(np.concatenate(both) for both in zip(self._all(), others._all())))
+
+    def _all(self):
+        return self.x, self.z, self.kind, self.size, self.turn
 
 
 def chances(columns, rows, seed, which):

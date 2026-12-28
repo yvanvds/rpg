@@ -147,9 +147,10 @@ in [`WORLD.md`](../WORLD.md#materials-and-goods): glowcaps in the ring of
 standing stones, reeds and clay on the riverbank, flint at the rockslide, an
 ember shard behind the survey stakes, and so on.
 
-On the continent there is one thing to gather so far: **glimmerdust**, in heaps that lie
+On the continent there is little to gather so far: **glimmerdust**, in heaps that lie
 round the player during and after a [dust fall](sky-and-weather.md#magical-weather)
-(`SettledDust`, #388). They are `MaterialPickup`s too, but don't grow back.
+(`SettledDust`, #388). They are `MaterialPickup`s too, but don't grow back. And in a few of
+[the hollow trees](world-building.md#hollow-trees) lies an owl feather, glowmoss or a glowcap (`HollowFinds`, #426), which do.
 
 **Owned goods** (`OwnedGoods`, `scenes/items/owned_goods.tscn`, #119): things in
 the world that belong to an NPC. They offer "Take", with the name and whose it

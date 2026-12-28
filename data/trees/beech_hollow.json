@@ -1,0 +1,42 @@
+{
+	"_comment": "A very old beech, some 22 m, whose thick, grey trunk is hollow: one can go into it.",
+	"name": "BeechHollow",
+	"seed": 38,
+	"bark_material": "res://assets/trees/beech_bark.tres",
+	"leaf_material": "res://assets/trees/beech_leaves.tres",
+	"texel_density": 380,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 3.6,
+	"leaves_lie": 0.45,
+	"hollow": {"height": 2.85, "width": 1.35, "wall": 0.18, "facing": 0.0, "arch": 0.45, "material": "res://assets/trees/beech_hollow.tres"},
+	"trunk": {
+		"height": 9.0,
+		"radius_bottom": 1.12,
+		"radius_top": 0.36,
+		"lean": 0.4,
+		"wobble": 0.35,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.18,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.42, "end": 0.98, "angle": 48.0, "length": 0.9, "length_curve": [[0, 1], [1, 0.8]], "radius": 0.4, "segments": 5, "gnarl": 0.35, "up_force": 0.3},
+		{"count": 8, "terminal": true, "start": 0.2, "end": 1.0, "angle": 58.0, "length": 0.5, "radius": 0.5, "segments": 3, "gnarl": 0.3, "up_force": 0.05},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 48.0, "length": 0.5, "segments": 1, "gnarl": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 7,
+		"leaf_size": 1.6,
+		"leaf_start": 0.05,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

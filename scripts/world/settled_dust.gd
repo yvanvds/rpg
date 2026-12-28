@@ -115,33 +115,12 @@ func _lay(square: Vector2i) -> void:
 	heap.basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _chance(square, 3) * TAU)
 	heap.position = at
 	add_child(heap)
-	_glow(heap)
+	heap.glow()
 	heap.interacted.connect(func(_player: Node) -> void:
 		_gathered[square] = true
 		_heaps.erase(square)
 		heap.queue_free())
 	_heaps[square] = heap
-
-
-## It gives a little light, so that one finds it.
-func _glow(heap: MaterialPickup) -> void:
-	if heap.item == null:
-		return
-	for mesh: MeshInstance3D in heap.find_children("*", "MeshInstance3D", true, false):
-		for i in mesh.mesh.get_surface_count():
-			var tinted := mesh.get_surface_override_material(i) as BaseMaterial3D
-			if tinted != null:
-				tinted.emission_enabled = true
-				tinted.emission = heap.item.tint
-				tinted.emission_energy_multiplier = 0.9
-	var light := OmniLight3D.new()
-	light.light_color = heap.item.tint
-	light.light_energy = 0.35
-	light.omni_range = 1.4
-	light.position = Vector3.UP * 0.35
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = 25.0
-	heap.add_child(light)
 
 
 func _place_of(square: Vector2i) -> Vector2:

@@ -8,8 +8,8 @@ const CELL := 32.0
 
 ## Writes them in the folder [param world], for that [param ground]. [param trees] is a kind -> where such trees stand, each
 ## as large as its kind is and turned like that. [param lying] is the same for the dead wood and the boulders (#400): a kind -> where such pieces lie,
-## each a [Transform3D] with one scale.
-static func write(world: String, trees: Dictionary, ground := "small", lying := {}) -> void:
+## each a [Transform3D] with one scale. [param hollows] are those that something can hide in (#426), as trees.json has them.
+static func write(world: String, trees: Dictionary, ground := "small", lying := {}, hollows: Array = []) -> void:
 	var table := PackedInt32Array()
 	var numbers := PackedFloat32Array()
 	var count := 0
@@ -39,5 +39,11 @@ static func write(world: String, trees: Dictionary, ground := "small", lying := 
 	roof.resize(4 * 4)
 	FileAccess.open(folder.path_join("canopy.bin"), FileAccess.WRITE).store_buffer(roof)
 	FileAccess.open(folder.path_join("trees.json"), FileAccess.WRITE).store_string(JSON.stringify({"ground": ground, "cell": CELL, "count": count,
-			"squares": table.size() / TreeField.ROW, "kinds": trees.keys(),
+			"squares": table.size() / TreeField.ROW, "kinds": trees.keys(), "hollows": hollows,
 			"fallen": {"count": pieces.size() / FallenField.NUMBERS, "squares": lying_table.size() / TreeField.ROW, "kinds": lying.keys()}, "canopy": {"x": -64.0, "z": -64.0, "cell": 64.0, "columns": 2, "rows": 2}}))
+
+
+## A hollow tree for those: at [param place], with its opening to the south.
+static func hollow(id: String, place: Vector3, kind := "oak_hollow", holds := "person") -> Dictionary:
+	return {"id": id, "forest": "elderwood", "part": "ancient_heart", "kind": kind, "x": place.x, "y": place.y, "z": place.z,
+			"wide": 0.6, "high": 2.0, "holds": holds, "looks": [180.0]}

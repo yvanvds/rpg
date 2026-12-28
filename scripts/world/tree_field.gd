@@ -66,6 +66,8 @@ var canopy_lies := Vector4.ZERO
 var fallen: FallenField
 ## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at]; and the glades (#423).
 var parts: ForestParts
+## The hollow ones, in which something can hide (#426).
+var hollows: HollowTrees
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -128,6 +130,7 @@ static func open(world: String) -> TreeField:
 			FileAccess.get_file_as_bytes(folder.path_join("glades.bin")) if facts.has("glade_kinds") else PackedByteArray())
 	if field.parts == null:
 		return null
+	field.hollows = HollowTrees.of(facts)
 	field.fallen = FallenField.of(facts, folder)
 	if field.fallen != null:
 		field.add_child(field.fallen)

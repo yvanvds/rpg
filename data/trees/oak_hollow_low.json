@@ -1,0 +1,18 @@
+{
+	"_comment": "The oak_broad with a hollow under a low opening, too low to walk into, and without its roots: all but that is the same tree.",
+	"name": "OakHollowLow",
+	"like": "oak_broad",
+	"hollow": {"height": 0.95, "width": 1.05, "wall": 0.2, "facing": 0.0, "arch": 0.5, "material": "res://assets/trees/oak_hollow.tres"},
+	"trunk": {
+		"height": 6.5,
+		"radius_bottom": 0.75,
+		"radius_top": 0.3,
+		"lean": 0.5,
+		"wobble": 0.5,
+		"quality": 2,
+		"flare": 0.7,
+		"flare_height": 0.25,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.35
+	}
+}

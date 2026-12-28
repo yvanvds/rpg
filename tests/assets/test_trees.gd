@@ -397,6 +397,76 @@ func test_a_hollow_trunk_is_open_on_the_side_that_it_faces() -> void:
 	tree.free()
 
 
+## What is solid of a tree, and the ways that it blocks who stands in the middle at [param from]. (#426)
+func _is_blocked(tree: Node3D, from: Vector3, way: Vector3) -> bool:
+	for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var faces := (shape.shape as ConcavePolygonShape3D).get_faces()
+		for t in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, from + way * 9.0, faces[t], faces[t + 1], faces[t + 2]) != null:
+				return true
+	return false
+
+
+## Whether there is something over who stands in its middle, of what one sees from near by.
+func _has_roof(tree: Node3D) -> bool:
+	var mesh: ArrayMesh = TreeField.meshes_of(tree)[0]
+	var faces := mesh.get_faces()
+	for t in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(Vector3.UP, Vector3.UP * 30.0, faces[t], faces[t + 1], faces[t + 2]) != null:
+			return true
+	return false
+
+
+func test_a_trunk_can_be_open_on_two_sides() -> void:
+	var data := _hollow_sample()
+	data.hollow.merge({"height": 3.0, "through": {"height": 2.6, "width": 0.9, "turn": 170.0}}, true)
+	var tree := GenerateTrees.build(_species(data).species)
+	var second := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(170.0))
+	for up: float in [0.3, 1.0, 1.7]:
+		assert_false(_is_blocked(tree, Vector3.UP * up, Vector3.RIGHT), "%.1f m up, in front" % up)
+		assert_false(_is_blocked(tree, Vector3.UP * up, second), "%.1f m up, behind" % up)
+		for way: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			assert_true(_is_blocked(tree, Vector3.UP * up, way), "the wood is closed towards %s" % way)
+	assert_true(_has_roof(tree))
+	tree.free()
+
+
+func test_a_trunk_that_broke_is_open_to_the_sky() -> void:
+	var data := _hollow_sample()
+	data.hollow["broken"] = 0.7
+	data.branch_levels = [{"count": 6, "start": 0.45, "end": 0.7, "angle": 60.0, "length": 0.3, "radius": 0.2, "segments": 4}]
+	data.foliage = {"type": "none"}
+	var tree := GenerateTrees.build(_species(data).species)
+	assert_false(_has_roof(tree))
+	assert_true(_is_blocked(tree, Vector3.UP, Vector3.LEFT))
+	for lod in GenerateTrees.LOD_COUNT:
+		var bark := _bark_arrays(tree, lod)
+		var nearest := INF
+		var ends := Vector2(INF, -INF)
+		for at: Vector3 in bark[Mesh.ARRAY_VERTEX]:
+			if at.y > 0.0:
+				nearest = minf(nearest, Vector2(at.x, at.z).length())
+			if at.y > 4.0:
+				ends = Vector2(minf(ends.x, at.y), maxf(ends.y, at.y))
+		assert_gt(nearest, 0.3, "LOD%d: no stub reaches into its middle" % lod)
+		assert_gt(ends.y, 4.5, "LOD%d: some of it still stands" % lod)
+	tree.free()
+
+
+## One walks into it upright: what is solid leaves a door, also where the arch is narrow at the height of a head.
+func test_the_solid_trunk_leaves_a_door() -> void:
+	var data := _hollow_sample()
+	data.hollow.merge({"height": 2.8, "arch": 1.4}, true)
+	var tree := GenerateTrees.build(_species(data).species)
+	for aside: float in [-0.35, 0.0, 0.35]:
+		assert_false(_is_blocked(tree, Vector3(0, 1.8, aside), Vector3.RIGHT), "%.1f m aside" % aside)
+	tree.free()
+	data.hollow.height = 1.0
+	tree = GenerateTrees.build(_species(data).species)
+	assert_true(_is_blocked(tree, Vector3.UP * 1.3, Vector3.RIGHT), "but not a low one")
+	tree.free()
+
+
 func test_a_hollow_without_all_it_needs_is_reported() -> void:
 	var data := _hollow_sample()
 	data.hollow.erase("wall")
@@ -404,6 +474,11 @@ func test_a_hollow_without_all_it_needs_is_reported() -> void:
 	data = _hollow_sample()
 	data.hollow.material = "res://assets/trees/missing.tres"
 	assert_string_contains("\n".join(_species(data).errors), "hollow.material")
+	data = _hollow_sample()
+	data.hollow["through"] = {"height": 2.0}
+	data.hollow["roof"] = 1.0
+	assert_string_contains("\n".join(_species(data).errors), "hollow.through: it needs a \"height\", a \"width\" and a \"turn\"")
+	assert_string_contains("\n".join(_species(data).errors), "hollow: unknown \"roof\"")
 
 
 ## Ivy (#409): the species of the sample with ivy, which has all else from it.

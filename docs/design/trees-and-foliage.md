@@ -63,7 +63,7 @@ trees of the Elderwood (#407) are such ones, with [leaves and bark from scans](#
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position), as strongly as [the wind](wind.md) blows. The materials are hand-made,
   in `assets/trees/`: `<kind>_bark.tres` and `<kind>_leaves.tres` for each kind,
-  `oak_hollow.tres` for the inside of the hollow oak, and `berry_leaves.tres` with the stand-in.
+  `oak_hollow.tres`, `beech_hollow.tres` and `oak_hollow_broken.tres` for the inside of [hollow trees](#hollow-trees) (the last for the whole dead trunk), and `berry_leaves.tres` with the stand-in.
 - **Bushes** are the same tool: a species without a trunk
   (`create_trunk: false`), one level of short stems from the ground, densely
   covered in cards. The sample `berry_bush` is #88's berry bush, with
@@ -133,6 +133,24 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
     -s tools/render_leaf_colours.gd -- --out DIR --palette elderwood
 ```
 
+## Hollow trees
+
+With `"hollow"` in its data the tool replaces the lower trunk with a wall that has an opening, and an inside in a material of its own. The first was the hollow oak (#407); #426 made four more shapes, so that one doesn't
+meet the same tree again. Where they stand and what is in them is in [Hollow trees](world-building.md#hollow-trees) of the world.
+
+| Species | Opening | |
+|---|---|---|
+| `oak_hollow` | 3 m high, 1.45 m wide | a thick old oak |
+| `beech_hollow` | 2.85 m, 1.35 m | an old beech with a smooth, grey trunk |
+| `oak_hollow_low` | 0.95 m, 1.05 m | a broad oak with a hole at its foot, for something small |
+| `oak_hollow_split` | 3.7 m, 1.5 m, and one behind of 3.1 m, 1.4 m | one walks right through it |
+| `oak_hollow_broken` | 2.7 m, 1.5 m | dead, without bark or leaves; broken off at some 6 m in splinters, and open to the sky |
+
+The keys of `"hollow"`, in metres and degrees: `height` and `width` of the opening, the `wall`, which way it is `facing`, and the `material` of the inside. Beside those can be given: `through`, a second opening with its `height`,
+`width` and how far it is turned from the first (`turn`); `arch`, how pointed the opening is; and `broken`, from 0 to 1, how deep the splinters go of a trunk that is open at its top.
+
+**What is solid leaves a door**: where one can walk in, the wall that stops the player is open 0.62 m to both sides up to 2.4 m, whatever the arch looks like there, so nobody gets stuck by their head.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
@@ -144,8 +162,7 @@ Made in #407: 14 species, from young to old. The heights are of the tree as it i
 | Birch | `birch_young` 6 m, `birch` 15 m, `birch_old` 19 m | slender, white bark with dark marks; thin twigs that hang, and a light crown |
 | Hazel | `hazel_young` 4 m, `hazel` 5 m, `hazel_old` 7 m | many thin stems from the ground, and no trunk |
 
-- **The trunk stops the player**, up to 2 m above the ground (`collision_max_height`). The **hollow oak** is open at its foot, and one can walk into it
-  (`"hollow"` in its data): the tool replaces the lower trunk with a wall that has an opening, and an inside in a material of its own.
+- **The trunk stops the player**, up to 2 m above the ground (`collision_max_height`). [Hollow trees](#hollow-trees) are open at their foot.
 - **Small leaves on few triangles**: a card shows a whole cluster of dozens of leaves. In LOD1 and LOD2 the generator has fewer and larger cards, whose leaves would
   be giants. So the large cards show all four clusters of the texture at once, and the leaves stay about as small.
 - **The bark of the further LODs** is LOD0's with fewer sides, without the thinnest branches. The generator's own way to make it lighter ate holes in slender trunks.
