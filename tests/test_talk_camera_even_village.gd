@@ -12,6 +12,11 @@ const UNEVEN := 1.5
 const NPC_UNEVEN := 0.1
 
 
+func before_all() -> void:
+	await super()
+	Engine.max_physics_steps_per_frame = 2  # Real frames at 45 a second need as many.
+
+
 ## Lets the camera go on by [param rate] frames a second until [param done], and returns where it
 ## was in each frame.
 func _film(rate: float, done: Callable) -> PackedVector3Array:

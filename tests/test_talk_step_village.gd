@@ -74,6 +74,24 @@ func test_what_is_measured_does_not_go_by_how_busy_the_machine_is() -> void:
 		assert_true(await wait_until(func() -> bool: return not _view.is_active(), TIMEOUT))
 
 
+## #433: with 8 physics steps in a long frame, one frame would show the player out of the way, and none that they are back
+## before the next talk opens: its camera came from there.
+func test_a_talk_right_after_another_while_the_machine_is_busy() -> void:
+	await _place("marta", HERE, FAR)
+	await _talk("marta")
+	var busy := func() -> void: OS.delay_msec(150)
+	get_tree().process_frame.connect(busy)
+	await wait_process_frames(2)
+	await wait_physics_frames(4)  # So the next frame would begin while they are away.
+	_conversation.close()
+	await _place("marta", HERE, FAR)
+	_conversation.open(_npc("marta"), _player)
+	get_tree().process_frame.disconnect(busy)
+	var most := await _watch(_view.has_arrived)
+	assert_lt(most.x, 12.0, "one movement of the camera")
+	assert_lt(most.y, 300.0)
+
+
 func test_with_something_in_between_the_player_stops_and_the_camera_finds_a_view() -> void:
 	var crate: Node3D = CRATE.instantiate()
 	_village.add_child(crate)
