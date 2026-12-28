@@ -1287,6 +1287,12 @@ asset file is part of it: the meshes are made by a script, and the rest is numbe
   MultiMeshes that are drawn indirectly ([`GrassField`](../../scripts/world/grass_field.gd)). Place, height, width,
   colour and kind come from the cell's number and the ground's noises, so the same seed always gives the
   same field, and no grid shows.
+- **The GPU is asked for it only when a frame is drawn** (#449), and so it is with all that is listed there each frame (what lies on
+  the ground, the plants, the trees) and with the [tracks](#tracks-in-snow-and-sand). While the window is minimised the game goes
+  on but Godot draws nothing, and keeps what it is asked for the GPU until it does: asked in every `_process()`, that was 4 GB
+  after 17,000 frames, more than Godot can count, and it aborted. So new work for the
+  [`RenderingDevice`](https://docs.godotengine.org/en/stable/classes/class_renderingdevice.html) in each frame goes through
+  [`BeforeDraw`](../../scripts/world/before_draw.gd).
 - **It has no edge**: every tuft has a distance of its own at which it shrinks away, and before that the ground
   between the blades takes on their colour (`afar_with_grass` in the ground's shader). Without grass
   the ground is as it was.

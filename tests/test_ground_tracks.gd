@@ -442,3 +442,69 @@ func test_the_map_has_the_prints() -> void:
 	_player.reset_physics_interpolation()
 	await wait_process_frames(3)
 	assert_almost_eq(_tracks.read_map().get_pixelv(_tracks.texel_at(print.place)).r, later, absf(deep) * 0.2)
+
+
+## A map that only counts what the GPU is asked to do, for it needs none.
+class Counted extends GroundTracks:
+	var asked: Array[int] = []
+
+	func _set_quality() -> void:
+		_texture = Texture2DRD.new()
+		_filled.resize(PARTS)
+		_filled.fill(time)
+
+	func _take_down() -> void:
+		pass
+
+	func _work(jobs: Array[PackedByteArray]) -> void:
+		asked.append(jobs.size())
+
+
+## While the window is minimised the game goes on, but what the GPU is asked to do stays with the renderer until a frame is
+## drawn (#449): so nothing is asked, and the map is made anew when there is one. Without a display no frame is ever drawn,
+## but those that this asks for.
+func test_nothing_is_asked_of_the_gpu_while_no_frame_is_drawn() -> void:
+	if RenderingServer.get_rendering_device() != null:
+		pass_test("with a display the next test looks at the map itself")
+		return
+	_player = _a_player(_on("snow"))
+	_tracks = Counted.new()
+	add_child_autofree(_tracks)
+	_tracks.begin(_terrain, null, _player)
+	await _walk(2.0)
+	var asked: Array[int] = _tracks.asked
+	assert_gt(_tracks.prints.size(), 3, "the prints are counted all the same")
+	assert_eq(asked, [] as Array[int], "but not drawn")
+	assert_eq(_tracks._jobs.size(), 0, "nor kept for later")
+	RenderingServer.force_draw(false)
+	assert_eq(asked.size(), 1)
+	assert_eq(asked[0], 1 + _tracks.prints.size(), "the map is wiped and has all of them")
+	RenderingServer.force_draw(false)
+	assert_eq(asked.size(), 1, "once")
+
+
+## Rendered only with a display.
+func test_the_map_has_the_prints_made_while_no_frame_was_drawn() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: there is no map without a renderer")
+		return
+	await _start("snow")
+	await _walk(1.5)
+	await wait_process_frames(3)
+	RenderingServer.render_loop_enabled = false
+	await _walk(1.5)
+	# Long enough that the ground would be flat again if the whole of it were filled up at once afterwards.
+	_tracks.time += 0.5 * (_tracks.prints[0].ends - _tracks.prints[0].born)
+	await wait_process_frames(3)
+	RenderingServer.render_loop_enabled = true
+	await wait_process_frames(GroundTracks.PARTS + 3)
+	var map := _tracks.read_map()
+	var looked := 0
+	for print in _tracks.prints:
+		if _tracks.prints.any(func(other: GroundTracks.Print) -> bool: return other != print and other.place.distance_to(print.place) < 0.6 * print.length):
+			# The deeper of two in one place is seen.
+			continue
+		looked += 1
+		var left := print.deep * _tracks._left_of(print)
+		assert_almost_eq(map.get_pixelv(_tracks.texel_at(print.place)).r, -left, 0.4 * left, "as deep as it is now, at %s" % print.place)
+	assert_gt(looked, 3)

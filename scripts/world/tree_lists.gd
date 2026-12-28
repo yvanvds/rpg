@@ -18,6 +18,7 @@ var _lists: Array[RID] = []
 var _instances: Array[RID] = []
 ## How many surfaces each has.
 var _surfaces := PackedInt32Array()
+var _before_draw := BeforeDraw.new()
 ## The renderer's; only used on its thread.
 var _shader := RID()
 var _pipeline := RID()
@@ -61,13 +62,15 @@ func free_all() -> void:
 	_lists.clear()
 	_meshes.clear()
 	_surfaces.clear()
+	_before_draw.forget()
 	RenderingServer.call_on_render_thread(_take_down)
 
 
-## Fills the lists anew: [param numbers] are those of the Field, and [param kinds] has the push constant of each kind.
+## Fills the lists anew, for the next frame that is drawn: [param numbers] are those of the Field, and [param kinds] has the
+## push constant of each kind.
 func fill(numbers: PackedByteArray, kinds: Array[PackedByteArray], counts: PackedInt32Array) -> void:
 	if not _lists.is_empty():
-		RenderingServer.call_on_render_thread(_fill.bind(numbers, kinds, counts))
+		_before_draw.ask(_fill.bind(numbers, kinds, counts))
 
 
 ## How many were drawn in the last frame, of each list. It waits for the GPU: for tools and tests.

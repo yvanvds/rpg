@@ -118,6 +118,8 @@ var _part := 0
 var _filled := PackedFloat32Array()
 ## For the renderer in this frame.
 var _jobs: Array[PackedByteArray] = []
+## Whether the last frame was drawn. None is while the window is minimised, and jobs would pile up, as in [BeforeDraw].
+var _drawn := true
 var _texture: Texture2DRD
 ## The renderer's; only used on its thread.
 var _map := RID()
@@ -145,6 +147,7 @@ func _init() -> void:
 
 func _enter_tree() -> void:
 	_set_quality.call_deferred()
+	RenderingServer.frame_pre_draw.connect(_draw_on_the_map)
 
 
 func _exit_tree() -> void:
@@ -152,6 +155,7 @@ func _exit_tree() -> void:
 		_stand(walker, 0.0)
 	_walkers.clear()
 	_free_map()
+	RenderingServer.frame_pre_draw.disconnect(_draw_on_the_map)
 
 
 ## Has [param player], and the NPCs round them, leave tracks on [param terrain], which is in the tree and has the
@@ -254,14 +258,19 @@ func _process(delta: float) -> void:
 	time += delta
 	puffs.time = time
 	_look_who_is_near(delta)
-	_move_window()
+	if _drawn:
+		_move_window()
+	else:
+		# The map is made anew, with the prints that are left, when it is drawn again.
+		_window = NOWHERE
+		_jobs.clear()
+	_drawn = false
 	for walker: _Walker in _walkers.values():
 		for fall in walker.falls.step(delta):
 			_come_down(walker, fall)
 	_forget()
 	_wash()
 	_fill()
-	_draw_on_the_map()
 
 
 func _look_who_is_near(delta: float) -> void:
@@ -458,6 +467,7 @@ func _move_window() -> void:
 	_window = window
 	if not kept.has_area():
 		_add_piece(CLEAR, all)
+		_filled.fill(time)
 	else:
 		if moved.x != 0:
 			_add_piece(CLEAR, Rect2i(Vector2i(all.position.x if moved.x < 0 else kept.end.x, all.position.y), Vector2i(absi(moved.x), size)))
@@ -522,7 +532,11 @@ func _add_piece(what: int, piece: Rect2i, rate := 0.0, middle := Vector2.ZERO, p
 	_jobs.append(job)
 
 
+## Right before a frame is drawn.
 func _draw_on_the_map() -> void:
+	if not _drawn and _window == NOWHERE and is_instance_valid(_terrain) and is_instance_valid(_player) and _player.is_inside_tree():
+		_move_window()
+	_drawn = true
 	if not _jobs.is_empty():
 		RenderingServer.call_on_render_thread(_work.bind(_jobs))
 		_jobs = []
