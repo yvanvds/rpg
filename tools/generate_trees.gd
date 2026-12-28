@@ -174,22 +174,32 @@ static func species() -> Dictionary:
 	return out
 
 
-## The species file at [param path] as {"species": a CosmoTreePreset with
-## the file's "name", "seed", "bark_brightness", "takes_leaf_palette" and
-## "collision_max_height" as metadata,
-## "errors": what is wrong with the file}.
-static func read_species(path: String) -> Dictionary:
-	var errors: Array[String] = []
+## What the species file at [param path] says, with what it takes from the one it
+## is "like", as {"data", "errors": why there is none}.
+static func species_data(path: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
-		return {"species": null, "errors": ["%s is not a JSON object" % path] as Array[String]}
+		return {"data": {}, "errors": ["%s is not a JSON object" % path] as Array[String]}
 	var data: Dictionary = parsed
 	if data.has("like"):
 		var like := path.get_base_dir().path_join("%s.json" % data.like)
 		var other: Variant = JSON.parse_string(FileAccess.get_file_as_string(like)) if FileAccess.file_exists(like) else null
 		if not other is Dictionary:
-			return {"species": null, "errors": ["like: there is no species %s" % data.like] as Array[String]}
+			return {"data": {}, "errors": ["like: there is no species %s" % data.like] as Array[String]}
 		data = data.merged(other)
+	return {"data": data, "errors": [] as Array[String]}
+
+
+## The species file at [param path] as {"species": a CosmoTreePreset with
+## the file's "name", "seed", "bark_brightness", "takes_leaf_palette" and
+## "collision_max_height" as metadata,
+## "errors": what is wrong with the file}.
+static func read_species(path: String) -> Dictionary:
+	var said := species_data(path)
+	var errors: Array[String] = said.errors
+	if not errors.is_empty():
+		return {"species": null, "errors": errors}
+	var data: Dictionary = said.data
 	for key: String in KEYS:
 		if KEYS[key] and not data.has(key):
 			errors.append("missing \"%s\"" % key)

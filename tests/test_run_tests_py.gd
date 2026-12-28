@@ -385,6 +385,7 @@ func test_a_shared_helper_runs_the_tests_of_every_tool_that_uses_it() -> void:
 		"tools/blender/asset_manifest.py": ["asset_manifest", "build_base_body", "build_dryad", "build_hair", "build_skin", "build_underwear",
 				"cleanup", "pipeline", "queue", "triage"],
 		"tools/gear_clipping.gd": ["check_asset"],
+		"tools/generate_trees.gd": ["check_asset", "generate_trees"],
 		"tools/gpu_time.gd": ["gpu_time", "world_walk"],
 		"tests/assets/cleanup_test.gd": ["build_hair", "cleanup"],
 	}

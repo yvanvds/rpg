@@ -730,9 +730,21 @@ static func _kept(entry: Dictionary, report: Report) -> void:
 
 
 ## A tree or bush [param tree] built from the species [param data]
-## (tools/generate_trees.gd): its levels of detail, its materials linked rather
-## than copied, and a collider only when the species asks for one.
+## (species_data() in tools/generate_trees.gd): its levels of detail, its
+## materials linked rather than copied, those it must have on LOD0, and a collider
+## only when the species asks for one.
 static func tree(tree_root: Node, data: Dictionary, report: Report) -> void:
+	var materials: Array[String] = []
+	for wanted: Variant in [data.get("bark_material"), data.get("leaf_material"),
+			data.get("hollow", {}).get("material"), data.get("ivy", {}).get("material")]:
+		if wanted != null:
+			materials.append(wanted)
+	var missing := materials.duplicate()
+	# A bush without a trunk is leaves alone: its stems are too thin to be there.
+	if not data.get("create_trunk", true):
+		missing.erase(data.get("bark_material"))
+	if data.get("foliage", {}).get("type") == "none":
+		missing.erase(data.get("leaf_material"))
 	var counts: Array[int] = []
 	for lod in 3:
 		var found := tree_root.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false)
@@ -742,10 +754,13 @@ static func tree(tree_root: Node, data: Dictionary, report: Report) -> void:
 		counts.append(_triangles(mesh))
 		report.expect(lod == 0 or counts[lod] < counts[lod - 1], "LOD%d is not lighter than the one before" % lod)
 		for surface in mesh.get_surface_count():
-			var path := mesh.surface_get_material(surface).resource_path
-			report.expect(path in [data.get("bark_material"), data.get("leaf_material"), data.get("hollow", {}).get("material")],
-					"LOD%d does not link its species' materials (\"%s\")" % [lod, path])
+			var material := mesh.surface_get_material(surface)
+			var path := material.resource_path if material != null else ""
+			if lod == 0:
+				missing.erase(path)
+			report.expect(path in materials, "LOD%d does not link its species' materials (\"%s\")" % [lod, path])
 	report.note("triangles per level of detail: %s" % [counts])
+	report.expect(missing.is_empty(), "LOD0 has nothing of %s" % ", ".join(missing))
 	report.expect((tree_root.get_node_or_null("Collision") != null) == data.has("collision_max_height"),
 			"it has a trunk collider only with collision_max_height")
 

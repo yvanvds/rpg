@@ -116,6 +116,7 @@ TOOLS = {
     "check_asset": {
         "tests": ["test_check_asset.gd"],
         "paths": ["tools/check_asset.gd", "tools/asset_checks.gd", "tools/gear_clipping.gd", "tools/render_hair.gd",
+                  "tools/generate_trees.gd", "addons/cosmo_tree_gen",
                   "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/review_tags.json", *MANIFEST_GD],
     },
     "blender": {

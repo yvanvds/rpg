@@ -22,8 +22,8 @@ extends SceneTree
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const Checks := preload("res://tools/asset_checks.gd")
+const GenerateTrees := preload("res://tools/generate_trees.gd")
 const PROG := "check_asset.gd"
-const TREES_DATA := "res://data/trees/"
 const TEXTURE_TOOL := "res://tools/asset_pipeline/finish_textures.py"
 ## What is worn on the base body.
 const WORN: Array[String] = ["gear", "hair"]
@@ -168,7 +168,9 @@ static func check(path: String, kind: String, entry: Dictionary, stage: Node, re
 				elif kind == "item":
 					Checks.item(model, report)
 				else:
-					Checks.tree(model, Checks.read_json(TREES_DATA + id + ".json"), report)
+					var species := GenerateTrees.species_data(GenerateTrees.DATA_DIR + id + ".json")
+					if report.expect(species.errors.is_empty(), "\n".join(species.errors)):
+						Checks.tree(model, species.data, report)
 				model.free()
 		"tree_texture":
 			var import := ConfigFile.new()
