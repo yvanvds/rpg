@@ -84,9 +84,9 @@ func test_what_fell_goes_by_the_parts_and_the_glades() -> void:
 	var forests := _with_glades()
 	forests.forests.wood.parts = {
 		"wild": {"share": 0.5, "layers": {"old": {}, "young": {}}, "glades": {"lawn": 6}, "fallen": {"old_logs": 20}},
-		"halls": {"share": 0.5, "layers": {"old": {}}, "glades": {"lawn": 6}, "fallen": {"stones": 10}},
+		"halls": {"share": 0.5, "layers": {"old": {}}, "glades": {"lawn": 6, "gap": 6}, "fallen": {"stones": 10}},
 	}
-	forests.forests.wood.glades.kinds = {"lawn": {"size": [14, 17], "fallen": {"uprooted": 1}}}
+	forests.forests.wood.glades.kinds = {"lawn": {"size": [14, 17], "fallen": {"uprooted": 1}}, "gap": {"size": [20, 22], "long": 1.6, "fallen": {"fallen_giant": 1}}}
 	var built := _build(forests)
 	assert_eq(built[0], 0, built[1])
 	if built[0] != 0:
@@ -94,17 +94,25 @@ func test_what_fell_goes_by_the_parts_and_the_glades() -> void:
 	var field := _trees()
 	var found := {"wild": {}, "halls": {}}
 	var trunks := 0
+	var giants := 0
 	for piece in field.fallen.count():
 		var kind := field.fallen.kind_of(piece)
 		var part := _middle_of(field.parts, field.fallen.transform_of(piece).origin)
-		if kind.ends_with("_trunk"):
+		if kind == "giant_trunk":
+			giants += 1
+			# Its middle, not its foot, lies in the middle of the glade (#412).
+			var middle := _flat(field.fallen.transform_of(piece) * Vector3(15.0, 0, 0))
+			var nearest: float = field.parts.glades.map(func(glade: Dictionary) -> float: return middle.distance_to(Vector2(glade.x, glade.z)) if glade.kind == "gap" else INF).min()
+			assert_lt(nearest, 8.0)
+		elif kind.ends_with("_trunk"):
 			trunks += 1
-		elif not part.is_empty() and not kind.ends_with("_branch"):
+		elif not part.is_empty() and not kind.ends_with("_branch") and not kind.ends_with("_bough"):
 			found[part][kind.get_slice("_", 0)] = true
 	assert_false(found.wild.is_empty() or found.halls.is_empty(), "%s" % found)
 	assert_false(found.wild.has("boulder"), "no stones where the part names none: %s" % found)
 	assert_eq(found.halls.keys(), ["boulder"], "and nothing but stones in the other")
-	var glades := field.parts.glades.size()
+	var glades := field.parts.glades.filter(func(glade: Dictionary) -> bool: return glade.kind == "lawn").size()
+	assert_gt(giants, 0)
 	assert_between(trunks, ceili(0.7 * glades), glades, "a fallen tree in each glade, where it has room")
 	for glade in field.parts.glades:
 		for piece in field.fallen.near(Vector3(glade.x, 0, glade.z), 0.5 * glade.size):

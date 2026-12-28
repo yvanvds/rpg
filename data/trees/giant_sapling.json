@@ -1,0 +1,37 @@
+{
+	"_comment": "A giant of a few years, some 2.5 m: a thin stem with a few large leaves.",
+	"name": "GiantSapling",
+	"seed": 400,
+	"bark_material": "res://assets/trees/duskleaf_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"trunk": {
+		"height": 1.9,
+		"radius_bottom": 0.024,
+		"radius_top": 0.006,
+		"lean": 0.15,
+		"wobble": 0.12,
+		"quality": 1,
+		"flare": 0.0,
+		"flare_height": 0.1,
+		"flare_lobes": 0.0,
+		"sink_depth": 0.1
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.2, "end": 0.96, "angle": 58.0, "length": 0.42, "radius": 0.5, "segments": 2, "gnarl": 0.3, "up_force": 0.2, "length_curve": [[0, 1], [1, 0.5]]}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.85,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 2,
+		"leaf_size": 0.75,
+		"leaf_start": 0.1,
+		"leaf_angle": 46.0,
+		"leaf_double": true
+	}
+}

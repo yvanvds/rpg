@@ -29,7 +29,7 @@ import sys
 import zipfile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools"))
@@ -75,6 +75,14 @@ SCANS = {
     "fir_tree_01_twig_alpha_2k.png": "6eecd1cf1e059488be2a41d15bb3c8cb3d844765ed11be8087e6e02acd58b181",
     "pine_tree_01_twig_diff_2k.jpg": "288f8752514dfcfb78e5d6bc927b585605a13b050a1a79de78044f7c0574c0fc",
     "pine_tree_01_twig_alpha_2k.png": "1e5a1fe741f4cb731a3f537589db62a1cbcd380775e44d13f1b88b9e717df56b",
+    "jolcham_oak_bark_01_diff_2k.jpg": "2eb8d1e79a64827ad70b20bc80bec2171494a442310099ac88d15970a46e6c5f",
+    "jolcham_oak_bark_01_disp_2k.png": "86d7e46f20f9ed7cf71e7634b9af0d96123dfa86ae6b75edbaffaf34745c16bc",
+    "jolcham_oak_bark_01_nor_gl_2k.jpg": "f0c17caeafb7aad681e7a376e754ed1593a6bf61acc0bc71a45d9850f29e2ae3",
+    "bark_willow_02_diff_2k.jpg": "6bec05b58cad3907ba2704010f2d6878152b679e5f5ab5c6c6ff7d449c373a76",
+    "bark_willow_02_disp_2k.png": "dab4417023bb94e9869a7465e766b796982b4419700d802ea6514c157871b4af",
+    "bark_willow_02_nor_gl_2k.jpg": "53a852294a3cd51d55579615d33c73a6d439e380c375af627247b8ef39c38936",
+    "fern_02_diff_2k.jpg": "9ee18172170728050871772e2cd6d8d37b52f9138e61b49b04486623f9caf84b",
+    "fern_02_alpha_2k.png": "f51eb9b8f9f4b25a882f8fe12d1ef53ba69448bac7e71396ec1f05b684e9ea75",
 }
 
 # Where the single leaves are in a scan, stems down: the lines between them, down and across.
@@ -99,6 +107,8 @@ SPRAYS = {
                     (0.305, 0.40, 0.638, 0.78, 0), (0.638, 0.45, 0.955, 0.833, 0)],
     "pine_tree_01": [(0.03, 0.04, 0.217, 0.443, 0), (0.654, 0.335, 0.936, 0.522, 1)],
 }
+# The whole fronds of the scanned sword fern: the box round each, as above, and a place on it.
+FRONDS = [((0.09, 0.11, 0.236, 0.74), (0.178, 0.5)), ((0.32, 0.025, 0.46, 0.72), (0.395, 0.5)), ((0.72, 0.11, 0.84, 0.76), (0.782, 0.4))]
 SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 
 # "wide" is a leaf's width times that of its scan. "metres": how much a card shows, and
@@ -112,6 +122,9 @@ SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 # and its colours. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
 # picture, against those of the trees. "pairs_over": the share of its stalk that the pairs of leaflets are along. The "berries"
 # of a kind with "glow" are buds that glow.
+# What hangs (#412) is drawn with its foot, from which it hangs, below, as any card has it, and is lit from the other side: "strands" are so many shoots
+# that hang beside each other, with leaves "off" by so many degrees, or "threads" of moss, so many in each; "pods": how many bells hang on a card, how
+# long and wide one is in metres, and its colours. A "frond" is one frond of a giant fern, on a square card, whose leaflets are each a scanned frond of a fern.
 LEAVES = {
     "oak": dict(scans=["LeafSet016"], seed=11, metres=1.2, long=(0.085, 0.145), wide=1.0, shoots=11, angle=(30, 62),
                 apart=0.034, bunch=6, droop=(-15, 75), fold=(0, 40), color=["#33451c", "#5f7a2e", "#93a34c"]),
@@ -158,18 +171,39 @@ LEAVES = {
     "juniper": dict(scans=["fir_tree_01"], seed=27, whole=True, metres=0.8, long=(0.075, 0.14), wide=1.05, thicker=3, shoots=13, angle=(18, 42),
                     apart=0.03, bunch=3, droop=(-15, 20), fold=(0, 40), tilt=0.9, color=["#26392c", "#46604a", "#7b9276"], twig=[0.17, 0.115, 0.08],
                     berries=dict(bunches=26, each=(3, 7), radius=0.0052, spread=0.026, colors=["#26314f", "#39496f", "#1b2238"])),
+    # The Gloamwood (#412).
+    "giant": dict(scans=["LeafSet024", "LeafSet015"], seed=28, metres=3.2, long=(0.20, 0.36), wide=0.9, shoots=13, angle=(34, 62),
+                  apart=0.085, bunch=3, droop=(-10, 55), fold=(0, 32), color=["#143a35", "#23584a", "#4d8568"], twig=[0.16, 0.14, 0.12]),
+    "duskleaf": dict(scans=["LeafSet004"], seed=29, metres=1.5, long=(0.10, 0.17), wide=1.0, shoots=11, angle=(32, 62),
+                     apart=0.05, bunch=3, droop=(0, 70), fold=(0, 35), color=["#26356b", "#40549a", "#7b72b8"], twig=[0.15, 0.13, 0.16]),
+    "alder": dict(scans=["LeafSet014"], seed=30, metres=1.1, long=(0.065, 0.115), wide=1.55, shoots=11, angle=(35, 64),
+                  apart=0.036, bunch=2, droop=(-10, 50), fold=(0, 30), color=["#22401f", "#3f6530", "#6f8f4c"], twig=[0.14, 0.11, 0.09],
+                  berries=dict(bunches=22, each=(2, 5), radius=0.0095, spread=0.03, colors=["#2a1c12", "#3a281a", "#4b3a22"])),
+    "willow": dict(scans=["LeafSet013"], seed=31, metres=1.8, long=(0.09, 0.15), wide=1.25, strands=17, off=(12, 34),
+                   apart=0.030, droop=(-10, 45), fold=(0, 25), color=["#3c5630", "#66824a", "#9bb07a"], twig=[0.30, 0.27, 0.12]),
+    "bellwillow": dict(scans=["LeafSet013"], seed=32, metres=1.8, long=(0.09, 0.15), wide=1.25, strands=13, off=(12, 34),
+                       apart=0.036, droop=(-10, 45), fold=(0, 25), color=["#35575a", "#5c8785", "#a0bdb6"], twig=[0.26, 0.24, 0.20],
+                       pods=dict(count=13, long=(0.085, 0.135), wide=0.56, colors=["#a7a0cc", "#c4bcdf", "#9ab4d2"], glow=True)),
+    "moss": dict(scans=[], seed=33, metres=1.6, strands=26, threads=24, color=["#46573f", "#6f8464", "#a5b48f"]),
+    "vine": dict(scans=["LeafSet017"], seed=34, metres=2.2, long=(0.09, 0.17), wide=0.95, strands=6, off=(35, 80),
+                 apart=0.085, droop=(10, 70), fold=(0, 20), color=["#1c3f30", "#2f6448", "#5d8c63"], twig=[0.17, 0.15, 0.10]),
+    "giant_fern": dict(scans=["fern_02"], seed=35, metres=1.0, wide=1.35, droop=(-4, 30), fold=(0, 20), tilt=0.25, frond=True,
+                       color=["#1f4a30", "#357049", "#79a566"], twig=[0.16, 0.20, 0.09]),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
 
 # Each bark, and the scan that it is made of.
-BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood", "fir": "Bark014", "pine": "pine_bark"}
+BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood", "fir": "Bark014", "pine": "pine_bark",
+         "giant": "jolcham_oak_bark_01", "willow": "bark_willow_02", "duskleaf": "Bark005"}
 
 
 # -- Scans ---------------------------------------------------------------------
 
 def scan_file(scan, kind):
     """The picture of [kind] ("Color", ...) of an ambientCG scan, or the file [scan] of Poly Haven."""
+    if scan.startswith("fern_02_"):
+        return grounds.download(f"https://dl.polyhaven.org/file/ph-assets/Models/{scan.rsplit('.')[-1]}/2k/fern_02/{scan}", scan, SCANS[scan])
     if scan.split("_twig_")[0] in SPRAYS:
         url = f"https://dl.polyhaven.org/file/ph-assets/Models/{scan.rsplit('.')[-1]}/2k/{scan.split('_twig_')[0]}/{scan}"
         return grounds.download(url, scan, SCANS[scan])
@@ -264,6 +298,23 @@ def tufts():
     return out
 
 
+def fern_fronds():
+    """As scanned_leaves(), the whole fronds of the sword fern."""
+    color, alpha = picture("fern_02_diff_2k.jpg")[..., :3] ** 2.2, picture("fern_02_alpha_2k.png")[..., 0] > 0.5
+    side = alpha.shape[0]
+    out = []
+    for (x0, y0, x1, y1), (x, y) in FRONDS:
+        box = np.s_[int(y0 * side):int(y1 * side), int(x0 * side):int(x1 * side)]
+        piece = Image.fromarray((alpha[box] * 255).astype(np.uint8)).copy()
+        ImageDraw.floodfill(piece, (int(x * side) - int(x0 * side), int(y * side) - int(y0 * side)), 128)
+        solid = np.asarray(piece) == 128
+        rows, columns = (np.flatnonzero(solid.any(axis=k)) for k in (1, 0))
+        cut = np.s_[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1]
+        light, solid = (color[box] @ GREY.astype(np.float32))[cut], solid[cut]
+        out.append(np.dstack([np.where(solid, light / light[solid].mean(), 1.0), solid.astype(np.float32)]))
+    return out
+
+
 # -- Leaves --------------------------------------------------------------------
 
 def unit(v):
@@ -283,6 +334,8 @@ class Cluster:
         self.count = 0
         self.glowing = []  # The numbers of what glows.
         self.twig = np.array(look.get("twig", TWIG))
+        # What hangs is upside down in the picture, and the light still comes from above.
+        self.sun = LIGHT * [1, -1, 1] if "strands" in look else LIGHT
 
     def draw(self, points, colors):
         """Puts [points] in the picture, where nothing is before them."""
@@ -310,7 +363,7 @@ class Cluster:
         for across in np.linspace(-1, 1, max(int(thick * 2 * self.scale * 1.6), 4)):
             normal = side * across + np.array([0, 0, 1.0]) * np.sqrt(max(1 - across ** 2, 0))
             points = middle + side * (r * across)[:, None] + np.array([0, 0, 1.0]) * (r * np.sqrt(max(1 - across ** 2, 0)))[:, None]
-            light = 0.45 + 0.6 * np.clip(normal @ LIGHT, 0, 1)
+            light = 0.45 + 0.6 * np.clip(normal @ self.sun, 0, 1)
             self.draw(points, (self.twig ** 1.4 * 1.5)[None] * light[:, None])
 
     def leaf(self, base, way, long):
@@ -350,7 +403,7 @@ class Cluster:
         faces = unit(np.cross(across, along))
         upper = np.sign((faces * np.array([0, 0, 1.0])).sum(-1))
         faces = faces * upper[..., None]
-        light = 0.80 + 0.72 * np.clip(faces @ LIGHT, 0, 1)
+        light = 0.80 + 0.72 * np.clip(faces @ self.sun, 0, 1)
         # Its upper or its under side: the under side is paler and duller.
         under_side = (upper * np.sign((unit(np.cross(side, way)) @ normal)) < 0)[..., None]
         row = np.minimum(((1 - v) * high).astype(int), high - 1)
@@ -389,8 +442,8 @@ class Cluster:
         colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["colors"]]
         theta, phi = np.meshgrid(np.linspace(0.02, np.pi / 2, 22), np.linspace(0, 2 * np.pi, 60))
         normal = np.stack([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)], axis=-1).reshape(-1, 3)
-        light = 0.35 + 0.95 * np.clip(normal @ LIGHT, 0, 1)
-        shine = np.clip(normal @ unit(LIGHT + [0, 0, 1.0]), 0, 1) ** 40 * 0.5
+        light = 0.35 + 0.95 * np.clip(normal @ self.sun, 0, 1)
+        shine = np.clip(normal @ unit(self.sun + [0, 0, 1.0]), 0, 1) ** 40 * 0.5
         twig = self.twig
         for place in rng.permutation(len(self.buds))[:look["bunches"]]:
             foot = self.buds[place][0]
@@ -472,6 +525,99 @@ class Cluster:
             self.berries()
         return self.picture()
 
+    def hang(self):
+        """Strands that hang beside each other from the foot of the picture, with leaves or as threads of moss, and pods on them."""
+        rng, look = self.rng, self.look
+        metres = look["metres"]
+        colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["color"]]
+        paths = []
+        for strand in range(look["strands"]):
+            far = 0.41 * metres * (2 * (strand + rng.uniform(0, 1)) / look["strands"] - 1)
+            # The outer ones are shorter: the whole ends in a ragged point.
+            long = metres * (0.97 - 0.42 * abs(far) / (0.41 * metres)) * rng.uniform(0.55, 1.0)
+            t = np.linspace(0, 1, 26)
+            wave = 0.012 * metres * (np.sin(t * rng.uniform(4, 8) + rng.uniform(0, 6)) + 0.6 * np.sin(t * rng.uniform(9, 15) + rng.uniform(0, 6))) * t
+            paths.append(np.column_stack([far * (0.72 + 0.28 * np.clip(t * 3, 0, 1)) + wave, t * long, rng.normal(0, 0.03) + 0.02 * np.sin(t * 5 + strand)]))
+        twig = self.twig
+        for path in paths:
+            if "threads" in look:
+                # A lock of moss: threads that part and end at all heights.
+                for _ in range(look["threads"]):
+                    self.count += 1
+                    pale = rng.uniform(0, 2)
+                    own = colors[int(pale)] + (colors[min(int(pale) + 1, 2)] - colors[int(pale)]) * (pale % 1)
+                    self.twig = (own * rng.uniform(0.75, 1.3) / 1.5) ** (1 / 1.4)
+                    first = rng.integers(0, 12) if rng.random() < 0.55 else 0
+                    last = max(int(len(path) * rng.uniform(0.35, 1.0)), first + 6)
+                    piece = path[first:last].copy()
+                    t = np.linspace(0, 1, len(piece))
+                    piece[:, 0] += rng.normal(0, 0.012) * metres + t * rng.normal(0, 0.022) * metres + 0.011 * metres * np.sin(t * rng.uniform(9, 30) + rng.uniform(0, 6)) * np.sqrt(t)
+                    piece[:, 2] += rng.normal(0, 0.03)
+                    self.stem(piece, 0.0036 * metres / 1.6, 0.0014 * metres / 1.6)
+                continue
+            self.stem(path, 0.0032, 0.0013)
+            along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+            sided, at = 1, rng.uniform(0.01, 0.05) * metres
+            while at < along[-1]:
+                place = np.array([np.interp(at, along, path[:, k]) for k in range(3)])
+                ahead = unit(np.array([np.interp(min(at + 0.02, along[-1]), along, path[:, k]) for k in range(3)]) - place + [0, 1e-6, 0])
+                angle = sided * np.radians(rng.uniform(*look["off"]))
+                way = np.array([ahead[0] * np.cos(angle) + ahead[1] * np.sin(angle), ahead[1] * np.cos(angle) - ahead[0] * np.sin(angle), rng.normal(0, 0.25)])
+                tip = place + way * look["long"][1]
+                if abs(tip[0]) < 0.485 * metres and tip[1] < 0.985 * metres:
+                    self.leaf(place, way, rng.uniform(*look["long"]) * (1 - 0.35 * at / along[-1]))
+                sided = -sided
+                at += look["apart"] * rng.uniform(0.7, 1.3)
+        if "pods" in look:
+            self.pods(paths)
+        self.twig = twig
+        return self.picture()
+
+    def pods(self, paths):
+        """Bells that hang from the strands on stalks of their own: ribbed, and open below."""
+        rng, look = self.rng, self.look["pods"]
+        colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["colors"]]
+        t, turn = np.meshgrid(np.linspace(0, 1, 260), np.linspace(0, np.pi, 260))
+        wide = np.sqrt(np.clip(1 - (1 - t) ** 2.4, 0, 1)) * (0.74 + 0.30 * t ** 3) * (1 + 0.05 * np.cos(turn * 12))
+        for _ in range(look["count"]):
+            path = paths[rng.integers(len(paths))]
+            k = rng.integers(6, len(path))
+            long = rng.uniform(*look["long"])
+            foot = path[k] + [rng.normal(0, 0.02), 0, 0.05]
+            top = foot + [rng.normal(0, 0.012), rng.uniform(0.03, 0.07), 0.015]
+            if top[1] + long > 0.98 * self.look["metres"] or abs(top[0]) > 0.45 * self.look["metres"]:
+                continue
+            self.count += 1
+            self.stem(np.array([path[k], foot, top]), 0.0016, 0.0012)
+            self.count += 1
+            if look.get("glow"):
+                self.glowing.append(self.count)
+            lean = rng.normal(0, 0.15)
+            r = 0.5 * look["wide"] * long * wide
+            points = np.stack([top[0] + r * np.cos(turn) + lean * long * t, top[1] + long * t, top[2] + r * np.sin(turn)], axis=-1)
+            normal = np.stack([np.cos(turn), -0.4 * (1 - t), np.sin(turn)], axis=-1)
+            ribs = 0.86 + 0.22 * np.cos(turn * 12)
+            light = (0.55 + 0.6 * np.clip(normal @ self.sun, 0, 1)) * ribs * (0.7 + 0.5 * t)
+            own = colors[rng.integers(len(colors))] * rng.uniform(0.85, 1.2)
+            self.draw(points.reshape(-1, 3), (own * light[..., None]).reshape(-1, 3))
+
+    def frond(self):
+        """One frond of a giant fern, from the foot of the picture to its top."""
+        rng = self.rng
+        t = np.linspace(0, 1, 40)
+        path = np.column_stack([0.012 * np.sin(t * 3 + rng.uniform(0, 6)), t * 0.985, np.zeros(40)])
+        self.stem(path, 0.0075, 0.0012)
+        at, sided = 0.09, 1
+        while at < 0.98:
+            # Longest a third up, short at the foot, and a point at the end.
+            long = 0.225 * np.clip((at - 0.02) / 0.25, 0.25, 1) ** 0.7 * np.clip((1.0 - at) / 0.66, 0, 1) ** 0.75 * rng.uniform(0.88, 1.08)
+            rise = np.radians(rng.normal(16 + 26 * at, 4.0))
+            if long > 0.012 and rng.random() > 0.03:
+                self.leaf(np.array([np.interp(at, path[:, 1], path[:, 0]), at, 0.0]), np.array([sided * np.cos(rise), np.sin(rise), 0.0]), long)
+            sided = -sided
+            at += 0.0150 * (1.25 - 0.6 * at)
+        return self.picture()
+
     def picture(self):
         """(the colours, the alpha, which leaf each place is on), half as large."""
         side, scale = self.side, self.scale
@@ -481,9 +627,9 @@ class Cluster:
         # What lies before a place in the way of the light shades it, softer from further off.
         for k in range(1, 13):
             far = 0.006 * k
-            dx, dy = int(round(LIGHT[0] * far * scale)), int(round(-LIGHT[1] * far * scale))
+            dx, dy = int(round(self.sun[0] * far * scale)), int(round(-self.sun[1] * far * scale))
             before = np.roll(z, (-dy, -dx), (0, 1))
-            shade -= 0.052 * np.clip((before - z - LIGHT[2] * far) / 0.008, 0, 1) * there
+            shade -= 0.052 * np.clip((before - z - self.sun[2] * far) / 0.008, 0, 1) * there
         # And so does what lies before it all round.
         step = 8
         low = np.where(there, z, -0.12).reshape(side // step, step, side // step, step).mean(axis=(1, 3))
@@ -527,12 +673,12 @@ def make_leaves(kind):
     look = LEAVES[kind]
     leaves = []
     for scan in look["scans"]:
-        leaves += needle_sprays(scan, look["thicker"]) if scan in SPRAYS else tufts() if scan == "tufts" else scanned_leaves(scan)
+        leaves += needle_sprays(scan, look["thicker"]) if scan in SPRAYS else tufts() if scan == "tufts" else fern_fronds() if scan == "fern_02" else scanned_leaves(scan)
     sheet = np.zeros((2 * CELL, 2 * CELL, 4), np.float32)
     leaf_map, glows = np.zeros((CELL, CELL), np.float32), np.zeros((CELL, CELL), np.float32)
     for cell in range(4):
         cluster = Cluster(look, leaves, np.random.default_rng([look["seed"], cell]))
-        rgb, alpha, number = cluster.grow()
+        rgb, alpha, number = cluster.hang() if "strands" in look else cluster.frond() if "frond" in look else cluster.grow()
         solid = alpha > 0.5
         print(f"{PROG}: {kind}, cluster {cell}: {cluster.count} leaves over {solid.mean():.0%} of the card", flush=True)
         rgb = np.where(solid[..., None], rgb, (rgb[solid].mean(axis=0)))
@@ -546,7 +692,7 @@ def make_leaves(kind):
         glows[half] = np.isin(number, cluster.glowing)
     picture_file, map_file = files(f"{kind}_leaves")
     save(sheet, picture_file, quality=90, alpha_quality=100)
-    if look.get("berries", {}).get("glow"):
+    if look.get("berries", look.get("pods", {})).get("glow"):
         save(np.dstack([leaf_map, glows, np.zeros_like(glows)]), map_file, optimize=True)
     else:
         Image.fromarray(np.rint(leaf_map * 255).astype(np.uint8), "L").save(asset_manifest.abs_path(map_file), optimize=True)
@@ -646,6 +792,22 @@ def make_bark(kind):
         painted = ramp(ramped, np.clip(0.5 + 0.25 * (cloud - 0.5) + 2.0 * fine, 0, 1)) + own * (0.35 if kind == "fir" else 0.75)
         painted *= 1 - 0.35 * np.clip((0.42 - spread_out(height)) / 0.42, 0, 1)[..., None]
         strength = 1.2
+    elif kind in ("giant", "willow"):
+        # Of the giants: dark and cool, with the moss and the lichen that grow on the scanned tree; of the willow: grey, with its long ridges.
+        own = color[..., :3] - light[..., None]
+        fine = light - blurred(light, 24)
+        cloud = spread_out(blurred(light, 24) - blurred(light, 260))
+        ramped = hexes("#1e1f1c", "#444640", "#6d7166", "#9ba192") if kind == "giant" else hexes("#2a2520", "#5a5145", "#867b6a", "#b0a692")
+        painted = ramp(ramped, np.clip(0.42 + 0.35 * (cloud - 0.5) + 1.9 * fine, 0, 1)) + own * (0.6 if kind == "giant" else 0.3)
+        painted *= 1 - 0.4 * np.clip((0.4 - spread_out(height)) / 0.4, 0, 1)[..., None]
+        strength = 1.3
+    elif kind == "duskleaf":
+        # Smooth, and the grey of slate, with paler clouds.
+        fine = light - blurred(light, 24)
+        cloud = blurred(light, 24)
+        cloud = spread_out(cloud - blurred(cloud, 260))
+        painted = ramp(hexes("#26252c", "#4a4853", "#6f6d79", "#9a98a2"), np.clip(0.45 + 0.34 * (cloud - 0.5) + 3.4 * fine, 0, 1))
+        strength = 0.9
     else:
         fine = light - blurred(light, 30)
         cloud = spread_out(blurred(light, 30) - blurred(light, 220))
@@ -699,7 +861,7 @@ def main():
         kind, what = name.rsplit("_", 1)
         make_leaves(kind) if what == "leaves" else make_bark(kind)
         scans = LEAVES[kind]["scans"] if what == "leaves" else [BARKS[kind]]
-        # The larch's needles are drawn here, so they have no source.
+        # The larch's needles and the moss are drawn here, so they have no source.
         scans = [scan for scan in scans if scan != "tufts"]
         site = {True: "https://ambientcg.com/a/", False: "https://polyhaven.com/a/"}
         details = {"source": ", ".join(site[scan[0].isupper()] + scan for scan in scans), "licence": "CC0"} if scans else {}

@@ -62,7 +62,7 @@ _builder = None  # What the workers get from this process.
 class Builder:
     """What decides on where a rock can be: as build_trees.Builder, which says it for a tree."""
 
-    piece, may_stand = build_trees.Builder.piece, build_trees.Builder.may_stand
+    may_stand = build_trees.Builder.may_stand
 
     def __init__(self, world, layout, caves, forests, settings):
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(world, "ground"))

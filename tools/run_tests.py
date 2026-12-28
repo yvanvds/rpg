@@ -325,6 +325,7 @@ SECONDS = {
     "tests/test_gaze_village.gd": 20,
     "tests/test_foot_ground.gd": 15,
     "tests/test_ground_tracks.gd": 19,
+    "tests/test_giants.gd": 10,
     "tests/test_hearing_village.gd": 27,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 36,

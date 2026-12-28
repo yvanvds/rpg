@@ -1,0 +1,46 @@
+{
+	"_comment": "A broad giant, some 44 m: its trunk divides high up into steep boughs, under a crown as wide as a village square.",
+	"name": "GiantBroad",
+	"seed": 403,
+	"bark_material": "res://assets/trees/giant_bark.tres",
+	"leaf_material": "res://assets/trees/giant_leaves.tres",
+	"texel_density": 260,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"leaves_lie": 0.35,
+	"lod_trunk_share": 0.3,
+	"collision_max_height": 8.0,
+	"buttresses": {"count": 8, "reach": 8.4, "height": 5.2, "thick": 0.88, "depth": 1.8, "forks": 0.6},
+	"hangs": [
+		{"material": "res://assets/trees/hanging_moss.tres", "count": 80, "size": 3.8, "wide": 0.7, "from": 14.0, "to": 40.0, "clear": 7.0}
+	],
+	"trunk": {
+		"height": 30.0,
+		"radius_bottom": 2.05,
+		"radius_top": 0.75,
+		"lean": 1.2,
+		"wobble": 0.7,
+		"quality": 3,
+		"flare": 0.35,
+		"flare_height": 0.06,
+		"flare_lobes": 1.0,
+		"sink_depth": 2.0
+	},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.55, "end": 1.0, "angle": 48.0, "length": 0.72, "radius": 0.5, "segments": 6, "gnarl": 0.4, "up_force": 0.18, "length_curve": [[0, 1], [1, 0.85]]},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 0.98, "angle": 56.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.35, "up_force": 0.05},
+		{"count": 2, "terminal": true, "start": 0.15, "end": 0.9, "angle": 50.0, "length": 0.55, "radius": 0.5, "segments": 1, "gnarl": 0.3, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.8,
+		"leaf_inner_ao": 0.5,
+		"leaf_count": 5,
+		"leaf_size": 4.0,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0,
+		"leaf_double": false
+	}
+}

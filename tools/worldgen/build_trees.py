@@ -95,10 +95,15 @@ class Builder:
         self.shares = {forest: ", ".join(f"{100 * share:.0f} % {part}" for part, share in some.items()) for forest, some in shares.items()}
         self.water, self.roads = lines_of(world)
 
-    def piece(self, grid):
-        """Of a piece of a forest: how much of it bears trees by what is painted there, and the causes."""
+    def piece(self, grid, forest):
+        """Of a piece of that [forest]: how much of it bears trees by what is painted there, and the causes."""
         height = np.nan_to_num(self.tiles.read(grid.grown(self.painter.margin)))
         there = self.painter.causes_at(grid, height)
+        # The ground of a forest beside it that comes after it in the settings begins softly in this one: nothing here moves for that.
+        order = list(self.settings["forests"])
+        for number, (other, _) in enumerate(self.parts.names, 1):
+            if order.index(other) > order.index(forest):
+                there.pop(self.parts.cause(number), None)
         more = round(self.painter.margin / grid.pixel) - 1
         height = height[more:-more, more:-more]
         slope = np.degrees(np.arctan(np.hypot(height[1:-1, 2:] - height[1:-1, :-2], height[2:, 1:-1] - height[:-2, 1:-1]) / (2 * grid.pixel)))
@@ -152,7 +157,7 @@ class Builder:
         side = PIECE * self.tiles.pixel
         pieces = [grids.Grid(whole.x0 + column * side, whole.z0 + row * side, self.tiles.pixel, PIECE + 1) for row, column in places]
         bears, there = np.zeros(whole.shape, np.float32), {}
-        for (row, column), (share, some) in zip(places, pool.imap(_piece, pieces)):
+        for (row, column), (share, some) in zip(places, pool.imap(_piece, [(grid, name) for grid in pieces])):
             here = np.s_[row * PIECE:(row + 1) * PIECE + 1, column * PIECE:(column + 1) * PIECE + 1]
             bears[here] = share
             for cause, values in some.items():
@@ -202,8 +207,8 @@ def lines_of(world):
     return stands.Lines(rivers + brooks), stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for _, line in roads.read(os.path.join(world, "ground"))])
 
 
-def _piece(grid):
-    return _builder.piece(grid)
+def _piece(grid_of_forest):
+    return _builder.piece(*grid_of_forest)
 
 
 def numbers_of(trees, land, seed):

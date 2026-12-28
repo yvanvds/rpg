@@ -42,6 +42,7 @@
 //   by leaf (leaf_map, a grey for each leaf in albedo_texture). A species'
 //   material sets how much.
 //
+// - The leaves of some are of another colour below (under_color, #412).
 // - A tree of a forest that goes over into its next level of detail
 //   (scenes/world/trees.glsl) has cards that come or go one after another: the
 //   alpha of its colour says how many there are.
@@ -97,6 +98,10 @@ uniform bool keeps_own_colour = false;
 // Buds that glow (#410), where the green of leaf_map says so.
 uniform vec4 glow_color : source_color = vec4(1.0, 0.5, 0.15, 1.0);
 uniform float glow_strength : hint_range(0.0, 10.0) = 0.0;
+
+// Leaves with another colour below (#412), and how much of it: one sees it where the under side of a card faces the camera.
+uniform vec4 under_color : source_color = vec4(0.62, 0.7, 0.7, 1.0);
+uniform float under_strength : hint_range(0.0, 1.0) = 0.0;
 
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.3);
 uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
@@ -182,6 +187,12 @@ void fragment() {
 #endif
 		// The light that comes through them has their own colour, and not a green one's.
 		through = mix(vec3(1.0), own_color / strongest, 0.5);
+	}
+	if (under_strength > 0.0) {
+		vec3 to_us = card * sign(dot(card, VIEW)) / max(length(card), 1e-9);
+		float below = smoothstep(0.05, 0.45, -(INV_VIEW_MATRIX * vec4(to_us, 0.0)).y + 0.5 * (of_leaf - 0.5));
+		float light = dot(albedo.rgb, vec3(0.2126, 0.7152, 0.0722));
+		albedo.rgb = mix(albedo.rgb, under_color.rgb * light * 2.4, under_strength * below);
 	}
 	ALBEDO = albedo.rgb * mix(1.0, COLOR.r, inner_shade);
 	ALPHA = albedo.a;

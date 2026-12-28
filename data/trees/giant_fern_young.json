@@ -1,0 +1,25 @@
+{
+	"_comment": "A young giant fern, as high as one's chest.",
+	"name": "GiantFernYoung",
+	"seed": 441,
+	"bark_material": "res://assets/trees/fern_bark.tres",
+	"leaf_material": "res://assets/trees/giant_fern_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.8, 1.1],
+	"takes_leaf_palette": true,
+	"fronds": {"count": 12, "long": 1.9, "wide": 0.44, "rise": 64.0, "droop": 118.0},
+	"trunk": {
+		"height": 0.2,
+		"radius_bottom": 0.09,
+		"radius_top": 0.07,
+		"lean": 0.05,
+		"wobble": 0.05,
+		"quality": 1,
+		"flare": 0.3,
+		"flare_height": 0.2,
+		"flare_lobes": 0.6,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

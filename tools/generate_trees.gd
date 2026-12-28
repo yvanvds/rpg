@@ -51,6 +51,17 @@ extends SceneTree
 ##   seed it is the same tree.
 ## - [code]ivy[/code] (optional): ivy up its trunk, as a surface of its own, "ivy": its leaf [code]material[/code], up to which
 ##   [code]height[/code] it climbs, in how many [code]strands[/code], and the [code]size[/code] of a clump of leaves, in metres.
+## - [code]buttresses[/code] (optional): roots like walls round the foot of the trunk (#412), between which one can walk: how many there are
+##   ([code]count[/code]), how far they [code]reach[/code] from the trunk's middle, their [code]height[/code] at the trunk, how [code]thick[/code]
+##   they are there, and the [code]depth[/code] to which they stand in the ground, in metres; and which share of them [code]forks[/code]. They are solid
+##   as they are drawn. None stands before the opening of a hollow trunk.
+## - [code]hangs[/code] (optional): what hangs from the branches (#412), as surfaces of their own, "hang_0" and so on; a list of cards with a
+##   [code]material[/code] whose pictures hang from their feet, how many there are ([code]count[/code]), how long and how wide one is
+##   ([code]size[/code], [code]wide[/code]), and from which height to which it can hang ([code]from[/code], [code]to[/code]), in metres. None comes
+##   lower than [code]clear[/code].
+## - [code]fronds[/code] (optional): a crown of fronds on the trunk's tip, instead of leaf cards (#412): how many ([code]count[/code]), how
+##   [code]long[/code] they are, in metres, how [code]wide[/code], as a share of that, how steeply they [code]rise[/code] and how far they bend over to
+##   their tips ([code]droop[/code]), in degrees. The leaf material has a frond on each clump.
 ## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
 ##   a twig stand out, against how thick it is there.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
@@ -115,6 +126,20 @@ const IVY_STEP := 0.3
 const IVY_LODS: Array[Vector2] = [Vector2(1, 1.0), Vector2(2, 1.4), Vector2(4, 1.9)]
 const IVY_KEYS: Array[String] = ["material", "height", "strands", "size"]
 
+const BUTTRESS_KEYS: Array[String] = ["count", "reach", "height", "thick", "depth", "forks"]
+## The rows along a buttress in each LOD, and across it: how far up each is, from its foot in the ground to its top, and how thick it is there.
+const BUTTRESS_ROWS: Array[int] = [12, 7, 4]
+const BUTTRESS_ACROSS: Array[Array] = [
+	[Vector2(0.0, 2.1), Vector2(0.28, 1.5), Vector2(0.45, 1.12), Vector2(0.75, 0.9), Vector2(0.95, 0.66), Vector2(1.0, 0.0)],
+	[Vector2(0.0, 2.1), Vector2(0.36, 1.3), Vector2(0.92, 0.72), Vector2(1.0, 0.0)],
+	[Vector2(0.0, 2.1), Vector2(0.5, 1.05), Vector2(1.0, 0.0)],
+]
+const HANG_KEYS: Array[String] = ["material", "count", "size", "wide", "from", "to", "clear"]
+const FROND_KEYS: Array[String] = ["count", "long", "wide", "rise", "droop"]
+## How many pieces a frond has in each LOD, and which share of the fronds is there.
+const FROND_PIECES: Array[int] = [8, 5, 3]
+const FROND_SHARE: Array[float] = [1.0, 1.0, 0.6]
+
 ## A LOD whose cards are more than so many times as large as LOD0's shows all clumps of its leaf texture on each.
 const ALL_CLUMPS_FROM := 1.4
 
@@ -128,7 +153,7 @@ const KEYS := {
 	"texel_density": true, "bark_brightness": false, "takes_leaf_palette": false,
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
-	"like": false, "ivy": false, "snapped": false,
+	"like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
 }
 
 
@@ -224,6 +249,12 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"hollow", _with_material("hollow", data.get("hollow"), HOLLOW_KEYS, errors))
 	_check_openings(preset.get_meta(&"hollow"), errors)
 	preset.set_meta(&"ivy", _with_material("ivy", data.get("ivy"), IVY_KEYS, errors))
+	preset.set_meta(&"buttresses", _with_material("buttresses", data.get("buttresses"), BUTTRESS_KEYS, errors))
+	preset.set_meta(&"fronds", _with_material("fronds", data.get("fronds"), FROND_KEYS, errors))
+	var hangs: Array[Dictionary] = []
+	for hang: Variant in data.get("hangs", []):
+		hangs.append(_with_material("hangs[%d]" % hangs.size(), hang, HANG_KEYS, errors))
+	preset.set_meta(&"hangs", hangs)
 	preset.texel_density = float(data.texel_density)
 	preset.create_trunk = bool(data.get("create_trunk", true))
 	if data.has("lod_trunk_share"):
@@ -272,7 +303,7 @@ static func _brightness_range(value: Variant, errors: Array[String]) -> Vector2:
 	return Vector2.ONE
 
 
-## [param value], what a species has as [param named] ("hollow", "ivy"), with all [param keys] and its material loaded; empty without one.
+## [param value], what a species has as [param named] ("hollow", "ivy"), with all [param keys] and the material that they name loaded; empty without one.
 static func _with_material(named: String, value: Variant, keys: Array[String], errors: Array[String]) -> Dictionary:
 	if value == null:
 		return {}
@@ -281,6 +312,8 @@ static func _with_material(named: String, value: Variant, keys: Array[String], e
 		if not given.has(key) or (key != "material" and not given[key] is float):
 			errors.append("%s: it needs a \"%s\"" % [named, key])
 			return {}
+	if "material" not in keys:
+		return given
 	var material: Variant = load(given.material) if ResourceLoader.exists(given.material) else null
 	if not material is Material:
 		errors.append("%s.material: %s is not a material" % [named, given.material])
@@ -411,14 +444,24 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 			grandchild.owner = root
 	generator.free()
 	_finish_bark(root, species)
+	var first := (root.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var bark := first.surface_get_arrays(first.surface_find_by_name("bark")) if first.surface_find_by_name("bark") != -1 else []
 	if not (species.get_meta(&"hollow") as Dictionary).is_empty():
 		_hollow_out(root, species)
+	if not (species.get_meta(&"buttresses") as Dictionary).is_empty():
+		_add_buttresses(root, species, bark)
 	if (species.trunk_material as ShaderMaterial).get_shader_parameter(&"normal_texture") != null:
 		_add_tangents(root)
 	_lay_cards(root, species.get_meta(&"leaves_lie"))
 	_tell_cards_apart(root, species.get_meta(&"seed"))
 	if not (species.get_meta(&"ivy") as Dictionary).is_empty():
-		_grow_ivy(root, species.get_meta(&"ivy"), species.get_meta(&"seed"))
+		_grow_ivy(root, species.get_meta(&"ivy"), species.get_meta(&"seed"),
+				bark if not (species.get_meta(&"buttresses") as Dictionary).is_empty() else [])
+	var hangs: Array[Dictionary] = species.get_meta(&"hangs")
+	for i in hangs.size():
+		_hang(root, "hang_%d" % i, hangs[i], bark, species.get_meta(&"seed") + i)
+	if not (species.get_meta(&"fronds") as Dictionary).is_empty():
+		_unfold_fronds(root, species, bark)
 	return root
 
 
@@ -514,10 +557,11 @@ static func _add_tangents(tree: Node3D) -> void:
 
 
 ## Has [param ivy] climb the trunk of [param tree], in every LOD: strands that wander up the bark, some of them only a little way, with
-## clumps of leaves that lie on it, smaller towards their ends.
-static func _grow_ivy(tree: Node3D, ivy: Dictionary, chance_seed: int) -> void:
-	var first := (tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
-	var bark := first.surface_get_arrays(first.surface_find_by_name("bark"))
+## clumps of leaves that lie on it, smaller towards their ends. [param bark] is that of a trunk without its buttresses, or empty.
+static func _grow_ivy(tree: Node3D, ivy: Dictionary, chance_seed: int, bark: Array) -> void:
+	if bark.is_empty():
+		var first := (tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
+		bark = first.surface_get_arrays(first.surface_find_by_name("bark"))
 	var vertices: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
 	var tube := bark_tubes(bark)[0]
 	var axis := _tube_axis(tube, vertices)
@@ -549,8 +593,7 @@ static func _grow_ivy(tree: Node3D, ivy: Dictionary, chance_seed: int) -> void:
 			height += IVY_STEP * chance.randf_range(0.8, 1.2)
 			turn += chance.randf_range(-0.045, 0.045)
 	for lod in LOD_COUNT:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
+		var arrays := _no_arrays()
 		var places := PackedVector3Array()
 		var normals := PackedVector3Array()
 		var uvs := PackedVector2Array()
@@ -573,11 +616,263 @@ static func _grow_ivy(tree: Node3D, ivy: Dictionary, chance_seed: int) -> void:
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_INDEX] = indices
-		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
-			var mesh := node.mesh as ArrayMesh
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_name(mesh.get_surface_count() - 1, "ivy")
-			mesh.surface_set_material(mesh.get_surface_count() - 1, ivy.material)
+		_add_surface(tree, lod, "ivy", arrays, ivy.material)
+
+
+static func _no_arrays() -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	return arrays
+
+
+## Gives LOD [param lod] of [param tree] one more surface.
+static func _add_surface(tree: Node3D, lod: int, named: String, arrays: Array, material: Material) -> void:
+	for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+		var mesh := node.mesh as ArrayMesh
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_name(mesh.get_surface_count() - 1, named)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+## Hangs cards of [param hang] from the branches of [param tree], whose [param bark] is that of LOD0, as a surface called [param named]:
+## each along its branch, as a curtain.
+static func _hang(tree: Node3D, named: String, hang: Dictionary, bark: Array, chance_seed: int) -> void:
+	var vertices: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed + 412
+	# The pieces of all branches where one can hang: [from, to].
+	var pieces: Array[PackedVector3Array] = []
+	var longs := PackedFloat32Array()
+	for tube: Dictionary in bark_tubes(bark).slice(1):
+		var axis := _tube_axis(tube, vertices)
+		for i in axis.size() - 1:
+			var middle := (axis[i].y + axis[i + 1].y) / 2.0
+			if middle > hang.from and middle < hang.to:
+				pieces.append(PackedVector3Array([axis[i], axis[i + 1]]))
+				longs.append(axis[i].distance_to(axis[i + 1]))
+	if pieces.is_empty():
+		return
+	# Of each: where it hangs, half its width along the branch, how long it is and its chance.
+	var cards: Array[Array] = []
+	for i in int(hang.count):
+		var piece := pieces[chance.rand_weighted(longs)]
+		var place := piece[0].lerp(piece[1], chance.randf())
+		var size: float = hang.size * chance.randf_range(0.6, 1.25)
+		size = minf(size, place.y - hang.clear)
+		if size < 0.35 * hang.size:
+			continue
+		var along := Vector3(piece[1].x - piece[0].x, 0, piece[1].z - piece[0].z)
+		along = (along.normalized() if along.length() > 0.02 else Vector3.RIGHT).rotated(Vector3.UP, chance.randf_range(-0.5, 0.5))
+		cards.append([place + Vector3.UP * 0.02, along * size * hang.wide / 2.0, size, chance.randf()])
+	for lod in LOD_COUNT:
+		var arrays := _no_arrays()
+		var places := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		for i in range(0, cards.size(), int(IVY_LODS[lod].x)):
+			var card := cards[i]
+			var across: Vector3 = card[1] * IVY_LODS[lod].y
+			var corner := places.size()
+			var out := across.normalized().cross(Vector3.UP)
+			out *= signf(out.dot(card[0] * Vector3(1, 0, 1)) + 0.0001)
+			for k in 4:
+				var side := -1.0 if k in [0, 3] else 1.0
+				places.append(card[0] + across * side + (Vector3.DOWN * card[2] if k > 1 else Vector3.ZERO))
+				normals.append((out + Vector3.UP * 0.6 + across.normalized() * 0.3 * side).normalized())
+				uvs.append(Vector2(0.5 + 0.5 * side, 0.0 if k > 1 else 1.0))
+				colors.append(Color(0.85, card[3], 0.0))
+			indices.append_array([corner, corner + 1, corner + 2, corner, corner + 2, corner + 3])
+		if places.is_empty():
+			return
+		arrays[Mesh.ARRAY_VERTEX] = places
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		_add_surface(tree, lod, named, arrays, hang.material)
+
+
+## Unfolds the fronds of a fern on the tip of the trunk of [param tree]: each a strip that arches over, folded a little along its stalk. The inner ones
+## are younger: shorter, and steeper.
+static func _unfold_fronds(tree: Node3D, species: CosmoTreePreset, bark: Array) -> void:
+	var fronds: Dictionary = species.get_meta(&"fronds")
+	var tip := _tube_axis(bark_tubes(bark)[0], bark[Mesh.ARRAY_VERTEX])[-1]
+	var chance := RandomNumberGenerator.new()
+	chance.seed = species.get_meta(&"seed")
+	# Of each: the way round, how steep, how far it bends, how long, how far to a side, and its chance.
+	var all: Array[PackedFloat32Array] = []
+	for i in int(fronds.count):
+		var inner: float = float(i) / fronds.count
+		all.append(PackedFloat32Array([i * 2.39996 + chance.randf_range(-0.25, 0.25),
+				deg_to_rad(lerpf(fronds.rise, 82.0, inner * inner) + chance.randf_range(-7, 7)), deg_to_rad(fronds.droop * chance.randf_range(0.8, 1.2) * lerpf(1.0, 0.75, inner)),
+				fronds.long * lerpf(1.0, 0.55, inner * inner) * chance.randf_range(0.85, 1.1), chance.randf_range(-0.35, 0.35), chance.randf()]))
+	for lod in LOD_COUNT:
+		var arrays := _no_arrays()
+		var places := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		for i in roundi(all.size() * FROND_SHARE[lod]):
+			var one := all[i]
+			var place := tip - Vector3.UP * 0.08
+			var pieces := FROND_PIECES[lod]
+			var first := places.size()
+			for piece in pieces + 1:
+				var t := float(piece) / pieces
+				var turn := one[0] + one[4] * t
+				var out := Vector3(cos(turn), 0, sin(turn))
+				var pitch := one[1] - one[2] * pow(t, 1.25)
+				var ahead := out * cos(pitch) + Vector3.UP * sin(pitch)
+				var side := Vector3.UP.cross(out)
+				var up := side.cross(ahead) * -1.0 if side.cross(ahead).y < 0.0 else side.cross(ahead)
+				for k: int in [-1, 0, 1]:
+					var half: float = 0.5 * fronds.wide * one[3]
+					places.append(place + side * half * k * 0.96 + up * (0.24 * half if k != 0 else 0.0))
+					normals.append((up + out * 0.35 + Vector3.UP * 0.3 - side * 0.3 * k).normalized())
+					# A clump is square, and the frond is in its middle.
+					uvs.append(Vector2(0.5 + 0.5 * fronds.wide * k, 1.0 - t))
+					colors.append(Color(lerpf(0.45, 1.0, smoothstep(0.0, 0.45, t)), one[5], 0.0))
+				place += ahead * one[3] / pieces
+			for piece in pieces:
+				for k in 2:
+					var a := first + piece * 3 + k
+					indices.append_array([a, a + 3, a + 4, a, a + 4, a + 1])
+		arrays[Mesh.ARRAY_VERTEX] = places
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		_add_surface(tree, lod, "foliage", arrays, species.foliage_material)
+
+
+## Gives the trunk of [param tree] its buttresses, in its bark in every LOD, and in its collider. [param bark] is that of LOD0 before any hollow.
+static func _add_buttresses(tree: Node3D, species: CosmoTreePreset, bark: Array) -> void:
+	var said: Dictionary = species.get_meta(&"buttresses")
+	var hollow: Dictionary = species.get_meta(&"hollow")
+	var chance := RandomNumberGenerator.new()
+	chance.seed = species.get_meta(&"seed") + 411
+	var vertices: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
+	var tube := bark_tubes(bark)[0]
+	var axis := _tube_axis(tube, vertices)
+	# How far the bark is from the trunk's middle at that height, on that side; and where that middle is.
+	var middle_at := func(y: float) -> Vector3:
+		var ring := 0
+		while ring < axis.size() - 2 and axis[ring + 1].y < y:
+			ring += 1
+		return axis[ring].lerp(axis[ring + 1], clampf((y - axis[ring].y) / (axis[ring + 1].y - axis[ring].y), 0.0, 1.0))
+	var radius_at := func(y: float, way: Vector3) -> float:
+		var ring := 0
+		while ring < axis.size() - 2 and axis[ring + 1].y < y:
+			ring += 1
+		var found := [0.0, 0.0]
+		for k in 2:
+			var best := -INF
+			for column: int in tube.columns:
+				var out: Vector3 = vertices[tube.first + (ring + k) * (tube.columns + 1) + column] - axis[ring + k]
+				if out.normalized().dot(way) > best:
+					best = out.normalized().dot(way)
+					found[k] = out.length()
+		return lerpf(found[0], found[1], clampf((y - axis[ring].y) / (axis[ring + 1].y - axis[ring].y), 0.0, 1.0))
+	# So far under the bark a buttress begins.
+	var under: float = 0.5 * hollow.wall if not hollow.is_empty() else 0.35
+	# Of each wall: where it starts (or null, for one that starts at the trunk), the way it goes, how far, how high, how thick, how it bends, and its chance.
+	var walls: Array[Dictionary] = []
+	for i in int(said.count):
+		var turn: float = (i + 0.5 + chance.randf_range(-0.16, 0.16) * (0.5 if not hollow.is_empty() else 1.0)) / said.count * TAU
+		var way := Vector3.BACK.rotated(Vector3.UP, turn + deg_to_rad(hollow.get("facing", 0.0)))
+		var wall := {"start": null, "way": way, "reach": said.reach * chance.randf_range(0.8, 1.12), "height": said.height * chance.randf_range(0.7, 1.15),
+				"thick": said.thick * chance.randf_range(0.85, 1.15), "bend": chance.randf_range(-0.9, 0.9), "wave": chance.randf_range(0, TAU), "from": 0.0}
+		walls.append(wall)
+		if chance.randf() < said.forks:
+			var fork := wall.duplicate()
+			fork.start = wall
+			fork.from = chance.randf_range(0.32, 0.5)
+			fork.way = way.rotated(Vector3.UP, chance.randf_range(0.45, 0.7) * (1.0 if wall.bend < 0.0 else -1.0))
+			fork.thick = wall.thick * 0.7
+			fork.bend = -0.4 * wall.bend
+			walls.append(fork)
+	var top_at := func(wall: Dictionary, s: float) -> float:
+		return wall.height * pow(maxf(1.0 - s, 0.0), 1.9) + 0.42 * (1.0 - s) - 0.5 * s * s
+	# The place of a wall's middle line, [param s] of the way out, at height [param y].
+	var line_at := func(wall: Dictionary, s: float, y: float) -> Vector3:
+		var side: Vector3 = Vector3.UP.cross(wall.way)
+		var inner: float = maxf(radius_at.call(maxf(y, 0.0), wall.way) - under, 0.1)
+		return middle_at.call(maxf(y, 0.0)) * Vector3(1, 0, 1) + wall.way * lerpf(inner, wall.reach, s) + side * (wall.bend * s * s + 0.16 * sin(s * 7.0 + wall.wave) * s)
+	var uneven := FastNoiseLite.new()
+	uneven.frequency = 0.55
+	var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
+	var density := species.texel_density / width
+	var shape := func(lod: int) -> Array:
+		var arrays := _no_arrays()
+		var places := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var indices := PackedInt32Array()
+		var half := BUTTRESS_ACROSS[lod]
+		var across := 2 * half.size() - 1
+		for wall in walls:
+			var first := places.size()
+			var along := 0.0
+			var before := Vector3.INF
+			for row in BUTTRESS_ROWS[lod] + 1:
+				var s := float(row) / BUTTRESS_ROWS[lod]
+				var top: float
+				if wall.start != null:
+					top = top_at.call(wall.start, lerpf(wall.from, 1.0, s)) * (0.94 if row == 0 else 1.0)
+				else:
+					top = top_at.call(wall, s)
+				var thick: float = wall.thick * lerpf(1.25, 0.62, pow(clampf(s, 0.0, 1.0), 0.7)) * (1.3 - 0.3 * minf(4.0 * s, 1.0))
+				var round_it := 0.0
+				for column in across:
+					var on: Vector2 = half[column if column < half.size() else across - 1 - column]
+					var sided := -1.0 if column < half.size() - 1 else 1.0
+					var y: float = lerpf(-said.depth, top, on.x)
+					var middle: Vector3
+					var ahead: Vector3
+					if wall.start != null:
+						var foot: Vector3 = line_at.call(wall.start, wall.from, y)
+						ahead = wall.way
+						middle = foot + ahead * (wall.reach * (1.0 - wall.from) * 0.85 * s) + Vector3.UP.cross(ahead) * wall.bend * s * s
+					else:
+						middle = line_at.call(wall, s, y)
+						ahead = wall.way
+					var place := middle + Vector3.UP * y + Vector3.UP.cross(ahead) * (sided * 0.5 * thick * on.y * (1.0 + 0.45 * uneven.get_noise_3dv(middle * 2.0 + Vector3(sided, y, 0))))
+					if column > 0:
+						round_it += place.distance_to(places[-1])
+					elif before != Vector3.INF:
+						along += place.distance_to(before)
+					if column == 0:
+						before = place
+					places.append(place)
+					uvs.append(Vector2(round_it * density, -along * density))
+			# Its grain runs along it, and turns up where it climbs the trunk.
+			for row in BUTTRESS_ROWS[lod]:
+				for column in across - 1:
+					var a := first + row * across + column
+					indices.append_array([a, a + across, a + across + 1, a, a + across + 1, a + 1])
+		arrays[Mesh.ARRAY_VERTEX] = places
+		arrays[Mesh.ARRAY_INDEX] = indices
+		arrays[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(places, indices)
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		return arrays
+	for lod in LOD_COUNT:
+		var some: Array = shape.call(lod)
+		_change_surface(tree, lod, "bark", func(arrays: Array) -> Array:
+			var first: int = arrays[Mesh.ARRAY_VERTEX].size()
+			var joined := _no_arrays()
+			for attribute: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV]:
+				joined[attribute] = arrays[attribute] + some[attribute]
+			joined[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX] + PackedInt32Array(Array(some[Mesh.ARRAY_INDEX]).map(func(i: int) -> int: return i + first))
+			return joined)
+	var solid: Array = shape.call(0)
+	var more := PackedVector3Array()
+	for i: int in solid[Mesh.ARRAY_INDEX]:
+		more.append(solid[Mesh.ARRAY_VERTEX][i])
+	for one: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var faces := one.shape as ConcavePolygonShape3D
+		faces.set_faces(faces.get_faces() + more)
 
 
 ## Opens the trunk of [param tree] at its foot, by the species' "hollow": its bark ends in a rolled lip round the opening,

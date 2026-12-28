@@ -47,9 +47,15 @@ func test_some_old_trees_are_hollow_and_nothing_else_changes() -> void:
 	assert_eq(wrong.slice(0, 4), PackedStringArray(), "only old trees became something else, where they stood")
 	await _check_the_list(field, changed)
 
-	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json"))
-	assert_eq(_build(_with_hollows(), 1)[0], 0)
-	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json")) == once, "the same data gives the same ids")
+	var hollows := func() -> Array: return JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/trees/trees.json"))).hollows
+	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin"))
+	var listed: Array = hollows.call()
+	# A kind of another forest, that needs much more room, changes nothing (#412).
+	var forests := _with_hollows()
+	forests.kinds["giant_hollow"] = {"crown": 15.0, "free": 6.0, "size": [0.9, 1.1]}
+	assert_eq(_build(forests, 1)[0], 0)
+	assert_eq_deep(hollows.call(), listed)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) == once, "the same data gives the same trees")
 	_check_huge_boulders_change_nothing_else(field)
 	# For the other tests there are none.
 	assert_eq(_build(_forests())[0], 0)
