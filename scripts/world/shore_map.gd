@@ -128,7 +128,7 @@ func _fill(block: Vector2i, look: bool) -> bool:
 				elif on_land:
 					var ground := GroundHeight.at(_terrain, place)
 					if is_finite(ground):
-						found = Vector4(ground, NONE.y, 0.0, _shores.number_on_land(place.x, place.z))
+						found = Vector4(ground, NONE.y, 0.0, _shores.number_on_land(place.x, place.z, ground, _water.sea_level if _water != null else NAN))
 				if found.w > 0.0 and not _is_free(place):
 					found.w = 0.0
 				some = some or found.w > 0.0

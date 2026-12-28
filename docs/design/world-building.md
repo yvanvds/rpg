@@ -1852,6 +1852,7 @@ Reeds and bulrushes in the shallows, lilies on the water, and irises and starmal
 - **Each stretch of a shore has one character**, of some 85 m (`length`), and near its ends they mix. [`Shores`](../../scripts/world/shores.gd) picks it by chance, by the shares that each water has.
 - **The first of `waters` that a place is in counts.** So the Moss Fens have their own, also on the wet land between their arms, and the forests and the mountains none. Neither the sea has any, nor a river within
   60 m of it, nor one so low that the waves of the sea run up it.
+  The outline of the Moss Fens reaches out into the sea: only what lies above those waves counts for wet land.
 - **The GPU lists them each frame**, as [the undergrowth](#the-undergrowth): [`WaterPlantField`](../../scripts/world/water_plant_field.gd), and the version `water` of
   [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). For each vertex `GrassMap.waters` has how deep the water is, how fast it runs, and the number of the shore.
 - **None grows** in fast or deep water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep bank. Ships need 4 m of water, and no plant stands in more than about 2.2 m.

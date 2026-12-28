@@ -119,6 +119,13 @@ static func _moved(plant: Plants.Plant, from: int, more: float, light_from: floa
 		plant._colors[i] = Color(plant._colors[i].r * lit, plant._colors[i].g * lit, plant._colors[i].b * lit, plant._colors[i].a)
 
 
+## A stalk from [param from] on moves only as far as its height says ([method _moved]), or its leaves and its head, which begin at rest on it, would come off it
+## in the wind.
+static func _as_one(plant: Plants.Plant, from: int) -> void:
+	for i in range(from, plant._vertices.size()):
+		plant._moves[i].x = 0.0
+
+
 ## Upright cards with a whole bunch on each, for far away. A card: its middle, the way it goes, and what is on it.
 static func _cards(plant: Plants.Plant, cards: Array, size: Vector2, light_from: float) -> void:
 	for card: Array in cards:
@@ -176,6 +183,7 @@ static func _reed(plant: Plants.Plant, feet: Array) -> void:
 		var before := plant._vertices.size()
 		feet.append([before, foot])
 		plant.tube(path, Vector2(0.0066, 0.0032), Color(light, light, light, 0))
+		_as_one(plant, before)
 		for k in 7:
 			var t := 0.22 + 0.72 * k / 6.0 + rng.randf_range(-0.03, 0.03)
 			var side := turn * 1.7 + k * (PI + 0.35) + rng.randf_range(-0.5, 0.5)
@@ -190,7 +198,7 @@ static func _reed(plant: Plants.Plant, feet: Array) -> void:
 				leaf.append(leaf[-1] + (way * cos(at) + Vector3.UP * sin(at)) * long / steps)
 			var dry := rng.randf() < (0.55 if k == 0 else 0.1)
 			var shade := light * rng.randf_range(0.85, 1.12)
-			plant.strip(leaf, func(_t: float) -> float: return 0.0125, "blade_dry" if dry else "blade", 0.0, Color(shade, shade, shade, 0), 1.0)
+			plant.strip(leaf, func(along: float) -> float: return lerpf(0.0035, 0.0125, smoothstep(0.0, 0.25, along)), "blade_dry" if dry else "blade", 0.0, Color(shade, shade, shade, 0), 1.0)
 		if rng.randf() < 0.6:
 			var long := rng.randf_range(0.3, 0.42)
 			var way := Vector3(1, 0, 0.4).normalized() if rng.randf() < 0.7 else out_
@@ -226,6 +234,7 @@ static func _bulrush(plant: Plants.Plant, feet: Array) -> void:
 			var high := rng.randf_range(1.6, 1.98)
 			var top := foot * 0.7 + Vector3.UP * high + out_ * rng.randf_range(0.02, 0.12)
 			plant.tube(PackedVector3Array([foot * 0.7, foot * 0.7 + Vector3.UP * high * 0.5, top]), Vector2(0.0055, 0.0035), Color(light, light, light, 0))
+			_as_one(plant, before)
 			_head(plant, top, rng.randf_range(0.14, 0.2), light)
 		else:
 			var tall := rng.randf_range(1.2, 2.0)
@@ -292,8 +301,8 @@ static func _iris(plant: Plants.Plant, foot_tint: Color, rim_tint: Color, feet: 
 		plant.tube(PackedVector3Array([foot, foot.lerp(top, 0.5), top]), Vector2(0.0045, 0.003), Color(0.8, 1.0, 1.0, 0))
 		var from := rng.randf_range(0.0, TAU)
 		var size := 0.055 * (1.2 if plant.far else 1.0)
-		_petals(plant, top, Vector3.UP, size * 1.35, 3, "fall", 0.46, 0.55, -2.7, foot_tint.lerp(rim_tint, 0.75), rim_tint, from)
-		_petals(plant, top + Vector3.UP * 0.006, Vector3.UP, size * 1.1, 3, "petal", 0.44, 0.95, 1.1, foot_tint, foot_tint.lerp(rim_tint, 0.8), from + PI / 3.0)
+		_petals(plant, top, Vector3.UP, size * 1.35, 3, "fall", 0.46, 0.55, -2.7, foot_tint.lerp(rim_tint, 0.75), rim_tint, from, 0.8)
+		_petals(plant, top + Vector3.UP * 0.006, Vector3.UP, size * 1.1, 3, "petal", 0.44, 0.95, 1.1, foot_tint, foot_tint.lerp(rim_tint, 0.8), from + PI / 3.0, 0.8)
 
 
 ## A flower of [param count] petals round [param way]: each rises by [param rises] radians from flat and bends by [param bends] to its tip.
@@ -350,9 +359,9 @@ static func _starmallow(plant: Plants.Plant, feet: Array) -> void:
 			var tip := at + (way + Vector3.UP * 0.3) * (0.03 if k == 0 else 0.07)
 			plant.tube(PackedVector3Array([at, tip]), Vector2(0.0022, 0.0018), Color(1.0, 0.9, 0.8, 0))
 			var size := rng.randf_range(0.055, 0.072) * (1.12 if plant.far else 1.0)
-			_petals(plant, tip, way, size, 5, "star_petal", 0.36, 0.5, -0.55, Color(0.72, 0.2, 0.32, 1), Color(0.95, 0.66, 0.74, 1), k * 0.7, maxf(t, 0.5))
+			_petals(plant, tip, way, size, 5, "star_petal", 0.36, 0.5, -0.55, Color(0.72, 0.2, 0.32, 1), Color(0.95, 0.66, 0.74, 1), k * 0.7, 0.8)
 			if not plant.far:
-				_petals(plant, tip + way * 0.004, way, 0.014, 4, "lily_petal", 0.4, 1.2, 0.2, Color(0.9, 0.6, 0.08, 0), Color(0.95, 0.75, 0.2, 0), 0.4, maxf(t, 0.5))
+				_petals(plant, tip + way * 0.004, way, 0.014, 4, "lily_petal", 0.4, 1.2, 0.2, Color(0.9, 0.6, 0.08, 0), Color(0.95, 0.75, 0.2, 0), 0.4, 0.8)
 
 
 ## Round leaves that lie on the water, each on a stalk from the bed, with [param rings] rings of petals in a flower that floats between them.

@@ -204,8 +204,10 @@ func test_each_water_has_its_own_shores() -> void:
 	assert_eq(shores.number_at(128, 60, water), 0, "nor has the mouth of a river")
 	water.kind = WaterLevel.SEA
 	assert_eq(shores.number_at(220, 200, water), 0, "nor the sea")
-	assert_eq(shores.number_on_land(220, 200), 1)
-	assert_eq(shores.number_on_land(128, 60), 0)
+	assert_eq(shores.number_on_land(220, 200, 1.0, 0.0), 1)
+	assert_eq(shores.number_on_land(128, 60, 1.0, 0.0), 0)
+	assert_eq(shores.number_on_land(220, 200, 0.1, 0.0), 0, "where the waves of the sea come")
+	assert_eq(shores.number_on_land(220, 200, 0.1, NAN), 1, "without a sea")
 	assert_true(shores.may_be_on_land(Rect2(200, 200, 10, 10)))
 	assert_false(shores.may_be_on_land(Rect2(20, 20, 10, 10)))
 
@@ -251,6 +253,36 @@ func test_the_map_of_what_is_far_away_moves_along() -> void:
 	# Another place of the world comes to lie there.
 	map.move_to(Vector3(128 + ShoreMap.SIZE * ShoreMap.SPACING, 0, 128))
 	assert_eq(at.call(130, 102)[3], 0.0, "what is out of the window is gone before the new is worked out")
+
+
+## The sea reaches into the outline of a marsh, as that of the Moss Fens does.
+func test_no_marsh_grows_under_the_sea() -> void:
+	var sea := WaterLevel.new()
+	autofree(sea)
+	sea.terrain = _terrain
+	sea.sea_level = LEVEL + 0.5
+	var field := _field(Vector2(220, 140), 1, sea)
+	var number := func(x: float, z: float) -> int: return field.map.waters[GrassMap.texel(Vector2i(Vector2(x, z) / SPACING)) + 3]
+	assert_eq(number.call(220, 126), 0, "under the sea")
+	assert_eq(number.call(220, 132), 0, "nor where its waves come")
+	assert_eq(number.call(220, 200), 2, "but on the dry land")
+	var map := ShoreMap.new(_terrain, sea, Shores.new(_data(), _features()))
+	map.move_to(Vector3(128, 0, 128))
+	map.work()
+	var far := func(x: float, z: float) -> float:
+		var cell := Vector2i((Vector2(x, z) / ShoreMap.SPACING).floor())
+		return map.places[4 * (posmod(cell.y, ShoreMap.SIZE) * ShoreMap.SIZE + posmod(cell.x, ShoreMap.SIZE)) + 3]
+	assert_eq(far.call(220, 126), 0.0, "nor a whole stand")
+	assert_eq(far.call(220, 200), 2.0)
+	if _has_no_gpu():
+		return
+	await wait_process_frames(4)
+	var places := _places(field)
+	var all := 0
+	for id: String in places:
+		all += places[id].size()
+		assert_eq(places[id].filter(func(at: Vector3) -> bool: return GroundHeight.at(_terrain, at) < sea.sea_level).size(), 0, id)
+	assert_gt(all, 50)
 
 
 func test_they_stand_in_the_water_that_they_need_and_nowhere_that_they_should_not() -> void:

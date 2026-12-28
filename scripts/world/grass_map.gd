@@ -396,7 +396,7 @@ func _grow(begun: _Begun, z: int) -> void:
 			gathers[at] = 255
 		gathers[at + 1] = roundi(127.5 + 127.5 * causes.z)
 		if begun.marsh and waters.decode_u32(at) == 0:
-			waters[at + 3] = shores.number_on_land(place.x, place.z)
+			waters[at + 3] = shores.number_on_land(place.x, place.z, height, sea_level)
 		var here_ := Vector2(place.x, place.z)
 		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
 				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) \

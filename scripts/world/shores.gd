@@ -125,8 +125,11 @@ static func speed_of(water: WaterLevel.Water, sea_level: float) -> float:
 	return SURF if water.level - sea_level < WaterLevel.SWELL_REACH else water.current.length()
 
 
-## The number of the kind of shore on dry land: 0 but in a marsh.
-func number_on_land(x: float, z: float) -> int:
+## The number of the kind of shore on dry land, whose [param ground] is so high: 0 but in a marsh. The outline of a marsh can reach out into the sea, where
+## there is none, nor on the beach where its waves come.
+func number_on_land(x: float, z: float, ground: float, sea_level: float) -> int:
+	if ground < sea_level + WaterLevel.SWELL_REACH:
+		return 0
 	for i in _in.size():
 		if _on_land[i] and _is_in(i, Vector2(x, z), false):
 			return _pick(i, x, z)
