@@ -1,0 +1,40 @@
+{
+	"_comment": "A young larch, some 6 m: a thin, straight whip with thin branches.",
+	"name": "LarchYoung",
+	"seed": 311,
+	"bark_material": "res://assets/trees/larch_bark.tres",
+	"leaf_material": "res://assets/trees/larch_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.3,
+	"trunk": {
+		"height": 5.8,
+		"radius_bottom": 0.07,
+		"radius_top": 0.01,
+		"lean": 0.25,
+		"wobble": 0.15,
+		"quality": 2,
+		"flare": 0.3,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 34, "terminal": true, "start": 0.1, "end": 0.98, "angle": 80.0, "length": 0.26, "length_curve": [[0.1, 1], [0.5, 0.62], [1, 0.14]], "radius": 0.22, "segments": 3, "gnarl": 0.25, "up_force": 0.05}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 5,
+		"leaf_size": 0.75,
+		"leaf_start": 0.08,
+		"leaf_angle": 42.0,
+		"leaf_gravity": 0.05,
+		"leaf_length_influence": 0.8
+	}
+}

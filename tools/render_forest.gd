@@ -1,16 +1,16 @@
 extends SceneTree
-## Films a walk through the Elderwood (#408; docs/design/world-building.md, "The trees"), as the real player
+## Films a walk through the Elderwood (#408; docs/design/world-building.md, "The trees"), or anywhere among the rocks (#417), as the real player
 ## sees it, takes pictures there, and measures what drawing the trees takes.
 ##
 ## It needs the built world, with its trees, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--fallen 0] [--world FOLDER]
+##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--fallen 0] [--rocks 0] [--world FOLDER]
 ##
 ## It writes one picture for each view and hour, <out>/<view>_<hour>.jpg, and with --seconds instead a film of so many, as frames,
 ## 30 a second, in <out>/<view>_<hour>/, of the player who walks its way. A view is one of [constant VIEWS], or x,z,degrees: a place, and the way
-## that one looks and walks from there, from north over east. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400). --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
-## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders.
+## that one looks and walks from there, from north over east; and after it perhaps how far down one looks, in radians. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400), --rocks 0 the rocks outside the forests. --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
+## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders, and with --rocks 0 with and without the rocks.
 
 const GpuTime := preload("res://tools/gpu_time.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
@@ -37,7 +37,7 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(1)
-	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--fallen": "1", "--world": ""}
+	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--fallen": "1", "--rocks": "1", "--world": ""}
 	var picked := {"--hour": [], "--view": []}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size(), 2):
@@ -71,6 +71,10 @@ func _run() -> void:
 		return _fail("%s\nIt needs trees, and what lies between them." % _walk.problem)
 	_walk.trees.visible = given["--trees"] == "1"
 	_walk.trees.fallen.visible = given["--fallen"] == "1"
+	if _walk.rocks != null:
+		_walk.rocks.visible = given["--rocks"] == "1"
+	elif given["--rocks"] == "0":
+		return _fail("there are no rocks: run tools/worldgen/build_rocks.py")
 	_walk.get_node(^"Ui").hide()
 	_walk.player.hud.hide()
 	_walk.player.hud.toasts.hide()
@@ -86,7 +90,7 @@ func _run() -> void:
 			var way := _way_of(view)
 			var first := way[1] - way[0]
 			_walk.go_to("%f,%f" % [way[0].x, way[0].y], rad_to_deg(first.angle()) + 90.0)
-			_walk.player.camera_pitch = VIEWS[view].up if VIEWS.has(view) else 0.05
+			_walk.player.camera_pitch = VIEWS[view].up if VIEWS.has(view) else (view.split_floats(",")[3] if view.count(",") == 3 else 0.05)
 			way.remove_at(0)
 			for frame in int(given["--from"].to_float() * 30.0):
 				Input.action_press(&"move_forward")
@@ -97,7 +101,7 @@ func _run() -> void:
 				await process_frame
 			var named := "%s_%s" % [view, hour.replace(".", "-")]
 			if given["--time"] == "1":
-				await _measure("%s, %s, %s" % [named, given["--settings"], root.size], _walk.trees if given["--fallen"] == "1" else _walk.trees.fallen)
+				await _measure("%s, %s, %s" % [named, given["--settings"], root.size], _walk.rocks if given["--rocks"] == "0" else _walk.trees if given["--fallen"] == "1" else _walk.trees.fallen)
 				continue
 			var frames := int(given["--seconds"].to_float() * 30.0)
 			if frames > 0:
@@ -109,7 +113,8 @@ func _run() -> void:
 			Input.action_release(&"move_forward")
 			if frames == 0:
 				await _picture(out.path_join(named + ".jpg"))
-			print("render_forest.gd: %s, %s drawn, and %s of what lies there" % [named, _walk.trees.drawn(), _walk.trees.fallen.drawn()])
+			print("render_forest.gd: %s, %s drawn, %s of what lies there, and %s rocks" % [named, _walk.trees.drawn(), _walk.trees.fallen.drawn(),
+					_walk.rocks.drawn() if _walk.rocks != null else "no"])
 	quit()
 
 
@@ -119,7 +124,7 @@ static func _way_of(view: String) -> Array[Vector2]:
 	var numbers := view.split_floats(",")
 	if VIEWS.has(view):
 		way.assign(VIEWS[view].way)
-	elif numbers.size() == 3:
+	elif numbers.size() in [3, 4]:
 		var from := Vector2(numbers[0], numbers[1])
 		way = [from, from + 400.0 * Vector2.UP.rotated(deg_to_rad(numbers[2]))]
 	return way
@@ -141,7 +146,8 @@ func _steer(way: Array[Vector2]) -> void:
 			continue
 		var stands: Vector3 = _walk.trees.transform_of(tree).origin
 		in_way.append(Vector2(stands.x, stands.z))
-	for piece: PackedVector2Array in _walk.trees.fallen.lying_in(Rect2(at, Vector2.ZERO).grow(6.0)):
+	var round_about := Rect2(at, Vector2.ZERO).grow(6.0)
+	for piece: PackedVector2Array in _walk.trees.fallen.lying_in(round_about) + (_walk.rocks.lying_in(round_about) if _walk.rocks != null else []):
 		in_way.append(Geometry2D.get_closest_point_to_segment(at, piece[0], piece[1]).lerp(at, 0.3))
 	for stands in in_way:
 		var off := stands - at
@@ -171,7 +177,7 @@ func _measure(named: String, what: Node3D) -> void:
 		if turn % 2 == 1:
 			times[2].append(spent.cpu)
 	print("%s: gpu %s without the %s, %s with them; cpu %s; %s drawn" % [named, GpuTime.told(times[0]),
-			"trees" if what == _walk.trees else "dead wood and the boulders", GpuTime.told(times[1]), GpuTime.told(times[2]), what.drawn()])
+			"trees" if what == _walk.trees else "rocks" if what == _walk.rocks else "dead wood and the boulders", GpuTime.told(times[1]), GpuTime.told(times[2]), what.drawn()])
 
 
 func _picture(file: String) -> void:

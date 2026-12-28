@@ -7,8 +7,8 @@ extends SceneTree
 ## They have no light and no colour of their own leaves, for those differ from tree to tree and from hour to hour. In
 ## assets/trees/far/ it writes, for each kind,
 ##
-## - <kind>_looks.webp: how light a place is (a square root), how ripe the leaf there is, or how warm the bark, and whether it is
-##   bark; and how much of it there is;
+## - <kind>_looks.webp: how light a place is (a square root), how ripe the leaf there is, or how warm the bark (or, of bark that
+##   glows, how much it does), and whether it is bark; and how much of it there is;
 ## - <kind>_faces.webp, half as large: the way that it faces.
 ##
 ## A run takes those named with --only, all with --all, or else those that are missing or draft in the manifest; it refuses to
@@ -31,11 +31,14 @@ const BARK := """shader_type spatial;
 render_mode unshaded;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
+// Of scenes/world/glowing_bark.gdshader: such bark has how much it glows, instead of how warm it is.
+uniform float glow_strength = 0.0;
 
 void fragment() {
 	vec3 bark = (texture(albedo_texture, UV) * tint).rgb;
 	float light = max(dot(bark, vec3(0.2126, 0.7152, 0.0722)), 0.001);
-	ALBEDO = FOR_PICTURE == 1 ? vec3(3.0 * light, 0.5 + (bark.r - bark.b) / (2.2 * light), 1.0) : NORMAL * 0.5 + 0.5;
+	float other = glow_strength > 0.0 ? texture(albedo_texture, UV).a : 0.5 + (bark.r - bark.b) / (2.2 * light);
+	ALBEDO = FOR_PICTURE == 1 ? vec3(3.0 * light, other, 1.0) : NORMAL * 0.5 + 0.5;
 }
 """
 ## The mean of what was drawn larger; and round it, where there is nothing, the same colours, for the picture's own smaller ones.

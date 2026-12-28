@@ -48,7 +48,10 @@ layout(push_constant, std430) uniform Kind {
 	float share;
 	uint surfaces;
 	uint room;
-	uint none;
+	// More than 0 for the rocks (scripts/world/rock_field.gd): so many times farther than a tree of 22 m goes the largest to its next level. Of a rock
+	// the last number is how much snow or sand it carries and how the ground slopes along x and z, in 8 bits each, and the one before it, where that is its moss, has
+	// how many centimetres it is in the ground before the point.
+	float large;
 	// Its middle, against its size; and metres from the camera from which on it is gone, for one of size 1.
 	vec3 middle;
 	float gone;
@@ -160,7 +163,7 @@ void main() {
 		return;
 	}
 	float reach = kind.reach * lies.w;
-	float as_large = away / clamp(2.0 * reach / HIGH, LEAST, 1.0);
+	float as_large = away / clamp(2.0 * reach / HIGH * max(kind.large, 1.0), LEAST, max(1.5 * kind.large, 1.0));
 	mat3 sized = mat3(turned[0] * lies.w, turned[1] * (lies.w * looks.x), turned[2] * lies.w);
 	// What gets thinner stays as long as it is.
 	sized = mat3(sized[0] * mix(1.0, stays, 0.3), sized[1] * stays, sized[2] * stays);
@@ -171,6 +174,12 @@ void main() {
 	}
 	piece.colour = vec4(1.0);
 	piece.custom = vec4(looks.yzw, chance);
+	if (kind.large > 0.0) {
+		vec4 packed = unpackUnorm4x8(floatBitsToUint(looks.w));
+		piece.custom.z = packed.x;
+		piece.custom.y = fract(looks.z);
+		piece.colour = vec4(packed.yz, 0.01 * floor(looks.z), 1.0);
+	}
 	uint room = kind.room & 0xffffu;
 	if (!is_hidden(middle, reach)) {
 		if (as_large < field.ends.x * (1.0 + OVER)) { PUT(0, room, (kind.surfaces & 15u), piece) }

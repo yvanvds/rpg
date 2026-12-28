@@ -447,10 +447,15 @@ status (`draft` or `approved`), in
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
-  [`data/world/forests.json`](data/world/forests.json), in 65 to 100 s (2026-12-27, with other
+  [`data/world/forests.json`](data/world/forests.json), in 3.5 to 5 minutes for all forests (2026-12-28, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
   by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. A new kind also needs its pictures from afar
   (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
+- **The rocks** outside the forests (#417): `tools/worldgen/build_rocks.py` lays them on that ground, by
+  [`data/world/rocks.json`](data/world/rocks.json), in about 4 minutes and up to 8 GB of memory (2026-12-28, 8 at a time, with other
+  work going on); check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`
+  and `build_trees.py`: they keep clear of the roads, the water, the settlements and the forests that have trees, so run it again when one of
+  those changes. See [The rocks](docs/design/world-building.md#the-rocks).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
   125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies

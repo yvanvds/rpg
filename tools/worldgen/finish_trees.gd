@@ -12,7 +12,7 @@ extends SceneTree
 const RAW := 8
 ## Metres along a place in the map of the crowns, or more, so that it is not larger than [constant CANOPY_MOST].
 const CANOPY_CELL := 4.0
-const CANOPY_MOST := 2048
+const CANOPY_MOST := 4096
 ## How much of the sky a crown covers over its middle, and how high a tree is of which it is that much.
 const COVERS := 0.85
 const COVERS_FROM := 12.0
@@ -62,17 +62,18 @@ func _run(raw: String, out: String) -> String:
 		var box: AABB = TreeField.meshes_of(tree)[0].get_aabb()
 		crowns.append(Vector2(minf(box.size.x, box.size.z) / 2.0, box.end.y))
 		tree.free()
-	var palettes: Array[LeafPalette] = []
+	# Of each forest, for each kind: a kind of tree can have colours of its own there.
+	var palettes: Array[Array] = []
 	for forest: Dictionary in facts.forests:
-		palettes.append(LeafPalette.named(forest.palette))
-		if palettes[-1] == null:
+		palettes.append(facts.families.map(func(family: String) -> LeafPalette: return LeafPalette.of(forest.palette, family)))
+		if palettes[-1].has(null):
 			return "there is no palette %s" % forest.palette
 	var parts: Array[PackedFloat32Array] = []
 	parts.resize(squares)
 	var work := func(row: int) -> void:
 		var about := table.slice(row * TreeField.ROW, (row + 1) * TreeField.ROW)
 		parts[row] = _finished(trees.slice(about[4] * RAW, (about[4] + about[5]) * RAW), feet[about[2]], barks[about[2]],
-				palettes[about[3]] if coloured[about[2]] else null)
+				palettes[about[3]][about[2]] if coloured[about[2]] else null)
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, squares))
 	var all := PackedFloat32Array()
 	for part in parts:

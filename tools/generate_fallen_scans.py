@@ -113,8 +113,19 @@ def make(name):
         values, normal = repeating(values), repeating(normal)
     normal = normal * 2.0 - 1.0
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
-    for kind, some, quality in (("albedo", values, 86), ("normal", normal * 0.5 + 0.5, 88)):
-        Image.fromarray(np.rint(some * 255.0).astype(np.uint8)).save(asset_manifest.abs_path(f"{OUT}{name}_{kind}.webp"), quality=quality, method=6)
+    for kind, some, quality, params in (("albedo", values, 86, {}), ("normal", normal * 0.5 + 0.5, 88, {"compress/normal_map": 1})):
+        res = f"{OUT}{name}_{kind}.webp"
+        Image.fromarray(np.rint(some * 255.0).astype(np.uint8)).save(asset_manifest.abs_path(res), quality=quality, method=6)
+        write_import(res, params)
+
+
+def write_import(res, params):
+    """How Godot imports [res], if it has no .import file yet; it adds the rest itself."""
+    params = {"compress/mode": 2, "mipmaps/generate": True, "detect_3d/compress_to": 0} | params
+    path = asset_manifest.abs_path(res) + ".import"
+    if not os.path.exists(path):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n' + "".join(f"{key}={str(value).lower()}\n" for key, value in params.items()))
 
 
 def main():

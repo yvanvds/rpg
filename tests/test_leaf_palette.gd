@@ -114,6 +114,12 @@ func test_a_place_and_a_seed_give_one_colour() -> void:
 	assert_eq(_names(one, apart), PINNED)
 
 
+func test_a_family_of_trees_can_have_colours_of_its_own_in_a_forest() -> void:
+	assert_eq(LeafPalette.of(&"northfirs", "larch"), LeafPalette.named(&"northfirs.larch"))
+	assert_eq(LeafPalette.of(&"northfirs", "fir"), LeafPalette.named(&"northfirs"), "or else those of the forest")
+	assert_eq(LeafPalette.of(&"elderwood", "larch"), LeafPalette.named(&"elderwood"), "which are not those of another")
+
+
 func test_the_colours_come_in_drifts_with_odd_trees_and_in_their_shares() -> void:
 	const SIDE := 100
 	var names := _names(_sample(), _grid(SIDE))

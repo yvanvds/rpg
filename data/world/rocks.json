@@ -1,0 +1,215 @@
+{
+	"_comment": "The rocks of the continent (#417; docs/design/world-building.md, \"The rocks\"), for tools/worldgen/build_rocks.py. \"kinds\": assets/rocks/ and the mossy ones of assets/fallen/; \"tilt\": how much one lies as the slope does, 0 to 1; \"sink\": the share of its height that is in the ground; \"steep\": the steepest ground it lies on, in degrees. \"sets\": what lies together; the first of \"pieces\" is in the middle, the others \"at\" so many metres from it; \"size\" from the least to the most, more of the small ones when \"small\" is more than 1; \"touches\": the share of them that lie against another; \"likes\": how much more there are where a cause is, as a power of e; \"patches\": [metres, the share of the land they cover, the share of them that lies outside]. \"regions\": the first that a place is in counts; \"way\": the compass way that plates and ribs point, turned from east to south, and how much it varies, in degrees; \"parts\": how many of each set there are on a hectare.",
+	"kinds": {
+		"granite_a": {}, "granite_b": {}, "granite_c": {},
+		"granite_d": {"tilt": 0.9, "sink": [0.0, 0.3]}, "granite_e": {"tilt": 0.9, "sink": [0.0, 0.3]},
+		"granite_tor": {"tilt": 0.1, "steep": 26, "high": [0.85, 1.15]},
+		"granite_split": {"tilt": 0.35, "steep": 34, "sink": [0.0, 0.25]},
+		"granite_house": {"tilt": 0.3, "steep": 36, "sink": [0.0, 0.25]},
+		"granite_spire": {"tilt": 0.05, "steep": 34, "high": [0.8, 1.2]},
+		"granite_balance": {"tilt": 0.0, "steep": 20}, "granite_arch": {"tilt": 0.0, "steep": 30},
+		"slate_plate_a": {"tilt": 1.0, "sink": [0.0, 0.3], "high": [0.8, 1.6]}, "slate_plate_b": {"tilt": 1.0, "sink": [0.0, 0.3], "high": [0.8, 1.6]},
+		"slate_stone": {"tilt": 0.9, "sink": [0.0, 0.35]},
+		"slate_upright_a": {"tilt": 0.1, "steep": 38, "sink": [0.0, 0.3], "high": [0.75, 1.25]},
+		"slate_upright_b": {"tilt": 0.1, "steep": 38, "sink": [0.0, 0.3], "high": [0.75, 1.25]},
+		"slate_rib": {"tilt": 0.1, "steep": 34, "sink": [0.0, 0.3], "high": [0.8, 1.3]},
+		"slate_needle": {"tilt": 0.0, "steep": 26, "high": [0.8, 1.15]},
+		"iron_a": {}, "iron_b": {}, "iron_c": {"tilt": 0.9, "sink": [0.0, 0.3]}, "iron_d": {"tilt": 0.9, "sink": [0.0, 0.2]},
+		"iron_block": {"sink": [0.0, 0.3]},
+		"iron_ledge": {"tilt": 0.25, "steep": 36, "sink": [0.0, 0.25], "high": [0.8, 1.3]},
+		"iron_butte": {"tilt": 0.0, "steep": 28, "high": [0.8, 1.2]}, "iron_arch": {"tilt": 0.0, "steep": 34},
+		"sand_a": {"sink": [0.05, 0.35]}, "sand_slab": {"tilt": 1.0, "sink": [0.0, 0.4]},
+		"sand_hoodoo_a": {"tilt": 0.0, "steep": 22, "high": [0.75, 1.25]}, "sand_hoodoo_b": {"tilt": 0.0, "steep": 22, "high": [0.8, 1.2]},
+		"sand_mushroom": {"tilt": 0.0, "steep": 20, "high": [0.85, 1.15]},
+		"sand_yardang": {"tilt": 0.5, "steep": 16, "sink": [0.0, 0.2], "high": [0.8, 1.3]},
+		"sand_dome": {"tilt": 0.4, "steep": 22, "sink": [0.0, 0.3], "high": [0.8, 1.4]},
+		"sand_arch": {"tilt": 0.0, "steep": 20}, "sand_balance": {"tilt": 0.0, "steep": 20},
+		"coast_a": {"steep": 40}, "coast_round_a": {"sink": [0.0, 0.3]}, "coast_round_b": {"sink": [0.0, 0.3]},
+		"coast_ledge": {"tilt": 0.5, "steep": 34, "sink": [0.0, 0.2]},
+		"coast_stack_a": {"tilt": 0.0, "steep": 40, "high": [0.75, 1.2]}, "coast_stack_b": {"tilt": 0.0, "steep": 40}, "coast_arch": {"tilt": 0.0, "steep": 40},
+		"boulder_a": {}, "boulder_b": {}, "boulder_c": {}, "boulder_d": {}, "boulder_e": {}, "boulder_f": {}, "boulder_g": {}, "boulder_h": {},
+		"crag_a": {"tilt": 0.4, "steep": 30}, "crag_b": {"tilt": 0.4, "steep": 30}, "crag_c": {"tilt": 0.4, "steep": 30}
+	},
+	"landmarks": [
+		{"id": "sun_gate", "name": "The Sun Gate", "kind": "sand_arch", "at": [3784, 4112], "way": 40, "size": 1.3, "from": [3710, 4200]},
+		{"id": "idle_stone", "name": "The Idle Stone", "kind": "sand_balance", "at": [4934, 4294], "way": 0, "size": 1.4, "from": [4934, 4354]},
+		{"id": "rust_gate", "name": "The Rust Gate", "kind": "iron_arch", "at": [4306, 2646], "way": 10, "size": 1.4, "from": [4290, 2740]},
+		{"id": "giants_door", "name": "The Giant's Door", "kind": "granite_arch", "at": [-846, -3516], "way": 0, "size": 1.2, "from": [-846, -3586]},
+		{"id": "nodding_stone", "name": "The Nodding Stone", "kind": "granite_balance", "at": [-3900, 108], "way": 80, "size": 1.5, "from": [-3850, 60]},
+		{"id": "slate_finger", "name": "The Slate Finger", "kind": "slate_needle", "at": [-2352, -4078], "way": 20, "size": 1.5, "from": [-2371, -4026]},
+		{"id": "slate_sail", "name": "The Slate Sail", "kind": "slate_needle", "at": [5550, -2206], "way": 100, "size": 1.5, "from": [5496, -2216]},
+		{"id": "kings_cairn", "name": "The King's Cairn", "kind": "granite_tor", "at": [2022, -3572], "way": 0, "size": 2.0, "from": [2110, -3490]},
+		{"id": "fell_arch", "name": "The Fell Arch", "kind": "coast_arch", "at": [-4858, -5708], "way": 0, "size": 1.1, "from": [-4858, -5623], "clear": 8, "in_sea": true},
+		{"id": "old_sailor", "name": "The Old Sailor", "kind": "coast_stack_b", "at": [-5780, -4746], "way": 30, "size": 1.15, "from": [-5825, -4668], "clear": 8, "in_sea": true},
+		{"id": "sailors_wife", "name": "The Sailor's Wife", "kind": "coast_stack_a", "at": [-5752, -4780], "way": 80, "size": 1.2, "from": [-5850, -4763], "clear": 8, "in_sea": true}
+	],
+	"sets": {
+		"sea_stacks": {"in_sea": true, "above_sea": [-5.0, 1.5], "likes": {"sea_rock": 1.0}, "pieces": [
+			{"kinds": {"coast_stack_a": 3, "coast_stack_b": 1}, "size": [0.45, 1.05], "small": 1.2},
+			{"kinds": {"coast_stack_a": 2, "coast_ledge": 2, "coast_a": 1}, "count": [1, 3], "at": [7, 20], "size": [0.35, 0.8], "touches": 0.1},
+			{"kinds": {"coast_a": 2, "coast_ledge": 1, "coast_round_a": 2}, "count": [2, 6], "at": [4, 13], "size": [0.5, 1.4]}]},
+		"skerries": {"in_sea": true, "above_sea": [-3.0, 0.8], "pieces": [
+			{"kinds": {"coast_ledge": 3, "coast_a": 1}, "size": [0.6, 1.3]},
+			{"kinds": {"coast_a": 2, "coast_ledge": 1, "coast_round_a": 1}, "count": [2, 5], "at": [3, 11], "size": [0.4, 1.3]}]},
+		"coast_ledges": {"in_sea": true, "above_sea": [-1.0, 14.0], "lies": "way", "pieces": [
+			{"kinds": {"coast_ledge": 1}, "size": [0.55, 1.25]},
+			{"kinds": {"coast_ledge": 1}, "count": [0, 3], "at": [4, 10], "size": [0.4, 1.0]},
+			{"kinds": {"coast_a": 1, "coast_round_a": 1}, "count": [2, 5], "at": [2, 8], "size": [0.35, 1.0]}]},
+		"coast_boulders": {"in_sea": true, "above_sea": [-1.5, 9.0], "lies": "down", "pieces": [
+			{"kinds": {"coast_round_a": 2, "coast_round_b": 2, "coast_a": 1}, "size": [0.8, 2.2]},
+			{"kinds": {"coast_round_a": 1, "coast_round_b": 1}, "count": [4, 10], "at": [1, 6], "size": [0.3, 1.2], "touches": 0.6},
+			{"kinds": {"coast_round_a": 1, "coast_round_b": 1}, "count": [4, 9], "at": [1, 7], "size": [0.12, 0.35], "touches": 0.2}]},
+		"coast_outcrop": {"above_sea": [2.0, 40.0], "likes": {"steep": 0.8}, "lies": "way", "pieces": [
+			{"kinds": {"coast_ledge": 2, "coast_a": 1}, "size": [0.6, 1.4]},
+			{"kinds": {"coast_a": 1, "coast_round_a": 1}, "count": [1, 5], "at": [2, 7], "size": [0.3, 0.9]}]},
+
+		"tors": {"likes": {"ridge": 1.6, "snowy": -0.4}, "pieces": [
+			{"kinds": {"granite_tor": 3, "granite_split": 1}, "size": [0.6, 1.35]},
+			{"kinds": {"granite_split": 2, "granite_a": 2, "granite_b": 2, "granite_tor": 1}, "count": [2, 5], "at": [4, 13], "size": [0.5, 1.4]},
+			{"kinds": {"granite_c": 2, "granite_d": 1, "granite_e": 1}, "count": [5, 12], "at": [3, 14], "size": [0.4, 1.3], "touches": 0.3}]},
+		"spires": {"likes": {"ridge": 1.2, "steep": 0.6}, "pieces": [
+			{"kinds": {"granite_spire": 1}, "size": [0.6, 1.5]},
+			{"kinds": {"granite_spire": 1}, "count": [1, 4], "at": [4, 13], "size": [0.35, 1.0], "touches": 0.6},
+			{"kinds": {"granite_a": 1, "granite_c": 1, "granite_d": 2}, "count": [3, 8], "at": [4, 14], "size": [0.5, 1.5], "touches": 0.3}]},
+		"great_boulders": {"likes": {"cliff_foot": 1.0}, "lies": "down", "pieces": [
+			{"kinds": {"granite_house": 1, "granite_split": 2}, "size": [0.55, 1.45], "small": 1.3},
+			{"kinds": {"granite_a": 2, "granite_b": 2, "granite_split": 1}, "count": [1, 4], "at": [3, 12], "size": [0.5, 1.7]},
+			{"kinds": {"granite_c": 1, "granite_d": 2, "granite_e": 2}, "count": [4, 10], "at": [2, 12], "size": [0.4, 1.4], "touches": 0.4}]},
+		"granite_fall": {"likes": {"cliff_foot": 1.8, "fallen_stones": 1.2, "hollow": 0.5}, "lies": "down", "pieces": [
+			{"kinds": {"granite_a": 3, "granite_b": 3, "granite_split": 1}, "size": [0.7, 1.9]},
+			{"kinds": {"granite_a": 2, "granite_b": 2, "granite_c": 1}, "count": [5, 11], "at": [2, 13], "size": [0.35, 1.4], "touches": 0.65},
+			{"kinds": {"granite_d": 1, "granite_e": 1, "granite_c": 1}, "count": [8, 18], "at": [2, 17], "size": [0.4, 1.4], "touches": 0.35}]},
+		"granite_field": {"patches": [70, 0.45, 0.15], "pieces": [
+			{"kinds": {"granite_a": 1, "granite_b": 1}, "size": [0.35, 1.2]},
+			{"kinds": {"granite_a": 1, "granite_b": 1, "granite_c": 2}, "count": [3, 7], "at": [1, 8], "size": [0.3, 0.9], "touches": 0.5},
+			{"kinds": {"granite_d": 1, "granite_e": 1}, "count": [5, 11], "at": [1, 10], "size": [0.4, 1.3], "touches": 0.3}]},
+		"erratic": {"likes": {"level": 0.7}, "pieces": [
+			{"kinds": {"granite_a": 3, "granite_b": 3, "granite_split": 1}, "size": [0.9, 2.2]},
+			{"kinds": {"granite_d": 1, "granite_e": 1, "granite_c": 1}, "count": [0, 5], "at": [1, 4], "size": [0.3, 1.0], "touches": 0.5}]},
+		"granite_stones": {"patches": [45, 0.5, 0.2], "pieces": [
+			{"kinds": {"granite_d": 1, "granite_e": 1, "granite_c": 1}, "size": [0.5, 1.5]},
+			{"kinds": {"granite_d": 1, "granite_e": 1}, "count": [3, 8], "at": [0.6, 5], "size": [0.25, 1.0], "touches": 0.3}]},
+		"quarry_blocks": {"patches": [90, 0.4, 0.15], "likes": {"cliff_foot": 1.0, "steep": 0.4}, "lies": "down", "pieces": [
+			{"kinds": {"granite_split": 1}, "size": [0.35, 0.95]},
+			{"kinds": {"granite_split": 2, "granite_a": 1}, "count": [2, 6], "at": [2, 9], "size": [0.2, 0.7], "touches": 0.7},
+			{"kinds": {"granite_c": 1, "granite_d": 1}, "count": [3, 7], "at": [2, 10], "size": [0.4, 1.0]}]},
+
+		"slate_ribs": {"likes": {"ridge": 1.0, "steep": 0.6}, "lies": "way", "pieces": [
+			{"kinds": {"slate_rib": 1}, "size": [0.5, 1.5]},
+			{"kinds": {"slate_rib": 2, "slate_upright_b": 1}, "count": [1, 4], "at": [4, 14], "size": [0.4, 1.0], "touches": 0.4},
+			{"kinds": {"slate_plate_a": 1, "slate_plate_b": 1, "slate_stone": 2}, "count": [5, 12], "at": [2, 12], "size": [0.4, 1.3], "touches": 0.3}]},
+		"slate_needles": {"likes": {"ridge": 1.0}, "lies": "way", "pieces": [
+			{"kinds": {"slate_needle": 1}, "size": [0.35, 0.8]},
+			{"kinds": {"slate_upright_b": 2, "slate_rib": 1}, "count": [2, 6], "at": [3, 11], "size": [0.5, 1.3], "touches": 0.4},
+			{"kinds": {"slate_plate_a": 1, "slate_stone": 2}, "count": [4, 9], "at": [2, 10], "size": [0.4, 1.2], "touches": 0.3}]},
+		"slate_graveyard": {"patches": [60, 0.4, 0.05], "lies": "way", "pieces": [
+			{"kinds": {"slate_upright_a": 1, "slate_upright_b": 1}, "size": [0.6, 1.4]},
+			{"kinds": {"slate_upright_a": 2, "slate_upright_b": 1}, "count": [2, 6], "at": [2, 10], "size": [0.35, 1.1], "touches": 0.15},
+			{"kinds": {"slate_plate_a": 1, "slate_plate_b": 1, "slate_stone": 1}, "count": [2, 6], "at": [1, 9], "size": [0.3, 0.9], "touches": 0.3}]},
+		"slate_scree": {"likes": {"cliff_foot": 1.4, "steep": 1.0, "rocky": 0.6}, "patches": [70, 0.5, 0.1], "lies": "down", "pieces": [
+			{"kinds": {"slate_plate_a": 1, "slate_plate_b": 1}, "size": [0.8, 1.9]},
+			{"kinds": {"slate_plate_a": 2, "slate_plate_b": 2, "slate_stone": 1}, "count": [8, 18], "at": [0.6, 9], "size": [0.35, 1.4], "touches": 0.6}]},
+		"slate_stones": {"patches": [40, 0.5, 0.2], "pieces": [
+			{"kinds": {"slate_stone": 2, "slate_plate_b": 1}, "size": [0.5, 1.4]},
+			{"kinds": {"slate_stone": 1, "slate_plate_a": 1}, "count": [2, 7], "at": [0.6, 5], "size": [0.25, 0.8], "touches": 0.3}]},
+
+		"iron_buttes": {"likes": {"ridge": 1.2, "level": 0.4}, "pieces": [
+			{"kinds": {"iron_butte": 1}, "size": [0.6, 1.6]},
+			{"kinds": {"iron_butte": 1, "iron_ledge": 2, "iron_block": 2}, "count": [2, 5], "at": [4, 14], "size": [0.4, 1.0]},
+			{"kinds": {"iron_a": 2, "iron_b": 1, "iron_c": 1}, "count": [5, 11], "at": [3, 14], "size": [0.5, 1.5], "touches": 0.4}]},
+		"iron_ledges": {"likes": {"steep": 0.8, "ridge": 0.5}, "lies": "way", "pieces": [
+			{"kinds": {"iron_ledge": 1}, "size": [0.6, 1.7]},
+			{"kinds": {"iron_ledge": 3, "iron_block": 1}, "count": [1, 4], "at": [4, 13], "size": [0.4, 1.2], "touches": 0.6},
+			{"kinds": {"iron_block": 1, "iron_a": 2, "iron_c": 1}, "count": [3, 9], "at": [2, 11], "size": [0.35, 1.2], "touches": 0.4}]},
+		"iron_fall": {"likes": {"cliff_foot": 1.8, "fallen_stones": 1.2, "hollow": 0.5}, "lies": "down", "pieces": [
+			{"kinds": {"iron_block": 2, "iron_a": 2}, "size": [0.8, 2.2]},
+			{"kinds": {"iron_block": 1, "iron_a": 3}, "count": [4, 10], "at": [2, 12], "size": [0.35, 1.5], "touches": 0.65},
+			{"kinds": {"iron_b": 1, "iron_c": 1, "iron_d": 1}, "count": [8, 18], "at": [1, 16], "size": [0.4, 1.5], "touches": 0.35}]},
+		"iron_knobs": {"patches": [80, 0.45, 0.1], "pieces": [
+			{"kinds": {"iron_a": 1}, "size": [0.9, 2.8]},
+			{"kinds": {"iron_a": 3, "iron_b": 1}, "count": [2, 7], "at": [2, 9], "size": [0.4, 1.4], "touches": 0.5},
+			{"kinds": {"iron_b": 1, "iron_c": 1, "iron_d": 1}, "count": [3, 9], "at": [1, 10], "size": [0.4, 1.3], "touches": 0.3}]},
+		"iron_stones": {"patches": [45, 0.5, 0.2], "pieces": [
+			{"kinds": {"iron_b": 1, "iron_c": 1, "iron_a": 1}, "size": [0.5, 1.4]},
+			{"kinds": {"iron_c": 1, "iron_d": 2, "iron_b": 1}, "count": [3, 8], "at": [0.6, 5], "size": [0.3, 1.1], "touches": 0.3}]},
+
+		"hoodoos": {"likes": {"level": 0.6}, "patches": [110, 0.4, 0.05], "pieces": [
+			{"kinds": {"sand_hoodoo_a": 2, "sand_hoodoo_b": 2, "sand_mushroom": 1}, "size": [0.6, 1.6]},
+			{"kinds": {"sand_hoodoo_a": 2, "sand_hoodoo_b": 2, "sand_mushroom": 1}, "count": [1, 5], "at": [5, 17], "size": [0.35, 1.2], "touches": 0.2},
+			{"kinds": {"sand_a": 1, "sand_slab": 1}, "count": [3, 8], "at": [3, 14], "size": [0.4, 1.4], "touches": 0.2}]},
+		"mushrooms": {"likes": {"level": 0.6}, "pieces": [
+			{"kinds": {"sand_mushroom": 1}, "size": [0.6, 1.5]},
+			{"kinds": {"sand_mushroom": 1, "sand_a": 2}, "count": [0, 3], "at": [4, 12], "size": [0.4, 1.0], "touches": 0.0},
+			{"kinds": {"sand_a": 1, "sand_slab": 1}, "count": [2, 6], "at": [2, 9], "size": [0.4, 1.3], "touches": 0.2}]},
+		"yardangs": {"likes": {"level": 0.6}, "lies": "way", "pieces": [
+			{"kinds": {"sand_yardang": 1}, "size": [0.7, 2.0]},
+			{"kinds": {"sand_yardang": 1}, "count": [1, 4], "at": [8, 24], "size": [0.4, 1.3], "touches": 0.0},
+			{"kinds": {"sand_a": 1, "sand_slab": 1}, "count": [1, 5], "at": [3, 14], "size": [0.4, 1.2], "touches": 0.2}]},
+		"domes": {"pieces": [
+			{"kinds": {"sand_dome": 1}, "size": [0.6, 2.0]},
+			{"kinds": {"sand_dome": 1}, "count": [0, 2], "at": [8, 18], "size": [0.35, 0.9], "touches": 0.7},
+			{"kinds": {"sand_slab": 2, "sand_a": 1}, "count": [2, 7], "at": [4, 14], "size": [0.4, 1.5], "touches": 0.3}]},
+		"sand_plates": {"patches": [50, 0.45, 0.1], "pieces": [
+			{"kinds": {"sand_slab": 2, "sand_a": 1}, "size": [0.8, 2.4]},
+			{"kinds": {"sand_slab": 2, "sand_a": 1}, "count": [3, 10], "at": [1, 8], "size": [0.3, 1.3], "touches": 0.45}]},
+
+		"mossy_crags": {"likes": {"wet": 0.4}, "pieces": [
+			{"kinds": {"crag_a": 1, "crag_b": 1, "crag_c": 1}, "size": [0.6, 1.2]},
+			{"kinds": {"boulder_a": 1, "boulder_b": 1, "boulder_c": 1, "boulder_e": 1, "boulder_g": 1}, "count": [2, 7], "at": [2, 7], "size": [0.4, 1.3], "touches": 0.6}]},
+		"mossy_boulders": {"patches": [55, 0.45, 0.15], "likes": {"cliff_foot": 0.8, "wet": 0.4}, "lies": "down", "pieces": [
+			{"kinds": {"boulder_a": 1, "boulder_b": 1, "boulder_c": 1, "boulder_e": 1}, "size": [0.7, 1.9]},
+			{"kinds": {"boulder_a": 1, "boulder_b": 1, "boulder_c": 1, "boulder_d": 1, "boulder_e": 1, "boulder_f": 1, "boulder_g": 1, "boulder_h": 1}, "count": [2, 7], "at": [1, 6], "size": [0.3, 1.1], "touches": 0.6}]},
+		"mossy_stones": {"patches": [35, 0.5, 0.2], "pieces": [
+			{"kinds": {"boulder_d": 1, "boulder_f": 1, "boulder_g": 1, "boulder_h": 1}, "size": [0.4, 1.0]},
+			{"kinds": {"boulder_d": 1, "boulder_f": 1, "boulder_h": 1}, "count": [1, 5], "at": [0.6, 4], "size": [0.2, 0.6], "touches": 0.4}]}
+	},
+	"regions": {
+		"rocky_coast": {"tone": [0.5, 0.52, 0.56], "seed": 41701, "area": {"coast": 130}, "needs": {"sea_rock": [0.03, 0.2]}, "way": [40, 14], "parts_metres": 380, "parts": {
+			"stacks": {"strength": 0.2, "moss": [0.0, 0.2], "sets": {"sea_stacks": 1.6, "skerries": 2, "coast_ledges": 6, "coast_boulders": 3, "coast_outcrop": 4}},
+			"boulder_beach": {"strength": 0.1, "moss": [0.0, 0.2], "sets": {"coast_boulders": 26, "skerries": 1.5, "coast_outcrop": 2}},
+			"ledges": {"strength": 0.1, "moss": [0.0, 0.2], "sets": {"coast_ledges": 22, "skerries": 5, "coast_boulders": 3, "coast_outcrop": 6}},
+			"quiet": {"strength": -0.2, "sets": {"coast_boulders": 4, "coast_ledges": 1.5}}}},
+		"slate": {"tone": [0.27, 0.34, 0.45], "seed": 41702, "area": [{"line": [[-4500, -3800], [-3500, -3850], [-2500, -3950], [-1700, -4050]], "within": 420}, {"line": [[5450, -2400], [5650, -2310], [6130, -1990], [6450, -1840], [6900, -1990]], "within": 420}],
+			"way": [62, 7], "cover": "snowy", "parts_metres": 320, "parts": {
+			"scree": {"strength": 0.1, "likes": {"steep": 1.0}, "moss": [0.0, 0.25], "sets": {"slate_scree": 13.5, "slate_ribs": 1.2, "slate_stones": 9}},
+			"graveyard": {"strength": 0.1, "likes": {"level": 0.6}, "moss": [0.05, 0.35], "sets": {"slate_graveyard": 16.5, "slate_stones": 6, "slate_scree": 1.5}},
+			"ribs": {"strength": 0.0, "likes": {"ridge": 0.8}, "moss": [0.0, 0.3], "sets": {"slate_ribs": 5.1, "slate_needles": 0.75, "slate_scree": 4.5, "slate_stones": 6}},
+			"few": {"strength": -0.3, "moss": [0.1, 0.4], "sets": {"slate_stones": 4.5, "slate_graveyard": 1.05}}}},
+		"desert": {"tone": [1.1, 0.8, 0.55], "seed": 41703, "area": {"feature": "ochre_waste"}, "way": [24, 5], "cover": "sandy", "parts_metres": 560, "parts": {
+			"hoodoo_garden": {"strength": 0.1, "moss": [0.0, 0.0], "sets": {"hoodoos": 1.7, "mushrooms": 0.4, "sand_plates": 2.5}},
+			"yardangs": {"strength": 0.1, "moss": [0.0, 0.0], "sets": {"yardangs": 1.3, "sand_plates": 1}},
+			"domes": {"strength": 0.0, "moss": [0.0, 0.0], "sets": {"domes": 1.5, "mushrooms": 0.25, "sand_plates": 4}},
+			"open_sand": {"strength": 0.45, "moss": [0.0, 0.0], "sets": {"mushrooms": 0.1, "sand_plates": 0.6, "domes": 0.06}}}},
+		"ironback": {"tone": [0.88, 0.56, 0.43], "seed": 41704, "area": {"feature": "ironback", "within": 1420}, "way": [96, 10], "cover": "snowy", "parts": {
+			"red_falls": {"strength": 0.1, "likes": {"cliff_foot": 0.8, "steep": 0.5}, "moss": [0.0, 0.15], "sets": {"iron_fall": 8, "iron_stones": 6, "iron_ledges": 1}},
+			"banded_ledges": {"strength": 0.1, "likes": {"steep": 0.3}, "moss": [0.0, 0.2], "sets": {"iron_ledges": 8, "iron_stones": 4.8, "iron_fall": 1.6}},
+			"knobs": {"strength": 0.0, "likes": {"level": 0.5}, "moss": [0.0, 0.25], "sets": {"iron_knobs": 8.4, "iron_stones": 6}},
+			"buttes": {"strength": -0.05, "likes": {"ridge": 0.8}, "moss": [0.0, 0.1], "sets": {"iron_buttes": 2.6, "iron_ledges": 2, "iron_stones": 4.8, "iron_fall": 1.6}},
+			"few": {"strength": -0.35, "moss": [0.0, 0.3], "sets": {"iron_stones": 3.6, "iron_knobs": 0.8}}}},
+		"frostspine": {"tone": [0.76, 0.89, 1.05], "seed": 41705, "area": {"feature": "frostspine", "within": 1620}, "cover": "snowy", "parts": {
+			"blockfield": {"strength": 0.05, "likes": {"level": 0.4}, "moss": [0.0, 0.2], "sets": {"granite_field": 12, "great_boulders": 0.6, "granite_stones": 6}},
+			"falls": {"strength": 0.05, "likes": {"cliff_foot": 0.8, "steep": 0.4}, "moss": [0.0, 0.2], "sets": {"granite_fall": 8, "great_boulders": 2.2, "granite_stones": 4.8}},
+			"tors": {"strength": -0.05, "likes": {"ridge": 0.8}, "moss": [0.0, 0.25], "sets": {"tors": 3.2, "erratic": 2, "granite_stones": 6}},
+			"spires": {"strength": -0.1, "likes": {"ridge": 0.5, "steep": 0.3}, "moss": [0.0, 0.1], "sets": {"spires": 3.6, "granite_fall": 2, "granite_stones": 4.8}},
+			"erratics": {"strength": 0.1, "moss": [0.05, 0.35], "sets": {"erratic": 7, "granite_stones": 3.6, "great_boulders": 0.3}}}},
+		"gloamwood": {"seed": 41706, "area": {"feature": "gloamwood"}, "parts_metres": 300, "parts": {
+			"crags": {"strength": 0.0, "moss": [0.3, 0.7], "sets": {"mossy_crags": 2.2, "mossy_boulders": 5, "mossy_stones": 8}},
+			"boulders": {"strength": 0.1, "moss": [0.3, 0.7], "sets": {"mossy_boulders": 11, "mossy_stones": 10}},
+			"few": {"strength": 0.1, "moss": [0.35, 0.75], "sets": {"mossy_stones": 6, "mossy_boulders": 0.6}}}},
+		"western_crags": {"tone": [0.8, 0.9, 1.03], "seed": 41707, "area": {"feature": "western_crags", "within": 900}, "way": [150, 9], "cover": "snowy", "parts_metres": 340, "parts": {
+			"quarry": {"strength": 0.1, "likes": {"steep": 0.4}, "moss": [0.1, 0.5], "sets": {"quarry_blocks": 13.6, "granite_stones": 8.5}},
+			"tors": {"strength": 0.0, "likes": {"ridge": 0.9}, "moss": [0.1, 0.5], "sets": {"tors": 4.08, "granite_stones": 10.2}},
+			"boulder_slopes": {"strength": 0.1, "likes": {"cliff_foot": 0.6}, "moss": [0.2, 0.6], "sets": {"granite_fall": 5.1, "great_boulders": 2.04, "granite_stones": 10.2}},
+			"pasture": {"strength": 0.0, "moss": [0.2, 0.6], "sets": {"erratic": 4.25, "granite_stones": 4.25}}}},
+		"northfirs": {"seed": 41708, "area": {"feature": "northfirs"}, "parts_metres": 320, "parts": {
+			"erratics": {"strength": 0.1, "moss": [0.3, 0.7], "sets": {"erratic": 10, "great_boulders": 1.2, "granite_stones": 10}},
+			"mossy": {"strength": 0.0, "moss": [0.4, 0.9], "sets": {"mossy_boulders": 12, "mossy_stones": 14}},
+			"few": {"strength": 0.0, "moss": [0.3, 0.8], "sets": {"erratic": 1.6, "mossy_stones": 6}}}},
+		"southwood": {"seed": 41709, "area": {"feature": "southwood"}, "parts_metres": 360, "parts": {
+			"groups": {"strength": 0.0, "moss": [0.2, 0.6], "sets": {"mossy_boulders": 5, "mossy_crags": 0.5, "mossy_stones": 4}},
+			"few": {"strength": 0.3, "moss": [0.2, 0.7], "sets": {"mossy_stones": 2.5, "mossy_boulders": 0.3}}}},
+		"brookwood": {"seed": 41710, "area": {"feature": "brookwood"}, "parts_metres": 280, "parts": {
+			"steep_banks": {"strength": 0.0, "likes": {"steep": 0.8}, "moss": [0.3, 0.8], "sets": {"mossy_boulders": 8, "mossy_crags": 1.3, "mossy_stones": 6}},
+			"few": {"strength": 0.2, "moss": [0.3, 0.8], "sets": {"mossy_stones": 4, "mossy_boulders": 1}}}}
+	}
+}

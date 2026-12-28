@@ -1,0 +1,25 @@
+The rocks outside the woods: granite, slate, ironstone, sandstone and the rocks
+of the coast, from stones to blocks as large as a house, arches and stacks,
+their textures and their materials.
+
+Made for this project by tools/generate_rock_shapes.py,
+tools/generate_rock_scans.py and tools/generate_rocks.gd, partly in code and
+partly from CC0 scans of Poly Haven (https://polyhaven.com):
+- namaqualand_boulder_02, by Greg Zaal and Rico Cilliers
+- namaqualand_boulder_03 and namaqualand_boulder_05, by Jenelle van Heerden and
+  Dario Barresi
+- namaqualand_boulder_04, rock_07 and rock_09, by Jenelle van Heerden
+- namaqualand_boulder_06 and namaqualand_boulders_01, by Greg Zaal and Jenelle
+  van Heerden
+- boulder_01 and lichen_rock, by Rico Cilliers
+- coast_rocks_05 and sandstone_cracks, by Rob Tuytel
+- marble_cliff_05 and dark_rock, by Amal Kumar
+- cliff_side, by James Ray Cock, Jenelle van Heerden and Dario Barresi
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these models, textures and materials.

@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/rock_scanned.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/rocks/textures/granite_albedo.webp" id="2_stone"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="3_moss"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_soft_albedo.webp" id="4_cover"]
+[ext_resource type="Texture2D" path="res://assets/rocks/textures/granite_d_albedo.webp" id="5_albedo"]
+[ext_resource type="Texture2D" path="res://assets/rocks/textures/granite_d_normal.webp" id="6_normal"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/stone_texture = ExtResource("2_stone")
+shader_parameter/moss_texture = ExtResource("3_moss")
+shader_parameter/cover_texture = ExtResource("4_cover")
+shader_parameter/albedo_texture = ExtResource("5_albedo")
+shader_parameter/normal_texture = ExtResource("6_normal")
+shader_parameter/stone_size = 3.4
+shader_parameter/stone_light = 0.1581
+shader_parameter/moss_tint = Color(0.62, 0.64, 0.45, 1)
+shader_parameter/earth = Color(0.27, 0.25, 0.22, 1)
+shader_parameter/mirror = 0.34

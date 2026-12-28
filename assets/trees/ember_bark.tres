@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/glowing_bark.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/ember_bark_albedo.webp" id="2_albedo_texture"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/ember_bark_normal.webp" id="3_normal_texture"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/normal_texture = ExtResource("3_normal_texture")
+shader_parameter/glow_color = Color(1, 0.36, 0.06, 1)
+shader_parameter/glow_deep = Color(1, 0.62, 0.2, 1)
+shader_parameter/glow_strength = 1.6
+shader_parameter/glow_sinks = 0.5

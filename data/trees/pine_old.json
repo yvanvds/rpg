@@ -1,0 +1,41 @@
+{
+	"_comment": "An old pine, some 15 m, crooked from the wind, with a broad, flat crown and a few bare branches.",
+	"name": "PineOld",
+	"seed": 323,
+	"bark_material": "res://assets/trees/pine_bark.tres",
+	"leaf_material": "res://assets/trees/pine_leaves.tres",
+	"texel_density": 400,
+	"bark_brightness": [0.8, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.6,
+	"trunk": {
+		"height": 11.0,
+		"radius_bottom": 0.45,
+		"radius_top": 0.17,
+		"lean": 2.4,
+		"wobble": 0.45,
+		"quality": 3,
+		"flare": 0.6,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.5, "end": 0.98, "angle": 64.0, "length": 0.55, "length_curve": [[0.5, 0.8], [0.8, 1], [1, 0.55]], "radius": 0.55, "segments": 5, "gnarl": 0.85, "up_force": 0.55, "broken_chance": 0.12},
+		{"count": 6, "terminal": true, "start": 0.35, "end": 0.98, "angle": 52.0, "length": 0.4, "radius": 0.5, "segments": 3, "gnarl": 0.45, "up_force": 0.45}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 3,
+		"leaf_size": 1.6,
+		"leaf_start": 0.4,
+		"leaf_angle": 40.0,
+		"leaf_gravity": 0.0,
+		"leaf_length_influence": 0.8
+	}
+}

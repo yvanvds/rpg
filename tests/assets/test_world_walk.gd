@@ -190,7 +190,7 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false, with_trees := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
@@ -198,6 +198,7 @@ func _open(at := "", world := "world", with_grass := false, with_trees := false)
 	_walk.start = at
 	_walk.with_grass = with_grass
 	_walk.with_trees = with_trees
+	_walk.with_rocks = with_rocks
 	add_child_autofree(_walk)
 
 
@@ -772,6 +773,34 @@ func test_there_are_trees_unless_one_wants_none() -> void:
 	assert_true(_walk.with_trees)
 
 
+func test_there_are_rocks_and_landmarks_unless_one_wants_none() -> void:
+	var lies := Transform3D(Basis.IDENTITY, Vector3(-60, _ground(-60, 30), 30))
+	SmallRocks.write(_scratch("world"), {"granite_house": [lies]}, "small",
+			[{"id": "big_one", "name": "The Big One", "kind": "granite_house", "from": [-60, 44], "look": 0.0}])
+	_open("big_one", "world", false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_almost_eq(_walk.player.global_position.x, -60.0, 1.0, "one arrives where it is seen from")
+	assert_almost_eq(_walk.player.global_position.z, 44.0, 1.0)
+	assert_eq(_walk.rocks.walker, _walk.player)
+	assert_eq(_walk.rocks.find_children("*", "StaticBody3D", true, false).size(), 1, "it is solid from the start")
+	_hurry()
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(400)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	assert_gt(_walk.player.global_position.z, 30.0, "one can't walk through it")
+	_walk.free()
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/rocks")]))
+	_open("-60,40", "world", false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.rocks)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-rocks"]))
+	assert_false(_walk.with_rocks)
+
+
 ## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.
 func test_plants_grow_where_there_are_trees() -> void:
 	_open("-60,40", "world", true, false)
@@ -782,6 +811,32 @@ func test_plants_grow_where_there_are_trees() -> void:
 	assert_true(_walk.grass.plants.is_covered())
 	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size() + 4, "but not before the caves, nor in the four round settlements")
 	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
+
+
+## The trees that have a name (#410) are in the list, and one is put before them.
+func test_a_tree_with_a_name_is_a_place() -> void:
+	SmallForest.write(_scratch("world"), {"oak_tall": [Vector3(-60, _ground(-60, 34), 34)]}, "small")
+	var file := _scratch("world/trees/trees.json")
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	facts["named"] = [{"id": "old_tom", "name": "Old Tom", "why": "", "kind": "oak_tall", "forest": "wood", "x": -60, "z": 34, "from": [-60, 50]}]
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(facts))
+	_open("old_tom", "world", true, true)
+	assert_eq(_walk.problem, "")
+	assert_has(_walk.place_ids(), "old_tom")
+	var feet: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
+
+
+## Those by the water (#418) go by the shores of the world, with trees and without; what they do with them is in tests/test_water_plants.gd.
+func test_plants_grow_by_the_water_without_trees_too() -> void:
+	_open("-60,40", "world", true, false)
+	assert_not_null(_walk.grass.map.shores)
+	var waters: PackedByteArray = _walk.grass.map.waters
+	assert_true(range(0, waters.size(), 4).any(func(at: int) -> bool: return waters.decode_u16(at) > 0 and waters[at + 3] > 0), "water with a kind of shore")
+	if RenderingServer.get_rendering_device() != null:
+		assert_not_null(_walk.grass.water_plants.map, "and those far away have their map")
+	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size() + 4, "not before the caves, nor in the four round settlements")
 
 
 ## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.

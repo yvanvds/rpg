@@ -1,0 +1,36 @@
+{
+	"_comment": "A juniper that stands as a column, some 2.8 m.",
+	"name": "Juniper",
+	"seed": 331,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/juniper_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.6, 0.9],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 3,
+		"spread": 1.5,
+		"height": 2.1,
+		"radius_bottom": 0.035,
+		"radius_top": 0.01,
+		"lean": 0.15,
+		"wobble": 0.1,
+		"sink_depth": 0.15
+	},
+	"branch_levels": [
+		{"count": 15, "terminal": true, "start": 0.04, "end": 0.97, "angle": 38.0, "length": 0.28, "length_curve": [[0, 1], [1, 0.5]], "radius": 0.4, "segments": 2, "gnarl": 0.3, "up_force": 0.4}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 2,
+		"leaf_size": 0.62,
+		"leaf_start": 0.0,
+		"leaf_angle": 30.0,
+		"leaf_gravity": 0.0,
+		"leaf_length_influence": 0.8
+	}
+}

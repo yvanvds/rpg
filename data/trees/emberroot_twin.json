@@ -1,0 +1,41 @@
+{
+	"_comment": "Two emberroots that have grown round each other, some 12 m.",
+	"name": "EmberrootTwin",
+	"seed": 112,
+	"bark_material": "res://assets/trees/ember_bark.tres",
+	"leaf_material": "res://assets/trees/ember_leaves.tres",
+	"texel_density": 620,
+	"bark_brightness": [0.9, 1.0],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 2,
+		"spread": 0.75,
+		"height": 5.8,
+		"radius_bottom": 0.46,
+		"radius_top": 0.22,
+		"lean": 1.7,
+		"wobble": 0.8,
+		"quality": 3,
+		"flare": 1.0,
+		"flare_height": 0.22,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 6, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 0.45, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 5, "terminal": true, "start": 0.66, "end": 1.0, "angle": 52.0, "length": 0.8, "length_curve": [[0, 1], [1, 0.85]], "radius": 0.6, "segments": 6, "gnarl": 1.1, "up_force": 0.75},
+		{"count": 5, "terminal": true, "start": 0.4, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.6, "segments": 4, "gnarl": 1.0, "up_force": 0.45},
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.7, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.2,
+		"leaf_start": 0.3,
+		"leaf_angle": 55.0
+	}
+}

@@ -77,7 +77,7 @@
 			]
 		},
 		"rock": {
-			"cool": [0.82, 0.89, 1.0], "warm": [1.2, 1.04, 0.82], "tone": [0.13, 0.08, 0.1, 0.14, 0.16], "bands": 0.8, "band_metres": 3.5, "damp": 0.45,
+			"by_region": 1.0, "cool": [0.82, 0.89, 1.0], "warm": [1.2, 1.04, 0.82], "tone": [0.13, 0.08, 0.1, 0.14, 0.16], "bands": 0.8, "band_metres": 3.5, "damp": 0.45,
 			"layers": [
 				{"texture": "rock_face", "hexagon": 0.9, "sides": true},
 				{"texture": "rock_face", "times": 1.9, "hexagon": 0.9, "sides": true, "cover": 0.4, "sizes": [0.2, 0.2, 0.6, 1.0, 0.8], "soft": 0.4},
@@ -162,7 +162,7 @@
 			]
 		},
 		"boulders": {
-			"cool": [0.86, 0.93, 0.98], "warm": [1.12, 1.02, 0.86], "tone": [0.1, 0.1, 0.13, 0.1, 0.08], "damp": 0.45,
+			"by_region": 0.9, "cool": [0.86, 0.93, 0.98], "warm": [1.12, 1.02, 0.86], "tone": [0.1, 0.1, 0.13, 0.1, 0.08], "damp": 0.45,
 			"layers": [
 				{"texture": "river_cobbles", "hexagon": 0.8},
 				{"texture": "gravel", "hexagon": 0.7, "cover": 0.24, "sizes": [0.8, 1.0, 1.0, 0.8, 0.5], "soft": 0.4},
@@ -210,7 +210,7 @@
 			]
 		},
 		"sea_rock": {
-			"cool": [0.84, 0.9, 1.0], "warm": [1.12, 1.02, 0.86], "tone": [0.12, 0.1, 0.14, 0.18, 0.14], "bands": 0.4, "band_metres": 1.2, "damp": 0.5,
+			"by_region": 1.0, "cool": [0.84, 0.9, 1.0], "warm": [1.12, 1.02, 0.86], "tone": [0.12, 0.1, 0.14, 0.18, 0.14], "bands": 0.4, "band_metres": 1.2, "damp": 0.5,
 			"layers": [
 				{"texture": "rock_face", "times": 1.5, "hexagon": 0.9, "sides": true, "bump": 1.4, "tint": [0.86, 0.86, 0.86]},
 				{"texture": "rock_cliff", "times": 0.6, "hexagon": 0.9, "sides": true, "shades": true, "bump": 1.6, "relief": 1.2},
@@ -221,7 +221,7 @@
 			]
 		},
 		"shingle": {
-			"cool": [0.9, 0.95, 1.0], "warm": [1.1, 1.0, 0.88], "tone": [0.1, 0.08, 0.12, 0.12, 0.1], "damp": 0.4,
+			"by_region": 0.5, "cool": [0.9, 0.95, 1.0], "warm": [1.1, 1.0, 0.88], "tone": [0.1, 0.08, 0.12, 0.12, 0.1], "damp": 0.4,
 			"layers": [
 				{"texture": "shingle", "hexagon": 0.7},
 				{"texture": "sand_coarse", "hexagon": 0.7, "cover": 0.22, "sizes": [0.6, 0.9, 1.0, 1.0, 0.8], "soft": 0.5, "tint": [1.08, 1.06, 1.0]},
@@ -231,7 +231,7 @@
 			]
 		},
 		"scree": {
-			"cool": [0.84, 0.9, 1.0], "warm": [1.18, 1.03, 0.84], "tone": [0.12, 0.08, 0.1, 0.12, 0.12], "damp": 0.4,
+			"by_region": 1.0, "cool": [0.84, 0.9, 1.0], "warm": [1.18, 1.03, 0.84], "tone": [0.12, 0.08, 0.1, 0.12, 0.12], "damp": 0.4,
 			"layers": [
 				{"texture": "rock_scree", "hexagon": 0.7},
 				{"texture": "gravel", "hexagon": 0.7, "cover": 0.42, "sizes": [0.8, 0.8, 1.0, 1.0, 0.7], "soft": 0.4, "tint": [1.05, 1.02, 0.98], "loose": 0.6},

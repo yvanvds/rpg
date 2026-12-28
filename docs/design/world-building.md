@@ -860,8 +860,8 @@ water. So a river goes over from one bed to the next over some hundred metres, a
   colour map **the place across the water**: 0 in the middle of a brook, 1 at the edge, up to 6. That is
   right between the vertices too. The ground's shader shows the one below 1 and the other above it, with a
   ragged edge, and makes the first centimetres outside it wet. The grass stands up to the same edge.
-- **Not here**: loose boulders and water plants, as models. What lies there is only paint. On the banks stand
-  [rushes](#tufts-on-the-other-grounds).
+- **Not here**: loose boulders, as models. What lies there is only paint. On the banks stand
+  [rushes](#tufts-on-the-other-grounds), and by slow water [the water plants](#the-water-plants).
 - [`tests/assets/test_worldgen_beds.gd`](../../tests/assets/test_worldgen_beds.gd) has small made-up rivers, brooks, coasts
   and a lake, and is pending without the environment.
 
@@ -1005,6 +1005,7 @@ many metres deep. There, and only there, the ground is as `bare` as it says. The
 | ------- | ------------ |
 | `cool`, `warm` | the colours, times its own, into which it goes over |
 | `tone` | how much lighter and darker it gets, in each of the five sizes, the finest first |
+| `by_region` | how much it takes the colour that [the rocks](#the-rocks) of its region have (0, the default, to 1) |
 | `bands`, `band_metres` | how much its colours lie in level bands, as in rock, and how thick those are |
 | `damp` | how dark it gets in damp hollows |
 | `shore` | how wet it gets by the sea; 1 unless it says otherwise |
@@ -1387,7 +1388,7 @@ Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense eno
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: 65 to 100 s for the Elderwood (2026-12-27, with other work going on)
+tools/worldgen/build_trees.py    # after build_ground.py: 3.5 to 5 minutes for all forests (2026-12-28, with other work going on)
 tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
@@ -1408,7 +1409,9 @@ outline there says which land is its own.
   - `apart`: how near two of the layer may stand, as a share of their crowns;
   - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
   - `thin`: how wide the places are where this layer is missing, and on which share of the land (what grows below it fills them; the open places are [the glades](#the-glades)); `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
-  - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them.
+  - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them;
+  - `rows`: for what people planted (#410): its rows lie so many degrees from the west-east line and so many metres apart, with one tree each `pitch` metres. A kind can say its `family`, where that is not the
+    first word of its name: the three ages of a coppice are three families, so they stand in patches.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
 
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
@@ -1416,6 +1419,13 @@ outline there says which land is its own.
 - **`glades`**: its open places: [the glades](#the-glades).
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
 - **`hollow`**: what can become [a hollow tree](#hollow-trees), and how far two are apart.
+- **`rare`** and **`named`**: [the rare trees](#rare-trees), and those that have a name.
+- **`area`**: the outline of a wood that is not in the layout, such as the coppice round Hazelwick (#410) and the firs of the mountains (#411). It keeps clear of the forests, for which nothing changes.
+- **`heights`**: between which heights it grows (#411): four numbers in metres, where it begins, from and up to where all of it is there, and the tree line. Noise moves them by up to some 70 m, so the wood
+  thins out into single trees. Scree and rock bear few trees or none besides, so the mountain firs need no parts of their own.
+- **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): only the Northfirs have one, the Winter Mothers.
+
+**There can be 128 kinds** in all forests together (`MOST_KINDS`; 66 are taken), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1465,7 +1475,8 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
     -s tools/render_forest.gd -- --out DIR --view deep --hour 14 --hour 20 --settings owner --seconds 10
 ```
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it.
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it. It sees that a wood ends at its tree line and grows in no settlement but a grove (#411).
+The `test_worldgen_trees_*.gd` beside it, for the parts and glades, the dead wood, the hollow and rare trees and the settings, use the same ground; they were one script of 265 s, and run side by side since #411.
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
 
 ### The parts of a forest
@@ -1475,7 +1486,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 
 ![The parts of the Elderwood](../images/elderwood_parts.jpg)
 
-**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest (#410 to #413) needs only that. Of each part:
+**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410), and the Northfirs the next (#411). All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 42 are taken. Of each part:
 
 | Setting | What it says |
 | - | - |
@@ -1531,7 +1542,7 @@ parts fewer young trees. Over the whole forest the crowns cover 59 % of the grou
 fern oakwood and birch heights. Each at its best: beech halls `-2600,-2328` (`--look 90`), fern oakwood `-2868,-3072` (60), bluebell wood `548,-3036` (200), hazel thicket `-3120,-2792` (45), birch heights `-1324,-1428` (30),
 wet hollows `-460,-2188` (0), bramble wilderness `-1816,-1624` (0) and the ancient heart `-2304,-1900` (200).
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
+[`tests/assets/test_worldgen_trees_parts.gd`](../../tests/assets/test_worldgen_trees_parts.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) does the same for the small plants, [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks between brambles, and
 [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which part is where.
 
@@ -1579,7 +1590,7 @@ another project's tests on the CPU):
 
 So it is no dearer than before, within what two runs differ, and cheaper at the look-out.
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes glades on its small ground: no tree of any layer stands in them, the same seed gives the same, the ground in them is grass, and the wood far from them is
+[`tests/assets/test_worldgen_trees_parts.gd`](../../tests/assets/test_worldgen_trees_parts.gd) makes glades on its small ground: no tree of any layer stands in them, the same seed gives the same, the ground in them is grass, and the wood far from them is
 as it is without them. [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) looks for flowers in the middle of one, and [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which one is where.
 
 ### The undergrowth
@@ -1590,7 +1601,7 @@ Ferns, nettles and flowers on the floor of the woods (#409), and between them [t
 - **The GPU lists the small plants each frame**, as it does what lies on the ground: [`PlantField`](../../scripts/world/plant_field.gd), and the version `plants` of
   [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). It goes through three grids: a cell each metre up to 110 m away, each 50 cm up to 60 m and each 30 cm up to 64 m. One walks through all of them.
 - **They grow by the trees that stand there**: the map of [the roof](trees-and-foliage.md#under-the-trees) says how light a place is, and how much wood is round it. Where there is no roof round about, there are none.
-- **None grows** in water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep wall. `GrassMap.gathers` has that for each 2 m.
+- **None grows** in water, on [a road](#the-roads), in a settlement (but in Thimble Dell, which is a glade of the Brookwood, #410), within 9 m of the mouth of a cave or on a steep wall. `GrassMap.gathers` has that for each 2 m.
 - **They have no edge**: a plant shrinks away with its distance, about 72 times its size away; and before that there are fewer and larger ones, so that a carpet stays closed.
 - **"Model detail"** sets how far one sees them (0.55 times on Low, 1.4 times on Ultra) and where they get their lighter mesh. On Low there are fewer, without shadows.
 
@@ -1649,6 +1660,12 @@ Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods 
 | `crags` | one boulder as large as a small house, 3 to 5 m high and up to 10 m long: 28 in all | the wet hollows, the ancient heart; a few on the heights and as a landmark in a glade |
 | `boughs` | fresh branches under an old tree | everywhere, few in the beech halls |
 | `roots` | roots over the ground, at the foot of an old tree | the ancient heart, the beech halls |
+| `sawn` | stumps with a flat cut, and here and there a log (#410) | the felled ground of the Brookwood |
+| `stacks` | cordwood between two stakes (#410) | the felled ground, the coppices |
+| `fir_uprooted`, `fir_hung`, `fir_snapped` | a fir with its root plate, one that broke and hangs on its stump, a snag with a length of trunk (#411) | the windfall of the Northfirs; the gaps that a storm made |
+| `fir_logs`, `fir_boughs` | old lengths of trunk with moss; branches | the windfall, the dark firs |
+| `fir_sawn`, `log_stacks` | stumps with a flat cut; a pile of trunks, with a pole or two beside it | the felled ground round Larchwick, the yards of the woodcutters |
+| `mossy` | a boulder with others round it, as `rocks`, but with more moss; laid `last`, so that nothing else moved for it (#417) | the dark firs of the Northfirs; a few on the beech slopes of the Brookwood |
 
 Of each set the file says:
 
@@ -1662,11 +1679,11 @@ Of each set the file says:
 | `last` | it is laid when [the hollow trees](#hollow-trees) are settled, and keeps clear of the way to their openings: so for the huge boulders nothing else moved, and only two saplings gave way |
 | `pieces` | one after another: the `kinds` with how common each is, `kin` (of the family of the old trees there, where it can be), how many (`count`), how far from the first (`at`), and the `size` |
 
-And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, and how `high` it is against its size.
+And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, how uneven the ground under it may be (`even`, 0.24 m unless it says otherwise), and how `high` it is against its size.
 
 - **There is always a way past** ([`fallen.py`](../../tools/worldgen/fallen.py)): between a solid piece and a trunk or another set there is over a metre, or no gap at all. A set is tried in ten ways, and left out where it has no room. So in dense wood
   there are fewer than the number asks for: in the hazel thicket only one stump in six finds a place.
-- **It lies on the ground**: a trunk leans as the land under it does, and doesn't lie where that is uneven by more than 24 cm, or steeper than 27°. None lies where no tree may stand: water, roads, settlements, caves.
+- **It lies on the ground**: a trunk leans as the land under it does, and doesn't lie where that is uneven by more than 24 cm, or steeper than 27°. A fallen fir, 15 m long, may lie over 50 cm. None lies where no tree may stand: water, roads, settlements, caves.
 - **The trees stay as they are**, but brambles and saplings right where a piece lies give way: 5,600 of 314,400 in the Elderwood. The small plants leave the place under it free (`GrassMap.gathers`).
 - **The same seed lays the same**, and a new set at the end of the file leaves the sets before it where they are.
 
@@ -1689,9 +1706,87 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: a snag with its trunk, and an uprooted oak behind it, in the bramble wilderness `60,-1655` (`--look 345`), two great trunks there
 `-2514,-1640` (240), a fallen oak in the ancient heart `-1166,-1166` (225), a beech in the halls `-799,-2742` (255), and a boulder in a wet hollow `163,-1614` (315). A huge boulder stands in the ancient heart `-1326,-965` (6), and one in a meadow `-2693,-3061` (0).
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
+[`tests/assets/test_worldgen_trees_fallen.gd`](../../tests/assets/test_worldgen_trees_fallen.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
 [`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them, and
 [`tests/test_fallen_solid.gd`](../../tests/test_fallen_solid.gd) has the player stand on every solid kind, as small and as large as it is laid, and run at the huge ones and away again.
+
+### The rocks
+
+Rocks lie outside the forests that have trees (#417), some 848,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
+
+```sh
+tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
+tools/worldgen/check_rocks.py    # looks at every one of them, and counts them by region
+```
+
+**They go by region, and each region has parts of its own character**, some hundreds of metres wide, so that a region is not the same everywhere. [`rocks.json`](../../data/world/rocks.json) has them all:
+
+| Region | Its rock | Its parts |
+| - | - | - |
+| Frostspine | grey granite, with snow on it where that lies | fields of blocks, falls below the cliffs, tors on the rises, spires, and lone boulders |
+| Western Crags | the same, mossier | blocks that split as in a quarry, tors, slopes of boulders, and pasture with a few |
+| Tarnhold and the Slate River | dark slate, whose plates and ribs all point one way | scree of plates, a "graveyard" of standing plates, ribs with now and then a needle, and hardly any |
+| Ironback | rusty ironstone in level beds | red falls, ledges with bands, knobs, buttes, and hardly any |
+| Ochre Waste | striped sandstone, with sand against its foot | gardens of hoodoos, yardangs along the wind, low domes, and much open sand |
+| Rocky coasts (where the ground is rock by the sea, mostly in the north-west) | black, wet, with weed below the tide | stacks in the sea, beaches of round boulders, tilted ledges, and quiet stretches |
+| Gloamwood, Southwood | the mossy boulders of the Elderwood | crags, groups, or a few stones |
+
+- **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again. Leave its region in
+  `rocks.json`, as that of the Brookwood and the Northfirs is: the highest number of a set in any region sets how close its places lie everywhere, so without it the rocks of other regions would move.
+- **They lie in sets, so that each place has a reason**: a large block with what broke off it, plates that lean one way, a tower among its own rubble. Of what fell, the pieces lie down the slope from the first, the small ones farthest. A set says how it `lies`
+  (`any`, `down` the slope, or the `way` of its region), by which [causes](#the-land-decides) there is more (`likes`), its `patches`, and its `pieces`, as for the dead wood; the number of a set in a part is how many to a hectare.
+- **Each sits in the ground**: it is let down until no side of its foot is above it, and leans partly as the ground does. Where that takes half of it, or the ground is steeper than 47°, none lies.
+- **There is a way past**: between two solid ones there is room for a player, or they touch.
+- **None lies** on a road, in water (but for those of the coast), in a settlement or before a cave. What `check_rocks.py` finds of that on the whole continent is an error.
+- **The same seed lays the same.** The continent is laid in pieces of 1 km at once, and where two meet, a set of the one gives way to a set of the other.
+
+**In the game** [`RockField`](../../scripts/world/rock_field.gd), a kind of `FallenField`, draws them, on the GPU, in three levels of detail. A rock of a metre is gone after some 100 m on Medium, shrinking away, a block as large as a house after 600 m, and an arch after 2.8 km.
+What is lower than 16 cm is not solid: one steps over it. The others are solid as they are seen, on any setting; the small ones within 7 m.
+
+**What they cost**: GPU time of a frame without → with them, by turns in one run, where the most lie, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| a slope of the Western Crags (`-4320,-800`) | 6.8 → 6.8 ms | 24.1 → 24.2 ms |
+| a red fall in the Ironback (`5216,-224`) | 9.6 → 9.6 ms | 28.2 → 28.5 ms |
+| the foot of the Frostspine, over a valley full of them (`352,-3808`) | 6.0 → 7.4 ms | 20.2 → 21.2 ms |
+
+Some 400 of them are drawn at a time. They take 0.4 s when the game starts, and 42 MB on disk.
+
+#### The landmarks
+
+Eleven rocks are put down by hand (`"landmarks"` in `rocks.json`), where they show from afar; nothing else lies within 40 m of them, or 8 m on the coast. In [the walk](#a-walk-on-the-continent) each is a place, in the list and by its id: `--at sun_gate`.
+
+| Landmark | Where |
+| - | - |
+| The Sun Gate, `sun_gate` | an arch in the Ochre Waste |
+| The Idle Stone, `idle_stone` | a boulder on a thin neck, farther east in the desert |
+| The Rust Gate, `rust_gate` | an arch on the ridge where the Ironback ends in sand |
+| The Giant's Door, `giants_door` | a granite arch before the woods, not far from the road at Mossgill |
+| The Nodding Stone, `nodding_stone` | a balancing boulder in the pastures below the Western Crags |
+| The King's Cairn, `kings_cairn` | a tor of 12 m on a hill by the road, south of the Frostspine |
+| The Slate Finger, `slate_finger` | a needle at Tarnhold |
+| The Slate Sail, `slate_sail` | another on the edge above the Slate River |
+| The Fell Arch, `fell_arch` | in the surf of the north coast |
+| The Old Sailor and the Sailor's Wife, `old_sailor`, `sailors_wife` | two stacks before the west coast |
+
+#### To look at the rocks and to test them
+
+With `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, or `--at` and a landmark:
+
+| Rocks | At |
+| - | - |
+| granite | tors by the Elderwood `1231,-3249` (260); spires `1803,-3197` (20); a fall `-4166,-5340` (240); the Western Crags `-5537,-209` (180) |
+| slate | Tarnhold `-2088,-3977` (80); standing plates by the Slate River `6373,-1844` (140) |
+| ironstone | ledges and a fall `4617,2319` (200); buttes `5404,-1410` (60) |
+| sandstone | hoodoos `4725,4072` (200); yardangs `3358,5217` (0) |
+| coast | ledges and stacks `-5868,-4656` (40) |
+| mossy | the Gloamwood `-4273,-2263` (215); the Northfirs, on a slope of the dark firs `3422,-5671` (345); the Brookwood, on a beech slope `-2565,1228` (150) |
+
+`tools/render_forest.gd` films and measures them (`--view X,Z,DEGREES`, `--time 1 --rocks 0`).
+
+[`tests/test_rocks_solid.gd`](../../tests/test_rocks_solid.gd) has the real player stand on every kind, as small and as large as it is laid, and walk against the large ones; [`tests/test_rock_field.gd`](../../tests/test_rock_field.gd) the rest of the game's side;
+and [`tests/assets/test_worldgen_rocks.gd`](../../tests/assets/test_worldgen_rocks.gd) lays them on a small ground.
 
 ### Hollow trees
 
@@ -1734,8 +1829,156 @@ opening, not through the wood; the next day it has grown back, as [everywhere](i
 **What they cost**: nothing that can be told, for there are as many trees as before: 6.1 → 5.9 ms of the GPU for a frame in the ancient heart (`-2354,-2098`), on Medium at 1920 × 1080 (one run each, 2026-12-28). On the
 owner's settings it is not measured.
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
+[`tests/assets/test_worldgen_trees_rare.gd`](../../tests/assets/test_worldgen_trees_rare.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
 [`tests/test_hollow_trees.gd`](../../tests/test_hollow_trees.gd) walks into each shape and out again with the player and their camera, and gathers what lies there.
+
+### Rare trees
+
+The special trees of a forest (#410): which there are and how often one meets one is in [The nature of the continent](nature.md#how-common-the-special-trees-are), and what they look like in
+[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **last of all, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
+without them. So the Elderwood, which the owner had approved, stayed as it was.
+
+`rare` of a forest in [`forests.json`](../../data/world/forests.json) has of each:
+
+| Setting | What it says |
+| - | - |
+| `kinds` | its shapes, and how common each is. No shape comes twice in a row |
+| `groups`, `apart` | how many groups the whole forest has, and how many metres they are apart at least |
+| `count`, `within` | how many trees a group has, from the least to the most, and up to how many metres from its first one |
+| `becomes` | the old trees whose place it takes. Without it, it is added where there is room for it |
+| `near` | lines, or single points, and up to how many metres from them it can be. The nearer, the better |
+| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge` and `by_glade`; and the boulders that it likes to stand by |
+| `with` | what grows at its foot: a `kind`, how many, and from how far to how far |
+
+- **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. **Palewoods** stand near the diggings: round Kilncote, below Tarnhold,
+  at the edge by Mossbrook, and where the veins end. Both take the place of an old tree. In the Elderwood there are 43 groups of the one and 53 of the other.
+- **Rowans** are added at the edges, by glades, crags and boulders and on the heights: 307 in the Elderwood and 53 in the Brookwood, never in a glade, in a way into one, or before the opening of a hollow tree.
+- **`named`**: a tree with a name is put by hand: its `id`, `name`, `why`, `kind`, `size` and the place `at` which it stands, or as near to it as it can. It takes the place of an old tree near by, but with `"here": true` it is added right there, as the Winter Mothers in their glade. `trees.json` has them in its list `named`, and
+  [the walk's list of places](#a-walk-on-the-continent) too, so `--at forge_mother` puts one before it.
+
+| Tree | | Where |
+| - | - | - |
+| The Forge Mother (`forge_mother`) | the oldest emberroot, right over the richest vein | by the Old Grove |
+| The Last Listener (`last_listener`) | a split palewood; the charcoal burners leave it a coin | by Kilncote |
+| The Red Lady (`red_lady`) | a rowan as old as the oaks | the middle of the Elderwood |
+| The Old Shepherd (`old_shepherd`) | the widest oak of the pasture; a flock fits under it | the east of the Brookwood |
+| The Grey Mother (`grey_mother`) | the beech from which the slopes were sown | the north of the Brookwood |
+| The nine Winter Mothers (`winter_mother_eldest`, `_hush`, `_rime`, `_twain`, `_lantern`, `_skirts`, `_lean`, `_barrow`, `_youngest`) | huge, blue-white firs, each with a story of its own | their grove, at the edge of the Northfirs |
+| The King's Mast (`larch_mast`) | the straightest larch of the north | the middle of the Northfirs |
+| Old Crookback (`old_crookback`) | a pine that points the way to the mountains | by a dark pool, in the east of the Northfirs |
+
+**How often one meets one** within 40 m in the Elderwood, worked out over 4,000 straight ways: 1.6 times a rowan on ten minutes of walking (1.6 m/s). In half an hour at 3 m/s on average 2.4 groups of emberroots and
+1.8 of palewoods; without going to look for them, one half hour in twelve passes no emberroot, and one in five no palewood.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
+
+| | Where |
+| - | - |
+| Emberroots, best at night | `-2286,-2954` (`--look 180`), `-3190,-1957` (`165`), or `forge_mother` |
+| Palewoods | `-1604,-3069` (`315`), `-779,-963` (`180`), or `last_listener` |
+| Rowans | `-2561,766` (`210`) and `-1191,1471` (`180`) in the Brookwood, `604,-1987` (`210`) in the Elderwood, or `red_lady` |
+| The parts of the Brookwood | heather edge `-2596,1408` (`45`), gorse there `-2259,1031` (`210`), oak pasture `-1180,1012` (`300`), beech slopes `-2204,572` (`200`), felled ground `-2616,940` (`90`), coppice just cut `-1600,976` (`114`) and grown `-1655,1496` (`270`), Thimble Dell `-1850,1030` (`0`) |
+| The coppice of Hazelwick | `-2380,-900` (`78`), and grown `-2360,-712` (`330`) |
+| The Brookwood from afar | `-2080,1850` (`0`) |
+| A walk through all six parts | `-2390,1500` (`45`), and 900 m straight on: heather edge, oak pasture, beech slopes, felled ground, Thimble Dell, coppice |
+
+**What they cost**: GPU time of a frame without → with all the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but builds of other work on the CPU):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| rows of grown coppice (`-1655,1496`) | 4.8 → 5.4 ms | 22.9 → 16.1 ms |
+| gorse and heather (`-2259,1031`) | 4.7 → 4.9 ms | 15.7 → 14.9 ms |
+| the oak pasture (`-1180,1012`) | 4.6 → 4.7 ms | 13.8 → 14.6 ms |
+| a group of emberroots at 22:00, with their lights (`-2286,-2954`) | 8.3 → 9.1 ms | 15.1 → 19.4 ms |
+
+So the Brookwood costs no more than [the Elderwood](#what-the-trees-cost). Two turns differ by some milliseconds with the owner's settings, so the 22.9 ms says nothing by itself. By the emberroots a frame is the dearest of these, about
+as dear as the densest places of the Elderwood; how much of that is their four lights was not measured.
+
+[`tests/assets/test_worldgen_trees_rare.gd`](../../tests/assets/test_worldgen_trees_rare.gd) puts some in its small wood, where all the rest stays as it was, and
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) plants a coppice beside it;
+[`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) sees that the nearest emberroots give light.
+
+#### To look at the Northfirs, and what they cost
+
+[The Northfirs](nature.md#the-parts-of-the-northfirs) (#411) have 186,000 trees and bushes, 70,000 of them heather and 29,000 fir saplings, and 19,000 pieces of dead wood. Each of these places was looked at in the running game, with
+`godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
+
+| | Where |
+| - | - |
+| A walk through six parts | `4929,-4709` (`--look 325`), and 790 m straight on: windfall, the Winter Mothers, birch bog, dark firs, pine heath, felled ground |
+| The Winter Mothers | in the grove `4800,-4975` (`0`), also at dusk; from afar, over the birches `5080,-4980` (`274`); each by its name, as `winter_mother_eldest` |
+| The parts | dark firs `4468,-4592` (`225`), larch slopes `3716,-4320` (`315`) and `5090,-3704` (`210`), pine heath `4416,-5020` (`200`), windfall `4836,-4780` (`90`), birch bog `4844,-4268` (`180`), felled ground `4408,-5484` (`270`), high firs `3584,-4876` (`0`) |
+| Trees | hollow firs `4054,-4983` (`270`) and, broken, `4310,-5245` (`300`); old, crooked pines `4506,-4890` (`150`); junipers `4502,-4908` (`300`); dead pines `4998,-4360` (`320`); `larch_mast` and `old_crookback` |
+| Fallen firs | one that hangs on its stump `4924,-4715` (`325`), one with its roots `4485,-4849` (`90`), a stack of trunks `4552,-5464` (`90`) |
+| The firs of the mountains | `-4640,-3300` (`60`) and `5150,-600` (`120`) |
+
+**What they cost**: GPU time of a frame without → with all the trees, the middle one of three turns with the GPU at work all the time, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but tests of other work on the CPU):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| the most trees within 70 m, in the birch bog (`4844,-4268`) | 7.5 → 6.1 ms | 22.7 → 21.9 ms |
+| the dark firs (`4468,-4592`) | 6.4 → 11.7 ms | 20.4 → 24.8 ms |
+| the windfall (`4929,-4709`) | 5.3 → 6.5 ms | 17.9 → 20.8 ms |
+| before the Winter Mothers (`4800,-4975`) | 4.3 → 5.9 ms | 15.3 → 18.8 ms |
+| over the larch slopes (`3716,-4320`) | 8.8 → 7.1 ms | 28.6 → 25.2 ms |
+
+**The dark firs are the dearest wood on the map**: one looks between the trunks over the whole forest, and 106,000 pictures of trees are drawn. An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 21 ms there on Medium: more
+than the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware), but within the 33 ms that it allows in the heaviest places. On Medium the GPU rested for a part of the time in the bog and over the larch slopes, so those two are rough.
+
+### The water plants
+
+Reeds and bulrushes in the shallows, lilies on the water, and irises and starmallow on the banks (#418). How they are made is in [Trees and foliage](trees-and-foliage.md#the-water-plants).
+
+- **Each stretch of a shore has one character**, of some 85 m (`length`), and near its ends they mix. [`Shores`](../../scripts/world/shores.gd) picks it by chance, by the shares that each water has.
+- **The first of `waters` that a place is in counts.** So the Moss Fens have their own, also on the wet land between their arms, and the forests and the mountains none. Neither the sea has any, nor a river within
+  60 m of it, nor one so low that the waves of the sea run up it.
+  The outline of the Moss Fens reaches out into the sea: only what lies above those waves counts for wet land.
+- **The GPU lists them each frame**, as [the undergrowth](#the-undergrowth): [`WaterPlantField`](../../scripts/world/water_plant_field.gd), and the version `water` of
+  [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). For each vertex `GrassMap.waters` has how deep the water is, how fast it runs, and the number of the shore.
+- **None grows** in fast or deep water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep bank. Ships need 4 m of water, and no plant stands in more than about 2.2 m.
+- **One sees them across a lake**: beyond some 100 to 170 m whole stands of 4 m take over, up to 470 m away. Those go by a map of their own ([`ShoreMap`](../../scripts/world/shore_map.gd)), with a place every 4 m.
+- **One wades and swims through them.** Stalks and leaves go aside, and so do the reeds between the camera and the player, or one would not see the player in a belt.
+- **"Model detail"** works as it does for the undergrowth.
+
+It is all in [`water_plants.json`](../../data/world/water_plants.json):
+
+| Setting | What it does |
+| - | - |
+| `plants`: `size`, `field`, `patch`, `colours`, `varies`, `shadow` | as for [the undergrowth](#the-undergrowth) |
+| `current`, `slope` | from how many m/s, and from how many degrees on, there is none |
+| `floats` | it lies on the water |
+| `taller`, `edge` | how many metres it is higher for each metre of water, and how gradually its patches end |
+| `grounds` | how much grows on each painted ground, out of the water |
+| `shores`: `each`, `cover`, `strays`, `larger` | for each plant along that shore: how many on a square metre of a patch, the share of the shore with patches, how many elsewhere, and how much larger they are |
+| `depth` | the least and the most water it stands in; below 0 is how high above the water |
+| `land`, `land_cover` | in a marsh, where there is no water: how many, against `each`, and the share of the land |
+| `waters`: `in`, `width`, `on_land`, `shores` | areas of the layout (without any it is everywhere), the width of the river, whether it counts for dry land, and the share of each kind of shore |
+
+Where several plants want the same place, the first in `plants` has it: so there are few lilies among dense reeds. The shader has room for exactly these seven plants, two stands and 15 kinds of shore.
+
+[`tests/test_water_plants.gd`](../../tests/test_water_plants.gd) checks it on a small lake of its own; where they stand is only tested with a display. To look at them:
+
+```sh
+godot scenes/debug/world_walk.tscn -- --at -3900,2916 --look 330   # a wall of reed on Reedwater
+godot scenes/debug/world_walk.tscn -- --at -4200,1876 --look 140   # a bay with lilies
+godot scenes/debug/world_walk.tscn -- --at -262,6700 --look 225    # irises in the Moss Fens
+godot scenes/debug/world_walk.tscn -- --at -220,6580 --look 200    # reeds by an arm of the Moss
+```
+
+#### What the water plants cost
+
+GPU time of a frame without → with them, by turns in one run on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but other work on the CPU). The plants make a frame cheaper, because they
+hide water and ground, which cost more to draw. The order of the turns makes no difference:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| before the wall of reed (`-3900,2916`) | 7.7 → 7.1 ms | 23.9 → 21.4 ms |
+| at its foot (`-3900,2904`), some 2,000 reeds and 380 stands | 8.1 → 6.6 ms | 25.2 → 19.4 ms |
+| the irises in the Moss Fens (`-262,6700`) | 5.7 → 5.5 ms | 18.6 → 17.3 ms |
+| the south shore of Reedwater, across the lake (`-4000,2872`) | 8.5 → 8.0 ms | 25.7 → 24.3 ms |
+
+These times are of the drawing alone. Listing the plants takes some 0.05 ms more a frame. The map of what is far away takes the CPU 9 ms for each 32 m that one walks, at most about 0.7 ms a frame
+but for the last block it begins.
 
 ### Tracks in snow and sand
 
@@ -2164,11 +2407,12 @@ godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
 godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
+godot --path . scenes/debug/world_walk.tscn -- --no-rocks                # without the rocks outside the forests
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
-and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, and feet leave
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, [rocks](#the-rocks) lie there, and feet leave
 [tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
 - **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest

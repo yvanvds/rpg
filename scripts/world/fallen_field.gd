@@ -29,6 +29,7 @@ var _cell := 32.0
 var _kinds: Array[String] = []
 ## Of each kind: its first piece, and how many there are.
 var _ranges: Array[Vector2i] = []
+var _firsts := PackedInt32Array()
 ## The square (column, row) -> [the kind, the first piece and how many] of each of its kinds, one after another.
 var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
 var _pieces := PackedFloat32Array()
@@ -42,6 +43,10 @@ var _boxes: Array[AABB] = []
 var _middles := PackedVector3Array()
 var _reaches := PackedFloat32Array()
 var _farthest := 0.0
+## How many there can be of a kind in one of its lists.
+var _room := 0xffff
+## Up to how many times farther than a tall tree one goes to its next level of detail, by its size; 0 for the pieces of a wood (scenes/world/trees.glsl).
+var _large := 0.0
 ## The number of a piece -> what is solid of it.
 var _solid: Dictionary[int, StaticBody3D] = {}
 var _was_at := Vector2.INF
@@ -78,6 +83,7 @@ func _read(kinds: Array, table: PackedInt32Array, pieces: PackedFloat32Array) ->
 		if _kinds.is_empty() or _kinds[-1] != id:
 			_kinds.append(id)
 			_ranges.append(Vector2i(table[i + 4], 0))
+			_firsts.append(table[i + 4])
 		_ranges[-1].y += table[i + 5]
 		if square not in _squares:
 			_squares[square] = PackedInt32Array()
@@ -124,23 +130,20 @@ func is_solid(piece: int) -> bool:
 
 
 func _number_of_kind(piece: int) -> int:
-	for kind in _ranges.size():
-		if piece < _ranges[kind].x + _ranges[kind].y:
-			return kind
-	return -1
+	return _firsts.bsearch(piece, false) - 1
 
 
 ## The solid pieces that reach into [param area]: for each a line along it, on the map, and how far it reaches to both sides (x).
 func lying_in(area: Rect2) -> Array[PackedVector2Array]:
 	_load()
 	var found: Array[PackedVector2Array] = []
-	for piece in near(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0 + 1.5 * _farthest):
+	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
-		if _shapes[kind].is_empty():
-			continue
-		var lies := transform_of(piece)
 		var box := _boxes[kind]
 		var wide := minf(box.size.x, box.size.z) / 2.0
+		if _shapes[kind].is_empty() or not _keeps_free(wide * _pieces[piece * NUMBERS + 3]):
+			continue
+		var lies := transform_of(piece)
 		var middle := box.get_center()
 		var along := Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
 		var end := along * (maxf(box.size.x, box.size.z) / 2.0 - wide)
@@ -150,6 +153,21 @@ func lying_in(area: Rect2) -> Array[PackedVector2Array]:
 	return found
 
 
+## The numbers of the pieces of which some part can be within [param reach] metres of [param place].
+func _reaching(place: Vector3, reach: float) -> PackedInt32Array:
+	return near(place, reach + 1.5 * _farthest)
+
+
+## Whether plants stay away from a piece that is so many metres wide, to each side.
+func _keeps_free(_wide: float) -> bool:
+	return true
+
+
+## Up to how far from where it ends that piece is solid.
+func _solid_within(_piece: int) -> float:
+	return SOLID_WITHIN
+
+
 ## Loads the pieces; from then on they are drawn and solid.
 func begin() -> void:
 	_load()
@@ -157,11 +175,20 @@ func begin() -> void:
 	_set_quality()
 
 
+func _scene_of(id: String) -> String:
+	return PIECES % id
+
+
+## How far away one of size 1 of that kind is gone, in metres, on Medium.
+func _gone(kind: int) -> float:
+	return minf(GONE * _reaches[kind], GONE_LAST)
+
+
 func _load() -> void:
 	if not _levels.is_empty():
 		return
 	for id in _kinds:
-		var piece: Node3D = (load(PIECES % id) as PackedScene).instantiate()
+		var piece: Node3D = (load(_scene_of(id)) as PackedScene).instantiate()
 		_levels.append(TreeField.meshes_of(piece))
 		var box: AABB = _levels[-1][0].get_aabb()
 		_middles.append(box.get_center())
@@ -210,7 +237,7 @@ func _set_quality() -> void:
 	var scenario := get_world_3d().scenario
 	var farther: float = TreeField.QUALITY[quality].ends.z / TreeField.QUALITY.medium.ends.z
 	for kind in _kinds.size():
-		var room := mini(_ranges[kind].y, 0xffff)
+		var room := mini(_ranges[kind].y, _room)
 		var surfaces := 0
 		for level in 3:
 			_lists.add(_levels[kind][level], room, scenario, false)
@@ -219,8 +246,8 @@ func _set_quality() -> void:
 		var middle := _middles[kind]
 		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
 				+ PackedFloat32Array([0.0, _reaches[kind], LOOSE[quality] if _shapes[kind].is_empty() else 1.0]).to_byte_array()
-				+ PackedInt32Array([surfaces, room | room << 16, 0]).to_byte_array()
-				+ PackedFloat32Array([middle.x, middle.y, middle.z, farther * minf(GONE * _reaches[kind], GONE_LAST)]).to_byte_array())
+				+ PackedInt32Array([surfaces, room | room << 16]).to_byte_array()
+				+ PackedFloat32Array([_large, middle.x, middle.y, middle.z, farther * _gone(kind)]).to_byte_array())
 	_lists.start(_pieces.to_byte_array(), TreeField.FIELD_BYTES, TreeField.COMPUTE.get_spirv(&"fallen"))
 
 
@@ -235,10 +262,10 @@ func solidify_near(place: Vector3, most := 1 << 30) -> void:
 			_solid[piece].queue_free()
 			_solid.erase(piece)
 	var missing := []
-	for piece in near(place, SOLID_WITHIN + 1.2 * _farthest):
+	for piece in _reaching(place, SOLID_WITHIN):
 		if piece not in _solid and is_solid(piece):
 			var away := _away(piece, here)
-			if away < SOLID_WITHIN:
+			if away < _solid_within(piece):
 				missing.append([away, piece])
 	missing.sort()
 	_all_solid = true

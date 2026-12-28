@@ -1,0 +1,34 @@
+{
+	"_comment": "A gorse bush, some 1.6 m and wider than that: a dense, dark, thorny dome full of yellow flowers.",
+	"name": "Gorse",
+	"seed": 151,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/gorse_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.5, 0.8],
+	"collision_max_height": 1.0,
+	"trunk": {
+		"amount": 8,
+		"spread": 5.0,
+		"height": 0.75,
+		"radius_bottom": 0.03,
+		"radius_top": 0.012,
+		"lean": 0.5,
+		"wobble": 0.15,
+		"sink_depth": 0.1
+	},
+	"branch_levels": [
+		{"count": 4, "terminal": true, "start": 0.25, "end": 0.98, "angle": 44.0, "length": 0.7, "segments": 2, "gnarl": 0.6, "up_force": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.6,
+		"leaf_start": 0.0,
+		"leaf_angle": 48.0
+	}
+}

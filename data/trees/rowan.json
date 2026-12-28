@@ -1,0 +1,36 @@
+{
+	"_comment": "A rowan, some 7 m: a slender trunk that forks low, and an open, upright crown hung with bunches of red berries.",
+	"name": "Rowan",
+	"seed": 101,
+	"bark_material": "res://assets/trees/rowan_bark.tres",
+	"leaf_material": "res://assets/trees/rowan_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.75, 1.0],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 3.6,
+		"radius_bottom": 0.11,
+		"radius_top": 0.05,
+		"lean": 0.35,
+		"wobble": 0.3,
+		"quality": 2,
+		"flare": 0.4,
+		"flare_height": 0.08,
+		"sink_depth": 0.2
+	},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.3, "end": 0.98, "angle": 40.0, "length": 0.62, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 4, "gnarl": 0.45, "up_force": 0.55},
+		{"count": 5, "terminal": true, "start": 0.25, "end": 0.97, "angle": 46.0, "length": 0.45, "radius": 0.6, "segments": 3, "gnarl": 0.4, "up_force": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.05,
+		"leaf_start": 0.12,
+		"leaf_angle": 52.0
+	}
+}

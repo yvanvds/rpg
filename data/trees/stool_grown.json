@@ -1,0 +1,35 @@
+{
+	"_comment": "A hazel stool, some 5.5 m, that was cut seven years ago: a crowd of straight poles from one foot, with leaves at the top.",
+	"name": "StoolGrown",
+	"seed": 141,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/hazel_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 13,
+		"spread": 3.4,
+		"height": 4.0,
+		"radius_bottom": 0.036,
+		"radius_top": 0.015,
+		"lean": 0.95,
+		"wobble": 0.12,
+		"sink_depth": 0.12
+	},
+	"branch_levels": [
+		{"count": 4, "terminal": true, "start": 0.5, "end": 0.96, "angle": 32.0, "length": 0.3, "segments": 2, "gnarl": 0.3, "up_force": 0.6}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.95,
+		"leaf_start": 0.1,
+		"leaf_angle": 40.0
+	}
+}

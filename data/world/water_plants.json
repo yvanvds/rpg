@@ -1,0 +1,69 @@
+{
+	"_comment": "The plants in and by slow water (#418). What each setting means: docs/design/world-building.md, \"The water plants\". Along a shore one kind goes over into the next every \"length\" metres, and each water has its own shares of those kinds: the first of \"waters\" that a place is in counts.",
+	"length": 85,
+	"plants": {
+		"reed": {"size": [0.68, 1.1], "field": 2, "patch": 0.35, "current": 0.42, "slope": 24, "taller": 0.55, "edge": 0.3, "shadow": true,
+			"colours": [[0.9, 0.96, 0.8], [1.12, 1.05, 0.78]]},
+		"bulrush": {"size": [0.72, 1.1], "field": 1, "patch": 0.15, "current": 0.36, "slope": 24, "taller": 0.4, "edge": 0.6, "shadow": true,
+			"colours": [[0.95, 0.96, 0.8], [1.15, 1.04, 0.7]]},
+		"water_lily": {"size": [0.6, 1.05], "field": 2, "patch": 0.3, "current": 0.2, "floats": true, "varies": 0.95,
+			"colours": [[0.9, 1.0, 0.9], [1.1, 1.05, 0.9]]},
+		"yellow_water_lily": {"size": [0.6, 1.1], "field": 3, "patch": 0.3, "current": 0.27, "floats": true, "varies": 0.15,
+			"colours": [[0.95, 1.05, 0.8], [1.15, 1.1, 0.75]]},
+		"yellow_iris": {"size": [0.75, 1.2], "field": 1, "patch": 0.25, "current": 0.4, "slope": 32, "varies": 0.2, "shadow": true,
+			"colours": [[0.9, 1.0, 0.95], [1.1, 1.05, 0.85]]},
+		"blue_iris": {"size": [0.75, 1.1], "field": 3, "patch": 0.25, "current": 0.4, "slope": 32, "varies": 0.4, "shadow": true,
+			"colours": [[0.9, 1.0, 1.0], [1.05, 1.05, 0.9]]},
+		"starmallow": {"size": [0.7, 1.15], "field": 2, "patch": 0.2, "current": 0.3, "slope": 32, "varies": 0.5, "shadow": true,
+			"colours": [[0.95, 1.0, 0.9], [1.15, 1.1, 0.85]]}
+	},
+	"grounds": {"marsh": 1.0, "mud": 1.0, "grassland": 0.8, "earth": 0.7, "leaf_mud": 0.6, "beach": 0.35, "gravel_bar": 0.25, "sand_bar": 0.35, "shingle": 0.15},
+	"shores": {
+		"reed_wall": {
+			"reed": {"each": 0.85, "cover": 0.78, "depth": [-0.25, 1.35], "larger": 1.08, "land": 0.8, "land_cover": 0.3},
+			"water_lily": {"each": 0.4, "cover": 0.2, "depth": [0.6, 1.9]},
+			"yellow_iris": {"each": 0.9, "cover": 0.2, "strays": 0.03, "depth": [-0.6, 0.12], "land": 0.5, "land_cover": 0.12}
+		},
+		"reed_islands": {
+			"reed": {"each": 0.85, "cover": 0.36, "depth": [-0.2, 1.5], "land": 0.7, "land_cover": 0.18},
+			"yellow_water_lily": {"each": 0.4, "cover": 0.3, "depth": [0.45, 2.0]},
+			"starmallow": {"each": 0.7, "cover": 0.2, "strays": 0.02, "depth": [-0.8, 0.02], "land": 0.7, "land_cover": 0.15}
+		},
+		"bulrushes": {
+			"bulrush": {"each": 1.5, "cover": 0.42, "strays": 0.05, "depth": [-0.25, 0.85], "land": 0.7, "land_cover": 0.22},
+			"yellow_iris": {"each": 1.0, "cover": 0.25, "strays": 0.02, "depth": [-0.5, 0.2], "land": 0.4, "land_cover": 0.12},
+			"yellow_water_lily": {"each": 0.4, "cover": 0.18, "depth": [0.6, 1.8]}
+		},
+		"lily_bay": {
+			"water_lily": {"each": 0.75, "cover": 0.55, "strays": 0.05, "depth": [0.35, 2.1]},
+			"bulrush": {"each": 1.0, "cover": 0.12, "strays": 0.02, "depth": [-0.2, 0.6], "land": 0.5, "land_cover": 0.1},
+			"blue_iris": {"each": 1.2, "cover": 0.32, "strays": 0.03, "depth": [-0.6, 0.12], "land": 0.6, "land_cover": 0.15}
+		},
+		"iris_bank": {
+			"yellow_iris": {"each": 1.6, "cover": 0.4, "strays": 0.05, "depth": [-0.8, 0.22], "land": 0.7, "land_cover": 0.25},
+			"blue_iris": {"each": 1.3, "cover": 0.32, "strays": 0.03, "depth": [-0.9, 0.12], "land": 0.7, "land_cover": 0.2},
+			"reed": {"each": 0.6, "cover": 0.1, "depth": [0.1, 1.1], "larger": 0.85}
+		},
+		"mallow_bank": {
+			"starmallow": {"each": 1.1, "cover": 0.42, "strays": 0.06, "depth": [-1.2, 0.02], "land": 0.8, "land_cover": 0.28},
+			"bulrush": {"each": 1.2, "cover": 0.2, "strays": 0.02, "depth": [-0.1, 0.7], "land": 0.4, "land_cover": 0.08},
+			"yellow_water_lily": {"each": 0.4, "cover": 0.15, "depth": [0.6, 1.8]}
+		},
+		"open": {
+			"bulrush": {"each": 0.8, "cover": 0.05, "strays": 0.0, "depth": [-0.1, 0.5]},
+			"yellow_iris": {"each": 0.7, "cover": 0.07, "strays": 0.0, "depth": [-0.5, 0.1]}
+		}
+	},
+	"waters": [
+		{"in": ["elderwood", "brookwood", "gloamwood", "northfirs", "southwood"], "shores": {}},
+		{"in": ["reedwater"], "shores": {"reed_wall": 6, "reed_islands": 3, "lily_bay": 3, "bulrushes": 2, "iris_bank": 1.5, "open": 2}},
+		{"in": ["moss_fens"], "on_land": true, "shores": {"reed_wall": 4, "reed_islands": 3, "bulrushes": 3, "iris_bank": 2, "mallow_bank": 2.5, "lily_bay": 2, "open": 1.5}},
+		{"in": ["mirrormere"], "shores": {"open": 5, "reed_islands": 2, "lily_bay": 2, "iris_bank": 1.5}},
+		{"in": ["frosttarn"], "shores": {"open": 6, "bulrushes": 1}},
+		{"in": ["glasswater"], "shores": {"open": 3, "bulrushes": 3, "lily_bay": 1.5}},
+		{"in": ["frostspine", "ironback", "western_crags", "ochre_waste"], "shores": {}},
+		{"in": ["goldmead"], "width": [3, 1000], "shores": {"open": 4, "bulrushes": 2, "iris_bank": 2, "reed_islands": 1.5, "mallow_bank": 1}},
+		{"width": [18, 1000], "shores": {"open": 4, "reed_wall": 1.2, "reed_islands": 1.8, "bulrushes": 1.5, "iris_bank": 1.5, "mallow_bank": 1, "lily_bay": 1}},
+		{"width": [3, 18], "shores": {"open": 5, "iris_bank": 2, "mallow_bank": 1.2, "bulrushes": 1.2}}
+	]
+}

@@ -3,6 +3,7 @@
 grass = "#define OF_GRASS";
 strewn = "#define OF_STREWN";
 plants = "#define OF_PLANTS";
+water = "#define OF_WATER";
 
 #[compute]
 #version 450
@@ -13,7 +14,8 @@ plants = "#define OF_PLANTS";
 // grass"): for scripts/world/grass_field.gd, each frame. grass.gdshader draws them. And in the version "strewn" what lies
 // on the ground (#337; "What lies on the ground"): for scripts/world/strewn_field.gd, in the same way and from the same maps;
 // strewn.gdshader draws that. In the version "plants" it is the undergrowth of the woods (#409; "The undergrowth"): for
-// scripts/world/plant_field.gd, and plant.gdshader draws it.
+// scripts/world/plant_field.gd, and plant.gdshader draws it. And in the version "water" it is what grows in and by slow water (#418; "The
+// water plants"): for scripts/world/water_plant_field.gd, and water_plant.gdshader draws it.
 //
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
 // number of its cell: where in it the tuft stands, how high it is, its kind and its colour. So the
@@ -154,12 +156,47 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	// Of each ground how much of all this grows on it.
 	vec4 on_ground[32];
 	// Of each part all plants, and first of no part; and then of each kind of glade.
-	Here in_part[32 * PLANTS];
+	Here in_part[96 * PLANTS];
 	Plant plants[PLANTS];
 } undergrowth;
 
 // How much of the sky the crowns of the trees cover (TreeField.canopy).
 layout(set = 0, binding = 8) uniform sampler2D roof;
+#endif
+#ifdef OF_WATER
+// A kind of plant, as WaterPlantField.numbers() fills them. The colours are linear.
+struct Plant {
+	vec4 size;    // The smallest and the largest, against its mesh; how large its patches are, 0 to 1; and its grid.
+	vec4 causes;  // How fast the water may run, and how steep the bed can be; how much its flowers differ; its first mesh.
+	vec4 one;     // What its colour is times, and which field of noise its patches go by.
+	vec4 other;   // What that colour goes over into, and the mesh of a whole stand of them, or below 0.
+	vec4 how;     // Whether it floats; how many metres it is higher for each that the water is deep; and how gradually its patches end.
+};
+// The same plant along one kind of shore.
+struct Here {
+	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and how many times larger they are.
+	vec4 deep;    // The least and the most water over its foot, below 0 for how high over the water it stands; how many there are on marshy land, against those, and above which noise.
+};
+const int PLANTS = 7;
+const int SHAPES = 16;
+layout(set = 0, binding = 5, std140) uniform WaterPlants {
+	// How many times its size away a plant is gone, and has the lighter mesh; how many there are; and metres between the places of the wide map.
+	vec4 about;
+	// How far away the last of each grid stand: the last grid is that of the whole stands.
+	vec4 reaches;
+	// Of each mesh how large it is, for how many there is room, and how high.
+	vec4 shapes[SHAPES];
+	// Of each ground how much of all this grows on it, out of the water.
+	vec4 on_ground[32];
+	// Of each kind of shore all plants; none of the first.
+	Here on_shore[16 * PLANTS];
+	Plant plants[PLANTS];
+} undergrowth;
+
+// What GrassMap.waters has of each vertex: how deep the water is (two bytes), how fast it runs, and the number of the kind of shore. Not to be mixed.
+layout(set = 0, binding = 8) uniform sampler2D waters;
+// The same farther away, for each place of ShoreMap: the height of the ground, how deep the water is, how fast, and the number.
+layout(set = 0, binding = 9) uniform sampler2D wide_waters;
 #endif
 #ifndef OF_GRASS
 // Where something may lie, how many stones the ground has there, where something may grow in the woods, and the number of the
@@ -194,7 +231,7 @@ LIST(4, 11)
 LIST(5, 12)
 LIST(6, 13)
 #endif
-#ifdef OF_PLANTS
+#if defined(OF_PLANTS) || defined(OF_WATER)
 LIST(0, 16)
 LIST(1, 17)
 LIST(2, 18)
@@ -789,7 +826,7 @@ void main() {
 }
 #endif
 
-#ifdef OF_PLANTS
+#if defined(OF_PLANTS) || defined(OF_WATER)
 void plant(int shape, Lying it) {
 	uint most = uint(undergrowth.shapes[shape].y);
 	uint at;
@@ -815,11 +852,14 @@ void plant(int shape, Lying it) {
 	}
 }
 
-// Metres from a plant up to which the place lies whose part of the forest it goes by.
-const float BORDER = 11.0;
 // So many times its size away a plant begins to have fewer beside it, down to this share.
 const float THINS = 30.0;
 const float FEWEST = 0.4;
+#endif
+
+#ifdef OF_PLANTS
+// Metres from a plant up to which the place lies whose part of the forest it goes by.
+const float BORDER = 11.0;
 
 // How much of the sky the crowns cover over a place; none outside the forests.
 float roof_at(vec2 place) {
@@ -948,6 +988,208 @@ void main() {
 	}
 	it.colour = vec4(colour, 1.0);
 	it.custom = vec4(clamp((chance4.x * 2.0 - 1.0 + 0.4 * n.noise2.y) * kind.causes.z, -1.0, 1.0), mix(0.6, 1.0, chance2.z), chance3.w, 0.0);
+	plant(shape, it);
+}
+#endif
+
+#ifdef OF_WATER
+// Metres from a plant up to which the place lies whose kind of shore it goes by.
+const float BORDER = 7.0;
+// How deep the water is where there is none near.
+const float NO_DEPTH = -100.0;
+// The grid of the whole stands.
+const int STANDS = 3;
+
+// Metres of water at a vertex, or NO_DEPTH.
+float depth_of(vec4 found) {
+	float code = 255.0 * (found.x + 256.0 * found.y);
+	return code < 0.5 ? NO_DEPTH : (code - 1.0) / 4000.0;
+}
+
+// The level of the water at a place, or by the nearest of it within some 3 m, as the vertices there have it; how fast it runs, and the number of its
+// kind of shore; with .x nothing if there is none.
+bool water_near(vec2 place, out float level, out float runs, out int shore) {
+	ivec2 corner = ivec2(floor(place / field.more.z));
+	vec2 part = fract(place / field.more.z);
+	float all = 0.0;
+	float nearest = 1e6;
+	level = 0.0;
+	runs = 0.0;
+	shore = 0;
+	for (int i = 0; i < 16; i++) {
+		ivec2 off = ivec2(i & 3, i >> 2) - 1;
+		vec4 found = texelFetch(waters, texel(corner + off), 0);
+		float depth = depth_of(found);
+		if (depth < 0.0) {
+			continue;
+		}
+		vec2 away = vec2(off) - part;
+		float far = dot(away, away);
+		// Those round the place, and others only where none of those has any.
+		float counts = (far < 2.0 ? 1.0 : 0.001) / (0.02 + far * far);
+		level += counts * (texelFetch(land, texel(corner + off), 0).x + depth);
+		runs += counts * found.z * 2.55;
+		all += counts;
+		if (far < nearest) {
+			nearest = far;
+			shore = int(255.0 * found.w + 0.5);
+		}
+	}
+	level /= max(all, 1e-9);
+	runs /= max(all, 1e-9);
+	return all > 0.0;
+}
+
+float within(float much, vec2 ends, float soft) {
+	return smoothstep(ends.x - soft, ends.x + soft, much) * (1.0 - smoothstep(ends.y - soft, ends.y + soft, much));
+}
+
+void main() {
+	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
+	bool stands = grid.level == STANDS;
+	vec4 chance = random(cell, 400 + 10 * grid.level);
+	vec2 place = (vec2(cell) + chance.xy) * grid.pitch;
+	float far = undergrowth.reaches[grid.level];
+	float depth = NO_DEPTH;
+	float runs = 0.0;
+	int shore = 0;
+	bool marsh = false;
+	float open = 1.0;
+	vec3 lies_on;
+	vec4 chance5 = random(cell, 404 + 10 * grid.level);
+	vec2 aside_by = BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
+	if (stands) {
+		int side = textureSize(wide_waters, 0).x;
+		ivec2 there = ivec2(floor(place / undergrowth.about.w));
+		vec4 found = texelFetch(wide_waters, (there + 65536 * side) % side, 0);
+		if (found.w < 0.5 || distance(vec3(place.x, found.x, place.y), field.eye.xyz) > far || is_hidden(vec3(place.x, found.x + 1.0, place.y), 4.0)) {
+			return;
+		}
+		lies_on = vec3(0.0, 0.0, found.x);
+		depth = found.y;
+		runs = found.z;
+		shore = int(found.w + 0.5);
+		marsh = depth < 0.0;
+	} else {
+		vec4 around = textureLod(land, map_at(place), 0.0);
+		if (distance(vec3(place.x, around.x, place.y), field.eye.xyz) > far || is_hidden(vec3(place.x, around.x + 1.0, place.y), 3.0)) {
+			return;
+		}
+		lies_on = triangle_at(place);
+		float level;
+		vec4 here_ = texelFetch(waters, texel(ivec2(floor(place / field.more.z + 0.5))), 0);
+		marsh = here_.w > 0.0 && depth_of(here_) < 0.0;
+		if (water_near(place, level, runs, shore)) {
+			depth = level - lies_on.z;
+		} else if (!marsh) {
+			return;
+		}
+		// The kind of shore some metres away by chance: so they go over into each other.
+		int beside_ = int(255.0 * texelFetch(waters, texel(ivec2(floor((place + aside_by) / field.more.z + 0.5))), 0).w + 0.5);
+		shore = beside_ > 0 ? beside_ : shore > 0 ? shore : int(255.0 * here_.w + 0.5);
+		open = smoothstep(0.55, 0.95, textureLod(gathers, map_at(place), 0.0).z);
+	}
+	if (shore == 0 || open <= 0.0) {
+		return;
+	}
+
+	Noises n = noises_at(place);
+	vec4 chance2 = random(cell, 401 + 10 * grid.level);
+	vec4 chance3 = random(cell, 402 + 10 * grid.level);
+	vec4 chance4 = random(cell, 403 + 10 * grid.level);
+	float moist = 0.5;
+	float on_land = 1.0;
+	if (!stands) {
+		moist = 2.0 * textureLod(growth, map_at(place), 0.0).z - 1.0;
+		vec2 on = (place + beside(n, place)) / field.more.z;
+		vec4 painted = texelFetch(grounds, texel(ivec2(floor(on)) + ivec2(greaterThan(fract(on), chance4.xy))), 0);
+		on_land = undergrowth.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)].x;
+	}
+	float steep = length(lies_on.xy);
+	mat4 fields = fields_of(n);
+
+	// Which of the plants of that grid stands here, if any.
+	float left = chance.z;
+	Plant kind;
+	Here here;
+	bool found = false;
+	for (int i = 0; i < PLANTS; i++) {
+		kind = undergrowth.plants[i];
+		here = undergrowth.on_shore[shore * PLANTS + i];
+		if ((stands ? kind.other.w < 0.0 : int(kind.size.w) != grid.level) || here.amount.x <= 0.0 || steep > kind.causes.y) {
+			continue;
+		}
+		// In groups of a few metres, or in belts of tens of metres with gaps between them.
+		vec4 mine = vec4(equal(ivec4(int(kind.one.w)), ivec4(0, 1, 2, 3)));
+		vec4 sizes = mix(vec4(0.45, 0.72, 0.45, 0.28), vec4(0.2, 0.42, 0.75, 0.48), kind.size.z);
+		float noise = dot(mine, fields * sizes);
+		float there = noise - here.amount.z;
+		float much = mix(here.amount.y, 1.0, smoothstep(-0.2 * kind.how.z, 0.35 * kind.how.z, there)) * within(depth, here.deep.xy, 0.12);
+		much *= depth > 0.0 ? 1.0 - smoothstep(0.75 * kind.causes.x, kind.causes.x, runs) : on_land;
+		if (marsh && depth < here.deep.x + 0.12) {
+			// On wet land without any water over it, in the damp hollows.
+			float hollow = noise + 0.9 * (moist - 0.5) - here.deep.w;
+			much = max(much, here.deep.z * smoothstep(-0.2 * kind.how.z, 0.35 * kind.how.z, hollow) * on_land);
+			there = max(there, hollow);
+		}
+		float each = stands ? 1.0 : here.amount.x * undergrowth.about.z * grid.pitch * grid.pitch;
+		left -= each * much * open * (1.0 - smoothstep(0.75 * kind.causes.y, kind.causes.y, steep));
+		if (left < 0.0) {
+			found = true;
+			// Those in the middle of a group are the largest.
+			chance2.x = mix(chance2.x, smoothstep(-0.3, 0.8, there), 0.55);
+			break;
+		}
+	}
+	if (!found) {
+		return;
+	}
+
+	int shape = int(stands ? kind.other.w : kind.causes.w);
+	bool floats = kind.how.x > 0.5;
+	float size = mix(kind.size.x, kind.size.y, pow(chance2.x, 1.3)) * here.amount.w;
+	float large = size * undergrowth.shapes[shape].x;
+	vec3 root = vec3(place.x, floats ? lies_on.z + depth : lies_on.z, place.y);
+	float away = distance(root, field.eye.xyz);
+	float gone = min(large * undergrowth.about.x, far * mix(0.75, 1.0, chance2.y));
+	float stays = 1.0 - smoothstep(0.72 * gone, gone, away);
+	if (stands) {
+		// They come up where the single ones go.
+		float over = undergrowth.reaches[0] * mix(0.62, 0.86, chance2.y);
+		stays *= smoothstep(over, over * 1.18, away);
+	} else {
+		// Farther away there are fewer, and those are larger, so that a belt stays closed.
+		float share = clamp(THINS * large / away, FEWEST, 1.0);
+		stays *= clamp((share - chance4.z) / 0.1 + 1.0, 0.0, 1.0) * inversesqrt(share);
+		if (beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z)) < 0.15 + 0.3 * large) {
+			return;
+		}
+	}
+	if (stays < 0.05) {
+		return;
+	}
+	if (!stands && away > large * undergrowth.about.y * mix(0.85, 1.15, chance3.w)) {
+		shape += 1;
+	}
+	// In deeper water it is higher, but no leaf of a lily is thicker.
+	float taller = 1.0 + kind.how.y * max(depth, 0.0) / max(undergrowth.shapes[shape].z * size, 0.1);
+	size *= stays;
+
+	float lean = TAU * chance4.w;
+	vec3 up = floats ? vec3(0.0, 1.0, 0.0) : normalize(vec3(0.0, 1.0, 0.0) + 0.06 * vec3(cos(lean), 0.0, sin(lean)));
+	float turned = TAU * chance3.x;
+	vec3 aside = normalize(cross(vec3(cos(turned), 0.0, sin(turned)), up));
+	vec3 ahead = cross(up, aside);
+	mat3 turn = mat3(ahead * size, up * size * taller * (floats ? 1.0 : mix(0.88, 1.14, chance2.w)), aside * size);
+	root += floats ? vec3(0.0) : up * -0.04 * size;
+
+	vec3 colour = mix(kind.one.rgb, kind.other.rgb, clamp(chance3.y * 0.5 + 0.25 + 0.25 * n.noise1.x + 0.2 * n.noise3.y, 0.0, 1.0)) * mix(0.87, 1.13, chance3.z);
+	Lying it;
+	for (int i = 0; i < 3; i++) {
+		it.rows[i] = vec4(turn[0][i], turn[1][i], turn[2][i], root[i]);
+	}
+	it.colour = vec4(colour, 1.0);
+	it.custom = vec4(clamp((chance4.x * 2.0 - 1.0 + 0.4 * n.noise2.y) * kind.causes.z, -1.0, 1.0), mix(0.6, 1.0, chance2.z), chance3.w, max(depth, 0.0));
 	plant(shape, it);
 }
 #endif

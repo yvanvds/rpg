@@ -1,0 +1,32 @@
+{
+	"_comment": "A cushion of heather, up to the knee and some 1.4 m wide, in flower.",
+	"name": "Heather",
+	"seed": 153,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/heather_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.5, 0.8],
+	"trunk": {
+		"amount": 11,
+		"spread": 13.0,
+		"height": 0.07,
+		"radius_bottom": 0.008,
+		"radius_top": 0.004,
+		"lean": 0.2,
+		"wobble": 0.02,
+		"sink_depth": 0.05
+	},
+	"branch_levels": [],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 0.42,
+		"leaf_start": 0.0,
+		"leaf_angle": 34.0,
+		"leaf_position_offset": [0.0, -0.05, 0.0]
+	}
+}

@@ -1,0 +1,36 @@
+{
+	"_comment": "A juniper that lies on the ground, some 2 m wide and up to the knee.",
+	"name": "JuniperLow",
+	"seed": 332,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/juniper_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.6, 0.9],
+	"leaves_lie": 0.5,
+	"trunk": {
+		"amount": 7,
+		"spread": 5.0,
+		"height": 0.32,
+		"radius_bottom": 0.02,
+		"radius_top": 0.01,
+		"lean": 0.7,
+		"wobble": 0.1,
+		"sink_depth": 0.1
+	},
+	"branch_levels": [
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.98, "angle": 55.0, "length": 0.9, "radius": 0.6, "segments": 2, "gnarl": 0.5, "up_force": 0.1}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 3,
+		"leaf_size": 0.55,
+		"leaf_start": 0.0,
+		"leaf_angle": 42.0,
+		"leaf_gravity": 0.0,
+		"leaf_length_influence": 0.8
+	}
+}

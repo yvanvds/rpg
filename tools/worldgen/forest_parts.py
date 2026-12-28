@@ -46,9 +46,10 @@ RAGGED = (46.0, 3, 0.9)  # and what makes their borders ragged
 BY_HAND = 0.45  # how much that moves the border of one that is placed by hand, against how far it reaches
 SLOPE_OVER = 14.0  # metres over which it is looked how steep the land is, for a glade
 SMALLEST = 2.4e4  # square metres: a piece that is smaller goes to its neighbours
-MOST = 32  # numbers there can be, with that of no part: as many as PlantField.MAX_PARTS
+MOST = 96  # numbers there can be, with that of no part: as many as PlantField.MAX_PARTS
 GROUND = {"favours", *causes.EFFECTS, *causes.LINES}  # what a part can do to the ground: the same as a cause
 SOFT = 7.0  # metres over which it begins to
+LEGEND = 760  # pixels that the names of the parts below the map need
 GLADE_COLOUR = (244, 250, 150)
 COLOURS = ((122, 74, 48), (74, 128, 58), (78, 96, 200), (206, 170, 70), (222, 224, 206), (52, 150, 150), (150, 44, 96), (24, 62, 34), (230, 130, 60), (140, 140, 140))
 
@@ -63,6 +64,7 @@ class Woods:
         self.size, self.pixel = size, facts["pixel"]
         self.wood = np.load(os.path.join(folder, "biome.npy")) == facts["biomes"].index("forest")
         self.near, self.whose = self._shared_out()
+        self.areas = {}
 
     def _shared_out(self):
         """Where on the coarse map trees can stand, and the number of the outline that each place belongs to, or -1: hills can lie in a
@@ -78,9 +80,18 @@ class Woods:
         whose = np.where(away * self.pixel <= OUTSIDE, whose[tuple(nearest)], -1)
         return ndimage.distance_transform_edt(~self.wood) * self.pixel <= ROUND, whose
 
+    def add(self, areas):
+        """Small woods in open land, that the layout does not have (#410): name -> outline. They keep clear of the forests, for which nothing changes."""
+        middles = (np.arange(len(self.wood)) + 0.5) * self.pixel - self.size / 2
+        x, z = np.meshgrid(middles, middles)
+        clear = ~self.near if (self.near | self.wood).any() else np.ones(self.wood.shape, bool)
+        clear = ndimage.binary_erosion(clear, iterations=int(np.ceil(4 * SOFT / self.pixel)), border_value=1)
+        for name, outline in areas.items():
+            self.areas[name] = clear & settlements.inside((x, z), outline)
+
     def land_of(self, name, pixel):
         """(the coarse map's pixels where trees of that forest can stand, the grid of [pixel] metres round them), or None if there are none."""
-        mine = self.near & (self.whose == list(self.outlines).index(name))
+        mine = self.areas[name] if name in self.areas else self.near & (self.whose == list(self.outlines).index(name))
         if not mine.any():
             return None
         rows, columns = (np.flatnonzero(mine.any(axis=axis))[[0, -1]] for axis in (1, 0))
@@ -96,10 +107,11 @@ class Woods:
 
 
 class Parts:
-    """The parts of all forests: [names], of each number from 1 on its (forest, part), and forest -> (the grid, the numbers on it)."""
+    """The parts of all forests: [names], of each number from 1 on its (forest, part), and forest -> (the grid, the numbers on it). [apart] are the
+    forests that lie in open land, where the coarse map has no wood."""
 
-    def __init__(self, names, maps, grounds):
-        self.names, self.maps, self.grounds = names, maps, grounds
+    def __init__(self, names, maps, grounds, apart=()):
+        self.names, self.maps, self.grounds, self.apart = names, maps, grounds, list(apart)
         self._soft = None
 
     def number(self, forest, part):
@@ -114,6 +126,10 @@ class Parts:
     def cause(self, number):
         """What the part of that number is called among the causes of the ground."""
         return f"part_{number}"
+
+    def in_the_open(self):
+        """The causes of the parts that count outside the wood of the coarse map too."""
+        return {self.cause(number) for number, (forest, _) in enumerate(self.names, 1) if forest in self.apart}
 
     def as_causes(self):
         """What each part does to the ground, as the settings of a cause in ground_causes.json."""
@@ -242,7 +258,7 @@ def build(folder, forests, layout, painter, ground, woods):
         grounds += [{**settings["ground"], **part["ground"]} for part in settings["parts"].values()]
         seen_from = grids.Grid(grid.x0, grid.z0, WIDE, (grid.count - 1) // round(WIDE / CELL) + 1)
         there, height = land_seen(painter, ground, folder, seen_from)
-        land, wood = woods.on(mine, grid), woods.on(mine & woods.wood, grid)
+        land, wood = woods.on(mine, grid), woods.on(mine if forest in woods.areas else mine & woods.wood, grid)
         lies = lay_out(settings["parts"], settings["seed"], grid, lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), land, wood)
         shares[forest] = dict(zip(settings["parts"], np.bincount(lies[wood], minlength=len(names) - first + 1)[1:] / max(wood.sum(), 1)))
         if settings["glades"]:
@@ -257,13 +273,14 @@ def build(folder, forests, layout, painter, ground, woods):
                 opened.over(grid, forest)[0] < 0.0, sum(glade["forest"] == forest for glade in opened.list))
     if len(names) + len(kinds) >= MOST:
         raise ValueError(f"forests.json has {len(names)} parts in this world and {len(kinds)} kinds of glades, and there can be {MOST - 1} together")
-    facts = {"parts": [{"forest": forest, "id": part, "ground": ground} for (forest, part), ground in zip(names, grounds)],
+    apart = [forest for forest in maps if forest in woods.areas]
+    facts = {"apart": apart, "parts": [{"forest": forest, "id": part, "ground": ground} for (forest, part), ground in zip(names, grounds)],
              "maps": [{"forest": forest, "x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for forest, (grid, _) in maps.items()]}
     glades.write(folder, opened)
     with open(os.path.join(out, "parts.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
-    return Parts(names, maps, grounds), shares, opened
+    return Parts(names, maps, grounds, apart), shares, opened
 
 
 def _is_free(grid, height, painter, layout):
@@ -288,7 +305,7 @@ def read(folder):
         facts = json.load(f)
     maps = {one["forest"]: (grids.Grid(one["x"], one["z"], one["cell"], one["count"]), np.load(os.path.join(folder, "parts", f"{one['forest']}.npy")))
             for one in facts["maps"]}
-    return Parts([(part["forest"], part["id"]) for part in facts["parts"]], maps, [part["ground"] for part in facts["parts"]])
+    return Parts([(part["forest"], part["id"]) for part in facts["parts"]], maps, [part["ground"] for part in facts["parts"]], facts.get("apart", []))
 
 
 def picture(path, grid, lies, first, names, shares, height, painter, folder, layout, is_glade, count):
@@ -300,10 +317,13 @@ def picture(path, grid, lies, first, names, shares, height, painter, folder, lay
     shown[is_glade ^ ndimage.binary_dilation(is_glade, iterations=2)] = render.INK
     image = Image.fromarray(np.clip(shown * ground_views._light(height.at(grid, 1), grid.pixel), 0, 255).astype(np.uint8), "RGB")
     rows, columns = (np.flatnonzero((here > 0).any(axis=axis))[[0, -1]] for axis in (1, 0))
+    # A small one is drawn larger, so that what is written on it fits.
+    zoom = 1 if columns[1] - columns[0] >= LEGEND else 2
+    image = image.resize((image.width * zoom, image.height * zoom), Image.NEAREST)
     draw = ImageDraw.Draw(image)
 
     def at(places):
-        return [((x - grid.x0) / grid.pixel, (z - grid.z0) / grid.pixel) for x, z in places]
+        return [((x - grid.x0) / grid.pixel * zoom, (z - grid.z0) / grid.pixel * zoom) for x, z in places]
 
     for line in painter.brooks:
         draw.line(at(line[:, :2]), fill=render.BROOK_COLOUR, width=1)
@@ -316,15 +336,16 @@ def picture(path, grid, lies, first, names, shares, height, painter, folder, lay
             (x, z), = at([place["at"]])
             draw.ellipse([x - 5, z - 5, x + 5, z + 5], fill=(255, 255, 255), outline=render.INK)
             draw.text((x + 8, z - 8), place["id"], font=render._font(17), fill=(255, 255, 255), stroke_width=2, stroke_fill=render.INK)
-    image = image.crop((columns[0], rows[0], columns[1] + 1, rows[1] + 1))
+    image = image.crop(tuple(int(v) * zoom for v in (columns[0], rows[0], columns[1] + 1, rows[1] + 1)))
     line = 24
     legend = [(name.replace("_", " ") + f", {100 * shares[name]:.0f} %", colours[i + 1]) for i, name in enumerate(names)]
     legend += [(f"{count} glades", GLADE_COLOUR)] if count else []
-    sheet = Image.new("RGB", (image.width, image.height + line * (-(-len(legend) // 4)) + 12), render.PAPER)
+    wide = max(image.width, LEGEND)
+    sheet = Image.new("RGB", (wide, image.height + line * (-(-len(legend) // 4)) + 12), render.PAPER)
     sheet.paste(image, (0, 0))
     draw = ImageDraw.Draw(sheet)
     for i, (text, colour) in enumerate(legend):
-        x, y = 8 + i % 4 * image.width // 4, image.height + 6 + i // 4 * line
+        x, y = 8 + i % 4 * wide // 4, image.height + 6 + i // 4 * line
         draw.rectangle([x, y, x + 26, y + 17], fill=tuple(int(v) for v in colour), outline=render.INK)
         draw.text((x + 34, y), text, font=render._font(16), fill=render.INK)
     sheet.save(path, quality=90)

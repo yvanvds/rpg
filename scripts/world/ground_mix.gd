@@ -26,7 +26,7 @@ const MAX_LAYERS_EACH := 12
 ## Every setting, with what it is when the file does not say. What each means is in
 ## docs/design/world-building.md, "How a ground is mixed".
 const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0, 0.0, 0.0, 0.0, 0.0],
-	"bands": 0.0, "band_metres": 3.0, "shore": 1.0, "damp": 0.0, "layers": []}
+	"bands": 0.0, "band_metres": 3.0, "shore": 1.0, "damp": 0.0, "by_region": 0.0, "layers": []}
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
@@ -155,7 +155,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		arrays.family_layers[f] = Vector4(at, family.layers.size(), family.bands, family.band_metres)
 		arrays.family_cool[f] = _colour(family.cool, family.shore)
 		arrays.family_warm[f] = _colour(family.warm, family.damp)
-		arrays.family_finest[f] = Vector4(family.tone[0], 0, 0, 0)
+		arrays.family_finest[f] = Vector4(family.tone[0], family.by_region, 0, 0)
 		arrays.family_tone[f] = _four(family.tone.slice(1))
 		for given: Dictionary in family.layers:
 			var layer := LAYER.merged(given, true)

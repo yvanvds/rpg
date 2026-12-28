@@ -205,6 +205,44 @@ func test_a_tree_with_ivy_has_the_pictures_of_the_tree() -> void:
 	assert_eq(TreeField.pictured("oak_tall_ivy"), "oak_tall")
 
 
+## An emberroot (#410) glows from afar too, and a tree with ordinary bark does not.
+func test_only_bark_that_glows_gives_light() -> void:
+	var glow := ShaderMaterial.new()
+	glow.shader = preload("res://scenes/world/glowing_bark.gdshader")
+	glow.set_shader_parameter(&"glow_color", Color(1.0, 0.5, 0.0))
+	glow.set_shader_parameter(&"glow_deep", Color(1.0, 0.7, 0.0))
+	glow.set_shader_parameter(&"glow_strength", 1.0)
+	glow.set_shader_parameter(&"glow_sinks", 0.5)
+	var box := BoxMesh.new()
+	box.material = glow
+	var light := TreeField.glow_of(box)
+	assert_gt(light.x, light.y, "in its colour")
+	assert_gt(light.y, 0.0)
+	assert_eq(light.z, 0.0)
+	box.material = StandardMaterial3D.new()
+	assert_eq(TreeField.glow_of(box), Vector3.ZERO)
+
+
+func test_the_nearest_emberroots_light_their_foot() -> void:
+	var world := "user://test_tree_field_embers"
+	SmallForest.write(world, {"emberroot": [Vector3(0, 0, -10), Vector3(20, 0, 0), Vector3(-15, 0, 0), Vector3(0, 0, 30), Vector3(0, 0, 40), Vector3(0, 0, 300)],
+			"palewood_low": [Vector3(5, 0, 5)]})
+	var field := TreeField.open(world)
+	add_child_autofree(field)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	field.begin(camera, null, null)
+	field.embers._process(0.1)
+	var feet := field.embers.lit().map(func(light: OmniLight3D) -> Vector2: return Vector2(light.position.x, light.position.z))
+	assert_eq(feet, [Vector2(0, -10), Vector2(-15, 0), Vector2(20, 0), Vector2(0, 30)], "the nearest first, and not the palewood")
+	var light: OmniLight3D = field.embers.lit()[0]
+	assert_gt(light.light_energy, 0.5)
+	assert_gt(light.light_color.r, 1.4 * light.light_color.b, "a warm light")
+	camera.position = Vector3(0, 0, 1000)
+	field.embers._process(1.0)
+	assert_eq(field.embers.lit().size(), 0, "and none where there are none")
+
+
 ## Worked out on the GPU, so only with a display.
 func test_what_is_low_is_gone_far_away_and_a_hazel_is_not() -> void:
 	if RenderingServer.get_rendering_device() == null:

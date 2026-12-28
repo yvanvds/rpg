@@ -52,6 +52,10 @@ var lies := PackedFloat32Array()
 ## stand ([PlantField]), which is not in a settlement, at the mouth of a cave nor under a fallen trunk or a boulder; and the number of the part of a forest,
 ## or of the kind of glade in it ([method ForestParts.grows_by]), or 0.
 var gathers := PackedByteArray()
+## Four bytes for each, for the water plants ([WaterPlantField]), while there are [member shores]: how deep the water is there, in two (the lowest first): 0 where
+## there is none, or that of the sea, and else 1 for nothing and one more for each quarter of a millimetre; how fast it runs, in cm/s; and the number of the kind of
+## shore, or 0. On dry land that is 0 but in a marsh.
+var waters := PackedByteArray()
 ## The level of the sea, or far below everything.
 var sea_level := -1e6
 ## Metres from vertex to vertex.
@@ -63,6 +67,10 @@ var kept_free_round: Array[Vector3] = []
 var parts: ForestParts
 ## The dead wood and the boulders there (#400), or null.
 var fallen: FallenField
+## The rocks outside the forests (#417), or null.
+var rocks: RockField
+## What kind of shore is where (#418), or null for no water plants: set before the first block is worked out.
+var shores: Shores
 ## Which blocks are to be worked out still.
 var waiting := 0
 
@@ -91,6 +99,9 @@ var _blocks: Array[Vector2i] = []
 var _begun: _Begun
 ## The way out from the middle, block by block.
 var _outward: Array[Vector2i] = []
+
+## Metres of water that [member waters] tells apart.
+const DEEPEST := 16.0
 
 const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
@@ -128,6 +139,7 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	grounds.resize(SIZE * SIZE * 4)
 	lies.resize(SIZE * SIZE * 4)
 	gathers.resize(SIZE * SIZE * 4)
+	waters.resize(SIZE * SIZE * 4)
 	for i in SIZE * SIZE:
 		lies[4 * i] = NO_WATER
 		lies[4 * i + 2] = NO_ROAD
@@ -140,6 +152,10 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 		var far_a := (Vector2(a) + Vector2.ONE * 0.5).length_squared()
 		var far_b := (Vector2(b) + Vector2.ONE * 0.5).length_squared()
 		return far_a < far_b if far_a != far_b else (a.y < b.y if a.y != b.y else a.x < b.x))
+
+
+func get_water() -> WaterLevel:
+	return _water
 
 
 ## Metres on a side of a block.
@@ -218,6 +234,7 @@ func _clear(block: Vector2i) -> void:
 		for x in BLOCK:
 			land[at + 4 * x + 3] = 0.0
 			gathers[at + 4 * x] = 0
+			waters.encode_u32(at + 4 * x, 0)
 
 
 ## A block that is being worked out: a row of its water at a time, and then a row of its grass, for by a
@@ -230,12 +247,15 @@ class _Begun:
 	var side: int
 	var heights := PackedFloat32Array()
 	var wet := PackedByteArray()
+	## What goes into [member GrassMap.waters] at each, and whether a marsh is here.
+	var waters := PackedInt32Array()
+	var marsh := false
 	## Whether the ground has a hole here (Caves): there and right beside it nothing grows.
 	var open := false
 	## What of [member GrassMap.kept_free] and [member GrassMap.kept_free_round] reaches in here.
 	var outlines: Array[PackedVector2Array] = []
 	var circles: Array[Vector3] = []
-	## And what of [member GrassMap.fallen] lies there, as [method FallenField.lying_in] has it.
+	## And what of [member GrassMap.fallen] and [member GrassMap.rocks] lies there, as [method FallenField.lying_in] has it.
 	var lying: Array[PackedVector2Array] = []
 	## The rows that are done.
 	var wet_rows := 0
@@ -278,11 +298,15 @@ func _begin(block: Vector2i) -> _Begun:
 			begun.circles.append(circle)
 	if fallen != null:
 		begun.lying = fallen.lying_in(area)
+	if rocks != null:
+		begun.lying.append_array(rocks.lying_in(area))
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
 	elif _water != null and _water.may_be_in(Rect2(Vector2(begun.from) * spacing, Vector2.ONE * (begun.side - 1) * spacing), lowest):
 		begun.wet.resize(begun.side * begun.side)
+		begun.waters.resize(begun.side * begun.side)
+	begun.marsh = shores != null and shores.may_be_on_land(area)
 	return begun
 
 
@@ -302,7 +326,12 @@ func _look_for_water(begun: _Begun, z: int) -> void:
 	for x in begun.side:
 		var height := begun.heights[z * begun.side + x]
 		var place := Vector3((begun.from.x + x) * spacing, height, (begun.from.y + z) * spacing)
-		begun.wet[z * begun.side + x] = int(is_finite(height) and _water.at(place) != null)
+		var found := _water.at(place) if is_finite(height) else null
+		begun.wet[z * begun.side + x] = int(found != null)
+		if found != null and shores != null and found.kind != WaterLevel.SEA:
+			var runs := Shores.speed_of(found, sea_level)
+			begun.waters[z * begun.side + x] = 1 + roundi(minf(found.level - height, DEEPEST) * 4000.0) if found.level > height else 0
+			begun.waters[z * begun.side + x] |= clampi(roundi(100.0 * runs), 0, 255) << 16 | shores.number_at(place.x, place.z, found) << 24
 
 
 func _grow(begun: _Begun, z: int) -> void:
@@ -321,6 +350,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		growth.encode_u32(at, 0)
 		grounds.encode_u32(at, 0)
 		gathers.encode_u32(at, 0)
+		waters.encode_u32(at, begun.waters[here] if not begun.waters.is_empty() else 0)
 		if not is_finite(height):
 			continue
 		land[at] = height
@@ -369,6 +399,8 @@ func _grow(begun: _Begun, z: int) -> void:
 		else:
 			gathers[at] = 255
 		gathers[at + 1] = roundi(127.5 + 127.5 * causes.z)
+		if begun.marsh and waters.decode_u32(at) == 0:
+			waters[at + 3] = shores.number_on_land(place.x, place.z, height, sea_level)
 		var here_ := Vector2(place.x, place.z)
 		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
 				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) \

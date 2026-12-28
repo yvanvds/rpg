@@ -268,6 +268,8 @@ static func _along(path: PackedVector3Array, t: float) -> Vector3:
 ## What a plant is put together from.
 class Plant:
 	var far := false
+	## Where what it can show lies on its texture.
+	var cells := CELLS
 	## For what both of its meshes have, and for what one of them has more of.
 	var rng := RandomNumberGenerator.new()
 	var fine := RandomNumberGenerator.new()
@@ -281,7 +283,7 @@ class Plant:
 	var _indices := PackedInt32Array()
 
 	func _add(at: Vector3, normal: Vector3, cell: String, uv: Vector2, moves: float, color: Color) -> void:
-		var rect: Rect2 = CELLS[cell]
+		var rect: Rect2 = cells[cell]
 		_vertices.append(at)
 		_normals.append(normal.normalized())
 		# From the foot of the cell up, and not right at its edge.

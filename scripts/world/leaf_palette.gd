@@ -46,6 +46,12 @@ static func named(id: StringName) -> LeafPalette:
 	return _known[id]
 
 
+## The palette of the trees of that [param family] in the forest that has the palette [param id]: "<id>.<family>", if there is one, or else the forest's own.
+static func of(id: StringName, family: String) -> LeafPalette:
+	var own := StringName("%s.%s" % [id, family])
+	return _known[own] if named(id) != null and _known.has(own) else named(id)
+
+
 func _init(data: Dictionary) -> void:
 	_seed = int(data.get("seed", 0))
 	drift = data.drift_m
