@@ -236,6 +236,7 @@ and writes into `world_build/ground/` (gitignored, 1 GB):
 - **`roads.json`** and **`roads.npy`**: [the roads](#the-roads), and a point of each every 2 m.
 - **`drained_<tile>.npy`** and **`wetness_<tile>.npy`**, as large as the heights: how much water
   runs through each place, and how wet it is. See [Drainage and wetness](#drainage-and-wetness).
+- **`uncut/`**: what [the ways up](#the-passes-and-the-summits) changed, as it was before, for the trees.
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
   pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
   green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
@@ -627,6 +628,7 @@ Two layers of the whole continent, for what comes after: the paint of the ground
   | `lesser` | the other towns | 15 % |
   | `track` | a road and a camp | 22 % |
   | `path` | a road and a grove of dryads | not levelled |
+  | `path` | over a mountain, or to a [summit](#the-passes-and-the-summits) | 35 % |
 
   | Surface | Where | Width |
   |---|---|---|
@@ -635,6 +637,7 @@ Two layers of the whole continent, for what comes after: the paint of the ground
   | `trail` | to a town or city of elves, unless it comes from a city with humans | 2.4 or 2 m |
   | `track` | to a camp: mud, stones and ruts | 2.3 m |
   | `deer_path` | to a grove of dryads | 1.6 m of trodden grass, with a bare line of half a metre in it |
+  | `mountain_path` | [over the mountains](#the-passes-and-the-summits) | 2.2 m of trodden grit, with a bare line of 1.4 m in it |
 
   The roads of gnomes are 0.78 times as wide. None can be narrower than 1.45 m, or the vertices couldn't say where it is.
 - **Across water**: every crossing is in `roads.json`, a `ford` or a `bridge` with its place (`at`), the `width` and `depth` of
@@ -706,6 +709,52 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 45°; 1.8 and 0.9 (with less steep ones) gave 80 % and smoother faces. Now they are
 2.5 and 1.2. How the mountains look is for the owner to judge.
 
+#### The passes and the summits
+
+The erosion left the snow out of reach: over slopes of 30° or less one came to 417 m and to none of the snow, which begins at 640 m, and at 480 m in the shade;
+over 35° to 548 m. Since #441 paths go over the ranges and up to two summits, past level places in the snow.
+[`climbs.py`](../../tools/worldgen/climbs.py) cuts them into the finished ground at the end of `build_ground.py`, by
+[`data/world/climbs.json`](../../data/world/climbs.json), which holds for the layout that lies beside it:
+
+| Way | From, to | Length | Highest | What it is like |
+|---|---|---|---|---|
+| The Hoar Cleft | Tarnhold, Hoarhaven | 4.0 km | 492 m | up beside the Hoarwash, and through a crack between two crags; below the snow |
+| The Snow Cup Pass | the road of Kilncote, that of Saltgarth | 5.7 km | 741 m | a wide saddle of snow over the springs of the Snow Cup |
+| The Long Shoulder | the Underfrost, the coast by the Skerry Lights | 6.0 km | 782 m | up to a wide white floor, and down over the steps of a long shoulder |
+| The Iron Saddle | Stonybridge, Washford | 4.4 km | 562 m | through a hollow where snow lies in the shade, and over a ridge of bare rock |
+| The Frosthorn | from the Snow Cup Pass | 1.1 km | 974 m | along the ridge to the highest place that one can walk to |
+| Windhorn | from the Iron Saddle | 0.9 km | 775 m | along the ridge, through a gap full of snow |
+
+- **Cut into the finished ground, and not eroded with it.** A `pass` in the layout moves the rivers that rise in the range, and with them every brook,
+  its banks and the ground down to the sea, so the forests too. Cut after the brooks and the roads, the ways change 0.45 km² of the 157 km² of land:
+  all 847 brooks, the rivers and the roads stay as they were, and a build after a change takes the time of a change of the roads.
+- **The flats come first** ([`flats.py`](../../tools/worldgen/flats.py)): the floor of a pass, a field in the snow, a cleft, a summit. Each is a line of places with a
+  height and a width, level along it but for a roll of a metre or two; its sides are ragged, above it stands a wall with ribs, below it the ground goes down to
+  what was there, and 130 m from its sides nothing has changed. By the water, on a road and in a settlement the ground stays as it is.
+  **Anything that presses a place into the finished ground can use it**: `Flats(world, water, roads, grid, ground).press(flat)`. A flat can have
+  `hollows`, bowls in which water could lie; three have one: the saddle of the Snow Cup at (-1392, -4858), 2 m deep and 38 m wide,
+  the White Floor at (2403, -4842), 1.5 m and 30 m, and the gap under the Windhorn at (4287, -440), 1.3 m and 22 m.
+- **The way of a path is sought as [that of a road](#the-roads)**, between the points that the settings name, but each turn costs something, so that it climbs in
+  long legs. It is never steeper than 35 %, nearly level round a sharp turn, and level across, with banks of rock. It begins at a road, which gets a fork there.
+- **It wades through the brooks.** Up here those are torrents that fall 0.5 to 1 m in a metre, so a path crosses each on a step of it, up to 22 m from where it would have come by; it goes
+  down between high banks, and it fills the holes in the bed right under it, which can be 2 m deep. Only the Icicle Beck near Tarnhold is wide enough for a bridge, which is not built yet: there one wades too.
+- **It is a road for all that comes later**: in `roads.json`, with its `id`, its `name` and the surface `mountain_path`, so trees, rocks, dead wood, crystals and
+  grass keep off it. It is painted as grit with rubble beside it, and where snow lies, that lies over it too (`loose`), trodden thin in its middle.
+- **The forests grow on the ground as it was before.** For their rare trees chance is drawn for one candidate after another, so a few trees fewer at the foot of a path would
+  put every rare tree of the Elderwood elsewhere. So `build_ground.py` keeps what the ways changed in `ground/uncut/` (the heights, what drained there and the roads);
+  `build_trees.py` places all by that, and then takes away what stands on a path or on a bank that is too steep now, and dead wood on ground that moved.
+  The rest stands on the new ground ([`test_worldgen_trees_ways.gd`](../../tests/assets/test_worldgen_trees_ways.gd)).
+- **`check_ground.py`** checks that no place on a path is steeper than 30°, but at a ford, and that one comes to every flat over such ground; and it says how
+  wide each is. **`walk_climbs.gd`** has the real player walk them, without a jump, both ways, and names each place where they stick:
+
+  ```sh
+  XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_climbs.gd                                    # and -- --back 1
+  XDG_DATA_HOME=DIR/xdg xvfb-run -a godot --path . --fixed-fps 60 -s tools/worldgen/walk_climbs.gd -- --only windhorn --out DIR     # a picture every 150 m
+  ```
+- **The `places`** of the settings are in the list of [the walk](#a-walk-on-the-continent), as a pass, a summit or a field: `--at snow_cup_pass`, `--at frosthorn`.
+
+Their tests, [`tests/assets/test_worldgen_climbs.gd`](../../tests/assets/test_worldgen_climbs.gd), cut a pass and a summit into the small island.
+
 ### The ground's regions
 
 ```sh
@@ -750,11 +799,11 @@ lies over them, each over the ones before it:
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
 | `boulders`, `river_stones`, `river_sand`, `mud_bed`, `leaf_mud`, `wadi` | The [beds](#beds-banks-and-coasts) of rivers, brooks and lakes, only under water; that of the sea is `beach` |
 | `gravel_bar`, `sand_bar`, `mud` | Banks: gravel, sand and mud beside [such beds](#beds-banks-and-coasts); mud on the coast of a marsh; and gravel in the rills |
-| `cobbles`, `road`, `trail`, `track`, `deer_path`, `desert_road`, `desert_track` | The [roads](#the-roads), each on both sides of its middle; the last two in the desert |
+| `cobbles`, `road`, `trail`, `track`, `deer_path`, `desert_road`, `desert_track`, `mountain_path` | The [roads](#the-roads), each on both sides of its middle; `desert_…` in the desert |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
-  is its place in that list (at most 32). They are kinds of ground, not textures: how one
+  is its place in that list (at most 32, and there are 32). They are kinds of ground, not textures: how one
   looks is [mixed](#how-a-ground-is-mixed) from several, and can change without a new
   build. After a change to the list itself, build the regions again (two minutes): until
   then the walk says so and doesn't start.
@@ -1028,8 +1077,9 @@ And those of a layer:
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
 | `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes, and how much of it [glints and blows](#glints-and-what-the-wind-blows) where the ground has that: 1 unless it says otherwise, 0 for stones |
+| `own` | how far it keeps its own colour where the rest of its family goes by the [rock of the region](#the-rocks): 1 for the snow on a path, which would be pink on the Ironback |
 
-At most 12 layers in a family, 24 families and 128 layers in all; since #397 all 24 families are taken (`MAX_FAMILIES`). A pixel only pays for the layers that show in it.
+At most 12 layers in a family, 25 families and 128 layers in all; since #441 all 25 families (`MAX_FAMILIES`), all 128 layers and all 32 painted grounds are taken. A pixel only pays for the layers that show in it.
 
 **What the causes cost** (#306): whole frames in the walk, with the grass, before → after, in ms, at 1920 × 1080 with
 the default settings on the owner's laptop (2026-12-26, one run each, with other work on the machine). At eye level
@@ -2658,7 +2708,8 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
 
 - **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
-  the others the middle. So is every [brook](#the-brooks) with a name, halfway, and every cave, before its mouth.
+  the others the middle. So is every [brook](#the-brooks) with a name, halfway, and every cave, before its mouth; and the passes, the summits and the
+  fields in the snow of [`climbs.json`](#the-passes-and-the-summits).
 - **At a city, town, camp or grove one arrives at its edge** (#422), looking at its middle: in the south, or else at the
   nearest side, and if need be farther in, where the ground is dry, not steep and free of trees. Mossbrook is a
   fixed point too, where the game starts, so there one arrives in the middle.

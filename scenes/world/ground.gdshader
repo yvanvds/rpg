@@ -54,7 +54,7 @@ global uniform vec4 rock_tones_lie;
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
 group_uniforms mix;
 const int MAX_PAINTED = 32;
-const int MAX_FAMILIES = 24;
+const int MAX_FAMILIES = 25;
 const int MAX_LAYERS = 128;
 const int MAX_LAYERS_EACH = 12;
 // Of each number that is painted: its family, how bare it is, how much of its colour from afar
@@ -84,7 +84,7 @@ uniform vec4 layer_texture[MAX_LAYERS];
 // Above which noise it lies there, how soft its edge is, how much of its relief counts, and
 // what it is: 1 when it is laid on from all sides, plus 2 when it only shades what is below.
 uniform vec4 layer_cover[MAX_LAYERS];
-// How much of each of the four sizes is in its patches, and in x of the other of the finest.
+// How much of each of the four sizes is in its patches, and in x of the other of the finest. In y of that: how far it keeps its own colour where the rest goes by the rock of the region.
 uniform vec4 layer_sizes[MAX_LAYERS];
 uniform vec4 layer_finest[MAX_LAYERS];
 // The slopes on which it lies: the cosines where it ends and where it is all there. Then
@@ -716,6 +716,9 @@ void fragment() {
 			}
 		}
 		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces, blurred);
+		// All of it takes the colour of the rock of the region below, but not what has its own, as the snow on a path.
+		vec3 rock = mix(vec3(1.0), rock_here, family_finest[f].y);
+		ground.albedo /= mix(vec3(1.0), rock, layer_finest[lowest].y);
 		for (int i = lowest + 1; i < end; i++) {
 			int field = i - int(layers.x);
 			float amount = one_of(field < 4 ? amounts0 : field < 8 ? amounts1 : amounts2, field);
@@ -726,6 +729,7 @@ void fragment() {
 			}
 			Layer top = texture_of(i, v_vertex, ddx, ddy, faces, blurred);
 			if (!shades) {
+				top.albedo /= mix(vec3(1.0), rock, layer_finest[i].y);
 				ground = over(ground, top, amount, blur_of(cover.y * cover.y, inside, uneven));
 				continue;
 			}
@@ -749,7 +753,7 @@ void fragment() {
 			light *= 1.0 + 0.13 * layers.z * band.y;
 		}
 		vec3 varied = colour_of(turn, family_cool[f].rgb, family_warm[f].rgb);
-		ground.albedo *= shade * max(light, 0.3) * varied * mix(vec3(1.0), rock_here, family_finest[f].y);
+		ground.albedo *= shade * max(light, 0.3) * varied * rock;
 		// Damp where the land is, and in hollows here and there, and wet by the sea.
 		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.9 * moist + 1.2 * (0.5 - ground.height), 0.45);
 		damp = max(max(damp, water_edge) * family_warm[f].w, shore * family_cool[f].w);

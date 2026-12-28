@@ -85,7 +85,7 @@ RILL_STONES, RILL_EARTH = 0.6, 0.8
 EDGE_SHOWS, UNDER_WATER = 5.9, -0.85
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
 # What each surface of roads.py is painted as.
-ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path"}
+ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path", "mountain_path": "mountain_path"}
 # And what those are where the land is desert (#397): on how much of the ground, and by how much noise of 9 m moves that.
 IN_DESERT, DESERT_FROM, DESERT_RAGGED = {"road": "desert_road", "track": "desert_track"}, 0.5, 0.35
 # How far across a road a place is, in halves of its width: at most, and where there is none near. The shader and
@@ -411,6 +411,7 @@ class Painter:
         height = height[1:-1, 1:-1]
         land, lies, wets, across, by_brook, desert = self.weights(grid, height, slope, there)
         land[[NUMBER[name] for name in self.beds]] = 0.0
+        snow = land[NUMBER["snow"]]
         order, shares = _two_heaviest(land)
         # Where its edge comes by, one bed and one ground of the land, as much of each: the shader finds the edge
         # itself. Where all is under water, two beds.
@@ -432,6 +433,8 @@ class Painter:
         base = order[0].astype(np.uint32)
         overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
         look = self.look(grid, there, wets)
+        # On a path in the mountains the loose stuff is the snow that lies there: it covers the path as much.
+        look["loose"] = np.where(on & (road == NUMBER["mountain_path"]), snow, look["loose"]).astype(look["loose"].dtype)
         # In the bits in which Terrain3D has the turn and the size of a texture, which our shader
         # doesn't use: two numbers from -15 to 15, so that 0 is a place without any cause.
         loose, stones = (np.rint(15.0 * look[name]).astype(np.int32).astype(np.uint32) & np.uint32(31) for name in ("loose", "stones"))

@@ -1,0 +1,120 @@
+{
+	"_comment": "The ways up into the mountains (tools/worldgen/climbs.py; docs/design/world-building.md, \"The passes and the summits\"), cut into the finished ground of the layout that lies beside this file. flats: level places (tools/worldgen/flats.py): line has points [x, z, height, metres from its middle to its side]; up and down: the tangents of the wall above it and of the slope below it; rolls: how uneven its floor is, in metres; dish: how much higher it is at its sides; ragged: how uneven its sides and walls are, 0 to 1; hollows: bowls in it, [x, z, metres from its middle to its edge, metres deep]. paths: through which points each goes; it joins a road, a settlement or a path before it where it begins or ends near one. places: for the list of the walk; at: where one stands; look: degrees from north over east.",
+	"flats": [
+		{
+			"id": "hoar_cleft", "about": "The floor of the Hoar Cleft: a crack between two crags.",
+			"line": [[-2378, -4735, 485, 7], [-2374, -4775, 491, 5], [-2352, -4815, 492, 5.5], [-2338, -4866, 482, 9]],
+			"up": 1.9, "down": 0.8, "rolls": 0.8, "ragged": 0.45
+		},
+		{
+			"id": "snow_cup_saddle", "about": "The saddle in the snow above the Snow Cup, with a bowl at its western side.",
+			"line": [[-1335, -4790, 737, 20], [-1368, -4860, 742, 42], [-1352, -4930, 737, 26]],
+			"up": 1.5, "down": 0.7, "rolls": 2.2, "dish": 3, "ragged": 0.35, "hollows": [[-1392, -4858, 19, 2.0]]
+		},
+		{
+			"id": "north_cup", "about": "A field in the snow under the north wall, a little off the path; a brook rises on it.",
+			"line": [[-1230, -4990, 731, 11], [-1208, -4995, 736, 9], [-1186, -5000, 742, 11], [-1138, -4992, 745, 27], [-1085, -5008, 746, 33]],
+			"up": 1.5, "down": 0.8, "rolls": 1.5, "dish": 2, "ragged": 0.35
+		},
+		{
+			"id": "frost_shoulder", "about": "The shoulder on the way to the Frosthorn.",
+			"line": [[-1050, -4655, 842, 25], [-1016, -4692, 848, 26]],
+			"up": 1.7, "down": 1.0, "rolls": 1.6, "ragged": 0.4
+		},
+		{
+			"id": "frosthorn_top", "about": "Room for one, on the highest place of the continent that one can walk to.",
+			"line": [[-712, -4806, 973, 7]],
+			"up": 1.0, "down": 1.1, "rolls": 0.4, "ragged": 0.3
+		},
+		{
+			"id": "white_floor", "about": "The wide floor at the top of the Long Shoulder, with a bowl in it.",
+			"line": [[2378, -4895, 772, 28], [2418, -4862, 764, 36]],
+			"up": 1.5, "down": 0.7, "rolls": 2.0, "dish": 2, "ragged": 0.35, "hollows": [[2403, -4842, 15, 1.5]]
+		},
+		{
+			"id": "south_ledge", "about": "A ledge that goes on west from the White Floor, to a field above the south wall.",
+			"line": [[2372, -4893, 774, 12], [2342, -4845, 783, 8], [2330, -4785, 788, 10], [2298, -4738, 801, 18], [2262, -4712, 801, 31]],
+			"up": 1.6, "down": 0.9, "rolls": 1.4, "ragged": 0.35
+		},
+		{
+			"id": "spring_bowl", "about": "The bowl where the first brook on the north side rises.",
+			"line": [[2378, -5084, 707, 24], [2425, -5066, 712, 24]],
+			"up": 1.6, "down": 0.8, "rolls": 1.4, "dish": 2, "ragged": 0.4
+		},
+		{
+			"id": "shoulder_high", "about": "The upper step of the Long Shoulder.",
+			"line": [[2496, -5190, 688, 24], [2503, -5255, 682, 23]],
+			"up": 1.6, "down": 1.0, "rolls": 1.4, "ragged": 0.35
+		},
+		{
+			"id": "shoulder_low", "about": "Its lower step, at the edge of the snow.",
+			"line": [[2500, -5320, 652, 26], [2510, -5345, 650, 26]],
+			"up": 1.6, "down": 1.0, "rolls": 1.4, "ragged": 0.35
+		},
+		{
+			"id": "iron_saddle", "about": "The ridge of the Ironback, bare rock.",
+			"line": [[4452, -768, 563, 16], [4470, -808, 561, 24], [4492, -852, 551, 20]],
+			"up": 1.7, "down": 1.0, "rolls": 1.8, "ragged": 0.5
+		},
+		{
+			"id": "wind_gap", "about": "A gap full of snow under the Windhorn, with a bowl in it.",
+			"line": [[4290, -432, 653, 24], [4334, -428, 655, 22]],
+			"up": 1.6, "down": 1.0, "rolls": 1.5, "ragged": 0.4, "hollows": [[4287, -440, 11, 1.3]]
+		},
+		{
+			"id": "windhorn_top", "about": "The flat head of the Windhorn.",
+			"line": [[4288, -202, 776, 18], [4312, -172, 772, 22]],
+			"up": 1.3, "down": 1.0, "rolls": 0.7, "ragged": 0.35
+		}
+	],
+	"paths": [
+		{
+			"id": "hoar_cleft", "name": "The Hoar Cleft", "about": "From Tarnhold to Hoarhaven: up beside the Hoarwash and through a cleft in the crags, below the snow.",
+			"through": [[-2350, -3540], [-2320, -4060], [-2378, -4735], [-2338, -4866], [-2453, -6258]]
+		},
+		{
+			"id": "snow_cup_pass", "name": "The Snow Cup Pass", "about": "From the road between Kilncote and Mossgill to the one to Saltgarth, over the saddle above the Snow Cup.",
+			"through": [[-1152, -3563], [-1080, -3900], [-1212, -4062], [-1390, -4470], [-1335, -4790], [-1352, -4930], [-1222, -4982], [-1500, -6890]]
+		},
+		{
+			"id": "long_shoulder", "name": "The Long Shoulder", "about": "From the Underfrost to the coast by the Skerry Lights: up to the White Floor, and down along a long shoulder.",
+			"through": [[1953, -3777], [2770, -4330], [2450, -4680], [2415, -4862], [2378, -4930], [2496, -5190], [2503, -5255], [2505, -5335], [2212, -5678], [1590, -6198]]
+		},
+		{
+			"id": "iron_saddle", "name": "The Iron Saddle", "about": "From Stonybridge over the Ironback to Washford.",
+			"through": [[3600, -1160], [4470, -808], [6100, -180]]
+		},
+		{
+			"id": "frosthorn", "name": "The Frosthorn", "about": "From the saddle of the Snow Cup Pass along the ridge.",
+			"through": [[-1362, -4850], [-1160, -4905], [-1014, -4702], [-712, -4806]]
+		},
+		{
+			"id": "windhorn", "name": "Windhorn", "about": "From the Iron Saddle along the ridge.",
+			"through": [[4462, -800], [4338, -425], [4300, -188]]
+		}
+	],
+	"places": [
+		{"id": "hoar_cleft", "name": "The Hoar Cleft", "kind": "pass", "at": [-2374, -4770], "look": 170},
+		{"id": "hoar_cleft_south", "name": "To the Hoar Cleft from Tarnhold", "kind": "pass", "at": [-2352, -3543], "look": 320},
+		{"id": "hoar_cleft_north", "name": "To the Hoar Cleft from Hoarhaven", "kind": "pass", "at": [-2452, -6258], "look": 126},
+		{"id": "snow_cup_pass", "name": "The Snow Cup Pass", "kind": "pass", "at": [-1350, -4870], "look": 180},
+		{"id": "snow_cup_pass_south", "name": "To the Snow Cup Pass from the South", "kind": "pass", "at": [-1152, -3564], "look": 82},
+		{"id": "snow_cup_pass_north", "name": "To the Snow Cup Pass from the North", "kind": "pass", "at": [-1495, -6874], "look": 183},
+		{"id": "long_shoulder", "name": "The Long Shoulder", "kind": "pass", "at": [2378, -4925], "look": 20},
+		{"id": "long_shoulder_south", "name": "To the Long Shoulder from the Underfrost", "kind": "pass", "at": [1954, -3777], "look": 127},
+		{"id": "long_shoulder_north", "name": "To the Long Shoulder from the Skerry Lights", "kind": "pass", "at": [1592, -6197], "look": 136},
+		{"id": "iron_saddle", "name": "The Iron Saddle", "kind": "pass", "at": [4478, -812], "look": 90},
+		{"id": "iron_saddle_west", "name": "To the Iron Saddle from Stonybridge", "kind": "pass", "at": [3600, -1160], "look": 180},
+		{"id": "iron_saddle_east", "name": "To the Iron Saddle from Washford", "kind": "pass", "at": [6104, -171], "look": 311},
+		{"id": "frosthorn", "name": "The Frosthorn", "kind": "summit", "at": [-708, -4805], "look": 145},
+		{"id": "windhorn", "name": "Windhorn", "kind": "summit", "at": [4276, -209], "look": 285},
+		{"id": "north_cup", "name": "North Cup", "kind": "field", "at": [-1150, -4988], "look": 80},
+		{"id": "frost_shoulder", "name": "Frost Shoulder", "kind": "field", "at": [-1022, -4690], "look": 215},
+		{"id": "white_floor", "name": "White Floor", "kind": "field", "at": [2425, -4850], "look": 300},
+		{"id": "south_ledge", "name": "South Ledge", "kind": "field", "at": [2285, -4725], "look": 235},
+		{"id": "spring_bowl", "name": "Spring Bowl", "kind": "field", "at": [2388, -5075], "look": 95},
+		{"id": "shoulder_high", "name": "Upper Shoulder", "kind": "field", "at": [2500, -5200], "look": 0},
+		{"id": "shoulder_low", "name": "Lower Shoulder", "kind": "field", "at": [2504, -5315], "look": 0},
+		{"id": "wind_gap", "name": "Wind Gap", "kind": "field", "at": [4325, -430], "look": 270}
+	]
+}

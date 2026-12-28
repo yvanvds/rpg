@@ -12,7 +12,8 @@
 		"earth": {"main": 5.0, "lesser": 3.8},
 		"trail": {"main": 2.4, "lesser": 2.0},
 		"track": {"track": 2.3},
-		"deer_path": {"path": 1.6}
+		"deer_path": {"path": 1.6},
+		"mountain_path": {"path": 2.2}
 	},
 	"gnome_width": 0.78,
 	"cobbled": 2200.0,

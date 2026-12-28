@@ -33,6 +33,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 import ground_env
@@ -42,8 +43,10 @@ if __name__ == "__main__":
     ground_env.enter(PROG)
 
 import numpy as np  # noqa: E402
+from scipy import ndimage  # noqa: E402
 
 import causes  # noqa: E402
+import climbs  # noqa: E402
 import fallen  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
@@ -63,6 +66,7 @@ WORLD_DATA = os.path.join(REPO, "data", "world")
 PIECE = 256  # places along a piece of a forest that is worked out in one go
 CELL = 32.0  # metres along a square of the file
 BY_WATER, BY_ROAD = 1.0, 1.0  # metres that the free ground of a tree keeps from the water, and from the edge of a road
+MOVED = 0.02  # metres by which the ground is another beside a way up into the mountains
 NEAR_LINE = 8.0  # and up to where it is looked for those: more than the free ground of any
 OVER_LAKE, OVER_SEA = 0.4, 1.5  # metres above their level from which on a tree can stand
 RAGGED = 9.0  # metres past the edge of a settlement up to which there are none in places
@@ -73,7 +77,10 @@ _builder = None  # What the workers get from this process.
 
 
 class Builder:
-    def __init__(self, world, layout, caves, forests, what_fell=fallen.SETTINGS):
+    def __init__(self, world, layout, caves, forests, what_fell=fallen.SETTINGS, cut=None):
+        """Of the built [world]. If that is as it was before the ways up into the mountains were cut into it, [cut] is the world as it is now (climbs.py)."""
+        self.cut = (tile_files.Tiles.built(os.path.join(cut, "ground"))[0],
+                    stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for road, line in roads.read(os.path.join(cut, "ground")) if road["surface"] == climbs.SURFACE])) if cut else None
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(world, "ground"))
         self.painter = paint.Painter(world)
         with open(layout, encoding="utf-8") as f:
@@ -195,7 +202,30 @@ class Builder:
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
             here = settlements.inside((numbers[:, 0], numbers[:, 2]), forest["only"])
             kind, numbers = kind[here], numbers[here]
+        if self.cut:
+            trees, (kind, numbers) = self.beside_ways(trees, land, kind, numbers, named)
         return trees, land, (kind, numbers), named
+
+    def beside_ways(self, trees, land, kind, numbers, named):
+        """What of the [trees] on that [land] and of what lies there, [kind] and [numbers], is not in the way of the ways up into the mountains, nor on a bank of theirs
+        that is too steep. The [land] gets the ground as it is now."""
+        tiles, ways = self.cut
+        height = np.nan_to_num(tiles.read(land.grid), nan=-1000.0)
+        moved = np.abs(height - land.height) > MOVED
+        land.height, land.slope = height, np.degrees(np.arctan(np.hypot(*np.gradient(height.astype(np.float64), land.grid.pixel))))
+        free = np.array([kind["free"] for kind in self.settings["kinds"].values()], np.float64)[trees.kind] * trees.size
+        stay = ways.beside(trees.x, trees.z, NEAR_LINE) > free + BY_ROAD
+        stay &= (land.at(land.slope, trees.x, trees.z) < self.settings["steep"][0]) | (land.at(moved.astype(np.float32), trees.x, trees.z) == 0.0)
+        for one in named:
+            if not stay[np.hypot(trees.x - one["x"], trees.z - one["z"]).argmin()]:
+                raise stands.SettingsError(f"climbs.json: the tree {one['id']} stands in the way, at ({one['x']}, {one['z']})")
+        # What lies there has its place on the ground from one end to the other.
+        reach = np.array([np.abs(piece["long"]).max() for piece in self.fallen["kinds"].values()], np.float64)[kind] * numbers[:, 3] + BY_ROAD
+        x, z = numbers[:, 0], numbers[:, 2]
+        still = ways.beside(x, z, reach.max(initial=0.0)) > reach
+        if moved.any():
+            still &= land.at(ndimage.distance_transform_edt(~moved) * land.grid.pixel, x, z) > reach
+        return trees.only(stay), (kind[still], numbers[still])
 
 
 def lines_of(world):
@@ -246,7 +276,13 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
-    _builder = Builder(world, layout, caves, forests, what_fell)
+    # The forests grow on the ground as it was before the ways up into the mountains were cut (climbs.py): so nothing moves in them for those.
+    before = tempfile.TemporaryDirectory(prefix="uncut_")
+    was = climbs.as_it_was(world, before.name)
+    _builder = Builder(was, layout, caves, forests, what_fell, world if was != world else None)
+    if was != world:
+        shutil.rmtree(os.path.join(world, "parts"), ignore_errors=True)
+        shutil.copytree(os.path.join(was, "parts"), os.path.join(world, "parts"))
     for name, shares in _builder.shares.items():
         say(f"the parts of {name}: {shares}")
     kinds = [(glade["forest"], glade["kind"]) for glade in _builder.glades.list]

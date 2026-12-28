@@ -20,9 +20,15 @@ var _clock: Node
 var _saved := {}
 var _houses: Array[Node3D] = []
 var _window_size: Vector2i
+var _steps := Engine.max_physics_steps_per_frame
 
 
+## On a busy machine some frames take long, and the game goes on by up to 8 physics steps in one (#395, #433). Who is
+## put somewhere and waits a few steps may then talk before any frame has shown them there, and the camera comes from
+## where they were. So here the game goes on by one step in a frame at most: it gets slower then, and all else stays the
+## same.
 func before_all() -> void:
+	Engine.max_physics_steps_per_frame = 1
 	_window_size = get_window().size
 	get_window().size = Vector2i(1280, 720)  # Headless it is a square.
 	_clock = get_tree().root.get_node("GameClock")
@@ -47,6 +53,7 @@ func after_all() -> void:
 	_clock.set_time(_saved.hour)
 	_clock.paused = _saved.paused
 	get_window().size = _window_size
+	Engine.max_physics_steps_per_frame = _steps
 
 
 func after_each() -> void:
@@ -153,12 +160,10 @@ func _assert_both_faces(name: String) -> void:
 ## frame, in metres a second, and turned, in degrees a second.
 ##
 ## On a busy machine some frames take long, and the one after such a frame is short (#395). So a
-## movement goes by the time of its own frame, and the game goes on by one physics step in a frame
-## at most: it gets slower then, and no jump is lost in a long frame.
+## movement goes by the time of its own frame, and with one physics step in a frame at most
+## (before_all) no jump is lost in a long one.
 func _watch(done: Callable) -> Vector2:
 	var most := Vector2.ZERO
-	var steps := Engine.max_physics_steps_per_frame
-	Engine.max_physics_steps_per_frame = 1
 	var before := DrawnFrames.drawn(get_viewport().get_camera_3d())
 	var film := DrawnFrames.of([])
 	add_child(film)
@@ -173,5 +178,4 @@ func _watch(done: Callable) -> Vector2:
 		before = now
 		gone += film.seconds[-1]
 	film.queue_free()
-	Engine.max_physics_steps_per_frame = steps
 	return most

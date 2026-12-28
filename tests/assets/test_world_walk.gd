@@ -856,6 +856,18 @@ func test_a_tree_with_a_name_is_a_place() -> void:
 	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
 
 
+## The passes, the summits and the fields in the snow (#441) of the file beside the layout.
+func test_the_ways_up_beside_the_layout_are_places() -> void:
+	_write("climbs.json", {"flats": [], "paths": [], "places": [{"id": "over", "name": "The Way Over", "kind": "pass", "at": [-60, 50], "look": 90}]})
+	_open("over")
+	DirAccess.remove_absolute(_scratch("climbs.json"))
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.find_places("pass"), ["gap", "over"], "beside the one of the layout")
+	var feet: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
+	assert_almost_eq(angle_difference(_walk.player.camera_yaw, deg_to_rad(-90.0)), 0.0, 0.01, "looking east")
+
+
 ## Those by the water (#418) go by the shores of the world, with trees and without; what they do with them is in tests/test_water_plants.gd.
 func test_plants_grow_by_the_water_without_trees_too() -> void:
 	_open("-60,40", "world", true, false)

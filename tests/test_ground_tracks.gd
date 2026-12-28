@@ -17,6 +17,8 @@ const DRY := -100.0
 const WET := -0.3
 ## The game runs so many times as fast, in steps as long as they always are.
 const FASTER := 3
+## Milliseconds that a frame may take on a busy machine: as many physics steps as fit in one.
+const LONG_FRAME := 60
 
 var _terrain: Terrain3D
 var _floor: StaticBody3D
@@ -316,12 +318,16 @@ func test_the_body_sinks_into_soft_ground() -> void:
 func test_prints_fill_up_in_time() -> void:
 	await _start("desert")
 	await _walk(1.5)
+	# They still slow down, and would put a last foot over that print: after the time below, when a frame takes long (#433).
+	_player.set_physics_process(false)
 	var print := _tracks.prints.back() as GroundTracks.Print
 	var deep := _tracks.depth_at(print.place)
 	var lasts := print.ends - print.born
+	OS.delay_msec(LONG_FRAME)
 	_tracks.time += lasts * 0.5
 	await wait_process_frames(2)
 	assert_almost_eq(_tracks.depth_at(print.place), deep * 0.5, deep * 0.1, "half of it is left")
+	OS.delay_msec(LONG_FRAME)
 	_tracks.time += lasts * 0.6
 	await wait_process_frames(2)
 	assert_eq(_tracks.depth_at(print.place), 0.0)

@@ -40,7 +40,8 @@ X, Z, HEIGHT, WIDTH = range(4)
 IMPORTANCE = ["main", "lesser", "track", "path"]
 # Half of a road's width four times over (paint.py's NO_ROAD) has to reach from one vertex to the next, 2.83 m askew.
 NARROWEST = 1.45
-SURFACES = ["cobbles", "earth", "trail", "track", "deer_path"]
+SURFACES = ["cobbles", "earth", "trail", "track", "deer_path", "mountain_path"]
+NOT_OF_GNOMES = ("track", "deer_path", "mountain_path")  # as wide for them as for anyone
 KEYS = {"detour", "through", "slope", "steepest", "width", "gnome_width", "cobbled", "ford"}
 
 CELL = 8.0  # metres: of the grid on which the ways are sought
@@ -88,7 +89,7 @@ def read_settings(path=SETTINGS):
         raise SettingsError(f"\"steepest\" and \"ford\" must have {', '.join(IMPORTANCE)}, each once")
     if set(settings["width"]) != set(SURFACES):
         raise SettingsError(f"\"width\" must have {', '.join(SURFACES)}, each once")
-    if min(wide * (settings["gnome_width"] if surface not in ("track", "deer_path") else 1.0) for surface, each in settings["width"].items() for wide in each.values()) < NARROWEST:
+    if min(wide * (settings["gnome_width"] if surface not in NOT_OF_GNOMES else 1.0) for surface, each in settings["width"].items() for wide in each.values()) < NARROWEST:
         raise SettingsError(f"no road can be narrower than {NARROWEST:g} m, those of gnomes too: the vertices could not say where it is")
     return settings
 
@@ -118,9 +119,23 @@ class Road:
     def __init__(self, line, ends, joins):
         self.line, self.ends, self.joins = line, ends, joins
         self.importance, self.surface, self.crossings = "lesser", "earth", []
+        self.id, self.name = "", ""  # Only those of climbs.py have them.
 
     def length(self):
         return float(np.hypot(*np.diff(self.line[:, :2], axis=0).T).sum())
+
+    def split(self, index, fork):
+        """Ends at the [index]-th of its points, where the [fork] is, and returns the rest of it as a road of its own."""
+        rest = Road(self.line[index:], [fork, self.ends[1]], self.joins)
+        rest.importance, rest.surface, rest.id, rest.name = self.importance, self.surface, self.id, self.name
+        crossings, self.crossings = self.crossings, []
+        for cross in crossings:
+            # By where it is: how far along the road that was may be from before the road was laid.
+            here = int(np.hypot(self.line[:, X] - cross.x, self.line[:, Z] - cross.z).argmin())
+            cross.at = (here if here <= index else here - index) * STEP
+            (self if here <= index else rest).crossings.append(cross)
+        self.line, self.ends = self.line[:index + 1], [self.ends[0], fork]
+        return rest
 
 
 class Roads:
@@ -131,6 +146,7 @@ class Roads:
         self.places = world.layout.get("settlements", [])
         self.plan = world.layout.get("roads", [])
         self.roads, self.by_ship, self.ways = [], [], {}
+        self.flats = []  # what climbs.py pressed level: the id and the line of each
         self.brooks = [line for line in brooks if len(line) > 1]
         if not self.places:
             return
@@ -344,17 +360,20 @@ class Roads:
     def describe(self):
         """What roads.json says of them. Their points are [count] rows of roads.npy from [first] on."""
         found, first, forks = [], 0, {}
+        # Those where a way into the mountains leaves a road (climbs.py) come last: the others keep their numbers.
+        for end in sorted((end for road in self.roads for end in road.ends if not isinstance(end, str)), key=lambda end: isinstance(end, tuple)):
+            forks.setdefault(end, f"fork_{len(forks) + 1}")
 
         def name_of(end):
-            return end if isinstance(end, str) else forks.setdefault(end, f"fork_{len(forks) + 1}")
+            return end if isinstance(end, str) else forks[end]
 
         for number, road in enumerate(self.roads, 1):
-            found.append({"id": f"road_{number}", "from": name_of(road.ends[0]), "to": name_of(road.ends[1]),
+            found.append({"id": road.id or f"road_{number}", **({"name": road.name} if road.name else {}), "from": name_of(road.ends[0]), "to": name_of(road.ends[1]),
                           "importance": road.importance, "surface": road.surface, "width": round(float(road.line[0, WIDTH]), 2),
                           "length": round(road.length(), 1), "first": first, "count": len(road.line),
                           "crossings": [cross.describe() for cross in road.crossings]})
             first += len(road.line)
-        return {"columns": COLUMNS, "steepest": self.settings["steepest"], "by_ship": self.by_ship, "roads": found,
+        return {"columns": COLUMNS, "steepest": self.settings["steepest"], "by_ship": self.by_ship, "roads": found, **({"flats": self.flats} if self.flats else {}),
                 "settlements": [[place["id"], *place["at"]] for place in self.places]}
 
 

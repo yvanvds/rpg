@@ -11,6 +11,9 @@ const FAST := 3
 const RATES: Array[int] = [45, 50, 75, 144]
 ## m/s. Without the interpolation it is 1.2 for a walk at 45, and 15.6 for a run at 144.
 const UNEVEN := 0.1
+## Physics steps in a frame at most: as many as the slowest of RATES needs. On a busy machine the game gets slower
+## then, instead of its frames fewer (#433).
+const STEPS := 2
 const ACTIONS: Array[StringName] = [&"move_forward", &"move_right", &"sprint", &"dive"]
 
 
@@ -34,18 +37,21 @@ var _model: Node3D
 var _film: DrawnFrames
 var _ticks := Engine.physics_ticks_per_second
 var _max_fps := Engine.max_fps
+var _steps := Engine.max_physics_steps_per_frame
 var _wait := OS.low_processor_usage_mode_sleep_usec
 
 
 func before_all() -> void:
 	Engine.physics_ticks_per_second = _ticks * FAST
 	Engine.time_scale = FAST
+	Engine.max_physics_steps_per_frame = STEPS
 	OS.low_processor_usage_mode_sleep_usec = 100
 
 
 func after_all() -> void:
 	Engine.physics_ticks_per_second = _ticks
 	Engine.time_scale = 1.0
+	Engine.max_physics_steps_per_frame = _steps
 	Engine.max_fps = _max_fps
 	OS.low_processor_usage_mode_sleep_usec = _wait
 
@@ -129,6 +135,17 @@ func test_walking_and_running() -> void:
 		_hold([&"move_forward", &"sprint"])
 		await wait_physics_frames(40)
 		await _assert_even(60, _player.body_sprint_speed(), "running at %d fps" % rate)
+
+
+## #433: as on a machine that is too busy for any of these rates.
+func test_frames_that_take_long() -> void:
+	await _on_a_floor()
+	var busy := func() -> void: OS.delay_msec(50)
+	get_tree().process_frame.connect(busy)
+	_hold([&"move_forward"])
+	await wait_physics_frames(40)
+	await _assert_even(60, _player.body_walk_speed(), "walking in long frames")
+	get_tree().process_frame.disconnect(busy)
 
 
 func test_swimming() -> void:

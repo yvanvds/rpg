@@ -32,6 +32,8 @@ that
 - the highest peak is within 5% of the coarse map's (#266);
 - every pass of the layout can be walked: no place on its line is as steep as 45
   degrees;
+- each way up into the mountains (#441) can be walked: beside a ford or a bridge no place on it is steeper than 30 degrees, and
+  over ground that is no steeper one comes from it to each of its flats, which is level as far as its settings say;
 - in the mountains, 70% of the ground is under that: in the square of the
   Frostspine that #246 and #266 compare, or in --crop (its north-west corner and side,
   in metres).
@@ -60,6 +62,7 @@ from scipy import ndimage  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
 import check_world  # noqa: E402
+import climbs  # noqa: E402
 import courses  # noqa: E402
 import grids  # noqa: E402
 import ribbons  # noqa: E402
@@ -92,8 +95,12 @@ MEET = 0.03  # metres: how far the levels of two rivers may be off where they me
 # Metres that the ground may be off from a road in its middle; not by a ford or a bridge, where
 # the ground stays as it is. Its slope is that over so many metres, and may be so much more than the road's own.
 ROAD_OFF, ROAD_SLOPE, ROAD_STEEPER = 0.35, 16.0, 0.05
+CLIMB_OFF = 0.7  # the same for a path in the mountains, whose sharp turns are smoothed
 BRIDGE_CLEAR, SQUARE = 0.45, 45.0  # metres above the water that a bridge is, at least; and degrees between a road and the water that it crosses
 ROAD_ENDS = 12.0  # metres from the edge of a settlement within which a road to it ends
+# On a path in the mountains (#441), in degrees: how steep it can be, and how steep a flat; metres beside a flat in which a path or another flat is
+# found; how much of a flat's width, in metres in the middle, is level at least; and metres above the sea from where a flat is a field in the snow.
+CLIMB, LEVEL_IS, FLAT_NEAR, FLAT_WIDE, SNOWFIELD = 30.0, 15.0, 160.0, 0.45, (640.0, 38.0)
 GROVE_CLEAR = 25.0  # metres that a road stays away from a grove of fairies
 STEEP = 22.0  # degrees: ground that shows which way it faces
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -505,9 +512,9 @@ def check_roads(ground):
         if (kind == 2).any() or ((kind == 1) & (built < ground.sea_level) & ~by_water).any():
             yield f"{name}: it runs through a lake or the sea at {_place(at[(kind == 1) | (kind == 2)][0])}"
         if road["surface"] != "deer_path":
-            off = np.where(by_water, 0.0, np.abs(built - line[:, roads.HEIGHT]))
-            if (off > ROAD_OFF).any():
-                yield f"{name}: the ground is {off.max():.2f} m off from it at {_place(at[off.argmax()])}, and too far at {int((off > ROAD_OFF).sum())} points"
+            off, most = np.where(by_water, 0.0, np.abs(built - line[:, roads.HEIGHT])), CLIMB_OFF if road["surface"] == climbs.SURFACE else ROAD_OFF
+            if (off > most).any():
+                yield f"{name}: the ground is {off.max():.2f} m off from it at {_place(at[off.argmax()])}, and too far at {int((off > most).sum())} points"
             every = max(round(ROAD_SLOPE / roads.STEP), 1)
             if len(at) > every:
                 slope = np.abs(built[every:] - built[:-every]) / (every * roads.STEP)
@@ -609,6 +616,60 @@ def check_passes(ground):
                    f"({steep.max():.0f} degrees at ({x:.0f}, {z:.0f}))")
 
 
+def flats(ground):
+    """Of each flat on the ways up into the mountains: (its id, how wide the widest round place in it is that is level, in metres, and how high,
+    how wide its settings have it, and whether one comes to it from a path)."""
+    paths = [line for road, line in ground.roads if road["surface"] == climbs.SURFACE]
+    for flat in ground.road_facts.get("flats", []):
+        line = np.array(flat["line"], float)
+        least, most = ground.cell([line[:, :2].min(axis=0) - FLAT_NEAR]), ground.cell([line[:, :2].max(axis=0) + FLAT_NEAR])
+        part = np.s_[least[0][0]:most[0][0] + 1, least[1][0]:most[1][0] + 1]
+        x, z = ground.grid.x0 + ground.pixel * np.arange(part[1].start, part[1].stop), ground.grid.z0 + ground.pixel * np.arange(part[0].start, part[0].stop)
+        at = np.stack(np.meshgrid(x, z), axis=-1)
+        steep = ground.steep[part]
+        near = np.min([np.hypot(at[..., 0] - px, at[..., 1] - pz) - wide for px, pz, _, wide in line], axis=0) < 12.0
+        # Not for a stone's throw: over 10 m, for the ground is a bit rough.
+        wide = 2 * ground.pixel * ndimage.distance_transform_edt(ndimage.uniform_filter(steep, 5) < LEVEL_IS)
+        walked, _ = ndimage.label(steep <= CLIMB, np.ones((3, 3)))
+        mine = [np.stack(ground.cell(path), axis=-1) - [part[0].start, part[1].start] for path in paths]
+        mine = [cells[((cells >= 0) & (cells < steep.shape)).all(axis=1)] for cells in mine]
+        reached = np.setdiff1d(np.concatenate([walked[tuple(cells.T)] for cells in mine] or [np.zeros(0, int)]), [0])
+        from_path = near & np.isin(walked, reached)
+        best = np.unravel_index(np.argmax(np.where(from_path if from_path.any() else near, wide, 0.0)), wide.shape)
+        yield flat["id"], float(wide[best]), float(ground.height[part][best]), 2 * float(line[:, 3].max()), bool(from_path.any())
+
+
+def check_climbs(ground):
+    for road, line in ground.roads:
+        if road["surface"] != climbs.SURFACE:
+            continue
+        steep = ground.steep[ground.cell(line)]
+        for cross in (cross for other, _ in ground.roads for cross in other["crossings"]):
+            steep[np.hypot(*(line[:, :2] - cross["at"]).T) <= cross["span"] / 2 + 8.0] = 0.0
+        if (steep > CLIMB).any():
+            yield (f"way up \"{road['id']}\": it is steeper than {CLIMB:g} degrees at {int((steep > CLIMB).sum())} of {len(line)} points "
+                   f"({steep.max():.0f} at {_place(line[steep.argmax()])})")
+    for name, wide, _, planned, reached in flats(ground):
+        if not reached:
+            yield f"flat \"{name}\": one doesn't come there from a path without a slope of more than {CLIMB:g} degrees"
+        if wide < FLAT_WIDE * planned:
+            yield f"flat \"{name}\": it is level over {wide:.0f} m, and not over {FLAT_WIDE * planned:.0f} m or more"
+
+
+def describe_climbs(ground):
+    for name in dict.fromkeys(road["id"] for road, _ in ground.roads if road["surface"] == climbs.SURFACE):
+        pieces = [(road, line) for road, line in ground.roads if road["id"] == name]
+        line = np.concatenate([line for _, line in pieces])
+        yield (f"Way up \"{name}\": {sum(road['length'] for road, _ in pieces) / 1000:.1f} km, from {line[0, roads.HEIGHT]:.0f} m up to {line[:, roads.HEIGHT].max():.0f} m "
+               f"and to {line[-1, roads.HEIGHT]:.0f} m; {float(np.median(ground.steep[ground.cell(line)])):.0f} degrees steep in the middle, {sum(len(road['crossings']) for road, _ in pieces)} crossings.")
+    known = list(flats(ground))
+    for name, wide, height, _, _ in known:
+        yield f"Flat \"{name}\": level over {wide:.0f} m, {height:.0f} m high."
+    if known:
+        fields = [name for name, wide, height, _, reached in known if reached and height > SNOWFIELD[0] and wide >= SNOWFIELD[1]]
+        yield f"Fields in the snow, above {SNOWFIELD[0]:g} m and {SNOWFIELD[1]:g} m wide or more: {len(fields)} ({', '.join(fields)})."
+
+
 def crop_walkable(ground, crop):
     """How much of the square [crop] can be walked, or None where it is not in this world."""
     x, z, side = crop
@@ -649,6 +710,7 @@ def describe(ground, crop, share):
     for pass_ in ground.map["passes"]:
         steep = ground.steep[ground.cell(next(_across(pass_, 0.0)))]
         yield f"Pass \"{pass_['id']}\": at most {steep.max():.0f} degrees along its line."
+    yield from describe_climbs(ground)
     facing = ground.facing[land & (ground.steep > STEEP)]
     off = np.abs((facing + 22.5) % 45.0 - 22.5)
     yield (f"Of the steep ground, {100 * float((off < 2).mean()) if len(off) else 0:.1f}% faces within 2 degrees of one of the grid's "
@@ -669,7 +731,7 @@ def main():
     if np.isnan(ground.height).any():
         problems.append("the rest is checked only when every tile is built")
     else:
-        problems += [problem for check in (check_rivers, check_ships, check_meetings, check_streams, check_fixed_points, check_lakes, check_coast, check_roads, check_peak, check_passes) for problem in check(ground)]
+        problems += [problem for check in (check_rivers, check_ships, check_meetings, check_streams, check_fixed_points, check_lakes, check_coast, check_roads, check_peak, check_passes, check_climbs) for problem in check(ground)]
         share = crop_walkable(ground, args.crop)
         if share is not None and share < CROP_WALKABLE:
             problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")
