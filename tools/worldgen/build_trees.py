@@ -10,7 +10,8 @@
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
-a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). At last some get another shape of their kind (#439). Godot, without a display or a GPU, then works out
+a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). At last some get another shape of their kind (#439). Round the small lakes of data/world/small_lakes.json the wood
+opens, and lake_shores.py plants what likes the water there (#443). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
@@ -44,6 +45,7 @@ if __name__ == "__main__":
 
 import numpy as np  # noqa: E402
 from scipy import ndimage  # noqa: E402
+from scipy.spatial import cKDTree  # noqa: E402
 
 import causes  # noqa: E402
 import climbs  # noqa: E402
@@ -51,11 +53,13 @@ import fallen  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import hollows  # noqa: E402
+import lake_shores  # noqa: E402
 import paint  # noqa: E402
 import rarities  # noqa: E402
 import ribbons  # noqa: E402
 import roads  # noqa: E402
 import settlements  # noqa: E402
+import small_lakes  # noqa: E402
 import stands  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
@@ -101,6 +105,10 @@ class Builder:
         self.painter.go_by(self.parts)
         self.shares = {forest: ", ".join(f"{100 * share:.0f} % {part}" for part, share in some.items()) for forest, some in shares.items()}
         self.water, self.roads = lines_of(world)
+        # The small lakes (#443) of the world as it is now, round which the wood opens.
+        self.lakes, self.lake_settings = small_lakes.Built(os.path.join(cut or world, "ground")), small_lakes.beside(layout)
+        if self.lakes.lakes and self.lake_settings is None:
+            raise stands.SettingsError(f"there is no {small_lakes.NAME} beside {layout}, for the lakes of this world")
 
     def piece(self, grid, forest):
         """Of a piece of that [forest]: how much of it bears trees by what is painted there, and the causes."""
@@ -123,19 +131,20 @@ class Builder:
         return bears.astype(np.float32), {name: there[name].astype(np.float32) for name in causes.NAMES}
 
     def may_stand(self, land, x, z, free, grows_in=()):
-        """Where a tree can stand that needs [free] metres round its middle. Of the settlements only those it [grows_in] are not in its way: groves."""
+        """Where a tree can stand that needs [free] metres round its middle. Of the settlements only those it [grows_in] are not in its way: groves; and round the water of any."""
         height = land.at(land.height, x, z)
-        lake = self.painter._coarse_at(self.painter.lake_level, x, z, 0)
+        lake = self.painter.lake_level_at(x, z)
         good = (height > lake + OVER_LAKE) & (height > self.painter.sea_level + OVER_SEA)
         good &= self.water.beside(x, z, NEAR_LINE) > free + BY_WATER
         good &= self.roads.beside(x, z, NEAR_LINE) > free + BY_ROAD
         ragged = RAGGED * smoothstep(0.5 + 2.0 * fractal(x, z, self.painter.seed, "round_settlements", 14.0, 2))
+        by_water = settlements.by_water(self.layout, x, z)
         for place in self.layout.get("settlements", []):
             if place.get("underground") or place["id"] in grows_in:
                 continue
             x0, z0, x1, z1 = settlements.bounds(place)
             more = free + ragged
-            near = np.flatnonzero((x > x0 - more) & (x < x1 + more) & (z > z0 - more) & (z < z1 + more) & good)
+            near = np.flatnonzero((x > x0 - more) & (x < x1 + more) & (z > z0 - more) & (z < z1 + more) & good & ~by_water)
             for i in near:
                 at = (x[i], z[i])
                 if "outline" in place:
@@ -204,7 +213,67 @@ class Builder:
             kind, numbers = kind[here], numbers[here]
         if self.cut:
             trees, (kind, numbers) = self.beside_ways(trees, land, kind, numbers, named)
+        if self.lakes.lakes:
+            trees, (kind, numbers) = self.by_lakes(trees, kind, numbers, named)
         return trees, land, (kind, numbers), named
+
+    def by_lakes(self, trees, kind, numbers, named):
+        """What of the [trees] and of what lies there, [kind] and [numbers], is left where the wood opens round the small lakes."""
+        stay = lake_shores.clear(self.lakes, self.lake_settings, self.painter.seed, trees.x, trees.z, self.reach_of(trees.kind, trees.size))
+        for one in named:
+            if not stay[np.hypot(trees.x - one["x"], trees.z - one["z"]).argmin()]:
+                raise stands.SettingsError(f"{small_lakes.NAME}: the tree {one['id']} stands in the way of a lake, at ({one['x']}, {one['z']})")
+        starts, ends, wide, _ = fallen.lines(kind, numbers, self.fallen["kinds"])
+        still = lake_shores.not_in_water(self.lakes, starts, ends, wide)
+        return trees.only(stay), (kind[still], numbers[still])
+
+    def reach_of(self, kind, size):
+        """How many metres trees need free round them."""
+        return np.array([about["free"] for about in self.settings["kinds"].values()], np.float64)[kind] * size
+
+    def shores(self, sets, lies):
+        """Adds what stands and lies round the small lakes to the [sets] of the trees, (name, palette, kinds, numbers), and to what [lies] there, (kinds, numbers, set)."""
+        places = np.concatenate([np.zeros((0, 2))] + [numbers[:, [0, 2]] for *_, numbers in sets])
+        reach = np.concatenate([np.zeros(0)] + [self.reach_of(kinds, numbers[:, 4]) for _, _, kinds, numbers in sets])
+        of_set = np.concatenate([np.zeros(0, np.int64)] + [np.full(len(kinds), i) for i, (_, _, kinds, _) in enumerate(sets)])
+        lying = np.concatenate([np.zeros((0, 2))] + [np.concatenate([start + share * (end - start) for share in np.linspace(0.0, 1.0, 9)]) for start, end, *_ in
+                                                     (fallen.lines(kinds, numbers, self.fallen["kinds"]) for kinds, numbers, _ in lies)])
+        lying = cKDTree(lying) if len(lying) else None
+        tiles, ways = self.cut or (self.tiles, self.roads)
+        stood, laid = {}, {}
+        for lake in self.lakes.lakes:
+            land = lake_shores.Round(tiles, lake["grid"])
+            off = land.at(-lake["inside"], places[:, 0], places[:, 1])
+            size = (lake["grid"].count - 1) * lake["grid"].pixel
+            here = np.flatnonzero((off < lake_shores.FOREST_NEAR) & (np.abs(places - [lake["grid"].x0 + size / 2, lake["grid"].z0 + size / 2]) < size / 2).all(axis=1))
+
+            def is_free(x, z, free):
+                good, by_water = (self.roads.beside(x, z, NEAR_LINE) > free + BY_ROAD) & (ways.beside(x, z, NEAR_LINE) > free + BY_ROAD), settlements.by_water(self.layout, x, z)
+                for place in self.layout.get("settlements", []):
+                    if not place.get("underground"):
+                        x0, z0, x1, z1 = settlements.bounds(place)
+                        good &= (x < x0) | (x > x1) | (z < z0) | (z > z1) | by_water
+                for cave in self.caves:
+                    good &= np.hypot(x - cave["mouth"][0], z - cave["mouth"][1]) > BY_CAVE + free
+                return good
+
+            def may_stand(x, z, free):
+                good = is_free(x, z, free) & (self.water.beside(x, z, NEAR_LINE) > free + BY_WATER)
+                return good if lying is None else good & (lying.query(np.column_stack([x, z]))[0] > free + lake_shores.ROOM)
+
+            trees = lake_shores.plant(lake, self.lake_settings, land, self.settings["kinds"], self.painter.seed, places[here], reach[here], may_stand)
+            mine = np.bincount(of_set[here], minlength=len(sets)) if len(here) else np.zeros(1, int)
+            of = int(mine.argmax()) if mine.max() >= lake_shores.IN_FOREST else -1
+            stood.setdefault(of, []).append((trees.kind, numbers_of(trees, land, self.painter.seed)))
+            everything = np.concatenate([places[here], trees.places()]), np.concatenate([reach[here], self.reach_of(trees.kind, trees.size)])
+            laid.setdefault(of, []).append(lake_shores.lay(lake, self.lake_settings, land, self.fallen["kinds"], self.painter.seed, *everything, lambda x, z: is_free(x, z, 0.5)))
+        if -1 in stood:
+            sets.append((*lake_shores.OPEN_LAND, np.zeros(0, np.int64), np.zeros((0, NUMBERS))))
+        for of, some in stood.items():
+            name, palette, kinds, numbers = sets[of]
+            sets[of] = (name, palette, *(np.concatenate(both) for both in zip((kinds, numbers), *some)))
+            lies += [(kinds, numbers, np.full(len(kinds), of % len(sets))) for kinds, numbers in laid[of]]
+        return sum(len(kinds) for some in stood.values() for kinds, _ in some), sum(len(kinds) for some in laid.values() for kinds, _ in some)
 
     def beside_ways(self, trees, land, kind, numbers, named):
         """What of the [trees] on that [land] and of what lies there, [kind] and [numbers], is not in the way of the ways up into the mountains, nor on a bank of theirs
@@ -316,6 +385,9 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
             pieces = list(_builder.fallen["kinds"])
             print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
             lies.append((kind, lying, np.full(len(kind), len(sets) - 1)))
+    if _builder.lakes.lakes:
+        planted, laid = _builder.shores(sets, lies)
+        say(f"{len(_builder.lakes.lakes)} small lakes: {planted} trees on their shores, and {laid} trunks in them")
     nothing = (np.zeros(0, np.int64), np.zeros((0, NUMBERS)), np.zeros(0, np.int64))
     numbers, table = squares_of(*(np.concatenate(some) for some in zip(nothing, *((kind, some, np.full(len(some), i)) for i, (*_, kind, some) in enumerate(sets)))))
     nothing = (np.zeros(0, np.int64), np.zeros((0, fallen.NUMBERS)), np.zeros(0, np.int64))

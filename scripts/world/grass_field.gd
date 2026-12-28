@@ -67,6 +67,8 @@ var strewn: StrewnField
 var plants: PlantField
 ## The plants in and by slow water (#418), from [method grow_by_water] on.
 var water_plants: WaterPlantField
+## The flowers of the open land (#416), from [method bloom] on.
+var meadows: MeadowField
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -80,6 +82,7 @@ var _gathers: ImageTexture
 var _waters: ImageTexture
 var _look := {}
 var _tufts := PackedByteArray()
+var _small := PackedByteArray()
 var _finer := 1.0
 ## As [member Wind.blown], and how far the wind bends the grass, as a share of what a fair one does.
 var _blown := 0.0
@@ -113,6 +116,8 @@ func _init() -> void:
 	add_child(plants)
 	water_plants = WaterPlantField.new()
 	add_child(water_plants)
+	meadows = MeadowField.new()
+	add_child(meadows)
 
 
 func _exit_tree() -> void:
@@ -133,6 +138,7 @@ func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed 
 	map = GrassMap.new(terrain, water, random_seed, mix)
 	_look = GroundMix.look_of_grass(mix)
 	_tufts = GroundMix.tufts(mix).to_byte_array()
+	_small = Meadows.small_elsewhere().to_byte_array()
 	_land = ImageTexture.create_from_image(_land_image())
 	_growth = ImageTexture.create_from_image(_bytes_image(map.growth))
 	_grounds = ImageTexture.create_from_image(_bytes_image(map.grounds))
@@ -159,16 +165,33 @@ func grow_by_water(shores: Shores, layout := {}, caves: Array = []) -> void:
 	_set_quality()
 
 
-## Has none of the plants in the settlements of [param layout], nor before the mouths of [param caves].
-## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade.
+## Has the flowers of [param open_land], with fewer of them under the roof of [param trees], if there are any; but not in the settlements of [param layout] nor
+## before the mouths of [param caves]. After [method grow_under].
+func bloom(open_land: Meadows, trees: TreeField = null, layout := {}, caves: Array = []) -> void:
+	map.meadows = open_land
+	keep_free(layout, caves)
+	_small = open_land.small(meadows.data).to_byte_array()
+	if trees != null:
+		meadows.lay_out(open_land, trees.canopy, trees.canopy_lies)
+	else:
+		meadows.lay_out(open_land)
+	_set_quality()
+
+
+## Has none of the plants in the settlements of [param layout], but for those round its water, nor before the mouths of [param caves].
+## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade, and so has one that is itself a meadow, as Poppy Ring.
 func keep_free(layout: Dictionary, caves: Array) -> void:
 	map.kept_free.clear()
 	map.kept_free_round.clear()
+	map.kept_open.clear()
 	for place: Dictionary in layout.get("settlements", []):
 		if place.has("outline"):
 			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
-		elif not place.get("underground", false) and (map.parts == null or map.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()):
+		elif not place.get("underground", false) and (map.parts == null or map.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()) \
+				and not (place.get("kind", "") == "grove" and map.meadows != null and map.meadows.is_by_hand(map.meadows.number_at(place.at[0], place.at[1]), meadows.data)):
 			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
+		if place.has("water"):
+			map.kept_open.append(Vector3(place.water[0], place.water[1], place.water[2]))
 	for cave: Dictionary in caves:
 		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
 
@@ -205,6 +228,7 @@ func _process(delta: float) -> void:
 		strewn.fill(numbers, _camera.global_position, _seed)
 		plants.fill(numbers, _camera.global_position, _feet(), _seed)
 		water_plants.fill(numbers, _camera.global_position, _feet(), _seed)
+		meadows.fill(numbers, _camera.global_position, _feet(), _seed)
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,
@@ -235,6 +259,7 @@ func _set_quality() -> void:
 	strewn.stop()
 	plants.stop()
 	water_plants.stop()
+	meadows.stop()
 	if not is_visible_in_tree():
 		_colour_ground(GroundMix.AFAR, 0.0)
 		return
@@ -259,11 +284,12 @@ func _make_lists() -> void:
 		_room[i] = int(ROOM[i] * cells)
 	var maps := {1: _land.get_rid(), 2: _growth.get_rid(), 4: _grounds.get_rid(), 6: _lies.get_rid(),
 			3: (_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid()} as Dictionary[int, RID]
-	_lists.make(_room, get_world_3d().scenario, [], maps, _tufts, FIELD_BYTES, COMPUTE.get_spirv(&"grass"))
 	maps[7] = _gathers.get_rid()
+	_lists.make(_room, get_world_3d().scenario, [], maps, _tufts + _small, FIELD_BYTES, COMPUTE.get_spirv(&"grass"))
 	strewn.start(_terrain, map.sea_level, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"strewn"))
 	plants.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"plants"))
 	water_plants.start(_terrain, map, _waters, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"water"))
+	meadows.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"meadow"))
 
 
 ## The grids to go through: for each [the first cell's x and z, cells on a side, pitch, level].

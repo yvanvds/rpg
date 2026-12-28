@@ -66,6 +66,7 @@ import rapids  # noqa: E402
 import ribbons  # noqa: E402
 import roads  # noqa: E402
 import runoff  # noqa: E402
+import small_lakes  # noqa: E402
 import tiles as tile_files  # noqa: E402
 import torrents  # noqa: E402
 
@@ -79,6 +80,8 @@ LAKE_REACH = 16.0  # metres from the coarse map's lake where its shore can lie: 
 WAVES = 0.35  # metres above its level that the sea reaches at most (scenes/world/sea_swell.gdshaderinc): what ends lower ends in the sea
 ENDS = 0.03  # metres above the sea: as low as that a river has become the sea
 SLACK = 0.01  # metres
+BY_MOUTH = 3.6  # metres beside a brook, so near to a small lake, in which the edge of that may lie above the ground: there is the water, or the bed, of the brook
+OUTLET = (0.6, 2.0)  # metres inside the shore of a small lake where its surface begins to go over into the brook that leaves it, and over how many it does
 STEP_WIDE, STEP = 40.0, 0.04  # in water so many metres wide there is no step of so many metres between two vertices
 FAR = 1000.0  # metres to the sea, for water that is farther from it or never gets there
 # How fast a river runs: by the root of its fall, in m/s.
@@ -112,9 +115,15 @@ class Water:
             raise ValueError("its water.json is of an earlier tool")
         self.rivers = [(river["id"], _course(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
         self._read_lakes(world, facts["lakes"])
+        self._read_small_lakes(world, facts)
         self._read_moss(world)
         self._find_steeps()
         self.streams = ribbons.read(os.path.join(world, "ground"), facts)
+        # What of the brooks lies by a small lake: x, z, and so many metres round it.
+        self.begin_in_lake = {stream["id"] for stream in facts["streams"] if stream.get("begins_in")}
+        points = np.concatenate([line[:, [0, 1, 3]] for *_, line in self.streams] or [np.zeros((0, 3))])
+        by = [which for _, (which,), _ in self.built_small.near(points[:, 0], points[:, 1], BY_MOUTH)]
+        self.mouths = points[np.unique(np.concatenate(by))] * [1.0, 1.0, 0.5] + [0.0, 0.0, BY_MOUTH] if by else np.zeros((0, 3))
 
     def _read_lakes(self, world, lakes):
         """Where each lake is, to the vertex: (its level, the grid round it, its water, and
@@ -138,7 +147,23 @@ class Water:
             low = (self.tiles.read(grid) < lake["level"]) & (ndimage.distance_transform_edt(~core) * self.pixel <= LAKE_REACH)
             parts, _ = ndimage.label(low)
             there = np.unique(parts[core & low])
-            self.lakes.append((lake["level"], grid, np.isin(parts, there[there > 0]), core))
+            self.lakes.append((lake["level"], grid, np.isin(parts, there[there > 0]), core, 0.0, None))
+
+    def _read_small_lakes(self, world, facts):
+        """The same of the small ones (small_lakes.py), and how their water looks, and how far it is gone where a brook takes over."""
+        built = self.built_small = small_lakes.Built(os.path.join(world, "ground"), facts)
+        for lake in built.lakes:
+            grid = lake["grid"]
+            gone = np.full(grid.shape, ribbons.ALL_THERE)
+            if lake["outlet"]:
+                x, z = grid.places()
+                by = np.hypot(x - lake["outlet"][0], z - lake["outlet"][1]) < small_lakes.OUTLET
+                gone[by] = np.clip((OUTLET[0] - lake["inside"][by]) / OUTLET[1], ribbons.ALL_THERE, -ribbons.ALL_THERE)
+            water = built.water_of(lake, self.tiles.read(grid))
+            self.lakes.append((lake["level"], grid, water, ndimage.binary_dilation(water, np.ones((3, 3)), 2), built.look_of(lake), gone))
+        self.small = {lake["id"] for lake in built.lakes}
+        # For the plants by them (scripts/world/shores.gd): x, z, and how wide and long the box round each is.
+        self.small_boxes = [{**{key: lake[key] for key in ("id", "name", "kind", "level", "at")}, "box": _box_of(lake)} for lake in built.lakes]
 
     def _find_steeps(self):
         """Where rivers fall as a steep brook does, from their source on (#370) or farther down (#372): [steeps], for each river the
@@ -174,7 +199,7 @@ class Water:
             self.rivers[i] = (name, np.column_stack([line, gone]))
 
     @staticmethod
-    def _in_lake(point, level, grid, water, _):
+    def _in_lake(point, level, grid, water, *_):
         row, column = (round((point[i] - start) / grid.pixel) for i, start in ((1, grid.z0), (0, grid.x0)))
         around = water[max(row - 2, 0):max(row + 3, 0), max(column - 2, 0):max(column + 3, 0)]
         return abs(point[LEVEL] - level) < 1.0 and bool(around.any())
@@ -231,7 +256,7 @@ class Water:
         course = np.where((weights > 0)[..., None], both / np.maximum(weights, 1e-9)[..., None], near)
         flow, to_sea, width, fall = course[..., :2], *np.moveaxis(course[..., 2:], -1, 0)
         level = np.where(np.isnan(level), just_beside, level)
-        for lake, about, water, core in self.lakes:
+        for lake, about, water, core, look, its_gone in self.lakes:
             mine, theirs = _overlap(grid, about)
             if mine is None:
                 continue
@@ -241,10 +266,17 @@ class Water:
             level[mine] = np.where(here, lake, level[mine])
             flow[mine] = np.where((here & core)[..., None], 0.0, flow[mine])
             to_sea[mine] = np.where(here & core, FAR, to_sea[mine])
-            width[mine] = np.where(here & core, 0.0, width[mine])
+            width[mine] = np.where(here & core, look, width[mine])
             wet[mine] = np.where(here, water, wet[mine])
-            gone[mine] = np.where(here, ribbons.ALL_THERE, gone[mine])
+            gone[mine] = np.where(here, ribbons.ALL_THERE if its_gone is None else its_gone[theirs], gone[mine])
         return height, level, wet, flow, np.stack([to_sea, width, fall, np.where(np.isfinite(gone), gone, ribbons.ALL_THERE)], axis=-1)
+
+
+def _box_of(lake):
+    """The box round the water of a small lake, with a metre or two more: x, z, and how wide and long it is."""
+    rows, columns = (np.flatnonzero((lake["inside"] > 0.0).any(axis=axis)) for axis in (1, 0))
+    grid = lake["grid"]
+    return [float(v) for v in (grid.x0 + (columns[0] - 2) * grid.pixel, grid.z0 + (rows[0] - 2) * grid.pixel, (columns[-1] - columns[0] + 4) * grid.pixel, (rows[-1] - rows[0] + 4) * grid.pixel)]
 
 
 def _course(points, sea_level):
@@ -338,7 +370,7 @@ def make_brooks(water):
         end = None
         if other != "sea":
             end = ribbons.Other(line, *other_water(line, other))
-        made[name] = ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR, end)
+        made[name] = ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR, end, name in water.begin_in_lake)
     return [steep for of_river in steeps.values() for steep in of_river], list(made.values()), falling
 
 
@@ -392,6 +424,9 @@ def make_mesh(water, x0, z0):
     known = np.nan_to_num(level, nan=-np.inf)
     # Water that ends above the ground, or that should be there and is not.
     open_ends = ((ends & (height < known - SLACK)) | (wet & (touched == 0))) & (known > water.sea_level + WAVES)
+    for x, z, more in water.mouths[(np.abs(water.mouths[:, :2] - [x0 + CELLS, z0 + CELLS]) < 2 * CELLS + 8.0).all(axis=1)] if open_ends.any() else ():
+        # A brook goes on there.
+        open_ends &= np.hypot(grid.axes()[0][None] - x, grid.axes()[1][:, None] - z) > more
 
     own = np.s_[BLOCK:BLOCK + CELLS]
     steps = _steps(level, wet, course, water.pixel)
@@ -552,7 +587,7 @@ def build(world):
             f.write(stones.astype("<f4").tobytes())
         of_stones[name] = {"cell": cell, "squares": len(squares), "shapes": torrents.SHAPES, "count": len(stones)}
     facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"],
-             "of_brooks": ["along", "aside"], "meshes": meshes, "brooks": facts_of_brooks, **of_stones}
+             "of_brooks": ["along", "aside"], "small_lakes": water.small_boxes, "meshes": meshes, "brooks": facts_of_brooks, **of_stones}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")

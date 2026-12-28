@@ -284,6 +284,8 @@ Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants loo
 | `bramble`, `bramble_large` | arching canes to the hip, 2.5 m wide, and to the shoulders, 4.5 m wide; with blackberries. Solid in the middle |
 | `elder` | 4.5 m, a few crooked stems, black umbels |
 | `hawthorn` | 4.5 m, a short trunk and a dense crown with red haws |
+| `wild_rose`, `wild_rose_low` | 1.8 m and lower, canes that arch over, full of open pink flowers, for the open land (#416, approved) |
+| `moonberry` | a round bush with pale berries, which glow by themselves (`glow_color` and `glow_strength` of its leaf material): by day one hardly sees it, at night from afar (#416, approved) |
 | `oak_sapling`, `beech_sapling`, `birch_sapling` | 1.6 to 2.5 m, in the forest's colours. Without `collision_max_height`, so one walks through |
 
 **Ivy** is on a trunk that is otherwise the same tree: `oak_tall_ivy` has `"like": "oak_tall"`, which gives it all settings that it has not itself, and `"ivy"`, how high it climbs and in how many
@@ -292,7 +294,8 @@ ivy: beyond 115 m on Medium the ivy is gone.
 
 **The small plants** are meshes of their own, near by and lighter for farther away, that [`tools/generate_plants.gd`](../../tools/generate_plants.gd) builds in code into
 `assets/plants/`: `fern`, `fern_young`, `nettle`, `bluebell`, `primrose`, `foxglove`, `ladys_lantern` and `duskbell`, and for the Southwood (#413) `daisy`, `yarrow`,
-`bluewick`, upright blue spikes, and `lavender`.
+`bluewick`, upright blue spikes, and `lavender`. For [the open land](world-building.md#the-meadows) (#416, approved) there are 18 more, each with a shape of its own: `poppy`, `cornflower`, `buttercup`, `clover`,
+`lupin`, `thistle`, `aster`, `crocus`, `tansy`, `scabious`, `thrift`, `pennybright`, `foamcup`, `sunthread`, `starmallow_damp`, `blue_flag`, `snowbell` and `ling`, a low heather.
 
 - **One texture for all** (`plants.webp`), so one material: the leaves of the fern, the nettle, the foxglove and the primrose come from scans, and the bells, petals, stalks and long leaves are
   drawn, by [`tools/generate_plant_textures.py`](../../tools/generate_plant_textures.py). The colour of a flower is in its vertices.

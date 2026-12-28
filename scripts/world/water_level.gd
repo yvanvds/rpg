@@ -58,6 +58,9 @@ class Water:
 	var to_sea := INF
 	## How wide a river is here, in metres, from bank to bank; 0 in a lake and the sea.
 	var width := 0.0
+	## How black the water of a small lake is (#443), and how clear, 0 to 1; both are 0 elsewhere.
+	var dark := 0.0
+	var clear := 0.0
 
 	## Metres from its surface to its bed.
 	func depth() -> float:
@@ -280,6 +283,11 @@ func _fresh(place: Vector3) -> Water:
 			water.to_sea = mesh.course[COURSE * a] * share.x + mesh.course[COURSE * b] * share.y + mesh.course[COURSE * c] * share.z
 			water.width = mesh.course[COURSE * a + 1] * share.x + mesh.course[COURSE * b + 1] * share.y \
 					+ mesh.course[COURSE * c + 1] * share.z
+			if water.width < 0.0:
+				# As water.gdshader has it: a small lake says there how it looks.
+				water.dark = clampf(-water.width, 0.0, 1.0) if water.width > -1.5 else 0.0
+				water.clear = clampf(-water.width - 2.0, 0.0, 1.0)
+				water.width = 0.0
 		water.kind = LAKE if flow.is_zero_approx() else RIVER
 		highest = water
 	return highest

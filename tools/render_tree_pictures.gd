@@ -1,6 +1,6 @@
 extends SceneTree
 ## Takes the pictures that a forest is drawn with from afar (#408; docs/design/trees-and-foliage.md, "From afar"), for
-## scenes/world/tree_far.gdshader: of each kind that data/world/forests.json has, from eight sides and four heights, straight on.
+## scenes/world/tree_far.gdshader: of each kind that data/world/forests.json has, and each bush of data/world/meadows.json, from eight sides and four heights, straight on.
 ##
 ## A kind that is like another, with ivy, has the pictures of that one ([method TreeField.pictured]).
 ##
@@ -19,6 +19,7 @@ extends SceneTree
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const FORESTS := "res://data/world/forests.json"
+const MEADOWS := "res://data/world/meadows.json"
 const FOLIAGE := preload("res://scenes/world/painterly_foliage.gdshader")
 const TURNS := 8
 const TILTS := 4
@@ -85,7 +86,7 @@ var _smaller := ShaderMaterial.new()
 func _init() -> void:
 	physics_interpolation = false
 	var owned := {}
-	for id: String in JSON.parse_string(FileAccess.get_file_as_string(FORESTS)).kinds:
+	for id: String in JSON.parse_string(FileAccess.get_file_as_string(FORESTS)).kinds.merged(JSON.parse_string(FileAccess.get_file_as_string(MEADOWS)).bushes):
 		if TreeField.pictured(id) != id:
 			continue
 		owned[id] = [TreeField.LOOKS % id, TreeField.FACES % id]

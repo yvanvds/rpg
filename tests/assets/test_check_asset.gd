@@ -236,6 +236,42 @@ func test_a_tree_that_is_like_another_passes_and_one_without_a_material_or_its_c
 	] as Array[String])
 
 
+## A tree with a box for each level of detail and each of [param materials].
+func _boxes_tree(materials: Array[String]) -> Node3D:
+	var root := Node3D.new()
+	for lod in 3:
+		var mesh := ArrayMesh.new()
+		for material in materials:
+			var box := BoxMesh.new()
+			box.subdivide_width = 2 - lod
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+			mesh.surface_set_material(mesh.get_surface_count() - 1, load(material))
+		var instance := MeshInstance3D.new()
+		instance.name = "Sample_LOD%d" % lod
+		instance.mesh = mesh
+		root.add_child(instance)
+	return root
+
+
+## #437: what hangs from its branches (#412) is a list, each with its own material.
+func test_a_tree_with_moss_and_vines_passes_and_one_without_its_vines_fails() -> void:
+	const BARK := "res://assets/trees/oak_bark.tres"
+	const MOSS := "res://assets/trees/hanging_moss.tres"
+	const VINES := "res://assets/trees/hanging_vines.tres"
+	var data := {"bark_material": BARK, "hangs": [{"material": MOSS}, {"material": VINES}]}
+	var sound := _boxes_tree([BARK, MOSS, VINES])
+	var report := _report()
+	Checks.tree(sound, data, report)
+	sound.free()
+	assert_eq(report.problems, [] as Array[String], "with both")
+
+	var bare := _boxes_tree([BARK, MOSS])
+	report = _report()
+	Checks.tree(bare, data, report)
+	bare.free()
+	assert_eq(report.problems, ["LOD0 has nothing of %s" % VINES] as Array[String])
+
+
 # --- The other kinds ----------------------------------------------------------------
 
 

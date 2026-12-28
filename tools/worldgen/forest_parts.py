@@ -295,7 +295,7 @@ def build(folder, forests, layout, painter, ground, woods):
 def _is_free(grid, height, painter, layout):
     """Where on [grid] there is no lake, river or settlement; the ground has this [height]."""
     x, z = grid.places()
-    free = height > np.maximum(painter._coarse_at(painter.lake_level, x, z, 0), painter.sea_level)
+    free = height > np.maximum(painter.lake_level_at(x, z), painter.sea_level)
     if painter.rivers:
         free &= _away(painter.rivers, grid) > max(line[:, 2].max() for line in painter.rivers) / 2.0
     for place in layout.get("settlements", []):

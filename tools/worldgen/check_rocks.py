@@ -26,6 +26,7 @@ import build_rocks  # noqa: E402
 import build_trees  # noqa: E402
 import fallen  # noqa: E402
 import rocks  # noqa: E402
+import settlements  # noqa: E402
 import stands  # noqa: E402
 
 HANGS = 0.05  # metres that the lowest side of a rock can be above the ground: less than one sees
@@ -115,7 +116,7 @@ class Pieces:
         self.none(self.any_of(builder.water.beside(*circles.T, 8.0) < wide), "reach into a river or a brook")
         self.none(self.any_of(builder.roads.beside(*circles.T, 8.0) < wide), "reach over a road")
         height = self.ground.at(*circles.T)
-        self.none(self.any_of(height < builder.painter._coarse_at(builder.painter.lake_level, *circles.T, 0)), "lie in a lake")
+        self.none(self.any_of(height < builder.painter.lake_level_at(*circles.T)), "lie in a lake")
         self.none(self.any_of(height < builder.painter.sea_level) & ~of_sea, "lie in the sea")
         in_town = np.zeros(len(wide), bool)
         for place in builder.layout.get("settlements", []):
@@ -125,7 +126,7 @@ class Pieces:
                 in_town |= rocks.inside_outline(*circles.T, place["outline"]) > -wide
             else:
                 in_town |= np.hypot(circles[:, 0] - place["at"][0], circles[:, 1] - place["at"][1]) < place["radius"] + wide
-        self.none(self.any_of(in_town), "lie in a settlement")
+        self.none(self.any_of(in_town) & ~self.any_of(settlements.by_water(builder.layout, *circles.T)), "lie in a settlement")
         self.none(self.any_of(np.any([np.hypot(circles[:, 0] - cave["mouth"][0], circles[:, 1] - cave["mouth"][1]) < build_trees.BY_CAVE + wide for cave in builder.caves], axis=0)), "lie at the mouth of a cave")
 
 

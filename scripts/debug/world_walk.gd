@@ -15,6 +15,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --no-trees                  # without the trees
 ##     godot scenes/debug/world_walk.tscn -- --no-rocks                  # without the rocks
 ##     godot scenes/debug/world_walk.tscn -- --no-wonders                # without the mushrooms, the crystals and the ice
+##     godot scenes/debug/world_walk.tscn -- --no-meadows                # without the flowers and the bushes of the open land
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##     godot scenes/debug/world_walk.tscn -- --hour 23                   # by the sun and the moons at that hour, and it stays that hour
 ##
@@ -26,7 +27,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--wind LEVEL|0..1] [--hour HOUR]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--wind LEVEL|0..1] [--hour HOUR]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -34,7 +35,8 @@ const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS + "\ntools/worldgen/build_water.py"
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
+		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
 const SEE := 30000.0
@@ -78,6 +80,8 @@ const CLEAR_OF_TRUNKS := 2.0
 @export var with_rocks := true
 ## With the mushrooms, the crystals and the ice (#419).
 @export var with_wonders := true
+## With the flowers and the bushes of the open land (#416).
+@export var with_meadows := true
 ## How strong the wind is, 0 to 1; it goes by the clock if not a number.
 @export var wind_strength := NAN
 ## The hour that it stays, 0 to 24; the light of a clear day if not a number.
@@ -106,6 +110,8 @@ var trees: TreeField
 var rocks: RockField
 ## The mushrooms, the crystals and the ice, or null.
 var wonders: WonderField
+## The bushes of the open land, or null.
+var bushes: TreeField
 ## The tracks in snow and sand.
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
@@ -173,6 +179,8 @@ func _ready() -> void:
 		_open_rocks(facts)
 	if with_wonders:
 		_open_wonders(facts)
+	if with_meadows:
+		_open_meadows(facts)
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
@@ -411,6 +419,8 @@ func _make_ground_solid() -> void:
 			solid.solidify_near(player.global_position)
 	if trees != null:
 		trees.solidify_near(player.global_position)
+	if bushes != null:
+		bushes.solidify_near(player.global_position)
 	if rocks != null:
 		rocks.solidify_near(player.global_position)
 	if wonders != null:
@@ -438,7 +448,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 	with_trees = not "--no-trees" in args
 	with_rocks = not "--no-rocks" in args
 	with_wonders = not "--no-wonders" in args
-	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders"]))
+	with_meadows = not "--no-meadows" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -516,7 +527,7 @@ func _open_grass() -> void:
 	add_child(grass)
 	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
 	grass.walker = player
-	grass.grow_by_water(Shores.new(Shores.read(), Shores.read_features(layout)), BuiltRegions.read_json(layout), Caves.read(caves_file))
+	grass.grow_by_water(Shores.new(Shores.read(), Shores.read_features(layout), 1, BuiltWater.facts(world).get("small_lakes", [])), BuiltRegions.read_json(layout), Caves.read(caves_file))
 
 
 func _open_trees(facts: Dictionary) -> void:
@@ -549,6 +560,21 @@ func _open_wonders(facts: Dictionary) -> void:
 		wonders.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 		if grass != null:
 			grass.map.wonders = wonders
+
+
+func _open_meadows(facts: Dictionary) -> void:
+	var meadows := Meadows.open(world)
+	if meadows == null or meadows.ground != facts.ground:
+		player.show_message("Meadows", "Not built" if meadows == null else "Of an earlier ground", "Run tools/worldgen/build_meadows.py.", BvToasts.KIND_WARNING)
+	if meadows == null:
+		return
+	if grass != null:
+		grass.bloom(meadows, trees, BuiltRegions.read_json(layout), Caves.read(caves_file))
+	bushes = TreeField.open(world.path_join("meadows"), false)
+	if bushes != null:
+		bushes.name = "Bushes"
+		add_child(bushes)
+		bushes.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 
 
 func _read_places() -> void:
@@ -586,6 +612,11 @@ func _read_places() -> void:
 	var climbs := layout.get_base_dir().path_join("climbs.json")
 	for place: Dictionary in BuiltRegions.read_json(climbs).get("places", []) if FileAccess.file_exists(climbs) else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": place.kind, "at": place.at, "look": place.look}
+	# The small lakes with a name (#443), in the same way.
+	var ponds := layout.get_base_dir().path_join("small_lakes.json")
+	for lake: Dictionary in BuiltRegions.read_json(ponds).get("by_hand", []) if FileAccess.file_exists(ponds) else []:
+		if lake.has("from"):
+			_layout[lake.id] = {"id": lake.id, "name": lake.name, "type": "small_lake", "at": lake.from, "look": lake.look}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
@@ -677,7 +708,7 @@ func _can_stand(at: Vector2) -> bool:
 			return false
 	if rocks != null and rocks.is_in_the_way(place, CLEAR_OF_TRUNKS) or wonders != null and wonders.is_in_the_way(place, CLEAR_OF_TRUNKS):
 		return false
-	return trees == null or not Array(trees.near(place, CLEAR_OF_TRUNKS)).any(trees.is_solid)
+	return not [trees, bushes].any(func(some: TreeField) -> bool: return some != null and Array(some.near(place, CLEAR_OF_TRUNKS)).any(some.is_solid))
 
 
 ## Goes from [param from] in steps until the ground is as [param found] wants it, or

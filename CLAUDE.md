@@ -446,6 +446,10 @@ status (`draft` or `approved`), in
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
+- **The small lakes** (#443): `build_ground.py` presses them into that ground last, from
+  [`data/world/small_lakes.json`](data/world/small_lakes.json), so after a change to them build the ground and everything below again, in the order of
+  this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
+  [The small lakes](docs/design/world-building.md#the-small-lakes).
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
   [`data/world/forests.json`](data/world/forests.json), in 3.5 to 5 minutes for all forests (2026-12-28, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
@@ -460,6 +464,10 @@ status (`draft` or `approved`), in
   [`data/world/wonders.json`](data/world/wonders.json), in 3 to 4 minutes and up to 3 GB of memory (2026-12-28, 7 at a time, with other
   work going on); check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
   changes: brackets grow on the trunks. See [Mushrooms, crystals and ice](docs/design/world-building.md#mushrooms-crystals-and-ice).
+- **The meadows** (#416): `tools/worldgen/build_meadows.py` lays out the parts of the open land, with their flowers, and puts its bushes and hedges there, by
+  [`data/world/meadows.json`](data/world/meadows.json), in 1.5 to 3 minutes and up to 3.5 GB of memory (2026-12-28, 8 at a time, with other
+  work going on). Run it last of all, after the trees, the rocks and the wonders: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
+  much or how high its grass is, nothing needs to be built: the game reads that itself. See [The meadows](docs/design/world-building.md#the-meadows).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
   125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies

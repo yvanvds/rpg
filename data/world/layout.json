@@ -638,14 +638,14 @@
 			"why": "Gannet Brook, the only sweet water between the Verdigris and the south-east coast: down and eggs from the sea birds."
 		},
 		{
-			"id": "sandglass", "name": "Sandglass", "kind": "town", "at": [4550, 3700], "radius": 130,
+			"id": "sandglass", "name": "Sandglass", "kind": "town", "at": [4550, 3700], "radius": 130, "water": [4494, 3716, 47],
 			"people": ["human", "gnome"], "others": ["goblin"],
-			"why": "The shore of the Glasswater, the one lake of the Ochre Waste: glassmakers, who have sand and sun for nothing."
+			"why": "The Glass Basin, the one sweet water by the Glasswater: glassmakers, who have sand and sun for nothing."
 		},
 		{
-			"id": "dustgate", "name": "Dustgate", "kind": "town", "at": [2400, 3800], "radius": 130,
+			"id": "dustgate", "name": "Dustgate", "kind": "town", "at": [2400, 3800], "radius": 130, "water": [2393, 3854, 40],
 			"people": ["human"], "others": ["goblin", "gnome"],
-			"why": "The last wells before the Ochre Waste, on the road from Gearhaven to the desert: mules, water skins and guides."
+			"why": "The Gate Basin, the last water before the Ochre Waste, on the road from Gearhaven to the desert: mules, water skins and guides."
 		},
 		{
 			"id": "kettle_ledge", "name": "Kettle Ledge", "kind": "camp", "at": [-5450, 100], "radius": 60, "tribe": "The Rattlepots", "in_use": true,
@@ -683,34 +683,34 @@
 			"why": "The southern Downs, near the road to the mines: the camp from which the Downjacks sell what they found."
 		},
 		{
-			"id": "hare_wells", "name": "Hare Wells", "kind": "camp", "at": [3100, 3350], "radius": 60, "tribe": "The Dusthares", "in_use": true,
+			"id": "hare_wells", "name": "Hare Wells", "kind": "camp", "at": [3100, 3350], "radius": 60, "water": [3089, 3388, 26], "tribe": "The Dusthares", "in_use": true,
 			"people": ["goblin"], "others": [],
-			"why": "The north-west edge of the Ochre Waste: a seep that gives water for one tribe and no more."
+			"why": "The north-west edge of the Ochre Waste: a pool that gives water for one tribe and no more."
 		},
 		{
-			"id": "long_shadow", "name": "Long Shadow", "kind": "camp", "at": [2900, 4500], "radius": 60, "tribe": "The Dusthares", "in_use": false,
+			"id": "long_shadow", "name": "Long Shadow", "kind": "camp", "at": [2900, 4500], "radius": 60, "water": [2874, 4504, 36], "tribe": "The Dusthares", "in_use": false,
 			"people": ["goblin"], "others": [],
-			"why": "The western dunes: the Dusthares come here for the salt."
+			"why": "The western dunes, by a pool in the shade of a rock: the Dusthares come here for the salt."
 		},
 		{
-			"id": "drumsand", "name": "Drumsand", "kind": "camp", "at": [3450, 4900], "radius": 60, "tribe": "The Dusthares", "in_use": false,
+			"id": "drumsand", "name": "Drumsand", "kind": "camp", "at": [3450, 4900], "radius": 60, "water": [3440, 4925, 43], "tribe": "The Dusthares", "in_use": false,
 			"people": ["goblin"], "others": [],
-			"why": "The southern dunes, which hum in a dry wind: the place of the yearly feast of the Dusthares."
+			"why": "The southern dunes, which hum in a dry wind, round a pool bent like them: the place of the yearly feast of the Dusthares."
 		},
 		{
-			"id": "spoon_bend", "name": "Spoon Bend", "kind": "camp", "at": [5450, 3500], "radius": 60, "tribe": "The Greenspoons", "in_use": true,
+			"id": "spoon_bend", "name": "Spoon Bend", "kind": "camp", "at": [5450, 3500], "radius": 60, "water": [5442, 3482, 36], "tribe": "The Greenspoons", "in_use": true,
 			"people": ["goblin"], "others": [],
-			"why": "The edge of the Ochre Waste above the Verdigris: thorn scrub, and copper washed out by the river, from which the tribe makes its spoons."
+			"why": "The edge of the Ochre Waste above the Verdigris: a pond among thorn scrub, and copper washed out by the river, from which the tribe makes its spoons."
 		},
 		{
-			"id": "green_shelf", "name": "Green Shelf", "kind": "camp", "at": [5300, 4650], "radius": 60, "tribe": "The Greenspoons", "in_use": false,
+			"id": "green_shelf", "name": "Green Shelf", "kind": "camp", "at": [5300, 4650], "radius": 60, "water": [5288, 4627, 36], "tribe": "The Greenspoons", "in_use": false,
 			"people": ["goblin"], "others": [],
-			"why": "The dry shelf above the bend of the Verdigris: fishing, when the river is low."
+			"why": "The dry shelf above the bend of the Verdigris, with a spring on it: fishing, when the river is low."
 		},
 		{
-			"id": "cinder_camp", "name": "Cinder Camp", "kind": "camp", "at": [4850, 3000], "radius": 60, "tribe": "The Greenspoons", "in_use": false,
+			"id": "cinder_camp", "name": "Cinder Camp", "kind": "camp", "at": [4850, 3000], "radius": 60, "water": [4802, 2963, 46], "tribe": "The Greenspoons", "in_use": false,
 			"people": ["goblin"], "others": [],
-			"why": "The last bushes along Cinder Beck: shade in the hottest month."
+			"why": "The long pool that Cinder Beck comes from: shade in the hottest month."
 		},
 		{
 			"id": "old_grove", "name": "The Old Grove", "kind": "grove", "at": [-1100, -1050], "radius": 70,
@@ -763,9 +763,9 @@
 			"why": "The only trees left in the middle of the Long Acres, and nobody remembers who spared them."
 		},
 		{
-			"id": "wadi_garden", "name": "The Wadi Garden", "kind": "grove", "at": [4150, 3000], "radius": 40,
+			"id": "wadi_garden", "name": "The Wadi Garden", "kind": "grove", "at": [4150, 3000], "radius": 40, "water": [4142, 3004, 34],
 			"people": ["fairy"], "others": [],
-			"why": "A bend of the Ochre Wadi that flowers all year, in the middle of the desert."
+			"why": "A bend of the Ochre Wadi round a pool, that flowers all year, in the middle of the desert."
 		},
 		{
 			"id": "foam_garden", "name": "The Foam Garden", "kind": "grove", "at": [-3050, 7000], "radius": 40,

@@ -190,7 +190,7 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false, with_wonders := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false, with_wonders := false, with_meadows := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
@@ -200,6 +200,7 @@ func _open(at := "", world := "world", with_grass := false, with_trees := false,
 	_walk.with_trees = with_trees
 	_walk.with_rocks = with_rocks
 	_walk.with_wonders = with_wonders
+	_walk.with_meadows = with_meadows
 	add_child_autofree(_walk)
 
 
@@ -829,6 +830,43 @@ func test_there_are_large_mushrooms_to_go_to_unless_one_wants_none() -> void:
 	assert_false(_walk.with_wonders)
 
 
+## The flowers and the bushes of the open land (#416); what they do with the parts is in tests/test_meadows.gd.
+func test_there_are_meadows_and_bushes_unless_one_wants_none() -> void:
+	_write_meadows("small")
+	_open("-60,40", "world", true, false, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_eq(_walk.grass.map.gathers[GrassMap.texel(Vector2i(-30, 20)) + 3], GrassMap.OPEN_LAND + 1, "the part is on the map of the grass")
+	assert_eq(_walk.bushes.near(_walk.player.global_position, 8.0).size(), 1)
+	assert_eq(_walk.bushes.walker, _walk.player)
+	assert_null(_walk.trees)
+	assert_false(_walk.grass.plants.is_covered(), "a bush is no forest, with an undergrowth of its own")
+	_walk.free()
+	_write_meadows("an earlier one")
+	_open("-60,40", "world", true, false, false, false, true)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that they are of another ground")
+	_walk.free()
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/meadows")]))
+	_open("-60,40", "world", true, false, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.bushes)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-meadows"]))
+	assert_false(_walk.with_meadows)
+	assert_eq(_walk.problem, "")
+
+
+## One part everywhere, and a bush before the player.
+func _write_meadows(ground: String) -> void:
+	SmallForest.write(_scratch("world/meadows"), {"gorse": [Vector3(-60, _ground(-60, 34), 34)]}, ground)
+	OS.execute("rm", PackedStringArray([_scratch("world/meadows/trees/canopy.bin")]))
+	var numbers := PackedByteArray()
+	numbers.resize(256 * 256)
+	numbers.fill(1)
+	FileAccess.open(_scratch("world/meadows/parts.bin"), FileAccess.WRITE).store_buffer(numbers)
+	_write("world/meadows/meadows.json", {"ground": ground, "parts": [{"region": "goldmead", "id": "poppy_field"}], "map": {"x": -512, "z": -512, "cell": 4, "count": 256}})
+
+
 ## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.
 func test_plants_grow_where_there_are_trees() -> void:
 	_open("-60,40", "world", true, false)
@@ -863,6 +901,19 @@ func test_the_ways_up_beside_the_layout_are_places() -> void:
 	DirAccess.remove_absolute(_scratch("climbs.json"))
 	assert_eq(_walk.problem, "")
 	assert_eq(_walk.find_places("pass"), ["gap", "over"], "beside the one of the layout")
+	var feet: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
+	assert_almost_eq(angle_difference(_walk.player.camera_yaw, deg_to_rad(-90.0)), 0.0, 0.01, "looking east")
+
+
+## The small lakes with a name (#443), of the file beside the layout too, where one stands to see them.
+func test_the_small_lakes_beside_the_layout_are_places() -> void:
+	_write("small_lakes.json", {"kinds": {}, "by_hand": [{"id": "wink", "name": "The Wink", "kind": "pond", "line": [[-40, 50, 5]], "from": [-60, 50], "look": 90},
+			{"id": "blink", "name": "The Blink", "kind": "pond", "line": [[40, 50, 5]]}]})
+	_open("wink")
+	DirAccess.remove_absolute(_scratch("small_lakes.json"))
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.find_places("small lake"), ["wink"], "without a place to stand it is none")
 	var feet: Vector3 = _walk.player.global_position
 	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
 	assert_almost_eq(angle_difference(_walk.player.camera_yaw, deg_to_rad(-90.0)), 0.0, 0.01, "looking east")
@@ -1724,6 +1775,7 @@ func test_it_is_day_or_the_hour_that_one_asks_for() -> void:
 	_walk.with_trees = false
 	_walk.with_rocks = false
 	_walk.with_wonders = false
+	_walk.with_meadows = false
 	_walk._read_arguments(PackedStringArray(["--hour", "0.5", "--world", _walk.world, "--no-grass", "--no-trees", "--no-rocks", "--no-wonders"]))
 	add_child_autofree(_walk)
 	await wait_process_frames(2)

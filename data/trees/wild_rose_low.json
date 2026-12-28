@@ -1,0 +1,34 @@
+{
+	"_comment": "A low wild rose, hip high and wider than that, as on dunes and banks.",
+	"name": "WildRoseLow",
+	"seed": 162,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/rose_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.55, 0.85],
+	"collision_max_height": 0.8,
+	"trunk": {
+		"amount": 8,
+		"spread": 8.0,
+		"height": 0.3,
+		"radius_bottom": 0.02,
+		"radius_top": 0.008,
+		"lean": 0.4,
+		"wobble": 0.2,
+		"sink_depth": 0.1
+	},
+	"branch_levels": [
+		{"count": 3, "terminal": true, "start": 0.3, "end": 0.98, "angle": 50.0, "length": 0.6, "radius": 0.7, "segments": 3, "gnarl": 0.5, "up_force": -0.4}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.5,
+		"leaf_start": 0.1,
+		"leaf_angle": 50.0
+	}
+}

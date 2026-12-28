@@ -66,6 +66,7 @@ There are four kinds. How one is written down is in
   nearest is 0.9 to 2.4 km away, 1.3 km on average. Each has a reason to be where
   it is. The west has no city but the elven one, so its towns live from farming on
   the Goldmead, from fishing at Reedwater and from the harbours on the coast.
+  In the Ochre Waste each town and camp lies by [an oasis](world-building.md#the-small-lakes) of its own (#443).
 - **13 goblin camps of five tribes**, on poor land: two tribes at the foot of the
   Western Crags, one on the Eastern Downs and two at the edge of the Ochre Waste.
 - **14 groves**: five of dryads, in the old hearts of the Elderwood (two), the

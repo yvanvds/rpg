@@ -65,12 +65,13 @@ def _image(colours):
 
 
 class Canvas:
-    def __init__(self, world, colours, brooks=()):
+    def __init__(self, world, colours, brooks=(), ponds=()):
         self.world, self.image = world, _image(colours)
         self.draw = ImageDraw.Draw(self.image)
         self.scale = WIDTH / world.layout["size"]
         self.roads = ()  # Those of the overview.
         self._brooks(brooks)
+        self._ponds(ponds)
         self._rivers()
 
     def at(self, x, z):
@@ -83,6 +84,11 @@ class Canvas:
             shown = line[line[:, courses.WIDTH] >= BROOKS_FROM]
             if len(shown) > 1:
                 self.draw.line([self.at(x, z) for x, z in shown[:, :2]], fill=BROOK_COLOUR, width=1)
+
+    def _ponds(self, ponds):
+        for places, pixel in ponds:
+            for x, z in places:
+                self.draw.rectangle([*self.at(x - pixel / 2, z - pixel / 2), *self.at(x + pixel / 2, z + pixel / 2)], fill=BROOK_COLOUR)
 
     def _rivers(self):
         # As wide as they are, and a pixel more on each side, or the small ones would not show.
@@ -369,14 +375,14 @@ def _settlements(canvas):
         draw.text((road_box[0] + 102, y), ROAD_NAMES[look], font=_font(28), fill=INK, anchor="lm")
 
 
-def write_previews(world, out, brooks=(), roads=(), docs_images=None):
-    """[brooks] are the lines of those of the detailed ground, and [roads] what is known of each road there and its line, if that is built. The two maps with
+def write_previews(world, out, brooks=(), roads=(), docs_images=None, ponds=()):
+    """[brooks] are the lines of those of the detailed ground, [ponds] the places in the water of each of its small lakes, x and z, with how far apart those are, and [roads] what is known of each road there and its line, if that is built. The two maps with
     names go into the folder [docs_images] too."""
-    relief = Canvas(world, _relief(world), brooks)
+    relief = Canvas(world, _relief(world), brooks, ponds)
     relief.scale_bar()
     relief.ships_key()
     relief.image.save(os.path.join(out, "relief.png"))
-    biomes = Canvas(world, _biomes(world), brooks)
+    biomes = Canvas(world, _biomes(world), brooks, ponds)
     _legend(biomes)
     biomes.scale_bar()
     biomes.ships_key()
@@ -386,7 +392,7 @@ def write_previews(world, out, brooks=(), roads=(), docs_images=None):
     # Between the two: the ground's shape, with the biomes' colours in it.
     ground = 0.45 * _relief(world) + 0.55 * _biomes(world)
     for name, draw in (("overview", _settlements), ("features", _all_features)):
-        picture = Canvas(world, ground, brooks)
+        picture = Canvas(world, ground, brooks, ponds)
         _grid(picture)
         picture.roads = roads if name == "overview" else ()
         _roads(picture, picture.roads)

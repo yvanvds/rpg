@@ -12,6 +12,7 @@ const GROUP_SIZE := 8
 var _meshes: Array[ArrayMesh] = []
 var _lists: Array[RID] = []
 var _instances: Array[RID] = []
+var _before_draw := BeforeDraw.new()
 ## The renderer's; only used on its thread.
 var _shader := RID()
 var _pipeline := RID()
@@ -54,14 +55,15 @@ func free_all() -> void:
 		RenderingServer.free_rid(rid)
 	_instances.clear()
 	_lists.clear()
+	_before_draw.forget()
 	RenderingServer.call_on_render_thread(_take_down)
 
 
-## Fills the lists anew. [param numbers] are those of the Field, and for each of [param grids] it goes through its cells: [the
-## first cell's x and z, cells on a side, pitch, level].
+## Fills the lists anew, for the next frame that is drawn. [param numbers] are those of the Field, and for each of
+## [param grids] it goes through its cells: [the first cell's x and z, cells on a side, pitch, level].
 func fill(numbers: PackedByteArray, grids: Array[PackedFloat32Array], random_seed: int) -> void:
 	if not _lists.is_empty():
-		RenderingServer.call_on_render_thread(_fill.bind(numbers, grids, random_seed))
+		_before_draw.ask(_fill.bind(numbers, grids, random_seed))
 
 
 ## The grid round [param eye] with a cell every [param pitch] metres, as far as [param reach], for [method fill].

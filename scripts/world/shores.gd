@@ -9,7 +9,9 @@ extends RefCounted
 
 const PATH := "res://data/world/water_plants.json"
 ## Each of "waters", with what it is when the file does not say.
-const WATER := {"in": [], "width": [0.0, 100000.0], "on_land": false, "shores": {}}
+const WATER := {"in": [], "width": [0.0, 100000.0], "on_land": false, "small_lakes": [], "shores": {}}
+## Metres that the water of a small lake can be off its level where it is that lake.
+const LEVEL_OFF := 0.05
 ## Metres round a lake of the layout within which the lake counts as it: its shore is no straight line.
 const ROUND_LAKE := 250.0
 ## A river that is nearer to the sea than this has the sea in it.
@@ -21,14 +23,19 @@ const SURF := 2.55
 var _in: Array[Array] = []
 var _widths: Array[Vector2] = []
 var _on_land: Array[bool] = []
+## Which of them are for small lakes only (#443), by the kinds of those; and those lakes: of each its box, its level and its kind.
+var _of_small: Array[Array] = []
+var _small: Array[Dictionary] = []
 ## Of each the numbers of its kinds, and up to where each has the chance, 0 to 1.
 var _kinds: Array[PackedInt32Array] = []
 var _up_to: Array[PackedFloat32Array] = []
 var _stretches := FastNoiseLite.new()
 
 
-## [param features] are those of the layout.
-func _init(given := read(), features := read_features(), random_seed := 1) -> void:
+## [param features] are those of the layout, and [param small_lakes] what the built water knows of its small lakes: the "kind", the "level" and the "box" (x, z, wide, long) of each.
+func _init(given := read(), features := read_features(), random_seed := 1, small_lakes: Array = []) -> void:
+	for lake: Dictionary in small_lakes:
+		_small.append({"box": Rect2(lake.box[0], lake.box[1], lake.box[2], lake.box[3]), "level": float(lake.level), "kind": String(lake.kind)})
 	_stretches.seed = random_seed * 5 + 4
 	_stretches.noise_type = FastNoiseLite.TYPE_CELLULAR
 	_stretches.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
@@ -45,6 +52,7 @@ func _init(given := read(), features := read_features(), random_seed := 1) -> vo
 		_in.append(water.in.map(func(id: String) -> Dictionary: return _area_of(features.get(id, {}))))
 		_widths.append(Vector2(water.width[0], water.width[1]))
 		_on_land.append(water.on_land)
+		_of_small.append(water.small_lakes)
 		var numbers := PackedInt32Array()
 		var up_to := PackedFloat32Array()
 		var all := 0.0
@@ -99,6 +107,7 @@ static func problems(given: Dictionary, features := read_features()) -> PackedSt
 	for i in waters.size():
 		var rest: Dictionary = waters[i].duplicate()
 		rest.erase("in")  # As many as one likes.
+		rest.erase("small_lakes")
 		GroundMix._check(rest, WATER, "water %d" % i, found)
 		for id: String in waters[i].get("in", []):
 			if _area_of(features.get(id, {})).outline.is_empty():
@@ -114,8 +123,13 @@ func number_at(x: float, z: float, water: WaterLevel.Water) -> int:
 	if water.kind == WaterLevel.SEA or water.to_sea < FROM_SEA:
 		return 0
 	var is_lake := water.kind == WaterLevel.LAKE
+	var small := _small_lake_at(Vector2(x, z), water.level) if is_lake else ""
 	for i in _in.size():
-		if (is_lake or water.width >= _widths[i].x and water.width < _widths[i].y) and _is_in(i, Vector2(x, z), is_lake):
+		if not small.is_empty() and not _of_small[i].is_empty():
+			if small in _of_small[i]:
+				return _pick(i, x, z)
+			continue
+		if _of_small[i].is_empty() and (is_lake or water.width >= _widths[i].x and water.width < _widths[i].y) and _is_in(i, Vector2(x, z), is_lake):
 			return _pick(i, x, z)
 	return 0
 
@@ -131,7 +145,7 @@ func number_on_land(x: float, z: float, ground: float, sea_level: float) -> int:
 	if ground < sea_level + WaterLevel.SWELL_REACH:
 		return 0
 	for i in _in.size():
-		if _on_land[i] and _is_in(i, Vector2(x, z), false):
+		if _on_land[i] and _of_small[i].is_empty() and _is_in(i, Vector2(x, z), false):
 			return _pick(i, x, z)
 	return 0
 
@@ -142,6 +156,14 @@ func may_be_on_land(area: Rect2) -> bool:
 		if _on_land[i] and _in[i].any(func(place: Dictionary) -> bool: return place.box.intersects(area, true)):
 			return true
 	return false
+
+
+## The kind of the small lake at a place whose water has that [param level], or "".
+func _small_lake_at(at: Vector2, level: float) -> String:
+	for lake in _small:
+		if absf(lake.level - level) < LEVEL_OFF and lake.box.has_point(at):
+			return lake.kind
+	return ""
 
 
 func _is_in(water: int, at: Vector2, is_lake: bool) -> bool:
