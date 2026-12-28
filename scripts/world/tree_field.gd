@@ -21,6 +21,7 @@ const SPECIES := "res://data/trees/%s.json"
 const LOOKS := "res://assets/trees/far/%s_looks.webp"
 const FACES := "res://assets/trees/far/%s_faces.webp"
 const FAR_SHADER := preload("res://scenes/world/tree_far.gdshader")
+const GLOWING_BARK := preload("res://scenes/world/glowing_bark.gdshader")
 const COMPUTE := preload("res://scenes/world/trees.glsl")
 ## In the file: the numbers of a square of trees of one kind (its column and row, the kind, the forest, its first tree and how
 ## many there are), and those of a tree (x, y, z, turn; width, height, bark, a chance; the colour of its leaves, 0).
@@ -68,6 +69,8 @@ var fallen: FallenField
 var parts: ForestParts
 ## The hollow ones, in which something can hide (#426).
 var hollows: HollowTrees
+## What the glowing ones light (#410).
+var embers: EmberLights
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -89,6 +92,8 @@ var _pictures := PackedVector2Array()
 ## Of each kind, the one whose pictures it has: a tree with ivy has those of the tree.
 var _pictured: Array[String] = []
 var _own_leaves := PackedVector3Array()
+## Of each kind, as [method glow_of] has it.
+var _glows := PackedVector3Array()
 ## Of each kind: the corners of its trunk; or, of one that one can go into, its faces.
 var _trunks: Array[PackedVector3Array] = []
 var _hollow: Array[bool] = []
@@ -220,6 +225,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_levels.append(meshes_of(tree))
 		_pictures.append(picture_of(_levels[-1][0]))
 		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
+		_glows.append(glow_of(_levels[-1][0]))
 		var faces := PackedVector3Array()
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
@@ -227,6 +233,12 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_trunks.append(faces if _hollow[-1] or faces.is_empty() else trunk(faces))
 	if fallen != null:
 		fallen.begin()
+	var glows: Dictionary[String, Vector3] = {}
+	for i in _kinds.size():
+		glows[_kinds[i]] = _glows[i]
+	embers = EmberLights.new()
+	add_child(embers)
+	embers.begin(self, glows, camera)
 	_set_quality()
 
 
@@ -239,6 +251,8 @@ static func pictured(id: String) -> String:
 ## The camera that sees them.
 func set_camera(camera: Camera3D) -> void:
 	_camera = camera
+	if embers != null:
+		embers.camera = camera
 
 
 ## The corners of a solid trunk round those [param faces]: without the branches that leave it lower than it goes.
@@ -400,6 +414,21 @@ static func own_leaves(mesh: Mesh) -> Vector3:
 	return Vector3.ONE * 0.1
 
 
+## The light, linear, that the bark on [param mesh] gives where it glows (#410), as a mean over time; black for bark that does not.
+static func glow_of(mesh: Mesh) -> Vector3:
+	for surface in mesh.get_surface_count():
+		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		if material == null or material.shader != GLOWING_BARK:
+			continue
+		var numbers := {}
+		for named: StringName in [&"glow_color", &"glow_deep", &"glow_strength", &"glow_sinks"]:
+			numbers[named] = material.get_shader_parameter(named)
+			assert(numbers[named] != null, "%s has to set %s itself: a shader's defaults can't be read without a display" % [material.resource_path, named])
+		var color: Color = (numbers.glow_color as Color).srgb_to_linear().lerp((numbers.glow_deep as Color).srgb_to_linear(), 0.5) * (numbers.glow_strength * (1.0 - 0.5 * numbers.glow_sinks))
+		return Vector3(color.r, color.g, color.b)
+	return Vector3.ZERO
+
+
 ## What the pictures are drawn with.
 func _pictures_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -413,6 +442,7 @@ func _pictures_material() -> ShaderMaterial:
 		material.set_shader_parameter(given[0], all)
 	material.set_shader_parameter(&"sizes", _pictures)
 	material.set_shader_parameter(&"own_leaves", _own_leaves)
+	material.set_shader_parameter(&"glows", _glows)
 	return material
 
 

@@ -1,0 +1,33 @@
+{
+	"_comment": "A palewood that split to its foot, some 7 m: two white shells that lean away from each other.",
+	"name": "PalewoodSplit",
+	"seed": 122,
+	"bark_material": "res://assets/trees/pale_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.9, 1.0],
+	"snapped": 2.4,
+	"collision_max_height": 3.0,
+	"trunk": {
+		"amount": 2,
+		"spread": 0.95,
+		"height": 6.2,
+		"radius_bottom": 0.36,
+		"radius_top": 0.17,
+		"lean": 2.2,
+		"wobble": 0.4,
+		"quality": 4,
+		"flare": 0.9,
+		"flare_height": 0.16,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 4, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 0.25, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 4, "start": 0.4, "end": 0.9, "angle": 62.0, "length": 0.38, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.5, "segments": 5, "gnarl": 1.2, "up_force": 0.8, "broken_chance": 0.4},
+		{"count": 2, "start": 0.45, "end": 0.9, "angle": 60.0, "length": 0.42, "radius": 0.6, "segments": 3, "gnarl": 1.1, "up_force": 0.7, "broken_chance": 0.6}
+	],
+	"foliage": {
+		"type": "none"
+	}
+}

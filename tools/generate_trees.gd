@@ -51,6 +51,8 @@ extends SceneTree
 ##   seed it is the same tree.
 ## - [code]ivy[/code] (optional): ivy up its trunk, as a surface of its own, "ivy": its leaf [code]material[/code], up to which
 ##   [code]height[/code] it climbs, in how many [code]strands[/code], and the [code]size[/code] of a clump of leaves, in metres.
+## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
+##   a twig stand out, against how thick it is there.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
 ##
@@ -93,6 +95,8 @@ const HEEL_DEPTH := 0.9
 ## A branch that is thinner than this at its foot, in metres (its radius), gets half the sides, when it has more than
 ## six of them.
 const TWIG := 0.06
+## From this radius on, in metres, what broke off a "snapped" tree has splinters.
+const SNAPS_FROM := 0.03
 ## Branches that are thinner than this, their radius in metres, are not in a LOD: less than a pixel wide from there.
 const UNSEEN: Array[float] = [0.0, 0.03, 0.06]
 ## The sides and rows of a hollow trunk in each LOD, and in the collider.
@@ -124,7 +128,7 @@ const KEYS := {
 	"texel_density": true, "bark_brightness": false, "takes_leaf_palette": false,
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
-	"like": false, "ivy": false,
+	"like": false, "ivy": false, "snapped": false,
 }
 
 
@@ -216,6 +220,7 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"bark_brightness", _brightness_range(data.get("bark_brightness", [1.0, 1.0]), errors))
 	preset.set_meta(&"takes_leaf_palette", data.get("takes_leaf_palette", false) == true)
 	preset.set_meta(&"leaves_lie", float(data.get("leaves_lie", 0.0)))
+	preset.set_meta(&"snapped", float(data.get("snapped", 0.0)))
 	preset.set_meta(&"hollow", _with_material("hollow", data.get("hollow"), HOLLOW_KEYS, errors))
 	_check_openings(preset.get_meta(&"hollow"), errors)
 	preset.set_meta(&"ivy", _with_material("ivy", data.get("ivy"), IVY_KEYS, errors))
@@ -920,6 +925,8 @@ static func _finish_bark(tree: Node3D, species: CosmoTreePreset) -> void:
 	var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
 	var uvs := wrapped_bark_uvs(whole, species.texel_density / width)
 	whole[Mesh.ARRAY_VERTEX] = _taper_joins(whole, uvs)
+	if species.get_meta(&"snapped") > 0.0:
+		_snap(whole, species.get_meta(&"snapped"), species.get_meta(&"seed"))
 	whole[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(whole[Mesh.ARRAY_VERTEX], whole[Mesh.ARRAY_INDEX])
 	whole[Mesh.ARRAY_TEX_UV] = uvs
 	for lod in LOD_COUNT:
@@ -986,6 +993,31 @@ static func _taper_joins(arrays: Array, uvs: PackedVector2Array) -> PackedVector
 			uvs[i].y = uvs[next].y + (uvs[i].y - uvs[next].y) * stretch
 			vertices[i] = moved
 	return vertices
+
+
+## Has whatever in the bark of [param arrays] is thicker than a twig end in splinters, up to [param far] times its radius long, round a hole that goes
+## as deep, instead of in a point.
+static func _snap(arrays: Array, far: float, chance_seed: int) -> void:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed + 410
+	for tube in bark_tubes(arrays):
+		var axis := _tube_axis(tube, vertices)
+		var first: int = tube.first + (tube.rings - 1) * (tube.columns + 1)
+		var radius := axis[-1].distance_to(vertices[first])
+		if radius < SNAPS_FROM:
+			continue
+		var along := axis[-2].direction_to(axis[-1])
+		# It broke slantwise: one side stands higher.
+		var high_side := (vertices[first + chance.randi_range(0, tube.columns - 1)] - axis[-1]).normalized()
+		for column: int in tube.columns:
+			var i := first + column
+			var out := vertices[i] - axis[-1]
+			var long := 0.45 * out.normalized().dot(high_side) + (chance.randf_range(0.2, 0.7) if column % 2 else chance.randf_range(-0.6, -0.1))
+			vertices[i] = axis[-1] + out * (0.8 if column % 2 else 1.0) + along * long * far * radius
+		vertices[first + tube.columns] = vertices[first]
+		vertices[first + tube.columns + 1] = axis[-1] - along * far * radius * 0.8
+	arrays[Mesh.ARRAY_VERTEX] = vertices
 
 
 ## The middle of each ring of [param tube], from its base.

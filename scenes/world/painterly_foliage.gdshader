@@ -94,6 +94,10 @@ varying vec3 through;
 // Leaves that no palette colours: what grows on a tree but is not of it (#409).
 uniform bool keeps_own_colour = false;
 
+// Buds that glow (#410), where the green of leaf_map says so.
+uniform vec4 glow_color : source_color = vec4(1.0, 0.5, 0.15, 1.0);
+uniform float glow_strength : hint_range(0.0, 10.0) = 0.0;
+
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.3);
 uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
 uniform float wind_speed : hint_range(0.0, 10.0, 0.01) = 1.0;
@@ -156,7 +160,8 @@ void fragment() {
 	vec2 texel = UV * size;
 	float mip = 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel))));
 	vec4 albedo = textureLod(albedo_texture, UV, clamp(mip, 0.0, log2(min(size.x, size.y) / float(clumps)) - 3.0)) * tint;
-	float of_leaf = texture(leaf_map, UV).r;
+	vec2 on_map = texture(leaf_map, UV).rg;
+	float of_leaf = on_map.x;
 	vec3 card = cross(dFdx(VERTEX), dFdy(VERTEX));
 	float faces_us = abs(dot(card, VIEW)) / max(length(card), 1e-9);
 	albedo.a *= step(edge_on * (0.3 + 0.7 * of_leaf), faces_us);
@@ -186,6 +191,9 @@ void fragment() {
 	mirrored = mirror * COLOR.r;
 	SPECULAR = mirrored;
 	AO = sky_open;
+	if (glow_strength > 0.0) {
+		EMISSION = glow_color.rgb * (glow_strength * on_map.y * dot(albedo.rgb, vec3(1.2, 0.8, 0.0)));
+	}
 #ifdef FOR_PICTURE
 	// For tools/render_tree_pictures.gd: 1 how light and how ripe the leaf is, 2 the way it faces.
 	ALBEDO = FOR_PICTURE == 1 ? vec3(looks.x * pow(mix(1.0, COLOR.r, inner_shade), 1.0 / leaf_contrast), looks.y * 0.5 + 0.5, 0.0) : NORMAL * 0.5 + 0.5;

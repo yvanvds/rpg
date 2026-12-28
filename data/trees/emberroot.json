@@ -1,0 +1,39 @@
+{
+	"_comment": "An emberroot, some 11 m: a black, twisted trunk on great roots that lie over the ground, and a flat, copper-red crown.",
+	"name": "Emberroot",
+	"seed": 111,
+	"bark_material": "res://assets/trees/ember_bark.tres",
+	"leaf_material": "res://assets/trees/ember_leaves.tres",
+	"texel_density": 620,
+	"bark_brightness": [0.9, 1.0],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 5.2,
+		"radius_bottom": 0.62,
+		"radius_top": 0.34,
+		"lean": 0.8,
+		"wobble": 0.75,
+		"quality": 3,
+		"flare": 1.1,
+		"flare_height": 0.28,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 9, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 0.62, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.72, "end": 1.0, "angle": 54.0, "length": 1.05, "length_curve": [[0, 1], [1, 0.85]], "radius": 0.6, "segments": 6, "gnarl": 1.1, "up_force": 0.75},
+		{"count": 5, "terminal": true, "start": 0.4, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.6, "segments": 4, "gnarl": 1.0, "up_force": 0.45},
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.7, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.25,
+		"leaf_start": 0.3,
+		"leaf_angle": 55.0
+	}
+}

@@ -507,6 +507,9 @@ func _read_places() -> void:
 		var ahead := Vector2.from_angle(deg_to_rad(cave.heading - 90.0))
 		var mouth := Vector2(cave.mouth[0], cave.mouth[1]) - ahead * BEFORE_CAVE
 		_layout[cave.id] = {"id": cave.id, "name": cave.name, "type": "cave", "at": [mouth.x, mouth.y], "look": cave.heading}
+	# Of the trees (#410) too.
+	for tree: Dictionary in BuiltRegions.read_json(world.path_join("trees/trees.json")).get("named", []):
+		_layout[tree.id] = {"id": tree.id, "name": tree.name, "type": "tree", "at": [tree.x, tree.z], "from": tree.from}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
@@ -536,6 +539,8 @@ func _view_of(id: String) -> Array[Vector2]:
 			var halfway := Vector2(place.half[0], place.half[1])
 			var down := (Vector2(place.end[0], place.end[1]) - halfway).normalized()
 			return [halfway + down.orthogonal() * (place.width[1] / 2.0 + 2.5), halfway + down * 2.0]
+		"tree":
+			return [_point(place.from), middle]
 		"mountains":
 			return [_highest(place), Vector2.ZERO]
 		"pass":

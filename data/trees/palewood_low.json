@@ -1,0 +1,31 @@
+{
+	"_comment": "What is left of a great palewood, some 4.5 m: a thick white stump with arms that reach up out of it like fingers.",
+	"name": "PalewoodLow",
+	"seed": 123,
+	"bark_material": "res://assets/trees/pale_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.9, 1.0],
+	"snapped": 1.6,
+	"collision_max_height": 3.0,
+	"trunk": {
+		"height": 3.4,
+		"radius_bottom": 0.5,
+		"radius_top": 0.33,
+		"lean": 0.4,
+		"wobble": 0.25,
+		"quality": 4,
+		"flare": 0.7,
+		"flare_height": 0.3,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 8, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 0.6, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 5, "start": 0.5, "end": 0.98, "angle": 48.0, "length": 0.85, "radius": 0.42, "segments": 6, "gnarl": 1.2, "up_force": 1.0, "broken_chance": 0.2},
+		{"count": 2, "start": 0.4, "end": 0.85, "angle": 55.0, "length": 0.45, "radius": 0.6, "segments": 3, "gnarl": 1.1, "up_force": 0.8, "broken_chance": 0.5}
+	],
+	"foliage": {
+		"type": "none"
+	}
+}

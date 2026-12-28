@@ -154,7 +154,7 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	// Of each ground how much of all this grows on it.
 	vec4 on_ground[32];
 	// Of each part all plants, and first of no part; and then of each kind of glade.
-	Here in_part[32 * PLANTS];
+	Here in_part[96 * PLANTS];
 	Plant plants[PLANTS];
 } undergrowth;
 

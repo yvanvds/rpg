@@ -1,0 +1,39 @@
+{
+	"_comment": "An old emberroot that leans far over, some 7 m high and wider than that, its roots standing out of the ground.",
+	"name": "EmberrootLow",
+	"seed": 113,
+	"bark_material": "res://assets/trees/ember_bark.tres",
+	"leaf_material": "res://assets/trees/ember_leaves.tres",
+	"texel_density": 620,
+	"bark_brightness": [0.9, 1.0],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 3.6,
+		"radius_bottom": 0.8,
+		"radius_top": 0.42,
+		"lean": 1.5,
+		"wobble": 0.7,
+		"quality": 3,
+		"flare": 1.2,
+		"flare_height": 0.4,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 10, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 1.0, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 6, "terminal": true, "start": 0.8, "end": 1.0, "angle": 62.0, "length": 1.3, "length_curve": [[0, 0.9], [1, 1]], "radius": 0.6, "segments": 7, "gnarl": 1.3, "up_force": 0.6},
+		{"count": 5, "terminal": true, "start": 0.45, "end": 1.0, "angle": 52.0, "length": 0.38, "radius": 0.6, "segments": 4, "gnarl": 1.0, "up_force": 0.5},
+		{"count": 3, "terminal": true, "start": 0.2, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.7, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.2,
+		"leaf_start": 0.3,
+		"leaf_angle": 55.0
+	}
+}

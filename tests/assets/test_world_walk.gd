@@ -784,6 +784,21 @@ func test_plants_grow_where_there_are_trees() -> void:
 	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
 
 
+## The trees that have a name (#410) are in the list, and one is put before them.
+func test_a_tree_with_a_name_is_a_place() -> void:
+	SmallForest.write(_scratch("world"), {"oak_tall": [Vector3(-60, _ground(-60, 34), 34)]}, "small")
+	var file := _scratch("world/trees/trees.json")
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	facts["named"] = [{"id": "old_tom", "name": "Old Tom", "why": "", "kind": "oak_tall", "forest": "wood", "x": -60, "z": 34, "from": [-60, 50]}]
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(facts))
+	_open("old_tom", "world", true, true)
+	assert_eq(_walk.problem, "")
+	assert_has(_walk.place_ids(), "old_tom")
+	var feet: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
+
+
 ## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.
 func test_the_grass_stands_on_the_ground() -> void:
 	if RenderingServer.get_rendering_device() == null:

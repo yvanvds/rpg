@@ -10,7 +10,7 @@
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
-a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), and hollows.py makes some of the old trees hollow (#426). Godot, without a display or a GPU, then works out
+a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
@@ -18,7 +18,7 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts;
-- trees.json: what is in those files, the list of the hollow trees, and which ground it was made for. It is written last.
+- trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last.
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
 
@@ -49,6 +49,7 @@ import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import hollows  # noqa: E402
 import paint  # noqa: E402
+import rarities  # noqa: E402
 import ribbons  # noqa: E402
 import roads  # noqa: E402
 import settlements  # noqa: E402
@@ -81,6 +82,7 @@ class Builder:
             self.caves = json.load(f)["caves"]
         self.woods = forest_parts.Woods(world, self.layout, self.tiles.size)
         self.settings = stands.read_settings(paint.GROUNDS, self.woods.outlines, forests)
+        self.woods.add({name: forest["area"] for name, forest in self.settings["forests"].items() if forest["area"]})
         self.fallen = fallen.read_settings(what_fell)
         fallen.check(self.settings["forests"], self.fallen)
         self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
@@ -136,7 +138,7 @@ class Builder:
         return good
 
     def trees_of(self, name, pool):
-        """The Trees of a forest, their Land, and what lies between them: the kinds and the numbers of the dead wood and the boulders. None if it is not in this world."""
+        """The Trees of a forest, their Land, what lies between them: the kinds and the numbers of the dead wood and the boulders; and the trees with a name. None if it is not in this world."""
         forest = self.settings["forests"][name]
         found = self.woods.land_of(name, self.tiles.pixel)
         if found is None:
@@ -179,11 +181,13 @@ class Builder:
         more, their_numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, lambda x, z, free: may_stand(x, z, free) & clear(x, z, free), lying, last=True)
         trees = trees.only(~gone)
         kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
+        trees, named = rarities.make(forest, self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
         if forest["only"] is not None:
+            named = [one for one in named if settlements.inside((one["x"], one["z"]), forest["only"])]
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
             here = settlements.inside((numbers[:, 0], numbers[:, 2]), forest["only"])
             kind, numbers = kind[here], numbers[here]
-        return trees, land, (kind, numbers)
+        return trees, land, (kind, numbers), named
 
 
 def _piece(grid):
@@ -232,14 +236,15 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     raw = os.path.join(out, "raw")
     os.makedirs(raw)
     names = list(_builder.settings["kinds"])
-    sets, lies = [], []
+    sets, lies, with_name = [], [], []
     with multiprocessing.get_context("fork").Pool(jobs) as pool:
         for name, forest in _builder.settings["forests"].items():
             found = _builder.trees_of(name, pool)
             if found is None:
                 say(f"{name} is not in this world")
                 continue
-            trees, land, (kind, lying) = found
+            trees, land, (kind, lying), named = found
+            with_name += [{"forest": name, **one} for one in named]
             numbers = numbers_of(trees, land, forest["seed"])
             counts = np.bincount(trees.kind, minlength=len(names))
             say(f"{name}: {len(trees)} trees" + (", in the part that \"only\" gives" if forest["only"] is not None else ""))
@@ -263,6 +268,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
              "parts": [{"forest": forest, "id": part} for forest, part in _builder.parts.names],
              "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
              "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades.list],
+             "named": with_name,
              "part_maps": [{"x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for grid, _ in _builder.parts.maps.values()]}
     with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)

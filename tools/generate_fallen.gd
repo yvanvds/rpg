@@ -35,6 +35,10 @@ const KINDS := {
 	"birch_branch": ["_branch", {"bark": "birch_bark", "long": 2.4, "thick": 0.045, "crooked": 0.18, "twigs": 8}],
 	"oak_roots": ["_roots", {"bark": "oak_bark", "foot": 0.7, "long": Vector2(1.5, 3.1), "thick": 0.13, "count": 7}],
 	"beech_roots": ["_roots", {"bark": "beech_bark", "foot": 0.7, "long": Vector2(1.3, 2.7), "thick": 0.11, "count": 8}],
+	"oak_sawn": ["_sawn", {"bark": "oak_bark", "high": 0.4, "thick": Vector2(0.44, 0.36)}],
+	"beech_sawn": ["_sawn", {"bark": "beech_bark", "high": 0.34, "thick": Vector2(0.36, 0.3)}],
+	"sawn_log": ["_log", {"bark": "beech_bark", "long": 4.4, "thick": Vector2(0.27, 0.23), "crooked": 0.03, "stubs": 0, "ends": SAWN}],
+	"cordwood": ["_cordwood", {"bark": "beech_bark", "long": 2.3, "high": 1.15, "deep": 1.05, "thick": Vector2(0.06, 0.115)}],
 	"stump_a": ["_stump", {"scan": "tree_stump_01", "material": "stump_a"}],
 	"stump_b": ["_stump", {"scan": "tree_stump_02", "material": "stump_b"}],
 	"old_log": ["_scanned_log", {"scan": "dead_tree_trunk", "material": "log", "down": 0.04}],
@@ -51,6 +55,8 @@ const KINDS := {
 	"crag_b": ["_boulder", {"scan": "rock_moss_set_01", "node": "rock05", "material": "crags", "grown": Vector3(3.3, 3.9, 2.7), "triangles": CRAG_TRIANGLES}],
 	"crag_c": ["_boulder", {"scan": "rock_moss_set_01", "node": "rock01", "material": "crags", "grown": Vector3(2.8, 3.4, 2.5), "triangles": CRAG_TRIANGLES}],
 }
+## How far the splinters of what was sawn stand out, against its radius.
+const SAWN := Vector2(0.03, 0.03)
 ## Metres that one turn of a bark's texture covers, as on the trees; and of the wood and the earth.
 const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "wood": 0.8, "earth": 1.6}
 ## The most triangles of the meshes of a scan, and of one that is as large as a house.
@@ -111,6 +117,8 @@ static func make(id: String) -> Node3D:
 				"_snapped": _snapped(wood, how[1])
 				"_log": _log(wood, how[1])
 				"_snag": _snag(wood, how[1])
+				"_sawn": _sawn(wood, how[1])
+				"_cordwood": _cordwood(wood, how[1])
 				"_branch": _branch(wood, how[1])
 				"_roots": _roots(wood, how[1])
 			mesh = ArrayMesh.new()
@@ -245,7 +253,7 @@ static func _twig(wood: Wood, bark: String, from: Vector3, way: Vector3, long: f
 	wood.limb(path, _taper(4, thick, thick * 0.3), bark, 4)
 
 
-## A piece of a trunk that has lain there for long, broken at both ends.
+## A piece of a trunk that has lain there for long, broken at both ends, or sawn off there.
 static func _log(wood: Wood, how: Dictionary) -> void:
 	var rng := wood.rng
 	var path := PackedVector3Array()
@@ -256,7 +264,8 @@ static func _log(wood: Wood, how: Dictionary) -> void:
 		var thick := lerpf(how.thick.x, how.thick.y, t)
 		radii.append(thick * (1.0 + 0.05 * sin(t * 17.0 + sways)))
 		path.append(Vector3(how.long * (t - 0.5), thick * 0.72, how.crooked * (sin(t * 4.0 + sways))))
-	wood.limb(path, radii, how.bark, 14, 1.0, 1.4)
+	var ends: Vector2 = how.get("ends", Vector2(1.0, 1.4))
+	wood.limb(path, radii, how.bark, 14, ends.x, ends.y)
 	for step in 8:
 		wood.solid(path[step], path[step + 1], radii[step], radii[step + 1])
 	for i in int(how.stubs):
@@ -276,6 +285,44 @@ static func _snag(wood: Wood, how: Dictionary) -> void:
 	wood.limb(path, radii, how.bark, 22, 0.0, 2.2, 0.24)
 	wood.solid(path[2], path[4], radii[3], radii[4])
 	wood.solid(path[4], path[8], radii[4], radii[8])
+
+
+## What is left of a tree that was sawn off.
+static func _sawn(wood: Wood, how: Dictionary) -> void:
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		path.append(Vector3(0.0, -0.3 + (how.high + 0.3) * t, 0.0))
+		radii.append(lerpf(how.thick.x, how.thick.y, t) * (1.0 + 0.35 * (1.0 - t) * (1.0 - t)))
+	wood.limb(path, radii, how.bark, 20, 0.0, SAWN.y, 0.16)
+	wood.solid(path[1], path[4], radii[2], radii[4])
+
+
+## Short pieces that somebody split and stacked between two stakes, along x.
+static func _cordwood(wood: Wood, how: Dictionary) -> void:
+	var rng := wood.rng
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector3(side * (how.long * 0.5 + 0.05), -0.2, 0.05 * side)
+		wood.limb(PackedVector3Array([foot, foot + Vector3(side * 0.05, how.high + 0.4, 0.0)]), PackedFloat32Array([0.04, 0.03]), how.bark, 6, 0.0, SAWN.y)
+	var y := 0.0
+	while y < how.high:
+		var x: float = -how.long * 0.5
+		var highest := 0.0
+		while true:
+			var thick := rng.randf_range(how.thick.x, how.thick.y)
+			if x + 2.0 * thick > how.long * 0.5:
+				break
+			var at := Vector3(x + thick, y + thick * 0.95, rng.randf_range(-0.04, 0.04))
+			var long: float = how.deep * rng.randf_range(0.94, 1.04) * 0.5
+			var turn := rng.randf_range(-0.03, 0.03)
+			wood.limb(PackedVector3Array([at + Vector3(-turn, 0, -long), at + Vector3(turn, 0, long)]), PackedFloat32Array([thick, thick * 0.92]), how.bark, 8, SAWN.x, SAWN.y)
+			x += 2.0 * thick
+			highest = maxf(highest, thick)
+		y += 1.55 * highest
+	var hull := PackedVector3Array()
+	for corner in 8:
+		hull.append(Vector3(how.long * (0.5 if corner & 1 else -0.5), y - 0.04 if corner & 2 else -0.1, how.deep * (0.5 if corner & 4 else -0.5)))
+	wood.hulls.append(hull)
 
 
 ## A branch that came down, with its twigs.
@@ -423,9 +470,13 @@ class Wood:
 
 	## The bare wood of an end that broke, from the ring of corners at [param from] in [param part] inwards. It is rotten and dark in the middle.
 	func _end(middle: Vector3, ahead: Vector3, part: Dictionary, from: int, round_: int, radius: float, long: float) -> void:
-		var wood := _part("wood")
+		# A saw leaves it flat and light, with its rings to see.
+		var sawn := long <= maxf(SAWN.x, SAWN.y)
+		var wood := _part("sawn" if sawn else "wood")
 		var first: int = wood.v.size()
 		var rings: Array[Array] = [[0.98, 0.0, 0.95], [0.72, -0.45, 0.75], [0.4, -1.1, 0.3], [0.0, -1.3, 0.12]]
+		if sawn:
+			rings = [[0.98, 0.0, 0.8], [0.7, 0.0, 1.0], [0.35, 0.0, 0.92], [0.0, 0.0, 0.7]]
 		if level > 0:
 			rings.remove_at(2)
 		for ring in rings:
@@ -433,8 +484,9 @@ class Wood:
 				var rim: Vector3 = part.v[from + k]
 				var high := (rim - middle).dot(ahead)
 				var flat := rim - middle - ahead * high
-				var deep: float = high * (1.0 - 0.6 * (1.0 - ring[0])) + ring[1] * radius * minf(long, 1.0) + (_spikes.get_noise_3dv(flat * 9.0 * ring[0] / radius) * 0.5 * radius if ring[0] < 0.9 else 0.0)
-				_corner(wood, middle + flat * ring[0] + ahead * deep, Vector2(2.0 * TAU * radius * k / round_ / COVERS.wood, (deep + radius * (1.0 - ring[0])) / COVERS.wood), Color.WHITE * float(ring[2]))
+				var deep: float = high * (1.0 - 0.6 * (1.0 - ring[0])) + ring[1] * radius * minf(long, 1.0) + (_spikes.get_noise_3dv(flat * 9.0 * ring[0] / radius) * 0.5 * radius if ring[0] < 0.9 and not sawn else 0.0)
+				var uv := Vector2(2.0 * TAU * radius * k / round_ / COVERS.wood, (deep + radius * (1.0 - ring[0])) / COVERS.wood)
+				_corner(wood, middle + flat * ring[0] + ahead * deep, Vector2(uv.y * 1.6, uv.x * 0.25) if sawn else uv, Color.WHITE * float(ring[2]))
 		# The corners go round the way the tube does: against the clock, seen from its end, but at its beginning with it.
 		var turned: Vector3 = (part.v[from + 1] - middle).cross(part.v[from] - middle)
 		_rows(wood, first, rings.size(), round_, turned.dot(ahead) > 0.0)

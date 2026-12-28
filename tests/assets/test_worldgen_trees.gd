@@ -1,7 +1,7 @@
 extends GutTest
 ## The trees of the forests (#408; docs/design/world-building.md, "The trees"): tools/worldgen/build_trees.py gives the same
 ## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, lays out the parts of a
-## forest (#424) and goes by them, leaves its glades open (#423), lays dead wood and boulders where there is room (#400), has hollow trees of several shapes and a list of them (#426), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
+## forest (#424) and goes by them, leaves its glades open (#423), lays dead wood and boulders where there is room (#400), has hollow trees of several shapes and a list of them (#426), puts rare trees among the others and plants a coppice in rows (#410), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
 ## environment of "The detailed ground"; without it (CI has none) its tests are pending.
 
 const BUILD := "res://tools/worldgen/build_trees.py"
@@ -86,7 +86,8 @@ func _python() -> String:
 
 func _write(name: String, facts: Dictionary) -> void:
 	var file := FileAccess.open(_scratch(name), FileAccess.WRITE)
-	file.store_string(JSON.stringify(facts))
+	# In its own order, which that of the kinds in the files follows.
+	file.store_string(JSON.stringify(facts, "", false))
 	file.close()
 
 
@@ -117,10 +118,16 @@ func _has_world() -> bool:
 	if OS.execute(_python(), PackedStringArray(["-c", "import landlab"]), output, true) != 0:
 		pending("there is no virtual environment with Landlab: " + _python())
 		return false
-	output.clear()
-	_write("places.json", {"lake": [LAKE.x, LAKE.y, LAKE.z], "lake_level": LAKE_LEVEL, "wall": [WALL.x, WALL.y], "wood_x": WOOD_X, "river_z": RIVER_Z,
+	_is_made = _make("world", WOOD_X)
+	return _is_made
+
+
+## Makes such a world in the folder [param name], with wood up to [param wood_x].
+func _make(name: String, wood_x: float) -> bool:
+	var output := []
+	_write("places.json", {"lake": [LAKE.x, LAKE.y, LAKE.z], "lake_level": LAKE_LEVEL, "wall": [WALL.x, WALL.y], "wood_x": wood_x, "river_z": RIVER_Z,
 			"river_banks": RIVER_BANKS, "brook_z": BROOK_Z, "brook_wide": BROOK_WIDE, "road_z": ROAD_Z, "road_wide": ROAD_WIDE})
-	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world"), _scratch("places.json")]), output, true)
+	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch(name), _scratch("places.json")]), output, true)
 	assert_eq(code, 0, "".join(output))
 	_write("layout.json", {
 		"features": [{"id": "wood", "type": "forest", "outline": [[-500, -500], [400, -500], [400, 500], [-500, 500]]}],
@@ -128,8 +135,7 @@ func _has_world() -> bool:
 				{"id": "town", "at": [60, 190], "outline": TOWN.map(func(corner: Vector2) -> Array: return [corner.x, corner.y])}],
 	})
 	_write("caves.json", {"caves": [{"id": "cave", "mouth": [MOUTH.x, MOUTH.y]}]})
-	_is_made = code == 0
-	return _is_made
+	return code == 0
 
 
 ## Places the trees by [param forests]: [exit code, what it printed].
@@ -196,6 +202,7 @@ func test_the_same_seed_gives_the_same_trees_and_none_stands_in_the_way() -> voi
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) != once, "another seed gives others")
 
 
+## None of the [param places] is where no tree may stand, and more than [param some] are near each of that.
 func _check_nothing_is_in_the_way(places: Array[Vector3], some := 10) -> void:
 	var town := PackedVector2Array(TOWN)
 	# Name -> how far each place is from what must stay free, below 0 in it.
@@ -800,6 +807,138 @@ func _check_the_list(field: TreeField, changed: Dictionary) -> void:
 	remove_child(field)
 
 
+## Lines and places by which the rare trees of [method _with_rare] are, as x, z and how far from there.
+const VEIN: Array[Vector2] = [Vector2(-250, -40), Vector2(-60, -20), Vector2(140, -10)]
+const VEIN_REACH := 45.0
+
+
+## The wood with hollow trees and dead wood, in which some old trees are emberroots with emberwort at their foot, there are rowans, and one tree has a name.
+func _with_rare() -> Dictionary:
+	var forests := _with_hollows()
+	for kind: String in ["rowan", "emberroot"]:
+		forests.kinds[kind] = {"crown": 3.0, "free": 1.5, "size": [0.9, 1.1]}
+	forests.kinds["emberwort"] = {"crown": 0.6, "free": 0.3, "size": [0.8, 1.1]}
+	var wood: Dictionary = forests.forests.wood
+	wood["rare"] = {
+		"emberroots": {"kinds": {"emberroot": 1.0}, "groups": 3, "apart": 90, "count": [2, 3], "within": 30, "becomes": ["oak_tall"],
+				"near": [{"line": VEIN.map(func(at: Vector2) -> Array: return [at.x, at.y]), "within": VEIN_REACH}],
+				"with": {"kind": "emberwort", "count": [4, 8], "within": [1.0, 6.0]}},
+		"rowans": {"kinds": {"rowan": 1.0}, "groups": 12, "apart": 60, "likes": {"light": 2.0, "edge": 1.0}, "beside": {"boulder_a": 1.0}},
+	}
+	wood["named"] = [{"id": "old_tom", "name": "Old Tom", "why": "To test it.", "kind": "emberroot", "at": [-200, 60], "size": 1.4}]
+	return forests
+
+
+func test_rare_trees_come_last_and_nothing_moves_for_them() -> void:
+	if not _has_world():
+		return
+	assert_eq(_build(_with_hollows())[0], 0)
+	var before := {}
+	var field := _trees()
+	for tree in field.count():
+		before[_flat(field.transform_of(tree).origin)] = [field.kind_of(tree), field.transform_of(tree)]
+	var lying := FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin"))
+	var hollows := field.hollows.all.map(func(hollow: HollowTrees.Hollow) -> String: return hollow.id)
+
+	var built := _build(_with_rare())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	field = _trees()
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin")) == lying, "what lies there lies as it did")
+	assert_eq(field.hollows.all.map(func(hollow: HollowTrees.Hollow) -> String: return hollow.id), hollows, "the same trees are hollow")
+	var found := {"emberroot": [], "rowan": [], "emberwort": []}
+	var wrong := PackedStringArray()
+	var stay := 0
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var kind := field.kind_of(tree)
+		var was: Array = before.get(_flat(stands.origin), ["none", null])
+		if found.has(kind):
+			found[kind].append(stands.origin)
+			wrong.append_array([] if was[0] == ("oak_tall" if kind == "emberroot" else "none") else ["%s was %s" % [kind, was[0]]])
+		else:
+			stay += 1
+			wrong.append_array([] if was == [kind, stands] else ["%s at %s was %s" % [kind, stands.origin, was]])
+	assert_eq(wrong.slice(0, 4), PackedStringArray(), "the rest of the wood is as it was")
+	assert_eq(stay + found.emberroot.size(), before.size(), "none is gone")
+	_check_rare_trees_are_where_they_belong(field, found)
+
+	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin"))
+	assert_eq(_build(_with_rare(), 1)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) == once, "the same data gives the same")
+	# For the other tests there are none.
+	assert_eq(_build(_forests())[0], 0)
+
+
+func _check_rare_trees_are_where_they_belong(field: TreeField, found: Dictionary) -> void:
+	assert_between(found.emberroot.size(), 5, 10, "three groups of two or three, and the one with a name")
+	assert_between(found.rowan.size(), 8, 12)
+	assert_gt(found.emberwort.size(), 12)
+	_check_nothing_is_in_the_way(Array(found.rowan + found.emberroot, TYPE_VECTOR3, &"", null), -1)
+	var named: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/trees/trees.json"))).named
+	assert_eq(named.size(), 1)
+	var tom := Vector2(named[0].x, named[0].z)
+	assert_lt(tom.distance_to(Vector2(-200, 60)), 30.0, "about where it was put")
+	assert_between(Vector2(named[0].from[0], named[0].from[1]).distance_to(tom), 14.5, 22.5, "one can stand before it")
+	for place: Vector3 in found.emberroot:
+		var nearest := INF
+		for i in VEIN.size() - 1:
+			nearest = minf(nearest, Geometry2D.get_closest_point_to_segment(_flat(place), VEIN[i], VEIN[i + 1]).distance_to(_flat(place)))
+		assert_true(nearest < VEIN_REACH + 0.1 or _flat(place).distance_to(tom) < 0.1, "%s is by the vein, or has a name" % place)
+	for place: Vector3 in found.emberwort:
+		assert_true(found.emberroot.any(func(tree: Vector3) -> bool: return _flat(tree).distance_to(_flat(place)) < 6.1), "%s is at the foot of an emberroot" % place)
+	for i: int in found.rowan.size():
+		for j: int in i:
+			assert_gt(_flat(found.rowan[i]).distance_to(_flat(found.rowan[j])), 59.9)
+		for hollow: HollowTrees.Hollow in field.hollows.all:
+			assert_gt(_flat(found.rowan[i]).distance_to(_flat(hollow.place)), 6.0, "not before an opening")
+
+
+## A small wood that is not in the layout, in open land (#410): its rows, and the ground below it.
+func test_a_coppice_is_planted_in_rows_in_open_land() -> void:
+	if not _has_world() or not _make("open", -330.0):
+		return
+	var forests := _forests()
+	forests.kinds["stool_grown"] = {"crown": 1.9, "free": 0.7, "size": [0.9, 1.1], "family": "grown"}
+	forests.kinds["stool_cut"] = {"crown": 1.2, "free": 0.6, "size": [0.9, 1.1], "family": "cut"}
+	var outline := [[60, -60], [400, -60], [400, 90], [60, 90]]
+	forests.forests["coppice"] = {"palette": "brookwood", "seed": 8, "area": outline,
+			"layers": [{"id": "stools", "pitch": 4.0, "rows": [0, 6.0], "share": 1.0, "apart": 0.6, "kinds": {"stool_grown": 1.0, "stool_cut": 1.0}, "stands": [60, 5.0]}],
+			"parts": {"coppice": {"share": 1.0, "layers": {"stools": {}}, "ground": {"favours": {"leaf_wood": 31.0}}, "bears": {"grassland": 1.0, "earth": 1.0, "plains": 1.0}}}}
+	assert_eq(_build(forests, 2, ["--world", _scratch("open")])[0], 0)
+	var field: TreeField = autofree(TreeField.open(_scratch("open")))
+	var kinds := {}
+	var out_of_row := 0.0
+	var inside := Rect2(60, -60, 340, 150).grow(17.0)
+	for tree in field.count():
+		if field.kind_of(tree).begins_with("stool"):
+			var place := _flat(field.transform_of(tree).origin)
+			kinds[field.kind_of(tree)] = kinds.get(field.kind_of(tree), 0) + 1
+			assert_true(inside.has_point(place), "%s is in its land" % place)
+			out_of_row = maxf(out_of_row, absf(place.y - snappedf(place.y, 6.0)))
+	assert_gt(kinds.get("stool_grown", 0), 50)
+	assert_gt(kinds.get("stool_cut", 0), 50)
+	assert_lt(out_of_row, 0.11 * 6.0 + 0.01, "they stand in rows")
+	assert_eq(field.parts.at(Vector3(230, 0, 40)), "coppice")
+
+	forests.forests.erase("coppice")
+	var with := _of_kinds(field, forests.kinds.keys().slice(0, 5))
+	assert_eq(_build(forests, 2, ["--world", _scratch("open")])[0], 0)
+	field = autofree(TreeField.open(_scratch("open")))
+	assert_gt(field.count(), 200)
+	assert_true(_of_kinds(field, forests.kinds.keys().slice(0, 5)) == with, "the forest beside it is as without it")
+
+
+func _of_kinds(field: TreeField, kinds: Array) -> Array:
+	var found := []
+	for tree in field.count():
+		if field.kind_of(tree) in kinds:
+			found.append(field.transform_of(tree).origin)
+	found.sort()
+	return found
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -825,6 +964,12 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"the hollow trees in the part halls of wood have a kind that is not hollow: birch": func(forests: Dictionary) -> void:
 			forests.forests.wood["hollow"] = {"apart": 50, "becomes": {"oak_tall": ["birch"]}}
 			forests.forests.wood["parts"] = {"halls": {"share": 1.0, "hollow": {"each": 5, "kinds": {"birch": 1.0}}}},
+		"the rare elves of wood needs apart, kinds": func(forests: Dictionary) -> void: forests.forests.wood["rare"] = {"elves": {}},
+		"the rare elves of wood has an unknown yew": func(forests: Dictionary) -> void:
+			forests.forests.wood["rare"] = {"elves": {"kinds": {"birch": 1.0}, "groups": 1, "apart": 9, "becomes": ["yew"]}},
+		"the tree tom has an unknown yew": func(forests: Dictionary) -> void:
+			forests.forests.wood["named"] = [{"id": "tom", "name": "Tom", "why": "", "kind": "yew", "at": [0, 0]}],
+		"wood is in the layout, so it can't have an \"area\"": func(forests: Dictionary) -> void: forests.forests.wood["area"] = [[0, 0], [9, 0], [9, 9]],
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:

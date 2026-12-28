@@ -188,6 +188,21 @@ func test_the_map_says_that_none_grows_in_a_settlement() -> void:
 	assert_eq(free.call(Vector2(HAMLET.x - HAMLET.z - 6, HAMLET.y)), 255, "and beside the hamlet")
 
 
+## Thimble Dell (#410) is a place of the layout and a glade of the Brookwood.
+func test_a_settlement_that_is_a_glade_has_what_grows_in_it() -> void:
+	var numbers := PackedByteArray()
+	var glades := PackedByteArray()
+	for z in 65:
+		for x in 65:
+			numbers.append(1)
+			glades.append(2 if Vector2(x, z).distance_to(Vector2(HAMLET.x, HAMLET.y) / 4.0) < 5.0 else 0)
+	var parts := ForestParts.of({"parts": [{"forest": "wood", "id": "ferny"}], "part_maps": [{"x": 0, "z": 0, "cell": 4, "count": 65}],
+			"glade_kinds": [{"forest": "wood", "id": "dell"}], "glades": []}, numbers, glades)
+	var map := _field(Vector2(128, 128), 1, parts).map
+	assert_eq(map.gathers[GrassMap.texel(Vector2i(Vector2(HAMLET.x, HAMLET.y) / SPACING)) + 2], 255)
+	assert_eq(map.gathers[GrassMap.texel(Vector2i(Vector2(126, 230) / SPACING)) + 2], 0, "but not one beside it")
+
+
 func test_the_graphics_settings_say_how_far_away_they_stand() -> void:
 	assert_eq(PlantField.QUALITY.keys(), SettingsCatalog.choice_values(SettingsCatalog.find("lod")))
 	if _has_no_gpu():

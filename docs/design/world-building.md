@@ -1408,7 +1408,9 @@ outline there says which land is its own.
   - `apart`: how near two of the layer may stand, as a share of their crowns;
   - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
   - `thin`: how wide the places are where this layer is missing, and on which share of the land (what grows below it fills them; the open places are [the glades](#the-glades)); `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
-  - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them.
+  - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them;
+  - `rows`: for what people planted (#410): its rows lie so many degrees from the west-east line and so many metres apart, with one tree each `pitch` metres. A kind can say its `family`, where that is not the
+    first word of its name: the three ages of a coppice are three families, so they stand in patches.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
 
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
@@ -1416,6 +1418,8 @@ outline there says which land is its own.
 - **`glades`**: its open places: [the glades](#the-glades).
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
 - **`hollow`**: what can become [a hollow tree](#hollow-trees), and how far two are apart.
+- **`rare`** and **`named`**: [the rare trees](#rare-trees), and those that have a name.
+- **`area`**: the outline of a small wood that is not in the layout, such as the coppice round Hazelwick (#410). It keeps clear of the forests, for which nothing changes.
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1475,7 +1479,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 
 ![The parts of the Elderwood](../images/elderwood_parts.jpg)
 
-**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest (#410 to #413) needs only that. Of each part:
+**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410). All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 30 are taken. Of each part:
 
 | Setting | What it says |
 | - | - |
@@ -1590,7 +1594,7 @@ Ferns, nettles and flowers on the floor of the woods (#409), and between them [t
 - **The GPU lists the small plants each frame**, as it does what lies on the ground: [`PlantField`](../../scripts/world/plant_field.gd), and the version `plants` of
   [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). It goes through three grids: a cell each metre up to 110 m away, each 50 cm up to 60 m and each 30 cm up to 64 m. One walks through all of them.
 - **They grow by the trees that stand there**: the map of [the roof](trees-and-foliage.md#under-the-trees) says how light a place is, and how much wood is round it. Where there is no roof round about, there are none.
-- **None grows** in water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep wall. `GrassMap.gathers` has that for each 2 m.
+- **None grows** in water, on [a road](#the-roads), in a settlement (but in Thimble Dell, which is a glade of the Brookwood, #410), within 9 m of the mouth of a cave or on a steep wall. `GrassMap.gathers` has that for each 2 m.
 - **They have no edge**: a plant shrinks away with its distance, about 72 times its size away; and before that there are fewer and larger ones, so that a carpet stays closed.
 - **"Model detail"** sets how far one sees them (0.55 times on Low, 1.4 times on Ultra) and where they get their lighter mesh. On Low there are fewer, without shadows.
 
@@ -1649,6 +1653,8 @@ Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods 
 | `crags` | one boulder as large as a small house, 3 to 5 m high and up to 10 m long: 28 in all | the wet hollows, the ancient heart; a few on the heights and as a landmark in a glade |
 | `boughs` | fresh branches under an old tree | everywhere, few in the beech halls |
 | `roots` | roots over the ground, at the foot of an old tree | the ancient heart, the beech halls |
+| `sawn` | stumps with a flat cut, and here and there a log (#410) | the felled ground of the Brookwood |
+| `stacks` | cordwood between two stakes (#410) | the felled ground, the coppices |
 
 Of each set the file says:
 
@@ -1736,6 +1742,68 @@ owner's settings it is not measured.
 
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
 [`tests/test_hollow_trees.gd`](../../tests/test_hollow_trees.gd) walks into each shape and out again with the player and their camera, and gathers what lies there.
+
+### Rare trees
+
+The special trees of a forest (#410): which there are and how often one meets one is in [The nature of the continent](nature.md#how-common-the-special-trees-are), and what they look like in
+[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **last of all, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
+without them. So the Elderwood, which the owner had approved, stayed as it was.
+
+`rare` of a forest in [`forests.json`](../../data/world/forests.json) has of each:
+
+| Setting | What it says |
+| - | - |
+| `kinds` | its shapes, and how common each is. No shape comes twice in a row |
+| `groups`, `apart` | how many groups the whole forest has, and how many metres they are apart at least |
+| `count`, `within` | how many trees a group has, from the least to the most, and up to how many metres from its first one |
+| `becomes` | the old trees whose place it takes. Without it, it is added where there is room for it |
+| `near` | lines, or single points, and up to how many metres from them it can be. The nearer, the better |
+| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge` and `by_glade`; and the boulders that it likes to stand by |
+| `with` | what grows at its foot: a `kind`, how many, and from how far to how far |
+
+- **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. **Palewoods** stand near the diggings: round Kilncote, below Tarnhold,
+  at the edge by Mossbrook, and where the veins end. Both take the place of an old tree. In the Elderwood there are 43 groups of the one and 53 of the other.
+- **Rowans** are added at the edges, by glades, crags and boulders and on the heights: 307 in the Elderwood and 53 in the Brookwood, never in a glade, in a way into one, or before the opening of a hollow tree.
+- **`named`**: a tree with a name is put by hand: its `id`, `name`, `why`, `kind`, `size` and the place `at` which it stands, or as near to it as it can. `trees.json` has them in its list `named`, and
+  [the walk's list of places](#a-walk-on-the-continent) too, so `--at forge_mother` puts one before it.
+
+| Tree | | Where |
+| - | - | - |
+| The Forge Mother (`forge_mother`) | the oldest emberroot, right over the richest vein | by the Old Grove |
+| The Last Listener (`last_listener`) | a split palewood; the charcoal burners leave it a coin | by Kilncote |
+| The Red Lady (`red_lady`) | a rowan as old as the oaks | the middle of the Elderwood |
+| The Old Shepherd (`old_shepherd`) | the widest oak of the pasture; a flock fits under it | the east of the Brookwood |
+| The Grey Mother (`grey_mother`) | the beech from which the slopes were sown | the north of the Brookwood |
+
+**How often one meets one** within 40 m in the Elderwood, worked out over 4,000 straight ways: 1.6 times a rowan on ten minutes of walking (1.6 m/s). In half an hour at 3 m/s on average 2.4 groups of emberroots and
+1.8 of palewoods; without going to look for them, one half hour in twelve passes no emberroot, and one in five no palewood.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
+
+| | Where |
+| - | - |
+| Emberroots, best at night | `-2286,-2954` (`--look 180`), `-3190,-1957` (`165`), or `forge_mother` |
+| Palewoods | `-1604,-3069` (`315`), `-779,-963` (`180`), or `last_listener` |
+| Rowans | `-2561,766` (`210`) and `-1191,1471` (`180`) in the Brookwood, `604,-1987` (`210`) in the Elderwood, or `red_lady` |
+| The parts of the Brookwood | heather edge `-2596,1408` (`45`), gorse there `-2259,1031` (`210`), oak pasture `-1180,1012` (`300`), beech slopes `-2204,572` (`200`), felled ground `-2616,940` (`90`), coppice just cut `-1600,976` (`114`) and grown `-1655,1496` (`270`), Thimble Dell `-1850,1030` (`0`) |
+| The coppice of Hazelwick | `-2380,-900` (`78`), and grown `-2360,-712` (`330`) |
+| The Brookwood from afar | `-2080,1850` (`0`) |
+| A walk through all six parts | `-2390,1500` (`45`), and 900 m straight on: heather edge, oak pasture, beech slopes, felled ground, Thimble Dell, coppice |
+
+**What they cost**: GPU time of a frame without → with all the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but builds of other work on the CPU):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| rows of grown coppice (`-1655,1496`) | 4.8 → 5.4 ms | 22.9 → 16.1 ms |
+| gorse and heather (`-2259,1031`) | 4.7 → 4.9 ms | 15.7 → 14.9 ms |
+| the oak pasture (`-1180,1012`) | 4.6 → 4.7 ms | 13.8 → 14.6 ms |
+| a group of emberroots at 22:00, with their lights (`-2286,-2954`) | 8.3 → 9.1 ms | 15.1 → 19.4 ms |
+
+So the Brookwood costs no more than [the Elderwood](#what-the-trees-cost). Two turns differ by some milliseconds with the owner's settings, so the 22.9 ms says nothing by itself. By the emberroots a frame is the dearest of these, about
+as dear as the densest places of the Elderwood; how much of that is their four lights was not measured.
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) puts some in its small wood, where all the rest stays as it was, and plants a coppice beside it;
+[`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) sees that the nearest emberroots give light.
 
 ### Tracks in snow and sand
 

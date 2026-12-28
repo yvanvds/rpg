@@ -1,0 +1,32 @@
+{
+	"_comment": "Emberwort, knee high: a tuft of dark leaves with buds that glow like the cracks of the emberroot that it grows near.",
+	"name": "Emberwort",
+	"seed": 131,
+	"bark_material": "res://assets/trees/ember_bark.tres",
+	"leaf_material": "res://assets/trees/emberwort_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.9, 1.0],
+	"trunk": {
+		"amount": 4,
+		"spread": 9.0,
+		"height": 0.04,
+		"radius_bottom": 0.006,
+		"radius_top": 0.003,
+		"lean": 0.08,
+		"wobble": 0.02,
+		"sink_depth": 0.05
+	},
+	"branch_levels": [],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.6,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 2,
+		"leaf_size": 0.56,
+		"leaf_position_offset": [0.0, -0.06, 0.0],
+		"leaf_start": 0.0,
+		"leaf_angle": 24.0
+	}
+}

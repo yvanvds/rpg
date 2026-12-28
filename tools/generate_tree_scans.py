@@ -11,7 +11,8 @@
   <kind>_leaf_map.png, with a grey for each leaf. Every leaf is one of the scanned ones,
   eaten and torn as they are, that this bends, folds, turns and lights: no two are alike.
   A card of the generator shows one of the clusters. Those of a bush have its berries on them.
-- <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile.
+  The leaf map of a kind with glowing buds (#410) has three channels: the grey, and in the green how much a place glows.
+- <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile. In the alpha of the ember's: where it glows.
 
 The scans (SCANS) are downloaded once, to the cache of tools/generate_grounds.py, and
 checked against their SHA-256. How each kind is made is in LEAVES and BARKS.
@@ -57,6 +58,14 @@ SCANS = {
     "sakura_bark_diff_2k.jpg": "b01a0d6ffaca341e5e8806cac2b1594e5d28177be06767d31aa04c1536b8fffe",
     "sakura_bark_disp_2k.png": "1b7f4f49de7a8a4aec1e7cff4412214dd2e814b5d6876ca58acec735f91ae866",
     "sakura_bark_nor_gl_2k.jpg": "d14fb8263319f92a03749cd6e8c12696717c7745077a0f61f58357372f7fbfd8",
+    "LeafSet013": "04ecfc83fc719dffda3620b47c0cc43b602efbc709106494612807df28501546",
+    "LeafSet030": "76eac4cc672053d17c0f4c49deaaff096709af01528012a513ef890fe722962f",
+    "LeafSet019": "3b2b26b9120fa29b495714f6f496ac6c51066cf0bd4bd453dd2bf587987480b5",
+    "LeafSet002": "70e4803679df2f74803feb23be1f8777f0cc590cce64f5aeddbf4c9376a3a223",
+    "Bark001": "bb7b274ed01fa4ec0a5df3d6ce6aa2bd613831f88fe6a747c54f7f3f9a92cc85",
+    "rough_wood_diff_2k.jpg": "0bd2b3195db9b54d55aa0f842801220ec5e1d389f5fc1e670b378bdaca3f8e7b",
+    "rough_wood_disp_2k.png": "11e031984e27ff58fa07b404e33ac9882b95f69b4686b7c8d352ff6f4bd4da2b",
+    "rough_wood_nor_gl_2k.jpg": "b75cb1e989407e442c3255f3e05ea8c40162c0e5dc2efc9ef2515fce61319194",
 }
 
 # Where the single leaves are in a scan, stems down: the lines between them, down and across.
@@ -68,8 +77,13 @@ SHEETS = {
     "LeafSet004": ([0.36, 0.63], [0.51]),
     "LeafSet001": ([0.32, 0.62], [0.5]),
     "LeafSet017": ([0.5], [0.345, 0.683]),
+    "LeafSet013": ([0.155, 0.30, 0.458, 0.637, 0.815], []),
+    "LeafSet030": ([0.25, 0.5, 0.76], [0.25, 0.505, 0.755]),
+    "LeafSet019": ([0.375, 0.71], []),
+    "LeafSet002": ([0.33, 0.67], [0.517]),
 }
-SKIP = {"LeafSet015": [3, 4, 5]}  # Several leaves in one.
+SKIP = {"LeafSet015": [3, 4, 5], "LeafSet013": [0]}  # Several leaves in one, or what is left of one.
+SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 
 # "wide" is a leaf's width times that of its scan. "metres": how much a card shows, and
 # "long": the length of a leaf with its stalk, both as on a card of that size. "shoots":
@@ -80,7 +94,8 @@ SKIP = {"LeafSet015": [3, 4, 5]}  # Several leaves in one.
 # of the scanned ones on one stalk, "in" so many pairs and one at the end; "leaflet": how long each is against
 # the whole. "berries": how many bunches hang on a card, how many "each" has, how large one is ("radius", metres),
 # and its colours. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
-# picture, against those of the trees.
+# picture, against those of the trees. "pairs_over": the share of its stalk that the pairs of leaflets are along. The "berries"
+# of a kind with "glow" are buds that glow.
 LEAVES = {
     "oak": dict(scans=["LeafSet016"], seed=11, metres=1.2, long=(0.085, 0.145), wide=1.0, shoots=11, angle=(30, 62),
                 apart=0.034, bunch=6, droop=(-15, 75), fold=(0, 40), color=["#33451c", "#5f7a2e", "#93a34c"]),
@@ -101,11 +116,27 @@ LEAVES = {
                      berries=dict(bunches=26, each=(2, 5), radius=0.0068, spread=0.02, colors=["#a5130f", "#c4221a", "#7d0d10"])),
     "ivy": dict(scans=["LeafSet017"], seed=18, whole=True, metres=0.9, long=(0.055, 0.1), wide=1.0, shoots=10, angle=(25, 60),
                 apart=0.034, bunch=2, droop=(0, 45), fold=(0, 14), color=["#1f3a1c", "#35592a", "#5f7f3c"]),
+    "rowan": dict(scans=["LeafSet013"], seed=19, whole=True, metres=1.15, long=(0.15, 0.22), wide=2.5, shoots=8, angle=(32, 62),
+                  apart=0.045, bunch=3, droop=(0, 55), fold=(0, 30), color=["#4a5f22", "#8f9430", "#d0a437"],
+                  leaflets=(5, 7), leaflet=0.3, pairs_over=0.68,
+                  berries=dict(bunches=24, each=(44, 70), radius=0.0115, spread=0.088, colors=["#f2321a", "#ff5230", "#d42214"], stalk=[0.36, 0.16, 0.10])),
+    "ember": dict(scans=["LeafSet030"], seed=20, metres=1.15, long=(0.09, 0.16), wide=1.05, shoots=9, angle=(32, 66),
+                  apart=0.040, bunch=4, droop=(0, 85), fold=(0, 45), color=["#4f1310", "#9c3216", "#d2702b"], twig=[0.075, 0.062, 0.06]),
+    "emberwort": dict(scans=["LeafSet013"], seed=21, whole=True, metres=0.5, long=(0.055, 0.1), wide=2.6, shoots=5, angle=(16, 40),
+                      apart=0.022, bunch=2, droop=(-10, 60), fold=(0, 30), color=["#1c2417", "#38331f", "#6b3a24"], twig=[0.17, 0.07, 0.05],
+                      berries=dict(bunches=12, each=(4, 7), radius=0.009, spread=0.02, colors=["#ff8a2b", "#ffa347", "#f2661a"], glow=True)),
+    "gorse": dict(scans=["LeafSet019"], seed=22, metres=0.8, long=(0.12, 0.2), wide=0.95, shoots=11, angle=(24, 52),
+                  apart=0.036, bunch=3, droop=(-20, 25), fold=(0, 40), color=["#1f331a", "#38522a", "#5b7238"],
+                  berries=dict(bunches=110, each=(6, 13), radius=0.0125, spread=0.036, colors=["#e8b414", "#f2c832", "#c98d10"])),
+    "heather": dict(scans=["LeafSet002"], seed=23, metres=0.55, long=(0.05, 0.09), wide=0.8, shoots=16, angle=(12, 34),
+                    apart=0.018, bunch=3, droop=(-15, 25), fold=(0, 40), color=["#2e3a22", "#4d5530", "#6f6a3e"], twig=[0.19, 0.12, 0.09],
+                    berries=dict(bunches=150, each=(9, 16), radius=0.0036, spread=0.021, colors=["#8d4a8a", "#a765a0", "#6f3570"])),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
 
-BARKS = ["beech", "birch", "hazel"]
+# Each bark, and the scan that it is made of.
+BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood"}
 
 
 # -- Scans ---------------------------------------------------------------------
@@ -113,7 +144,7 @@ BARKS = ["beech", "birch", "hazel"]
 def scan_file(scan, kind):
     """The picture of [kind] ("Color", ...) of an ambientCG scan, or the file [scan] of Poly Haven."""
     if "." in scan:
-        name = scan.split("_bark_")[0] + "_bark"
+        name = next(name for name in BARKS.values() if scan.startswith(name + "_"))
         url = f"https://dl.polyhaven.org/file/ph-assets/Textures/{scan.rsplit('.')[-1]}/2k/{name}/{scan}"
         return grounds.download(url, scan, SCANS[scan])
     packed = grounds.download(f"{grounds.ZIP_URL}{scan}_2K-JPG.zip", f"{scan}_2K-JPG.zip", SCANS[scan])
@@ -131,6 +162,8 @@ def picture(scan, kind=None):
 def scanned_leaves(scan):
     """Every single leaf of a scan, upright: how light it is against its own mean, with its alpha."""
     color, alpha = picture(scan, "Color") ** 2.2, picture(scan, "Opacity")[..., :1]
+    if scan in SIDEWAYS:
+        color, alpha = np.rot90(color, -1), np.rot90(alpha, -1)
     side = alpha.shape[0]
     downs, acrosses = SHEETS[scan]
     out = []
@@ -165,6 +198,7 @@ class Cluster:
         self.rgb = np.zeros((self.side * self.side, 3), np.float32)
         self.number = np.full(self.side * self.side, -1, np.int32)
         self.count = 0
+        self.glowing = []  # The numbers of what glows.
         self.twig = np.array(look.get("twig", TWIG))
 
     def draw(self, points, colors):
@@ -260,7 +294,7 @@ class Cluster:
         end = base + way * long * (1 - look["leaflet"])
         self.stem(np.array([base, (base + end) / 2 + rng.normal(0, 0.03, 3) * long, end]), 0.0016, 0.001)
         for pair in range(pairs):
-            at = base + (end - base) * (1 - 0.42 * pair / max(pairs - 1, 1) - (0.22 if pairs > 1 else 0.12))
+            at = base + (end - base) * (1 - look.get("pairs_over", 0.42) * pair / max(pairs - 1, 1) - (0.22 if pairs > 1 else 0.12))
             for sided in (-1, 1):
                 angle = np.radians(rng.normal(62, 8))
                 self.leaf(at, way * np.cos(angle) + sided * side * np.sin(angle), each * rng.uniform(0.75, 1.0))
@@ -288,6 +322,8 @@ class Cluster:
                 self.count += 1
                 self.stem(np.array([foot + [0, 0, 0.012], (foot + at) / 2 + [0, 0.1 * look["spread"], 0.01], at]), 0.0011, 0.0008)
                 self.count += 1
+                if look.get("glow"):
+                    self.glowing.append(self.count)
                 own = colors[min(int(rng.random() ** 2 * len(colors)), len(colors) - 1)] * rng.uniform(0.8, 1.25)
                 r = look["radius"] * rng.uniform(0.8, 1.15)
                 # A blackberry is many small drops.
@@ -408,7 +444,7 @@ def make_leaves(kind):
     look = LEAVES[kind]
     leaves = [leaf for scan in look["scans"] for leaf in scanned_leaves(scan)]
     sheet = np.zeros((2 * CELL, 2 * CELL, 4), np.float32)
-    leaf_map = np.zeros((CELL, CELL), np.float32)
+    leaf_map, glows = np.zeros((CELL, CELL), np.float32), np.zeros((CELL, CELL), np.float32)
     for cell in range(4):
         cluster = Cluster(look, leaves, np.random.default_rng([look["seed"], cell]))
         rgb, alpha, number = cluster.grow()
@@ -420,10 +456,15 @@ def make_leaves(kind):
         # Leaves that touch have greys far apart: they grew one after the other.
         greys = (np.arange(cluster.count + 1) * 0.6180339887) % 1.0
         half = np.s_[cell // 2 * CELL // 2:(cell // 2 + 1) * CELL // 2, cell % 2 * CELL // 2:(cell % 2 + 1) * CELL // 2]
-        leaf_map[half] = greys[filled(number, number >= 0)]
+        number = filled(number, number >= 0)
+        leaf_map[half] = greys[number]
+        glows[half] = np.isin(number, cluster.glowing)
     picture_file, map_file = files(f"{kind}_leaves")
     save(sheet, picture_file, quality=90, alpha_quality=100)
-    Image.fromarray(np.rint(leaf_map * 255).astype(np.uint8), "L").save(asset_manifest.abs_path(map_file), optimize=True)
+    if look.get("berries", {}).get("glow"):
+        save(np.dstack([leaf_map, glows, np.zeros_like(glows)]), map_file, optimize=True)
+    else:
+        Image.fromarray(np.rint(leaf_map * 255).astype(np.uint8), "L").save(asset_manifest.abs_path(map_file), optimize=True)
     write_import(picture_file, {"compress/mode": 2, "mipmaps/preserve_alpha_test_coverage": True, "mipmaps/alpha_test_threshold": 0.5})
     write_import(map_file, {})
     lit = sheet[sheet[..., 3] > 0.5][:, :3]
@@ -435,7 +476,9 @@ def make_leaves(kind):
 # -- Bark ----------------------------------------------------------------------
 
 def square(values):
-    """A tile of SIDE by SIDE pixels, of one that may be twice as wide as high."""
+    """A tile of SIDE by SIDE pixels, of one that may be twice as wide as high, or twice as high as wide."""
+    if values.shape[0] == 2 * values.shape[1]:
+        return square(values.transpose(1, 0, 2)).transpose(1, 0, 2)
     if values.shape[1] == 2 * values.shape[0]:
         # Twice over each other; the second time moved aside, so that the marks don't stand in a line.
         aside = np.roll(values, values.shape[1] * 2 // 5, axis=1)
@@ -449,14 +492,14 @@ def square(values):
 def make_bark(kind):
     blurred, spread_out, ramp = grounds.blurred, grounds.spread_out, grounds.ramp
     hexes = lambda *colors: [[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in colors]
-    scan = {"beech": "Bark005", "hazel": "Bark003"}.get(kind)
-    if scan:
+    scan = BARKS[kind]
+    if scan[0].isupper():
         color, height, normal = (square(picture(scan, k)) for k in ("Color", "Displacement", "NormalGL"))
     else:
-        color, height, normal = (square(picture(f"sakura_bark_{k}_2k.{e}")) for k, e in (("diff", "jpg"), ("disp", "png"), ("nor_gl", "jpg")))
+        color, height, normal = (square(picture(f"{scan}_{k}_2k.{e}")) for k, e in (("diff", "jpg"), ("disp", "png"), ("nor_gl", "jpg")))
     light, height = color[..., :3].mean(axis=-1), height[..., 0]
     normal = normal[..., :3] * 2 - 1
-    strength = 1.0
+    strength, glow = 1.0, None
     if kind == "beech":
         # Smooth and silver grey, with paler and greener clouds, and the scars of old branches dark.
         fine = light - blurred(light, 24)
@@ -489,6 +532,26 @@ def make_bark(kind):
         dark = np.clip(np.maximum(np.maximum(burst, 0.62 * lines), 0.85 * marks), 0, 1)[..., None]
         painted = painted * (1 - dark) + np.array([0.115, 0.10, 0.092]) * (0.75 + 2.5 * np.clip(fine, -0.1, 0.2))[..., None] * dark
         strength = 1.0
+    elif kind == "ember":
+        # Black as coal, with a little ash on its plates; deep in its cracks it glows, in some places more than in others.
+        fine = light - blurred(light, 24)
+        ash = spread_out(blurred(light, 9) - blurred(light, 120), 20, 99.5)
+        painted = ramp(hexes("#0b0908", "#1c1817", "#332e2c", "#5c5551"), np.clip(0.34 + 0.22 * (ash - 0.5) + 1.5 * fine, 0, 1))
+        deep = blurred(np.clip((0.36 - spread_out(height)) / 0.3, 0, 1), 1.6)
+        rng = np.random.default_rng(6)
+        clouds = spread_out(blurred(rng.normal(0, 1, light.shape).astype(np.float32), 55))
+        glow = np.clip(deep * 1.25, 0, 1) ** 1.3 * np.clip(0.18 + 1.5 * (clouds - 0.28), 0.12, 1)
+        # What glows deep in it shines a little on the walls of the crack.
+        glow = np.maximum(glow, 0.34 * np.clip(blurred(glow, 5) * 1.8, 0, 1))
+        strength = 1.3
+    elif kind == "pale":
+        # Bare wood that has gone white as a bone: smooth, with a fine grain, and long dark splits.
+        fine = light - blurred(light, 16)
+        cloud = spread_out(blurred(light, 16) - blurred(light, 200))
+        split = np.clip((blurred(light, 60) - light - 0.075) / 0.10, 0, 1)[..., None]
+        painted = ramp(hexes("#a39a89", "#cfc7b6", "#e6e0d2", "#f4f0e6"), np.clip(0.60 + 0.30 * (cloud - 0.5) + 2.0 * fine, 0, 1))
+        painted = painted * (1 - split) + np.array([0.16, 0.135, 0.11]) * split
+        strength = 1.1
     else:
         fine = light - blurred(light, 30)
         cloud = spread_out(blurred(light, 30) - blurred(light, 220))
@@ -498,9 +561,9 @@ def make_bark(kind):
     normal = np.dstack([flat * strength, np.ones(flat.shape[:2])])
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     colors, relief = files(f"{kind}_bark")
-    save(painted, colors, quality=90)
+    save(painted if glow is None else np.dstack([painted, glow]), colors, quality=90)
     save(normal * 0.5 + 0.5, relief, quality=92)
-    write_import(colors, {"compress/mode": 2})
+    write_import(colors, {"compress/mode": 2} | ({} if glow is None else {"process/fix_alpha_border": False}))
     write_import(relief, {"compress/mode": 2, "compress/normal_map": 1})
 
 
@@ -541,7 +604,7 @@ def main():
     for name in manifest.select(PROG, owned, args):
         kind, what = name.rsplit("_", 1)
         make_leaves(kind) if what == "leaves" else make_bark(kind)
-        scans = LEAVES[kind]["scans"] if what == "leaves" else [{"beech": "Bark005", "hazel": "Bark003"}.get(kind, "sakura_bark")]
+        scans = LEAVES[kind]["scans"] if what == "leaves" else [BARKS[kind]]
         site = {True: "https://ambientcg.com/a/", False: "https://polyhaven.com/a/"}
         details = {"source": ", ".join(site[scan[0].isupper()] + scan for scan in scans), "licence": "CC0"}
         manifest.record(owned[name], asset_manifest.tool_path(__file__), details)

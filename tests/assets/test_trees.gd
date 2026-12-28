@@ -371,6 +371,28 @@ func test_a_thin_trunk_is_whole_in_every_lod() -> void:
 	tree.free()
 
 
+func test_a_dead_tree_ends_in_splinters() -> void:
+	var data := _sample_data()
+	data.foliage = {"type": "none"}
+	data.trunk.radius_top = 0.1
+	for level: Dictionary in data.branch_levels:
+		level.terminal = false  # Or the trunk goes on in one of them, to a point.
+	var ends: Array[float] = []
+	for far: float in [0.0, 4.0]:
+		data["snapped"] = far
+		var tree := GenerateTrees.build(_species(data).species)
+		var arrays := _bark_arrays(tree, 0)
+		var trunk := GenerateTrees.bark_tubes(arrays)[0]
+		var heights := PackedFloat32Array()
+		for column: int in trunk.columns:
+			heights.append(arrays[Mesh.ARRAY_VERTEX][trunk.first + (trunk.rings - 1) * (trunk.columns + 1) + column].y)
+		var sorted := Array(heights)
+		sorted.sort()
+		ends.append(sorted[-1] - sorted[0])
+		tree.free()
+	assert_gt(ends[1], ends[0] + 0.15, "its end is jagged, and not when it is whole")
+
+
 func _hollow_sample() -> Dictionary:
 	var data := _sample_data()
 	data.trunk.erase("roots")

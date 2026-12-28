@@ -32,7 +32,11 @@
 		"boulder_h": {"wide": 0.75},
 		"crag_a": {"wide": 3.4},
 		"crag_b": {"wide": 3.5},
-		"crag_c": {"wide": 3.6}
+		"crag_c": {"wide": 3.6},
+		"oak_sawn": {"wide": 0.5},
+		"beech_sawn": {"wide": 0.42},
+		"sawn_log": {"long": [-2.2, 2.2], "wide": 0.28},
+		"cordwood": {"long": [-0.75, 0.75], "wide": 0.62}
 	},
 	"sets": {
 		"uprooted": {
@@ -91,6 +95,17 @@
 		"crags": {
 			"likes": {"cliff_foot": 1.0, "hollow": 0.5}, "moves": 14.0, "last": true, "moss": [0.25, 0.5],
 			"pieces": [{"kinds": {"crag_a": 1.0, "crag_b": 1.0, "crag_c": 1.0}, "size": [0.95, 1.3]}]
+		},
+		"sawn": {
+			"patches": [60, 0.6, 0.25], "moss": [0.0, 0.3],
+			"pieces": [{"kinds": {"oak_sawn": 0.5, "beech_sawn": 1.0}, "size": [0.75, 1.5]}]
+		},
+		"stacks": {
+			"moss": [0.0, 0.12],
+			"pieces": [
+				{"kinds": {"cordwood": 1.0}, "size": [0.95, 1.15]},
+				{"kinds": {"cordwood": 1.0, "sawn_log": 1.0}, "count": [0, 2], "at": [2.6, 5.0], "size": [0.9, 1.1]}
+			]
 		}
 	}
 }

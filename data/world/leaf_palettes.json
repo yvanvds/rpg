@@ -16,11 +16,11 @@
 		"brookwood": {
 			"seed": 2, "drift_m": 30, "odd": 0.12, "differs": 0.5,
 			"main": [
-				{"name": "yellow", "color": "#c2a038", "weight": 1},
-				{"name": "orange", "color": "#b36a2a", "weight": 1}
+				{"name": "yellow", "color": "#d2a232", "weight": 1},
+				{"name": "orange", "color": "#bd6a28", "weight": 1}
 			],
 			"uncommon": {"share": 0.1, "drift_m": 9, "colors": [
-				{"name": "rose", "color": "#bf5f6e", "weight": 1}
+				{"name": "rose", "color": "#c0685a", "weight": 1}
 			]}
 		},
 		"gloamwood": {

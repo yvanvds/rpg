@@ -1,0 +1,38 @@
+{
+	"_comment": "A rowan of several stems from one foot, some 6 m, as it grows where deer have bitten it, or between rocks.",
+	"name": "RowanStems",
+	"seed": 102,
+	"bark_material": "res://assets/trees/rowan_bark.tres",
+	"leaf_material": "res://assets/trees/rowan_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.75, 1.0],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 4,
+		"spread": 1.6,
+		"height": 3.6,
+		"radius_bottom": 0.085,
+		"radius_top": 0.035,
+		"lean": 1.3,
+		"wobble": 0.35,
+		"quality": 2,
+		"flare": 0.4,
+		"flare_height": 0.08,
+		"sink_depth": 0.2
+	},
+	"branch_levels": [
+		{"count": 6, "terminal": true, "start": 0.35, "end": 0.98, "angle": 42.0, "length": 0.5, "length_curve": [[0, 1], [1, 0.7]], "radius": 0.55, "segments": 3, "gnarl": 0.5, "up_force": 0.5},
+		{"count": 3, "terminal": true, "start": 0.25, "end": 0.95, "angle": 46.0, "length": 0.5, "radius": 0.6, "segments": 2, "gnarl": 0.4, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 1.0,
+		"leaf_start": 0.12,
+		"leaf_angle": 52.0
+	}
+}

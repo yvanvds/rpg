@@ -52,6 +52,8 @@ SPREAD, NOWHERE = 125.0, 0.004
 # The noise in which the grounds compete, for each its own: (metres long, octaves, how strong).
 COMPETE = ((260.0, 3, 5.0), (52.0, 4, 3.0))
 SHARP = 3.6  # how sharp the borders between them are
+UNLESS_FAVOURED = -20.0  # a patch that is weaker than this is only where something favours it as strongly, as a part of a forest can
+STRONGEST = 80.0  # what is stronger yet is as strong as this: its exponent would be too large a number
 # Firs take over from leaf trees where it is cold: from where, and up to where, in metres of
 # height. Each metre to the north counts as so much height, and noise moves it by so much.
 FIRS, NORTH, FIRS_RAGGED = (265.0, 305.0), 0.05, 45.0
@@ -166,7 +168,8 @@ class Painter:
             in_glades = self.glades.on(grid) if self.glades is not None else {}
             # In a glade it is that which decides, and no longer the part.
             closed = 1.0 - sum(in_glades.values()) if in_glades else 1.0
-            there.update({name: much * closed * self._wood(grid) for name, much in self.parts.on(grid).items()})
+            wood, anywhere = self._wood(grid), self.parts.in_the_open()
+            there.update({name: much * closed * (1.0 if name in anywhere else wood) for name, much in self.parts.on(grid).items()})
             there.update(in_glades)
         return there
 
@@ -251,7 +254,7 @@ class Painter:
             if name not in strength:
                 strength[name] = (sum(strong * noise(f"compete_{name}_{i}", long, octaves) for i, (long, octaves, strong) in enumerate(COMPETE))
                                   + causes.sum_of(there, self.settings, name))
-            found[NUMBER[name]] += np.exp(SHARP * (share + strength[name] + more))
+            found[NUMBER[name]] += np.exp(np.minimum(SHARP * (share + strength[name] + more), STRONGEST))
 
         for biome, layer in self.shares.items():
             share = self._coarse_at(layer, x, z)
@@ -260,7 +263,8 @@ class Painter:
             share = np.where(share > NOWHERE, np.log(np.maximum(share, NOWHERE)), -np.inf)
             lay(self.settings["biomes"][biome]["cover"], share, 0.0)
             for name, less in self.settings["biomes"][biome].get("patches", {}).items():
-                lay(name, share, less)
+                if less > UNLESS_FAVOURED or np.max(causes.sum_of(there, self.settings, name)) > -less / 2:
+                    lay(name, share, less)
         woods = found[NUMBER["leaf_wood"]]
         if woods.any():
             firs = _between(height - NORTH * z + FIRS_RAGGED * noise("firs", 260.0, 4) + causes.sum_of(there, self.settings, "firs"), FIRS)

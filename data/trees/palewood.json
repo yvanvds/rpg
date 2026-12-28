@@ -1,0 +1,31 @@
+{
+	"_comment": "A palewood, some 9 m: bare, bone-white and split, its trunk snapped off, with a few heavy arms that broke too.",
+	"name": "Palewood",
+	"seed": 121,
+	"bark_material": "res://assets/trees/pale_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.9, 1.0],
+	"snapped": 2.2,
+	"collision_max_height": 3.0,
+	"trunk": {
+		"height": 7.6,
+		"radius_bottom": 0.5,
+		"radius_top": 0.24,
+		"lean": 0.9,
+		"wobble": 0.5,
+		"quality": 4,
+		"flare": 0.8,
+		"flare_height": 0.16,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 6, "start": 0.0, "end": 0.05, "angle": 88.0, "length": 0.24, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 6, "start": 0.38, "end": 0.92, "angle": 58.0, "length": 0.36, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.5, "segments": 5, "gnarl": 1.1, "up_force": 0.75, "broken_chance": 0.35},
+		{"count": 2, "start": 0.45, "end": 0.9, "angle": 60.0, "length": 0.42, "radius": 0.6, "segments": 3, "gnarl": 1.1, "up_force": 0.7, "broken_chance": 0.6}
+	],
+	"foliage": {
+		"type": "none"
+	}
+}

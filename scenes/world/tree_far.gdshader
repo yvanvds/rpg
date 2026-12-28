@@ -26,6 +26,8 @@ uniform sampler2DArray faces : filter_linear_mipmap, repeat_disable, hint_normal
 uniform vec2 sizes[64];
 // The colour of the leaves of each kind, for a tree without one of a palette.
 uniform vec3 own_leaves[64];
+// The colour in which the bark of each kind glows (#410), or black. The bark of such a kind has in G how much it does.
+uniform vec3 glows[64];
 uniform bool for_shadow = false;
 uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
 uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;
@@ -34,6 +36,7 @@ uniform float sun_share : hint_range(0.0, 1.0) = 0.8;
 
 varying flat vec3 own_color;
 varying flat float bark_light;
+varying flat vec3 glow;
 varying flat vec3 right;
 varying flat vec3 up;
 varying flat vec3 toward;
@@ -57,6 +60,7 @@ void vertex() {
 	shown = COLOR.b;
 	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : own_leaves[kind];
 	bark_light = INSTANCE_CUSTOM.r;
+	glow = glows[kind];
 	vec2 at = vec2(UV.x - 0.5, 0.5 - UV.y) * sizes[kind].x;
 	VERTEX = middle + right * at.x * size.x + up * at.y * size.y - (for_shadow ? 0.4 * sizes[kind].y * toward : vec3(0.0));
 	NORMAL = toward;
@@ -84,8 +88,10 @@ void fragment() {
 	bark = look.b;
 	float light = 3.0 * look.r * look.r;
 	vec3 leaves = leaf_colour(own_color, light, look.g * 2.0 - 1.0);
-	vec3 wood = min(look.r * look.r * bark_light * (1.0 + 1.1 * (look.g - 0.5) * vec3(1.0, 0.0, -1.0)), vec3(1.0));
+	float is_glowing = step(1e-4, glow.r);
+	vec3 wood = min(look.r * look.r * bark_light * (1.0 + 1.1 * (1.0 - is_glowing) * (look.g - 0.5) * vec3(1.0, 0.0, -1.0)), vec3(1.0));
 	ALBEDO = mix(leaves, wood, bark);
+	EMISSION = glow * (look.g * bark * is_glowing);
 	NORMAL = normalize((VIEW_MATRIX * vec4(right * face.x + up * face.y + toward * face.z, 0.0)).xyz);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.1;

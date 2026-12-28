@@ -42,7 +42,7 @@ const SMALLEST := 0.6
 ## As in the shader.
 const MAX_PLANTS := 8
 ## The parts of all forests and their kinds of glades, with that of none.
-const MAX_PARTS := 32
+const MAX_PARTS := 96
 const MAX_GROUNDS := 32
 ## For how many of each mesh there is room, near by and farther away. What is over is left out.
 const ROOM: Array[int] = [2500, 20000]

@@ -9,6 +9,7 @@ trees, whose crowns are the roof, then what grows between and below them. For ea
   layers before; and "by_old", right beside one of their trees;
 - its kind is the one that is strongest there. Trees of one family (oak, beech) have a noise of their own, so they
   stand together, with the odd one out;
+- in a layer with "rows", what people planted stands in line, instead of anywhere in its square;
 - where two stand too near each other, by the width of their crowns, only one stays, by a chance of their own.
 
 In the parts of a forest (#424; forest_parts.py) the layers differ: a part says for each what is other than in the forest, and a layer
@@ -19,7 +20,7 @@ over the edge. From some sides one sees a glade between the trunks from afar: in
 round it a kind of glade says what is other in the layers, as a part does, on top of what the part says.
 
 At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are. Then, when the dead wood lies,
-some become hollow (#426; hollows.py).
+some become hollow (#426; hollows.py), and at last the rare ones come (#410; rarities.py).
 
 Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
 also when only a part of them is kept.
@@ -36,6 +37,7 @@ import causes
 import forest_parts
 import glades
 import hollows
+import rarities
 from noise import _hash as hashed
 from noise import fractal, smoothstep
 
@@ -44,9 +46,9 @@ SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "forests.json")
 SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 # What a tree can go by, beside the causes of the ground.
 OF_TREES = ("edge", "light", "by_old")
-KIND = {"crown": None, "free": None, "size": None, "likes": {}}
-LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}}
+KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
+LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": []}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
@@ -59,6 +61,7 @@ EDGE = (0.93, 0.5)  # the share of it that is wood: where the edge begins, and w
 OVER_GLADE = 0.5  # how much of the way from its trunk to the end of its crown can reach over the edge of a glade
 RAGGED = 0.16  # how much noise moves the borders of thin places and groups, over so many metres each
 HIGHER = 0.09  # how much higher or lower than it is wide a tree can be, against its kind
+OUT_OF_ROW = 0.22  # how much of a step what is planted in rows can stand out of them
 ROUNDS = 24  # in so many it is settled which of the trees that are too near each other stay
 
 
@@ -78,7 +81,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
     known = {*causes.NAMES, *OF_TREES}
 
     def filled(what, found, keys):
-        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups")} - set(found)
+        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows")} - set(found)
         if missing or set(found) - set(keys):
             raise SettingsError(f"forests.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
         return {**keys, **found}
@@ -98,8 +101,9 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
         if not os.path.exists(os.path.join(species, f"{name}.json")):
             raise SettingsError(f"forests.json: there is no species {name} in data/trees")
     for name, forest in settings["forests"].items():
-        if name not in forests:
-            raise SettingsError(f"forests.json: there is no forest {name} in the layout")
+        if (name in forests) == bool(forest.get("area")):
+            raise SettingsError(f"forests.json: there is no forest {name} in the layout, and it has no \"area\" of its own" if name not in forests else
+                                f"forests.json: {name} is in the layout, so it can't have an \"area\"")
         forest = settings["forests"][name] = filled(f"the forest {name}", forest, FOREST)
         for i, layer in enumerate(forest["layers"]):
             layer = forest["layers"][i] = filled(f"a layer of {name}", layer, LAYER)
@@ -153,6 +157,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             if part["ivy"]:
                 part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
     hollows.check(settings, filled, species)
+    rarities.check(settings, filled)
     return settings
 
 
@@ -268,15 +273,18 @@ def grow(forest, kinds, land, may_stand):
     [may_stand](x, z, free) says where a tree can that needs so many metres free round its middle."""
     names = list(kinds)
     crown, free = (np.array([kinds[name][key] for name in names], np.float64) for key in ("crown", "free"))
-    families = [name.split("_")[0] for name in names]
+    families = [kinds[name].get("family") or name.split("_")[0] for name in names]
     standing = _in_the_middle(forest, kinds, land, may_stand)
     kinds_of_glades = list(forest["glades"]["kinds"].values()) if land.glades else []
     for number, layer in enumerate(forest["layers"]):
         seed = forest["seed"] + 101 * number
         pitch, size = layer["pitch"], (land.grid.count - 1) * land.grid.pixel
-        columns, rows = (np.arange(np.ceil(start / pitch), np.floor((start + size) / pitch) - 1) for start in (land.grid.x0, land.grid.z0))
-        columns, rows = (values.ravel() for values in np.meshgrid(columns, rows))
-        x, z = (columns + chances(columns, rows, seed, 1)) * pitch, (rows + chances(columns, rows, seed, 2)) * pitch
+        if layer["rows"]:
+            columns, rows, x, z = _in_rows(layer, land.grid, seed)
+        else:
+            columns, rows = (np.arange(np.ceil(start / pitch), np.floor((start + size) / pitch) - 1) for start in (land.grid.x0, land.grid.z0))
+            columns, rows = (values.ravel() for values in np.meshgrid(columns, rows))
+            x, z = (columns + chances(columns, rows, seed, 1)) * pitch, (rows + chances(columns, rows, seed, 2)) * pitch
         bears = land.at(land.bears, x, z)
         here = bears > 0.0
         columns, rows, x, z, bears = (values[here] for values in (columns, rows, x, z, bears))
@@ -347,6 +355,22 @@ def grow(forest, kinds, land, may_stand):
     if forest.get("ivy") and len(standing):
         _with_ivy(standing, forest["ivy"], forest["parts"], names, land, forest["seed"])
     return standing
+
+
+def _in_rows(layer, grid, seed):
+    """Of a [layer] that people planted: the column and the row of each candidate, and where it stands. Its "rows" lie so many degrees from the west-east line, and so many metres
+    apart; along them there is one each "pitch" metres, and none is farther out of line than people leave them."""
+    turn, apart = np.radians(layer["rows"][0]), layer["rows"][1]
+    size = (grid.count - 1) * grid.pixel
+    middle_x, middle_z = grid.x0 + size / 2, grid.z0 + size / 2
+    along, across = middle_x * np.cos(turn) + middle_z * np.sin(turn), middle_z * np.cos(turn) - middle_x * np.sin(turn)
+    reach = size * np.sqrt(0.5)
+    columns, rows = (np.arange(np.floor((at - reach) / step), np.ceil((at + reach) / step)) for at, step in ((along, layer["pitch"]), (across, apart)))
+    columns, rows = (values.ravel() for values in np.meshgrid(columns, rows))
+    u, v = ((columns + OUT_OF_ROW * (chances(columns, rows, seed, 1) - 0.5)) * layer["pitch"], (rows + OUT_OF_ROW * (chances(columns, rows, seed, 2) - 0.5)) * apart)
+    x, z = u * np.cos(turn) - v * np.sin(turn), u * np.sin(turn) + v * np.cos(turn)
+    inside = (np.abs(x - middle_x) < size / 2) & (np.abs(z - middle_z) < size / 2)
+    return tuple(values[inside] for values in (columns, rows, x, z))
 
 
 def _with_ivy(trees, ivy, parts, names, land, seed):
