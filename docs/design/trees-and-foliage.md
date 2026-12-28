@@ -192,7 +192,7 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ### Shapes of the same kind
 
-Made in #439 (draft), because the Elderwood and the Brookwood looked too much alike, and the same tree stood beside itself: 18 more species, and four of them with ivy. The approved ones stay as they are and stand among them.
+Made in #439 (approved by the owner on 2026-12-28), because the Elderwood and the Brookwood looked too much alike, and the same tree stood beside itself: 18 more species, and four of them with ivy. The approved ones stay as they are and stand among them.
 [Where each stands](world-building.md#shapes-of-the-same-kind) follows from the place.
 
 | For | Species | What tells it from the others |
