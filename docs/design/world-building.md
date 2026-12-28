@@ -1977,7 +1977,7 @@ opening, not through the wood; the next day it has grown back, as [everywhere](i
 
 **How often one passes one**, worked out over 4,000 straight ways of ten minutes, for those within 40 m: 1.5 on a walk (1.6 m/s), 3.2 of them in the ancient heart, and 2.9 for who also runs now and then (3 m/s on average). The next one is mostly of another shape: in 7 % it is the same.
 
-**Not yet**: the opening of the approved oak (`oak_hollow`) is too tight for the player's body where it stands small, about a third of them, so there one reaches what lies in it but can't walk in, until #428. Into the large ones, as in the ancient heart, and into the three new shapes with room for a person one can.
+**All with room for a person can be walked into**, at every size at which they stand. Until #428 the oak with a high opening (`oak_hollow`) was too tight for the player's body where it stood small.
 
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: an oak with a high opening in a glade of the ancient heart `-1219,-1138` (`--look 342`), a hollow beech in the beech halls `-1939,-2579` (331), a low opening `-941,-1063` (336), a split trunk `-954,-1029` (3) and a broken one `-2253,-2102` (272).
 
