@@ -84,6 +84,14 @@ class Builder:
     def lay_out(self, world):
         self.meadows, self.shares, self.height = meadows.lay_out(self.settings, self.painter, self.tiles, world, self.layout, self.parts, self.off_coast)
 
+    def is_open(self, x, z):
+        """How open the land is at each place, 0 to 1: at the edge of a forest as much as the wood is gone there, and else wholly."""
+        in_forest = np.zeros(len(x), bool)
+        for forest, (grid, _) in self.parts.maps.items() if self.parts is not None and self.painter.edges is not None else ():
+            inside = (x >= grid.x0) & (z >= grid.z0) & (x <= grid.x0 + (grid.count - 1) * grid.pixel) & (z <= grid.z0 + (grid.count - 1) * grid.pixel)
+            in_forest[inside] |= self.parts.at(forest, x[inside], z[inside]) > 0
+        return np.where(in_forest, self.painter.edges.gone_at(x, z), 1.0) if in_forest.any() else np.ones(len(x))
+
     def bears(self, corner):
         """How much of the bushes the ground bears that is painted at each GROUND metres of the piece at [corner], and at its far edges."""
         grid = grids.Grid(*corner, GROUND, round(PIECE * self.tiles.pixel / GROUND) + 1)
@@ -113,6 +121,7 @@ def _bushes(corner):
     parts = [part for region in _builder.settings["regions"].values() for part in region["parts"].values()]
     spots = grids.Grid(*corner, 16.0, round(side / 16.0) + 1).places()
     here = np.unique(_builder.meadows.at(*spots))
+    by_hand = np.array([False, *(bool(part["at"]) for part in parts)])
     hedges = _builder.hedges[np.all((_builder.hedges[:, :2] >= corner) & (_builder.hedges[:, :2] < np.add(corner, side)), axis=1)]
     if not (here > 0).any() or np.isnan(_builder.tiles.read(grids.Grid(*corner, side, 2))).any():
         return np.zeros((0, 8))
@@ -132,9 +141,10 @@ def _bushes(corner):
         inside = (x >= corner[0]) & (z >= corner[1]) & (x < corner[0] + side) & (z < corner[1] + side)
         columns, rows, x, z = (some[inside] for some in (columns, rows, x, z))
         # The part some metres away, by chance: so they go over into each other.
-        away, turn = stands.BORDER * np.sqrt(stands.chances(columns, rows, own, 3)), 2.0 * np.pi * stands.chances(columns, rows, own, 4)
+        away, turn = stands.BORDER_OF_PLANTS * np.sqrt(stands.chances(columns, rows, own, 3)), 2.0 * np.pi * stands.chances(columns, rows, own, 4)
         part = _builder.meadows.at(x + away * np.cos(turn), z + away * np.sin(turn))
-        part = np.where(_builder.meadows.at(x, z) > 0, part, 0)
+        right_here = _builder.meadows.at(x, z)
+        part = np.where((right_here > 0) & (part > 0) & ~by_hand[part] & ~by_hand[right_here], part, right_here)
 
         def by_part(value):
             return np.array([0.0 if some is None else value(some) for some in in_part])[part]
@@ -143,7 +153,7 @@ def _bushes(corner):
         metres = next(some["groups"][0] for some in in_part if some and some["each"] == most)
         noise = fractal(x, z, seed, f"bushes_{name}", metres, 2) + stands.RAGGED * fractal(x, z, seed, f"bushes_ragged_{name}", 7.0, 2)
         share = np.maximum(smoothstep((noise + stands.below(by_part(lambda some: some["groups"][1]))) / 0.12), by_part(lambda some: some["groups"][2]))
-        share = share * by_part(lambda some: some["each"]) * pitch * pitch / 1e4
+        share = share * by_part(lambda some: some["each"]) * pitch * pitch / 1e4 * _builder.is_open(x, z)
         stays = stands.chances(columns, rows, own, 5) < share
         columns, rows, x, z = (some[stays] for some in (columns, rows, x, z))
         size = (bush["size"][0] + (bush["size"][1] - bush["size"][0]) * stands.chances(columns, rows, own, 6) ** 1.3) * by_part(lambda some: some["larger"])[stays]
@@ -193,7 +203,7 @@ def hedges_of(world, builder):
             stretch = fractal(hx + 4000.0 * side, hz, seed, "hedges", how["long"], 2)
             stays = stretch > stands.below(1.0 - share[builder.meadows.at(hx, hz)])
             stays &= fractal(hx, hz + 4000.0 * side, seed, "hedge_gaps", GAPS, 1) > stands.below(how["gaps"])
-            stays &= share[builder.meadows.at(hx, hz)] > 0.0
+            stays &= (share[builder.meadows.at(hx, hz)] > 0.0) & (builder.is_open(hx, hz) > 0.5)
             kind = np.array(kinds)[np.minimum(np.searchsorted(np.cumsum(common / common.sum()), chance[2]), len(kinds) - 1)]
             least, most = (np.array([builder.settings["bushes"][name]["size"][end] for name in names])[kind] for end in (0, 1))
             size = (least + (most - least) * chance[3]) * how.get("larger", 1.0)
@@ -233,7 +243,7 @@ def numbers_of(found, bushes, seed):
     columns, rows = np.rint(found[:, 0] * 100.0), np.rint(found[:, 1] * 100.0)
     turn, high, chance = (stands.chances(columns, rows, seed, which) for which in range(40, 43))
     varies = np.array([bush["high"] for bush in bushes.values()])[found[:, 2].astype(int)]
-    return np.column_stack([columns / 100.0, found[:, 6], rows / 100.0, 2.0 * np.pi * turn, found[:, 3], found[:, 3] * (1.0 + varies * (2.0 * high - 1.0)), np.tan(np.radians(found[:, 7])), chance])
+    return np.column_stack([columns / 100.0, found[:, 6], rows / 100.0, 2.0 * np.pi * turn, found[:, 3], found[:, 3] * (1.0 + varies * (2.0 * high - 1.0)), np.tan(np.radians(found[:, 7])), chance, np.zeros(len(found))])
 
 
 def write_bushes(out, builder, found, godot):

@@ -71,6 +71,7 @@ class Regions(rocks.Regions):
     def __init__(self, settings, layout, off_coast, parts, glades):
         super().__init__(settings, layout, off_coast)
         self.of_forest, self.glades = parts, glades
+        self.border = 0.0  # a part of a forest is known by them
         self.roots = None  # those of the trees that are "feet", when build_wonders.py has measured them
 
     def at(self, x, z, over=False):

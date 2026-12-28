@@ -6,15 +6,15 @@ extends "res://tests/assets/worldgen_trees_test.gd"
 const HEART := Vector3(-60, 20, 75)
 
 
-## The wood in two parts that share it, and one placed by hand (#424).
+## The wood in two parts that share it, and one placed by hand (#424). Their borders are sharp, so that one knows what belongs to which.
 func _in_parts() -> Dictionary:
 	var forests := _forests()
 	forests.forests.wood.layers.append({"id": "briars", "pitch": 1.5, "share": 0.95, "apart": 0.8, "kinds": {"bramble": 1.0}, "groups": [20, 0.0, 0.0]})
 	forests.kinds["bramble"] = {"crown": 1.1, "free": 1.25, "size": [0.75, 1.2]}
 	forests.forests.wood["parts"] = {
-		"halls": {"share": 0.6, "palette": "northfirs.wintermother", "likes": {"by_road": -2.0, "by_sea": 1.0}, "layers": {"old": {"kinds": {"oak_tall": 1.0}}},
+		"halls": {"share": 0.6, "sharp": true, "palette": "northfirs.wintermother", "likes": {"by_road": -2.0, "by_sea": 1.0}, "layers": {"old": {"kinds": {"oak_tall": 1.0}}},
 			"ground": {"favours": {"leaf_wood": 2.0, "grassland": -4.0}}},
-		"thicket": {"share": 0.4, "layers": {"young": {"kinds": {"hazel": 1.0}}, "briars": {"groups": [1.0, 1.0]}},
+		"thicket": {"share": 0.4, "sharp": true, "layers": {"young": {"kinds": {"hazel": 1.0}}, "briars": {"groups": [1.0, 1.0]}},
 			"ground": {"favours": {"grassland": 9.0}}, "bears": {"grassland": 1.0}},
 		"heart": {"at": [[HEART.x, HEART.y, HEART.z]], "layers": {"old": {"larger": 1.4, "kinds": {"oak_tall": 1.0}}}},
 	}

@@ -95,7 +95,7 @@ func settings_of(number: int, given := read()) -> Dictionary:
 
 
 ## The small flowers of the grass, of each number of a part, for the shader: how many times as many as elsewhere there are, and up to where each colour goes of
-## a number between 0 and 1; and how high the grass is, against elsewhere.
+## a number between 0 and 1; and how high the grass is, against elsewhere, and whether it has a sharp edge ([method is_by_hand]).
 func small(given := read()) -> PackedVector4Array:
 	var found := small_elsewhere()
 	for number in range(1, count() + 1):
@@ -104,6 +104,7 @@ func small(given := read()) -> PackedVector4Array:
 		found[2 * number] = some[0]
 		found[2 * number + 1] = some[1]
 		found[2 * number + 1].z = part.get("grass", 1.0)
+		found[2 * number + 1].w = float(is_by_hand(number, given))
 	return found
 
 

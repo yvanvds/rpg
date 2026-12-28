@@ -60,6 +60,8 @@ save('ground/ground.json', {'size': SIZE, 'tile': 512.0, 'pixel': 2.0, 'sea_leve
 """
 
 
+## Up to where there is wood in the world of a script.
+var wood_x := WOOD_X
 var _is_made := false
 
 
@@ -116,14 +118,14 @@ func _has_world() -> bool:
 	if OS.execute(_python(), PackedStringArray(["-c", "import landlab"]), output, true) != 0:
 		pending("there is no virtual environment with Landlab: " + _python())
 		return false
-	_is_made = _make("world", WOOD_X)
+	_is_made = _make("world", wood_x)
 	return _is_made
 
 
-## Makes such a world in the folder [param name], with wood up to [param wood_x].
-func _make(name: String, wood_x: float) -> bool:
+## Makes such a world in the folder [param name], with wood up to [param up_to].
+func _make(name: String, up_to: float) -> bool:
 	var output := []
-	_write("places.json", {"lake": [LAKE.x, LAKE.y, LAKE.z], "lake_level": LAKE_LEVEL, "wall": [WALL.x, WALL.y], "wood_x": wood_x, "river_z": RIVER_Z,
+	_write("places.json", {"lake": [LAKE.x, LAKE.y, LAKE.z], "lake_level": LAKE_LEVEL, "wall": [WALL.x, WALL.y], "wood_x": up_to, "river_z": RIVER_Z,
 			"river_banks": RIVER_BANKS, "brook_z": BROOK_Z, "brook_wide": BROOK_WIDE, "road_z": ROAD_Z, "road_wide": ROAD_WIDE})
 	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch(name), _scratch("places.json")]), output, true)
 	assert_eq(code, 0, "".join(output))

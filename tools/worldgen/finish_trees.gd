@@ -8,8 +8,8 @@ extends SceneTree
 ## its bark is ([ProceduralTree]), by its place. Of the hollow ones (#426) it makes the list that [HollowTrees] has, for which it measures how
 ## much room there is in each kind. [TreeField] reads what it writes. It prints FINISHED at the end, when all went well.
 
-## The numbers of a raw tree: x, height, z, turn, width, height, slope and a chance.
-const RAW := 8
+## The numbers of a raw tree: x, height, z, turn, width, height, slope, a chance, and the number of the part whose colours it has.
+const RAW := 9
 ## Metres along a place in the map of the crowns, or more, so that it is not larger than [constant CANOPY_MOST].
 const CANOPY_CELL := 4.0
 const CANOPY_MOST := 4096
@@ -75,13 +75,12 @@ func _run(raw: String, out: String) -> String:
 			of_parts[i + 1] = facts.families.map(func(family: String) -> LeafPalette: return LeafPalette.of(facts.parts[i].palette, family))
 			if of_parts[i + 1].has(null):
 				return "there is no palette %s" % facts.parts[i].palette
-	var where := _parts_of(facts, raw.get_base_dir())
 	var parts: Array[PackedFloat32Array] = []
 	parts.resize(squares)
 	var work := func(row: int) -> void:
 		var about := table.slice(row * TreeField.ROW, (row + 1) * TreeField.ROW)
 		parts[row] = _finished(trees.slice(about[4] * RAW, (about[4] + about[5]) * RAW), feet[about[2]], barks[about[2]],
-				palettes[about[3]][about[2]] if coloured[about[2]] else null, of_parts, about[2], where)
+				palettes[about[3]][about[2]] if coloured[about[2]] else null, of_parts, about[2])
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, squares))
 	var all := PackedFloat32Array()
 	for part in parts:
@@ -103,14 +102,14 @@ func _run(raw: String, out: String) -> String:
 
 
 ## The [constant TreeField.NUMBERS] of each of some trees of the one [param kind], whose leaves have the colours of [param palette], or none; or, in a part of
-## [param of_parts], those of that part. [param parts] says which part is where.
-func _finished(trees: PackedFloat32Array, foot: Vector2, bark: Vector2, palette: LeafPalette, of_parts: Dictionary[int, Array], kind: int, parts: ForestParts) -> PackedFloat32Array:
+## [param of_parts], those of that part, whose number is the last of a tree's.
+func _finished(trees: PackedFloat32Array, foot: Vector2, bark: Vector2, palette: LeafPalette, of_parts: Dictionary[int, Array], kind: int) -> PackedFloat32Array:
 	var found := PackedFloat32Array()
 	for i in range(0, trees.size(), RAW):
 		var place := Vector3(trees[i], trees[i + 1], trees[i + 2])
 		var there := palette
 		if palette != null and not of_parts.is_empty():
-			var own: Array = of_parts.get(parts.number_at(place.x, place.z), [])
+			var own: Array = of_parts.get(int(trees[i + 8]), [])
 			there = own[kind] if not own.is_empty() else palette
 		# None is as the texture of the kind has them.
 		var leaves := LeafPalette.for_shader(there.color_at(place)) if there != null else Vector3.ZERO

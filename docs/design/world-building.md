@@ -927,7 +927,8 @@ What a cause can do, with a number that may be below 0:
 the fewer) and how `damp` it is.
 
 - **Borders are wide and ragged**: the share of each biome is spread over 125 m to both sides, so two of
-  them interlock in patches over some 100 to 250 m, instead of meeting at a line.
+  them interlock in patches over some 100 to 250 m, instead of meeting at a line. At the edge of a forest and between its parts
+  the ground goes by [the borders](#the-borders) (#440).
 - **What is painted at a place depends on that place only**: a region works its causes out from the ground up to
   112 m past its sides, so there are no seams, and the same input gives the same regions.
 - **To see the causes**: a picture of each for the whole continent, in about 70 s, or a sheet of one place:
@@ -1505,12 +1506,12 @@ under `xvfb-run`, without `--headless`. `tools/render_grounds.gd` [takes the pic
 
 ### The trees
 
-Since #408 trees stand on the continent, placed by data: **212,000 in the Elderwood**, and 103,000 bushes and saplings below them. They were made in one piece first, some 500 × 500 m round the path from
+Since #408 trees stand on the continent, placed by data: **240,000 in the Elderwood**, and 155,000 bushes and saplings below them (28,000 and 57,000 fewer until its [borders](#the-borders) became wide, #440). They were made in one piece first, some 500 × 500 m round the path from
 Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense enough, the mix and the groups right, good from afar, and then the shade by day and at dusk) and
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: 3.5 to 5 minutes for all forests (2026-12-28, with other work going on)
+tools/worldgen/build_trees.py    # after build_ground.py: 6.5 to 7 minutes for all forests, and up to 10 GB (2026-12-28, with other work going on)
 tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
@@ -1539,6 +1540,7 @@ outline there says which land is its own.
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
 - **`shapes`**: which other kinds stand for a kind, for more variation: [shapes of the same kind](#shapes-of-the-same-kind).
 - **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
+- **`edge`**: how it thins out into the open land beside it: [the borders](#the-borders) (#440). A forest without it ends where its ground does, as the mountain firs and the coppice at Hazelwick.
 - **`glades`**: its open places: [the glades](#the-glades).
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
 - **`hollow`**: what can become [a hollow tree](#hollow-trees), and how far two are apart.
@@ -1650,6 +1652,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 | `glades` | which kinds of [glades](#the-glades) it has, and how many of each in a square kilometre |
 | `fallen` | which sets of [dead wood and boulders](#dead-wood-and-boulders) lie there, and how many of each |
 | `hollow` | how many [hollow trees](#hollow-trees) there are in a square kilometre (`each`), and how common each shape is (`kinds`) |
+| `sharp` | `true` where people made its border, or where it was put down by hand: it doesn't mix with what lies round it ([the borders](#the-borders)) |
 
 **What a part does not name doesn't grow in it**: a layer with `kinds` has only those, and of the small plants only those that it lists. A layer that all parts but one leave at nothing, as `briars`, is that part's own.
 
@@ -1660,7 +1663,7 @@ places the trees, and writes `world_build/parts/`:
 - **`<forest>.jpg`**, the map above: look at it after a change, before anything else (`build_trees.py --only-parts` makes only the parts, in 10 s);
 - `<forest>.npy` and `parts.json`: the number of the part each 4 m, and what the numbers are.
 
-**The borders are soft and ragged**: a tree or a plant goes by the part of a place up to 11 m from it, by chance, and the paint goes over in some 15 m. Where the land changes, at a ridge or a brook, they are sharper.
+**The borders are wide** (#440): the trees, the plants and the ground of two parts mix over 30 to 60 m to both sides, in tongues. See [The borders](#the-borders).
 
 **Other steps go by them too:**
 
@@ -1699,6 +1702,78 @@ wet hollows `-460,-2188` (0), bramble wilderness `-1816,-1624` (0) and the ancie
 [`tests/assets/test_worldgen_trees_parts.gd`](../../tests/assets/test_worldgen_trees_parts.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) does the same for the small plants, [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks between brambles, and
 [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which part is where.
+
+### The borders
+
+Since #440 nothing on the continent ends at a line where everything changes at once, but for what people made. The owner found the cross-over between areas too abrupt.
+[`borders.py`](../../tools/worldgen/borders.py) says how much of what there is at each place, and all else goes by that.
+
+**A forest thins out into the open land** over some 60 to 150 m, with bays and tongues in its outline, and past that stand groups and single trees up to some 200 m out. The old trees go first, then the young ones, and the bushes last, so there is a belt of low
+growth before the wood. What is left stands in groups, each layer in others. The leaves on the ground end in patches there, and the undergrowth gives way to the flowers, the bushes and the grass of
+[the open land](#the-meadows). It is not the same everywhere: the width goes up and down between 0.6 and 1.35 times what the data says, and by a cliff, on scree, by a lake or the sea the wood stays as it is. A road or a river that runs in it makes no edge.
+
+`edge` of a forest in [`forests.json`](../../data/world/forests.json) has the settings:
+
+| Setting | What it says |
+| - | - |
+| `inside`, `outside` | from how many metres in the wood it gets thinner, and how many metres past its old edge nothing closed is left |
+| `strays` | how many metres out groups and single trees still stand |
+| `lasts` | of a layer between which shares of the thinning its trees go: `[0.3, 1.0]` is later than `[0, 0.7]` |
+| `smaller` | how much smaller than in the wood the trees are at the end |
+| `rim` | what is other in the layers there, as [a glade](#the-glades) has it: birch, hazel and young trees that crowd to the light |
+| `grounds` | which open grounds bear its trees there, and how many |
+
+**One part of a forest goes over into the next** over 30 to 60 m to both sides. A tree or a plant goes by the part of a place that far away, half by chance and half by a noise that makes tongues; the paint goes by the same tongues. Each border is wide in one place and narrow in another. A part that is `sharp`
+keeps to some 11 m: the felled grounds, the coppices, Thimble Dell, the ancient heart, and the groves of the Winter Mothers, the Rainmother and the Lantern Oaks.
+
+**A region goes over into the next** with each thing at another line: the painted ground interlocks over [100 to 250 m](#the-land-decides), a flower or a bush goes by the part up to 30 m away, the small flowers in the grass up to 20 m, and the rocks up to 45 m.
+
+**What was there stays.** A forest is grown twice: first as it always was, with sharp borders, which settles which trees are hollow or rare or have a name, and where the dead wood lies; then again with wide ones. The second counts only near a border
+([`regrown.py`](../../tools/worldgen/regrown.py)). So deeper in a forest nothing moved, and the hollow, the rare and the named trees stand where they stood, with what is right round them.
+
+**Toward anything else that has a shape** a wood can thin out in the same way, as round a town: `borders.Thinning(grid, seed)` has `toward(outside, begins, ends, last)`, where `outside` says how many metres each place lies outside the shape, and the others at how many metres from it the wood begins
+to thin, where it is gone, and up to where single trees stand. Several count together, the strongest at each place. `stays(x, z, layer, lasts)` then says which trees are left. `build_trees.py` makes that of the edge in `borders_of()`: another `toward()` on it, there, is all that a new shape needs, and the ground,
+the undergrowth and the meadows follow. So the edge keeps clear of [the landmarks](#the-landmarks): within 45 m of one it has no tree.
+
+**What was built**: `world_build/parts/edges.json` and `<forest>_edge.npy` say how much of a wood is gone at each place, and how much of it there is outside its old edge; the ground (`build_regions.py`) and the meadows go by those. To the game a place at the edge where the open land has won is `ForestParts.OPEN` in
+the map of the glades: `grows_by()` is 0 there, while `at()` still names the part.
+
+**To look at them**, start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES` and go straight on, round a trunk or a rock where one stands in the way. The real player walked each of these on 2026-12-28; 320 m take some 3 minutes and 20 seconds at a walk, and 50 seconds to a good minute at a run.
+
+| From | To | `--at` | `--look` | Metres |
+| - | - | - | - | - |
+| the flower meadows south of the Elderwood | the hazel and the oaks | `-1150,-560` | `0` | 320 |
+| the North vale | the Elderwood | `-704,-3519` | `218` | 320 |
+| the hills | the Brookwood's birches and heather | `-3194,191` | `128` | 320 |
+| the northern grassland | the Northfirs, and a bog in them | `4007,-6297` | `187` | 320 |
+| the grass by the Gloamwood | its tree ferns | `-3935,-2538` | `257` | 320 |
+| a bare slope | the Southwood's oaks and larkspur | `-624,4539` | `222` | 320 |
+| the fern oakwood (Elderwood) | a hazel thicket | `-3123,-2483` | `8` | 220 |
+| the birch heights (Elderwood) | the bluebells | `-2053,-2373` | `97` | 220 |
+| the heather edge (Brookwood) | the oak pasture | `-2353,1022` | `51` | 220 |
+| the windfall (Northfirs) | the birch bog | `4805,-4597` | `134` | 220 |
+| the alder swamp (Gloamwood) | the giants' halls | `-4601,-2199` | `123` | 220 |
+| the flower meadows (Southwood) | the pine shore | `1228,5661` | `159` | 220 |
+| the Moss vale | the Long Acres | `1054,-130` | `135` | 300 |
+| the foot of the Ironback | the dry south | `4940,2251` | `111` | 300 |
+| Goldmead | the sedge land | `-3666,3953` | `154` | 300 |
+| the Brook Hills | the Gear Hills | `-124,1922` | `175` | 300 |
+
+**What they cost**: GPU time of a frame before #440 → with them, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| before the Elderwood's edge (`-1150,-700,0`) | 7.0 → 7.5 ms | 21.5 → 22.7 ms |
+| deep in it, where nothing changed (`-1200,-3000,90`) | 8.3 → 8.2 ms | 24.6 → 24.4 ms |
+| its edge, from Mossbrook's side (`-900,-470,323`) | 6.0 → 5.3 ms | 19.4 → 19.7 ms |
+| before the Northfirs (`4007,-6200,187`) | 6.4 → 6.5 ms | 21.6 → 21.9 ms |
+| between two parts of the Elderwood (`-3123,-2483,8`) | 7.8 → 6.6 ms | 22.2 → 21.9 ms |
+| on a moor north of the Brookwood (`-2128,204,60`) | 8.1 → 8.0 ms | 23.4 → 23.7 ms |
+
+So a frame takes at most some 0.5 ms more on Medium, and 1.1 ms on the owner's settings. On Medium the GPU's clock was not steady at four of the six, so what looks cheaper there may not be. The CPU's time stayed the same: 5.4 to 5.7 and then 5.8 ms before the Northfirs, where it was most.
+
+[`tests/assets/test_worldgen_trees_borders.gd`](../../tests/assets/test_worldgen_trees_borders.gd) grows a small wood with an edge and without: there is no wall of trees left, the old trees end before the young ones, deeper in all is as it was, and the hollow and the named trees stay. It mixes two parts, and sees
+that a sharp border stays sharp.
 
 ### The glades
 
@@ -1871,7 +1946,7 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 
 ### The rocks
 
-Rocks lie outside the forests that have trees (#417), some 824,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
+Rocks lie outside the forests that have trees (#417), some 810,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
 
 ```sh
 tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
@@ -1891,6 +1966,7 @@ tools/worldgen/check_rocks.py    # looks at every one of them, and counts them b
 
 - **Open land that only has parts**, as [the Ochre Waste](#the-ochre-waste), keeps its rocks. **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again. Leave its region in
   `rocks.json`, as that of the Brookwood, the Northfirs, the Gloamwood and the Southwood is: the highest number of a set in any region sets how close its places lie everywhere, so without it the rocks of other regions would move.
+- **One region goes over into the next** (#440): a set goes by the region of a place up to 45 m from it. By the water a region ends at its edge.
 - **They lie in sets, so that each place has a reason**: a large block with what broke off it, plates that lean one way, a tower among its own rubble. Of what fell, the pieces lie down the slope from the first, the small ones farthest. A set says how it `lies`
   (`any`, `down` the slope, or the `way` of its region), by which [causes](#the-land-decides) there is more (`likes`), its `patches`, and its `pieces`, as for the dead wood; the number of a set in a part is how many to a hectare.
 - **Each sits in the ground**: it is let down until no side of its foot is above it, and leans partly as the ground does. Where that takes half of it, or the ground is steeper than 47°, none lies.
@@ -2353,13 +2429,13 @@ in each a few kinds dominate. Between a third and a half of each region is a pla
 It needs the bushes imported (`godot --headless --import`).
 
 - **The land decides**: each region's parts are laid out [as those of a forest](#the-parts-of-a-forest), by what they like (`high`, `ridge`, `south`, `wet`, `level`, `by_road`, `by_sea` and so on). A place is in the region whose area is nearest, but
-  a strip of 150 m along the sea has a region of its own, colder in the north. Where a forest or the desert has parts, the open land has none. [The small lakes](#the-small-lakes) count as
+  a strip of 150 m along the sea has a region of its own, colder in the north. Where a forest or the desert has parts, the open land has none, but its parts go on into the edge of a forest that thins out ([the borders](#the-borders)). [The small lakes](#the-small-lakes) count as
   water too: round the larger ones the land can be of a part that likes `by_water`.
 - **By hand** are only Poppy Ring, Snow Cup, Tansyfield and the Foam Garden. They have a sharp edge, and flowers also where the layout has a grove.
 - **The bushes** are drawn [as the trees are](#the-trees), by a `TreeField` of their own. They keep clear of roads, water, settlements, caves, trees, rocks and each other, and stand in groups, whose place hangs on the noise and never on their number.
   **Hedges** go along both sides of the roads, in the parts that have `hedges`, with gaps.
 - **The GPU lists the flowers each frame**, as [the undergrowth](#the-undergrowth): [`MeadowField`](../../scripts/world/meadow_field.gd), and the version `meadow` of [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl), in three grids: a cell each
-  metre up to 170 m away, each 50 cm up to 150 m and each 30 cm up to 110 m. They shrink away with their distance, so none pops up. There are few under the crown of a tree. The parts go over into each other over some 11 m.
+  metre up to 170 m away, each 50 cm up to 150 m and each 30 cm up to 110 m. They shrink away with their distance, so none pops up. There are few under the crown of a tree. The parts go over into each other over some 30 m to both sides (#440).
 - **The grass goes by the part too**: how many small flowers it has, in which of six colours, and how high it is, so that low flowers such as clover don't drown in it.
 - **[`Meadows`](../../scripts/world/meadows.gd)** tells which part is where.
 
@@ -2386,14 +2462,14 @@ Start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGRE
 **A walk through five parts, 700 m**: from `-990,-138`, `--look 160`, straight on, some two minutes at a run: a wet meadow with starmallow and buttercups along the brook, banks of wild roses, a hollow with foxgloves and bramble,
 a heather moor, and scabious on the slope.
 
-**By hand**: Poppy Ring `-4400,1530`, Tansyfield `5956,-2943` (`--look -158`), Snow Cup `-1420,-4690`, the Foam Garden `-3050,7040`. **By a small lake** (#443): `-4452,3982` (`90`), `1750,262` (`210`), `-840,6460` (`285`). **Hedges**: `-4668,1024` (`90`), `1451,1845` (`117`), `-2240,3851` (`-142`). **Moonberries**, with `--hour 23`: `300,-848` (`20`),
+**By hand**: Poppy Ring `-4400,1530`, Tansyfield `5956,-2943` (`--look -158`), Snow Cup `-1420,-4690`, the Foam Garden `-3050,7040`. **By a small lake** (#443): `-4452,3982` (`90`), `1750,262` (`210`), `-840,6460` (`285`). **Hedges**: `-4668,1024` (`90`), `1451,1845` (`117`), `-2240,3851` (`-142`). **Moonberries**, with `--hour 23`: `470,-815`,
 `6024,-1516`.
 
 | Region | A place in each part |
 | - | - |
 | Goldmead | plain `-3080,1604`, poppies `-5104,3728`, clover `-2616,2348`, buttercups `-5132,2252`, hedge lanes `-4668,1024` (`90`) |
 | Brook Hills | plain `396,1120`, heather `-2128,204` (`60`), gorse `-236,1744`, bramble hollow `-92,512`, scabious `-988,1672` |
-| Moss vale | plain `-1528,-176`, bluewick `344,280`, daisies `844,-1232`, wet meadow `580,-748`, roses `40,-144`, moonberries `304,-868` |
+| Moss vale | plain `-1528,-176`, bluewick `344,280`, daisies `844,-1232`, wet meadow `580,-748`, roses `40,-144`, moonberries `470,-815` |
 | Long Acres | plain `1184,1436`, cornflowers `2252,-716`, sunthread `952,2164`, yarrow `756,1868`, hedge lanes `1451,1845` (`117`) |
 | North vale | plain `1096,-3284`, lupins `1276,-3064` (`180`), thistles `1592,-3588`, juniper `-988,-3576`, blue flags `32,-3572` |
 | Eastern Downs | plain `2548,-2128`, scabious `3036,-2108`, clover and sunthread `2276,-1748`, juniper `3496,-1764`, thistles `3176,-1012` |

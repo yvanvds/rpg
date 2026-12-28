@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+import borders
 import causes
 import glades
 import grids
@@ -90,12 +91,18 @@ class Woods:
         for name, outline in areas.items():
             self.areas[name] = clear & settlements.inside((x, z), outline)
 
-    def land_of(self, name, pixel):
-        """(the coarse map's pixels where trees of that forest can stand, the grid of [pixel] metres round them), or None if there are none."""
+    def round_about(self, mine, metres):
+        """The land up to so many [metres] from [mine], and that, but not what belongs to another forest."""
+        others = np.logical_or.reduce([self.near, *self.areas.values()]) & ~mine
+        return (ndimage.distance_transform_edt(~mine) * self.pixel <= metres) & ~others
+
+    def land_of(self, name, pixel, around=0.0):
+        """(the coarse map's pixels where trees of that forest can stand, the grid of [pixel] metres round them and round what lies up to [around] metres farther), or None if there are none."""
         mine = self.areas[name] if name in self.areas else self.near & (self.whose == list(self.outlines).index(name))
         if not mine.any():
             return None
-        rows, columns = (np.flatnonzero(mine.any(axis=axis))[[0, -1]] for axis in (1, 0))
+        everything = self.round_about(mine, around) if around else mine
+        rows, columns = (np.flatnonzero(everything.any(axis=axis))[[0, -1]] for axis in (1, 0))
         half = self.size / 2
         first = [np.floor((cells[0] * self.pixel - half) / SQUARE) * SQUARE for cells in (columns, rows)]
         across = max((cells[1] + 1) * self.pixel - half - start for cells, start in zip((columns, rows), first))
@@ -111,9 +118,13 @@ class Parts:
     """The parts of all forests: [names], of each number from 1 on its (forest, part), and forest -> (the grid, the numbers on it). [apart] are the
     forests that lie in open land, where the coarse map has no wood."""
 
-    def __init__(self, names, maps, grounds, apart=()):
-        self.names, self.maps, self.grounds, self.apart = names, maps, grounds, list(apart)
-        self._soft = None
+    def __init__(self, names, maps, grounds, apart=(), sharp=(), seed=None):
+        self.names, self.maps, self.grounds, self.apart, self.sharp, self.seed = names, maps, grounds, list(apart), list(sharp), seed
+        self._soft, self._reach = None, {}
+
+    def with_borders(self, seed):
+        """The same, whose borders are wide and ragged, by borders.py, but for those of the parts that are [sharp]."""
+        return Parts(self.names, self.maps, self.grounds, self.apart, self.sharp, seed)
 
     def number(self, forest, part):
         return self.names.index((forest, part)) + 1
@@ -136,21 +147,39 @@ class Parts:
         """What each part does to the ground, as the settings of a cause in ground_causes.json."""
         return {self.cause(number): ground for number, ground in enumerate(self.grounds, 1)}
 
+    def nearest(self, forest, grid):
+        """The numbers of the parts of a [forest] at the places of [grid], and where there is none that of the nearest."""
+        x, z = grid.places()
+        numbers = self.at(forest, x, z)
+        if not (numbers > 0).any():
+            return numbers
+        return numbers[tuple(ndimage.distance_transform_edt(numbers == 0, return_distances=False, return_indices=True))]
+
     def on(self, grid):
         """How much of each of as_causes() there is at the places of [grid], 0 to 1; only of those that are there."""
+        more, asides = 4 * SOFT + (1.2 * borders.REACH if self.seed is not None else 0.0), {}
         if self._soft is None:
             self._soft = []
-            for map_grid, numbers in self.maps.values():
+            for forest, (map_grid, numbers) in self.maps.items():
+                if self.seed is not None:
+                    self._reach[forest] = borders.reach_of(numbers, self.sharp, map_grid, self.seed)
                 for number in np.unique(numbers[numbers > 0]):
                     here = numbers == number
                     rows, columns = (np.flatnonzero(here.any(axis=axis))[[0, -1]] for axis in (1, 0))
                     soft = ndimage.gaussian_filter(here.astype(np.float32), SOFT / map_grid.pixel)
-                    self._soft.append((self.cause(number), grids.Layer(map_grid, soft), map_grid.axes()[0][columns], map_grid.axes()[1][rows]))
+                    self._soft.append((self.cause(number), grids.Layer(map_grid, soft), map_grid.axes()[0][columns], map_grid.axes()[1][rows], forest))
         found = {}
         x, z = (axis[[0, -1]] for axis in grid.axes())
-        for name, layer, columns, rows in self._soft:
-            if x[1] >= columns[0] - 4 * SOFT and x[0] <= columns[1] + 4 * SOFT and z[1] >= rows[0] - 4 * SOFT and z[0] <= rows[1] + 4 * SOFT:
-                much = layer.at(grid, 1)
+        for name, layer, columns, rows, forest in self._soft:
+            if x[1] >= columns[0] - more and x[0] <= columns[1] + more and z[1] >= rows[0] - more and z[0] <= rows[1] + more:
+                if self.seed is None:
+                    much = layer.at(grid, 1)
+                else:
+                    if forest not in asides:
+                        places = grid.places()
+                        reach = borders.value_at(layer.grid, self._reach[forest], *places)
+                        asides[forest] = borders.ground_aside(*places, np.where(reach > borders.NARROW + 0.5, reach, 0.35 * reach), self.seed)
+                    much = borders.value_at(layer.grid, layer.values, *asides[forest]).astype(np.float32)
                 if much.max() > 0.0:
                     found[name] = np.maximum(found.get(name, 0.0), much)
         return found
@@ -283,13 +312,14 @@ def build(folder, forests, layout, painter, ground, woods):
     if len(names) + len(kinds) >= MOST:
         raise ValueError(f"forests.json has {len(names)} parts in this world and {len(kinds)} kinds of glades, and there can be {MOST - 1} together")
     apart = [forest for forest in maps if forest in woods.areas]
-    facts = {"apart": apart, "parts": [{"forest": forest, "id": part, "ground": ground} for (forest, part), ground in zip(names, grounds)],
+    sharp = [number for number, (forest, part) in enumerate(names, 1) if forests[forest]["parts"][part]["sharp"]]
+    facts = {"apart": apart, "parts": [{"forest": forest, "id": part, "ground": ground} for (forest, part), ground in zip(names, grounds)], "sharp": sharp,
              "maps": [{"forest": forest, "x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for forest, (grid, _) in maps.items()]}
     glades.write(folder, opened)
     with open(os.path.join(out, "parts.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
-    return Parts(names, maps, grounds, apart), shares, opened
+    return Parts(names, maps, grounds, apart, sharp), shares, opened
 
 
 def _is_free(grid, height, painter, layout):
@@ -305,8 +335,8 @@ def _is_free(grid, height, painter, layout):
     return free
 
 
-def read(folder):
-    """The Parts in the world in [folder], or None when none are built there."""
+def read(folder, seed=None):
+    """The Parts in the world in [folder], or None when none are built there; with a [seed] their borders are wide and ragged."""
     path = os.path.join(folder, "parts", "parts.json")
     if not os.path.exists(path):
         return None
@@ -314,7 +344,7 @@ def read(folder):
         facts = json.load(f)
     maps = {one["forest"]: (grids.Grid(one["x"], one["z"], one["cell"], one["count"]), np.load(os.path.join(folder, "parts", f"{one['forest']}.npy")))
             for one in facts["maps"]}
-    return Parts([(part["forest"], part["id"]) for part in facts["parts"]], maps, [part["ground"] for part in facts["parts"]], facts.get("apart", []))
+    return Parts([(part["forest"], part["id"]) for part in facts["parts"]], maps, [part["ground"] for part in facts["parts"]], facts.get("apart", []), facts.get("sharp", []), seed)
 
 
 def picture(path, grid, lies, first, names, shares, height, painter, folder, layout, is_glade, count):

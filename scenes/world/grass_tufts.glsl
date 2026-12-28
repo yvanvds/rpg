@@ -593,7 +593,11 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	float covers = smoothstep(0.2, 0.85, grown.x + (0.3 * n.noise0.w + 0.25 * n.noise1.y) * grown.x * (1.0 - grown.x) * 2.0);
 	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * n.noise1.w + 0.1 * n.noise0.w + 0.3 * (chance2.w - 0.5));
 	// The part of the open land, which goes over into the next by chance.
-	int part = small_at(place + 9.0 * (random(cell, 10 * grid.level + 3).xy - 0.5));
+	int part = small_at(place + 40.0 * (random(cell, 10 * grid.level + 3).xy - 0.5));
+	int right_here = small_at(place);
+	if (part == 0 || small[2 * part + 1].w > 0.5 || small[2 * right_here + 1].w > 0.5) {
+		part = right_here;
+	}
 	float lower = small[2 * part + 1].z;
 	tall *= clamp(4.0 * lower - 3.0, 0.0, 1.0);
 	float moist = 2.0 * grown.z - 1.0;
@@ -1032,8 +1036,8 @@ const float FEWEST = 0.4;
 #endif
 
 #if defined(OF_PLANTS) || defined(OF_MEADOW)
-// Metres from a plant up to which the place lies whose part of the forest it goes by.
-const float BORDER = 11.0;
+// Metres from a plant up to which the place lies whose part of the forest, or of the open land, it goes by: stands.BORDER_OF_PLANTS.
+const float BORDER = 30.0;
 
 // How much of the sky the crowns cover over a place; none outside the forests.
 float roof_at(vec2 place) {
@@ -1092,7 +1096,7 @@ void main() {
 		float turn = TAU * float(i) / 8.0;
 		wood += 0.1 * roof_at(place + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? 9.0 : 17.0));
 	}
-	int right_here = part_at(place + 0.25 * aside_by);
+	int right_here = part_at(place + 0.1 * aside_by);
 	if (max(part, right_here) >= int(undergrowth.about.w)) {
 		part = right_here;
 	}

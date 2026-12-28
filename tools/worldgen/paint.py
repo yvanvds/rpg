@@ -28,6 +28,7 @@ import numpy as np
 from scipy import ndimage
 
 import beds
+import borders
 import causes
 import courses
 import forest_parts
@@ -53,6 +54,7 @@ SPREAD, NOWHERE = 125.0, 0.004
 # The noise in which the grounds compete, for each its own: (metres long, octaves, how strong).
 COMPETE = ((260.0, 3, 5.0), (52.0, 4, 3.0))
 SHARP = 3.6  # how sharp the borders between them are
+LESS_EARTH = 0.01  # times the earth that shows between the leaves, where a wood thins out and they are gone: there it is grass
 UNLESS_FAVOURED = -20.0  # a patch that is weaker than this is only where something favours it as strongly, as a part of a forest can
 STRONGEST = 80.0  # what is stronger yet is as strong as this: its exponent would be too large a number
 # Firs take over from leaf trees where it is cold: from where, and up to where, in metres of
@@ -115,9 +117,9 @@ class Painter:
         self.biomes = facts["biomes"]
         self.sea = biome == self.biomes.index("sea") if "sea" in self.biomes else np.zeros(biome.shape, bool)
         self.settings = causes.read_settings(GROUNDS)
-        self.parts, self.glades = None, None
+        self.parts, self.glades, self.edges = None, None, None
         if with_parts:
-            self.go_by(forest_parts.read(folder), glades.read(folder))
+            self.go_by(forest_parts.read(folder, self.seed), glades.read(folder), borders.read(folder, self.seed))
         # The share of each biome in the land round a place, as if the sea and the lakes were land too.
         shares = {name: biome == number for number, name in enumerate(self.biomes) if name in self.settings["biomes"]}
         missing = set(self.biomes) - set(shares) - {"sea", "lake"}
@@ -160,9 +162,10 @@ class Painter:
         self.small_kinds = [lake["ground"] for lake in self.small_lakes.lakes]
         self.settings["causes"].update(self.small_lakes.as_causes())
 
-    def go_by(self, parts, opened=None):
-        """Has the [parts] of the forests decide too on what lies there, and the glades [opened] in them; None for none."""
-        self.parts, self.glades = parts, opened
+    def go_by(self, parts, opened=None, edges=None):
+        """Has the [parts] of the forests decide too on what lies there, the glades [opened] in them, and their [edges]; None for none."""
+        self.parts, self.glades, self.edges = parts, opened, edges
+        self.settings["causes"].update({name: {} for name in borders.GROUND})
         for some in (parts, opened):
             if some is not None:
                 self.settings["causes"].update(some.as_causes())
@@ -171,15 +174,23 @@ class Painter:
         """What decides at each place of [grid]: name -> how much, 0 to 1; the causes, and the parts of the forests up to the edge of the
         wood. [height] goes on [margin] metres on every side."""
         there = self.causes.at(grid, height)
+        edges = self.edges.on(grid) if self.edges is not None else {}
+        there.update(edges)
         if self.parts is not None:
             in_glades = self.glades.on(grid) if self.glades is not None else {}
-            # In a glade it is that which decides, and no longer the part.
-            closed = 1.0 - sum(in_glades.values()) if in_glades else 1.0
-            wood, anywhere = self._wood(grid), self.parts.in_the_open()
-            there.update({name: much * closed * (1.0 if name in anywhere else wood) for name, much in self.parts.on(grid).items()})
+            there.update(self.of_parts(grid, self.parts, edges, in_glades))
             there.update(in_glades)
         there.update(self.small_lakes.on(grid, self.seed))
         return there
+
+    def of_parts(self, grid, parts, edges, in_glades=None):
+        """What the [parts] of the forests are at each place, up to the edge of the wood. In a glade it is that which decides, and no longer the part; and where the wood thins out
+        nothing is as it is in its parts."""
+        closed = 1.0 - sum(in_glades.values()) if in_glades else 1.0
+        if "thinned" in edges:
+            closed = closed * (1.0 - edges["thinned"])
+        wood, anywhere = self._wood(grid), parts.in_the_open()
+        return {name: much * closed * (1.0 if name in anywhere else wood) for name, much in parts.on(grid).items()}
 
     def _coarse_at(self, layer, x, z, order=1):
         at = [(v + self.size / 2) / self.pixel - 0.5 for v in (z, x)]
@@ -277,6 +288,8 @@ class Painter:
             for name, less in self.settings["biomes"][biome].get("patches", {}).items():
                 if less > UNLESS_FAVOURED or np.max(causes.sum_of(there, self.settings, name)) > -less / 2:
                     lay(name, share, less)
+        if any(name in there for name in borders.GROUND):
+            _at_the_edge(found, *(there.get(name, np.float32(0.0)) for name in borders.GROUND))
         woods = found[NUMBER["leaf_wood"]]
         if woods.any():
             firs = _between(height - NORTH * z + FIRS_RAGGED * noise("firs", 260.0, 4) + causes.sum_of(there, self.settings, "firs"), FIRS)
@@ -468,6 +481,21 @@ class Painter:
 
 
 _between = causes.between
+
+
+def _at_the_edge(found, thinned, wooded):
+    """Where a wood is [thinned] out, what its ground is without the leaves that lie in it, and where it is [wooded] outside, those leaves; in [found], how strong each ground is."""
+    leaves = NUMBER["leaf_wood"]
+    total = found.sum(axis=0)
+    found /= np.where(total > 0.0, total, 1.0)
+    open_land = found.copy()
+    open_land[leaves] = 0.0
+    open_land[NUMBER["earth"]] *= LESS_EARTH
+    open_land[NUMBER["grassland"]] += 1e-12
+    open_land /= open_land.sum(axis=0)
+    found += thinned * (open_land - found)
+    found *= 1.0 - wooded
+    found[leaves] += wooded
 
 
 def _dry_road(road, desert):
