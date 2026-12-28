@@ -1665,6 +1665,7 @@ Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods 
 | `fir_uprooted`, `fir_hung`, `fir_snapped` | a fir with its root plate, one that broke and hangs on its stump, a snag with a length of trunk (#411) | the windfall of the Northfirs; the gaps that a storm made |
 | `fir_logs`, `fir_boughs` | old lengths of trunk with moss; branches | the windfall, the dark firs |
 | `fir_sawn`, `log_stacks` | stumps with a flat cut; a pile of trunks, with a pole or two beside it | the felled ground round Larchwick, the yards of the woodcutters |
+| `mossy` | a boulder with others round it, as `rocks`, but with more moss; laid `last`, so that nothing else moved for it (#417) | the dark firs of the Northfirs; a few on the beech slopes of the Brookwood |
 
 Of each set the file says:
 
@@ -1711,7 +1712,7 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 
 ### The rocks
 
-Rocks lie outside the forests that have trees (#417), some 917,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
+Rocks lie outside the forests that have trees (#417), some 848,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
 
 ```sh
 tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
@@ -1728,9 +1729,10 @@ tools/worldgen/check_rocks.py    # looks at every one of them, and counts them b
 | Ironback | rusty ironstone in level beds | red falls, ledges with bands, knobs, buttes, and hardly any |
 | Ochre Waste | striped sandstone, with sand against its foot | gardens of hoodoos, yardangs along the wind, low domes, and much open sand |
 | Rocky coasts (where the ground is rock by the sea, mostly in the north-west) | black, wet, with weed below the tide | stacks in the sea, beaches of round boulders, tilted ledges, and quiet stretches |
-| Gloamwood, Southwood, Brookwood, Northfirs | the mossy boulders of the Elderwood; granite among them in the north | crags, groups, or a few stones |
+| Gloamwood, Southwood | the mossy boulders of the Elderwood | crags, groups, or a few stones |
 
-- **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again.
+- **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again. Leave its region in
+  `rocks.json`, as that of the Brookwood and the Northfirs is: the highest number of a set in any region sets how close its places lie everywhere, so without it the rocks of other regions would move.
 - **They lie in sets, so that each place has a reason**: a large block with what broke off it, plates that lean one way, a tower among its own rubble. Of what fell, the pieces lie down the slope from the first, the small ones farthest. A set says how it `lies`
   (`any`, `down` the slope, or the `way` of its region), by which [causes](#the-land-decides) there is more (`likes`), its `patches`, and its `pieces`, as for the dead wood; the number of a set in a part is how many to a hectare.
 - **Each sits in the ground**: it is let down until no side of its foot is above it, and leans partly as the ground does. Where that takes half of it, or the ground is steeper than 47°, none lies.
@@ -1749,7 +1751,7 @@ What is lower than 16 cm is not solid: one steps over it. The others are solid a
 | a red fall in the Ironback (`5216,-224`) | 9.6 → 9.6 ms | 28.2 → 28.5 ms |
 | the foot of the Frostspine, over a valley full of them (`352,-3808`) | 6.0 → 7.4 ms | 20.2 → 21.2 ms |
 
-Some 400 of them are drawn at a time. They take 0.4 s when the game starts, and 46 MB on disk.
+Some 400 of them are drawn at a time. They take 0.4 s when the game starts, and 42 MB on disk.
 
 #### The landmarks
 
@@ -1779,7 +1781,7 @@ With `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, o
 | ironstone | ledges and a fall `4617,2319` (200); buttes `5404,-1410` (60) |
 | sandstone | hoodoos `4725,4072` (200); yardangs `3358,5217` (0) |
 | coast | ledges and stacks `-5868,-4656` (40) |
-| mossy | the Gloamwood `-4273,-2263` (215); the Northfirs, among granite `4337,-5530` (180) |
+| mossy | the Gloamwood `-4273,-2263` (215); the Northfirs, on a slope of the dark firs `3422,-5671` (345); the Brookwood, on a beech slope `-2565,1228` (150) |
 
 `tools/render_forest.gd` films and measures them (`--view X,Z,DEGREES`, `--time 1 --rocks 0`).
 

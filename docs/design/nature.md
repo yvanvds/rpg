@@ -110,7 +110,7 @@ Elderwood. Who comes out of the one into the other sees yellow and orange instea
 |---|---|---|---|---|
 | Coppice | hazel cut in turns, in rows, a patch of each age together, with a few tall oaks left standing | grass, primroses and bluebells, stacks of cordwood | level ground by the road | 22 % |
 | Felled ground | stumps, a tree here and there that was spared, young birches that come back | grass, foxgloves, brambles | here and there | 13 % |
-| Beech slopes | grey trunks, wide apart | fallen leaves, hardly anything else | the steep north side, and the valleys | 26 % |
+| Beech slopes | grey trunks, wide apart | fallen leaves, hardly anything else but a mossy boulder here and there | the steep north side, and the valleys | 26 % |
 | Oak pasture | broad oaks, very far apart, and hawthorns | short, grazed grass with lady's lanterns | the level top, and the south | 21 % |
 | Heather edge | birches | heather and gorse, stones | the edge towards the open Brook Hills | 17 % |
 | Thimble Dell | birches round one glade | foxgloves as high as a man | by hand | 1 % |
@@ -128,7 +128,7 @@ suddenly a golden slope. Larchwick and the foot of the Frostspine lie at its edg
 
 | Part | Trees | Below them | Where | Share |
 |---|---|---|---|---|
-| Dark firs | tall firs, their trunks close together and bare up to the crowns, almost no light | needles and moss, hardly a plant | north slopes, deep in the wood | 27 % |
+| Dark firs | tall firs, their trunks close together and bare up to the crowns, almost no light | needles and moss, mossy boulders, hardly a plant | north slopes, deep in the wood | 27 % |
 | Larch slopes | golden larches, wide apart, a fir here and there | grass, ferns, primroses | south slopes | 17 % |
 | High firs | firs in small groups, larches | juniper, heather, boulders, bare rock; it thins out up to the tree line | the foot of the mountains | 13 % |
 | Pine heath | pines with red trunks, far apart | heather and juniper | level, dry ground at the edges | 12 % |
@@ -273,10 +273,10 @@ by `build_rocks.py`.
 
 | Family | Where | State |
 |---|---|---|
-| Grey granite | Frostspine; also the Western Crags and the Northfirs | **made** (#417): five boulders (scans); tors, a split block, a block as large as a house, spires, a balancing rock and an arch (code) |
+| Grey granite | Frostspine; also the Western Crags | **made** (#417): five boulders (scans); tors, a split block, a block as large as a house, spires, a balancing rock and an arch (code) |
 | Dark slate, in plates | Tarnhold, the Slate River | **made** (#417, code): lying plates, a flat stone, standing plates, ribs that come out of the ground, a needle |
 | Rusty ironstone, in beds | Ironback | **made** (#417): four boulders (scans); blocks, ledges, buttes and an arch (code) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; those of #400 also lie in the Gloamwood, the Southwood, the Brookwood and the Northfirs (#417), until those have trees and name their own |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; those of #400 also lie below the beech slopes of the Brookwood and in the dark firs of the Northfirs, and in the Gloamwood and the Southwood (#417), until those have trees and name their own |
 | Wind-carved sandstone | Ochre Waste | **made** (#417): a boulder (scan); plates, two hoodoos, a mushroom rock, yardangs, domes, a balancing rock and an arch (code) |
 | Sea stacks and coast rocks | the rocky coasts, which are mostly in the north-west | **made** (#417): a boulder (scan); round boulders, tilted ledges, two stacks and an arch (code) |
 

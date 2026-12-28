@@ -158,6 +158,14 @@
 				{"kinds": {"log_stack": 1.0}, "size": [0.9, 1.15]},
 				{"kinds": {"fir_pole": 1.0}, "count": [0, 2], "at": [3.6, 7.0], "size": [0.85, 1.1]}
 			]
+		},
+		"mossy": {
+			"likes": {"fallen_stones": 1.5, "cliff_foot": 1.5, "hollow": 0.5, "wet": 0.4}, "patches": [70, 0.35, 0.25], "last": true, "moss": [0.45, 0.9],
+			"pieces": [
+				{"kinds": {"boulder_b": 1.0, "boulder_g": 1.0}, "size": [1.1, 2.4]},
+				{"kinds": {"boulder_b": 0.6, "boulder_e": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [0, 2], "at": [2.5, 6.0], "size": [0.6, 1.3]},
+				{"kinds": {"boulder_e": 1.0, "boulder_f": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [1, 5], "at": [2.0, 6.5], "size": [0.35, 0.8]}
+			]
 		}
 	}
 }

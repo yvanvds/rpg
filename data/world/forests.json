@@ -534,7 +534,7 @@
 						"saplings": {"share": 0.25, "kinds": {"beech_sapling": 1.0}}
 					},
 					"plants": {"fern_young": {"cover": 0.06}},
-					"fallen": {"uprooted": 0.3, "old_logs": 0.6, "boughs": 0.06, "roots": 0.3, "sawn": 1.5},
+					"fallen": {"uprooted": 0.3, "old_logs": 0.6, "boughs": 0.06, "roots": 0.3, "sawn": 1.5, "mossy": 2},
 					"hollow": {"each": 14, "kinds": {"beech_hollow": 4.0, "oak_hollow_broken": 1.0}},
 					"ground": {"loose": 0.6, "favours": {"leaf_wood": 1.2, "earth": -1.0}}
 				},
@@ -770,7 +770,7 @@
 						"saplings": {"share": 0.25, "groups": [0.08, 0.01], "kinds": {"fir_sapling": 1.0}}
 					},
 					"plants": {},
-					"fallen": {"fir_uprooted": 0.8, "fir_snapped": 1.5, "fir_logs": 3.0, "fir_boughs": 24, "stones": 1.5},
+					"fallen": {"fir_uprooted": 0.8, "fir_snapped": 1.5, "fir_logs": 3.0, "fir_boughs": 24, "stones": 1.5, "mossy": 4},
 					"hollow": {"each": 12, "kinds": {"fir_hollow": 1.0, "fir_hollow_broken": 1.0}},
 					"ground": {"loose": 0.9, "damp": 0.2, "favours": {"leaf_wood": 3.0, "grassland": -4.0, "earth": -2.0}}
 				},
