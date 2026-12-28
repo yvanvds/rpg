@@ -1,0 +1,210 @@
+{
+	"_comment": "What flowers in the open land, and its bushes (#416; docs/design/world-building.md, \"The meadows\"), for tools/worldgen/build_meadows.py and scripts/world/meadow_field.gd. \"flowers\": assets/plants/, with the settings of undergrowth.json, and \"road\": from how many metres beside a road up to how many it grows, for those of the verges. \"grounds\": how much grows on each painted ground. \"bushes\": species of data/trees/; \"free\": metres round one that another keeps free. \"regions\": a place is in the one whose \"area\" is nearest, but one that lies \"over\" the others comes first; \"everywhere\" grows in all its parts; \"grass\": how high the grass is, against elsewhere, and below 1 without tall grass; \"small\": how many of the small flowers of the grass there are and in which colours, of white, yellow, pink, blue, red and violet. \"parts\": as those of a forest (forests.json): \"share\" and \"likes\", or \"at\" a place by hand as [x, z, metres], with \"ring\" for one with a hole of so many metres; \"bushes\": \"each\" on a hectare, in \"groups\" of so many metres on a share of the land, and which share of them stands elsewhere; \"hedges\": the share of its roads that have one.",
+	"seed": 416,
+	"palette": "elderwood",
+	"flowers": {
+		"poppy": {"each": 4.2, "cover": 0.4, "strays": 0.03, "field": 1, "patch": 0.6, "size": [0.7, 1.15], "slope": 34, "damp": -0.2, "varies": 0.06, "seen": 1.9, "shadow": true},
+		"cornflower": {"each": 3.6, "cover": 0.3, "strays": 0.03, "field": 2, "patch": 0.5, "size": [0.7, 1.15], "slope": 34, "varies": 0.12, "seen": 1.8, "shadow": true},
+		"daisy": {"each": 2.6, "cover": 0.3, "strays": 0.03, "field": 1, "patch": 0.6, "size": [0.75, 1.2], "slope": 34, "varies": 0.1, "seen": 1.8},
+		"buttercup": {"each": 4.0, "cover": 0.35, "strays": 0.02, "field": 0, "patch": 0.7, "size": [0.75, 1.25], "slope": 32, "damp": 0.7, "varies": 0.15, "seen": 1.8},
+		"clover": {"each": 4.6, "cover": 0.4, "strays": 0.02, "field": 3, "patch": 0.6, "size": [0.8, 1.35], "slope": 32, "varies": 0.5, "seen": 2.0},
+		"lupin": {"each": 1.6, "cover": 0.25, "strays": 0.01, "field": 1, "patch": 0.5, "size": [0.65, 1.15], "slope": 36, "varies": 0.4, "seen": 1.7, "shadow": true},
+		"lavender": {"each": 1.9, "cover": 0.35, "strays": 0.02, "field": 0, "patch": 0.6, "size": [0.8, 1.3], "damp": -0.3, "slope": 38, "varies": 0.2, "seen": 1.7, "shadow": true},
+		"blue_flag": {"each": 1.8, "cover": 0.3, "strays": 0.0, "field": 2, "patch": 0.4, "size": [0.75, 1.15], "damp": 1.0, "slope": 20, "varies": 0.3, "seen": 1.6, "shadow": true},
+		"thistle": {"each": 0.6, "cover": 0.25, "strays": 0.06, "field": 3, "patch": 0.3, "size": [0.6, 1.15], "slope": 36, "varies": 0.2, "seen": 1.4, "shadow": true},
+		"aster": {"each": 1.9, "cover": 0.3, "strays": 0.02, "field": 2, "patch": 0.6, "size": [0.7, 1.2], "slope": 36, "varies": 0.2, "seen": 1.8, "shadow": true},
+		"crocus": {"each": 5.0, "cover": 0.3, "strays": 0.03, "field": 1, "patch": 0.5, "size": [0.8, 1.3], "slope": 38, "varies": 0.45, "seen": 2.2},
+		"yarrow": {"each": 1.4, "cover": 0.3, "strays": 0.03, "field": 2, "patch": 0.5, "size": [0.75, 1.15], "damp": -0.2, "slope": 34, "varies": 0.3, "seen": 1.6, "shadow": true},
+		"tansy": {"each": 1.9, "cover": 0.35, "strays": 0.02, "field": 0, "patch": 0.7, "size": [0.7, 1.15], "slope": 34, "varies": 0.12, "seen": 1.7, "shadow": true},
+		"scabious": {"each": 2.0, "cover": 0.35, "strays": 0.04, "field": 3, "patch": 0.5, "size": [0.7, 1.15], "damp": -0.2, "slope": 38, "varies": 0.2, "seen": 1.7, "shadow": true},
+		"thrift": {"each": 4.4, "cover": 0.35, "strays": 0.03, "field": 1, "patch": 0.4, "size": [0.7, 1.35], "slope": 42, "varies": 0.25, "seen": 2.0},
+		"bluewick": {"each": 1.9, "cover": 0.35, "strays": 0.02, "field": 3, "patch": 0.7, "size": [0.75, 1.15], "damp": 0.2, "slope": 32, "varies": 0.2, "seen": 1.6, "shadow": true},
+		"pennybright": {"each": 3.2, "cover": 0.5, "strays": 0.06, "field": 2, "patch": 0.5, "size": [0.75, 1.25], "slope": 34, "varies": 0.15, "seen": 2.2, "road": [0.2, 6.0]},
+		"starmallow_damp": {"each": 1.3, "cover": 0.25, "strays": 0.0, "field": 0, "patch": 0.4, "size": [0.75, 1.15], "damp": 1.0, "slope": 24, "varies": 0.2, "seen": 1.6, "shadow": true},
+		"foamcup": {"each": 3.4, "cover": 0.35, "strays": 0.02, "field": 3, "patch": 0.5, "size": [0.75, 1.3], "slope": 40, "varies": 0.1, "seen": 1.9},
+		"sunthread": {"each": 1.2, "cover": 0.3, "strays": 0.04, "field": 0, "patch": 0.5, "size": [0.7, 1.2], "damp": -0.4, "slope": 36, "varies": 0.2, "seen": 1.6, "shadow": true},
+		"snowbell": {"each": 3.4, "cover": 0.5, "strays": 0.08, "field": 2, "patch": 0.3, "size": [0.8, 1.4], "slope": 40, "varies": 0.1, "seen": 2.0},
+		"ling": {"each": 4.4, "cover": 0.5, "strays": 0.04, "field": 1, "patch": 0.6, "size": [0.85, 1.5], "slope": 42, "varies": 0.22, "seen": 2.0, "shadow": true},
+		"foxglove": {"each": 0.8, "cover": 0.2, "strays": 0.02, "field": 3, "patch": 0.2, "size": [0.6, 1.1], "slope": 38, "varies": 0.4, "seen": 1.3, "shadow": true}
+	},
+	"grounds": {"grassland": 1.0, "plains": 0.9, "heath": 1.0, "earth": 0.6, "leaf_wood": 0.5, "fir_wood": 0.4, "marsh": 0.6, "scree": 0.15, "beach": 0.12, "snow": 0.0, "boulders": 0.1, "leaf_mud": 0.4, "shingle": 0.05, "road": 0.6, "track": 0.8, "trail": 0.8, "cobbles": 0.4, "desert_road": 0.3},
+	"bushes": {
+		"gorse": {"free": 0.95, "size": [0.7, 1.2], "steep": 40},
+		"gorse_low": {"free": 0.85, "size": [0.7, 1.2], "steep": 42},
+		"heather": {"free": 0.5, "size": [0.75, 1.3], "steep": 40},
+		"juniper": {"free": 0.8, "size": [0.55, 1.35], "steep": 38},
+		"juniper_low": {"free": 1.1, "size": [0.7, 1.3], "steep": 40},
+		"hawthorn": {"free": 1.9, "size": [0.6, 1.1], "steep": 32},
+		"bramble": {"free": 1.25, "size": [0.75, 1.2], "steep": 34},
+		"elder": {"free": 2.0, "size": [0.7, 1.1], "steep": 30},
+		"wild_rose": {"free": 1.15, "size": [0.7, 1.2], "steep": 36},
+		"wild_rose_low": {"free": 1.0, "size": [0.7, 1.2], "steep": 38},
+		"moonberry": {"free": 1.1, "size": [0.75, 1.2], "steep": 34}
+	},
+	"hedge": {"along": ["earth", "cobbles"], "kinds": {"hawthorn": 1.0, "wild_rose": 0.35, "bramble": 0.3}, "larger": 0.72, "off": 3.6, "step": 1.7, "long": 260, "gaps": 0.16},
+	"regions": {
+		"goldmead": {"seed": 41601, "area": {"feature": "goldmead", "within": 500},
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.6, "white": 0.3, "yellow": 0.4, "red": 0.3},
+			"parts": {
+				"plain_grass": {"share": 0.36, "small": {"much": 0.35, "white": 0.7, "yellow": 0.3}, "flowers": {"poppy": {"cover": 0.02, "strays": 0.004}}, "bushes": {"hawthorn": {"each": 1.2, "groups": [60, 0.1, 0.4]}}},
+				"poppy_field": {"share": 0.2, "likes": {"level": 0.5, "wet": -0.5}, "small": {"much": 1.0, "red": 0.8, "white": 0.2}, "flowers": {"poppy": {"cover": 0.55}, "cornflower": {"cover": 0.06, "strays": 0.02}}},
+				"clover_lea": {"grass": 0.42, "share": 0.18, "likes": {"level": 0.6}, "small": {"much": 1.0, "white": 0.6, "pink": 0.4}, "flowers": {"clover": {"cover": 0.6}, "daisy": {"cover": 0.05}}},
+				"buttercup_mead": {"share": 0.13, "likes": {"by_water": 1.6, "wet": 1.0}, "small": {"much": 1.3, "yellow": 1.0}, "flowers": {"buttercup": {"cover": 0.55}, "blue_flag": {"cover": 0.06}}},
+				"hedge_lanes": {"share": 0.13, "likes": {"by_road": 2.2}, "hedges": 0.7, "flowers": {"yarrow": {"cover": 0.12}, "cornflower": {"cover": 0.1}}, "bushes": {"wild_rose": {"each": 5, "groups": [30, 0.25, 0.1]}}},
+				"ring_of_poppies": {"grass": 0.8, "at": [[-4400, 1500, 40]], "ring": 27, "small": {"much": 1.0, "red": 1.0}, "flowers": {"poppy": {"each": 5.5, "cover": 1.0, "strays": 0.9, "larger": 1.15}}},
+				"in_the_ring": {"grass": 0.45, "at": [[-4400, 1500, 27]], "small": {"much": 1.2, "white": 1.0}, "flowers": {"daisy": {"cover": 0.25}}}
+			}},
+		"brook_hills": {"seed": 41602, "area": {"feature": "brook_hills", "within": 200},
+			"small": {"much": 0.5, "white": 0.4, "yellow": 0.3, "violet": 0.3},
+			"parts": {
+				"bare_grass": {"share": 0.32, "small": {"much": 0.3, "white": 0.6, "yellow": 0.4}, "flowers": {"scabious": {"cover": 0.03, "strays": 0.01}}},
+				"heather_moor": {"grass": 0.36, "share": 0.3, "likes": {"ridge": 0.8, "high": 0.8, "wet": -0.8}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.62, "strays": 0.08}}, "bushes": {"heather": {"each": 160, "groups": [22, 0.4, 0.03]}, "gorse_low": {"each": 6, "groups": [40, 0.1, 0.2]}}},
+				"gorse_slope": {"share": 0.18, "likes": {"south": 1.4, "level": -0.8}, "small": {"much": 0.3, "yellow": 1.0}, "bushes": {"gorse": {"each": 300, "groups": [34, 0.42, 0.02]}, "gorse_low": {"each": 240, "groups": [26, 0.36, 0.04]}}, "flowers": {"ling": {"cover": 0.06}}},
+				"bramble_hollow": {"share": 0.1, "likes": {"hollow": 1.2, "by_water": 0.8}, "flowers": {"foxglove": {"cover": 0.3}, "buttercup": {"cover": 0.1}}, "bushes": {"bramble": {"each": 90, "groups": [24, 0.35, 0.05]}, "elder": {"each": 8, "groups": [40, 0.3, 0.1]}}},
+				"scabious_bank": {"share": 0.1, "likes": {"level": -0.4, "by_road": 0.5}, "small": {"much": 1.0, "violet": 0.7, "white": 0.3}, "flowers": {"scabious": {"cover": 0.6}, "daisy": {"cover": 0.08}}}
+			}},
+		"moss_vale": {"seed": 41603, "area": [{"line": [[-2500, -500], [-900, -200], [300, 200], [1000, -400]], "within": 700}, {"at": [1100, -1900], "within": 700}],
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.9, "white": 0.5, "yellow": 0.2, "blue": 0.3},
+			"parts": {
+				"plain_grass": {"share": 0.36, "small": {"much": 0.45, "white": 0.6, "yellow": 0.4}, "flowers": {"daisy": {"cover": 0.03, "strays": 0.004}}, "bushes": {"hawthorn": {"each": 1.0, "groups": [60, 0.1, 0.4]}}},
+				"bluewick_mead": {"share": 0.2, "likes": {"level": 0.3}, "small": {"much": 1.0, "blue": 0.7, "white": 0.3}, "flowers": {"bluewick": {"cover": 0.6}, "daisy": {"cover": 0.06}}},
+				"daisy_lawn": {"grass": 0.5, "share": 0.17, "likes": {"level": 0.6, "wet": -0.4}, "small": {"much": 1.4, "white": 0.9, "pink": 0.1}, "flowers": {"daisy": {"cover": 0.6}}},
+				"wet_mead": {"share": 0.13, "likes": {"by_water": 1.8, "wet": 1.0}, "small": {"much": 1.0, "yellow": 1.0}, "flowers": {"buttercup": {"cover": 0.4}, "starmallow_damp": {"cover": 0.14}}, "bushes": {"elder": {"each": 2, "groups": [50, 0.2, 0.2]}}},
+				"rose_banks": {"share": 0.1, "likes": {"south": 0.8, "by_road": 0.8}, "hedges": 0.45, "small": {"much": 0.7, "pink": 0.6, "white": 0.4}, "flowers": {"foxglove": {"cover": 0.05}, "yarrow": {"cover": 0.06}}, "bushes": {"wild_rose": {"each": 60, "groups": [30, 0.32, 0.06]}, "wild_rose_low": {"each": 50, "groups": [24, 0.3, 0.06]}}},
+				"moonberry_dell": {"share": 0.04, "likes": {"hollow": 1.2, "north": 0.8, "by_road": -1.5}, "small": {"much": 0.3, "white": 1.0}, "flowers": {"starmallow_damp": {"cover": 0.08}}, "bushes": {"moonberry": {"each": 75, "groups": [26, 0.4, 0.08]}}}
+			}},
+		"long_acres": {"seed": 41604, "area": {"feature": "long_acres", "within": 300},
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.5, "yellow": 0.5, "blue": 0.3, "white": 0.2},
+			"parts": {
+				"plain_grass": {"share": 0.42, "small": {"much": 0.25, "yellow": 0.6, "white": 0.4}, "flowers": {"cornflower": {"cover": 0.02, "strays": 0.004}}, "bushes": {"hawthorn": {"each": 0.7, "groups": [60, 0.1, 0.4]}}},
+				"cornflower_field": {"share": 0.2, "likes": {"level": 0.5}, "small": {"much": 1.0, "blue": 0.8, "white": 0.2}, "flowers": {"cornflower": {"cover": 0.6}, "poppy": {"cover": 0.04, "strays": 0.02}}},
+				"sunthread_dry": {"share": 0.16, "likes": {"ridge": 0.8, "south": 0.8, "wet": -0.8}, "small": {"much": 0.4, "yellow": 1.0}, "flowers": {"sunthread": {"cover": 0.6}, "yarrow": {"cover": 0.05}}},
+				"yarrow_fallow": {"share": 0.12, "small": {"much": 0.5, "white": 0.5, "yellow": 0.5}, "flowers": {"yarrow": {"cover": 0.45}, "thistle": {"cover": 0.18}}},
+				"hedge_lanes": {"share": 0.1, "likes": {"by_road": 2.2}, "hedges": 0.7, "flowers": {"thistle": {"cover": 0.08}, "daisy": {"cover": 0.1}}}
+			}},
+		"north_vale": {"seed": 41605, "area": [{"line": [[-3800, -3100], [-2400, -3700], [-300, -3650], [1500, -3400], [2300, -3700]], "within": 500}],
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.7, "white": 0.5, "violet": 0.3, "yellow": 0.2},
+			"parts": {
+				"plain_grass": {"share": 0.4, "small": {"much": 0.4, "white": 0.8, "yellow": 0.2}, "flowers": {"lupin": {"cover": 0.01, "strays": 0.003}}},
+				"lupin_field": {"share": 0.24, "likes": {"by_water": 0.4, "level": 0.2}, "small": {"much": 0.6, "violet": 0.6, "white": 0.4}, "flowers": {"lupin": {"cover": 0.6}}},
+				"thistle_pasture": {"share": 0.16, "likes": {"by_road": 0.4}, "flowers": {"thistle": {"cover": 0.55}, "clover": {"cover": 0.12}}},
+				"juniper_slope": {"share": 0.12, "likes": {"level": -1.0, "high": 0.8}, "small": {"much": 0.2, "white": 1.0}, "flowers": {"ling": {"cover": 0.12}}, "bushes": {"juniper": {"each": 55, "groups": [40, 0.4, 0.1]}, "juniper_low": {"each": 60, "groups": [26, 0.35, 0.08]}}},
+				"flag_marsh": {"share": 0.08, "likes": {"wet": 1.8, "by_water": 1.4}, "small": {"much": 0.6, "yellow": 1.0}, "flowers": {"blue_flag": {"cover": 0.5}, "buttercup": {"cover": 0.1}}}
+			}},
+		"eastern_downs": {"seed": 41606, "area": {"feature": "eastern_downs", "within": 300},
+			"small": {"much": 0.7, "violet": 0.4, "white": 0.4, "yellow": 0.2},
+			"parts": {
+				"sheep_turf": {"grass": 0.5, "share": 0.4, "small": {"much": 0.6, "white": 0.7, "violet": 0.3}, "flowers": {"clover": {"cover": 0.04, "strays": 0.004}}},
+				"scabious_down": {"grass": 0.65, "share": 0.24, "likes": {"ridge": 0.6, "wet": -0.6}, "small": {"much": 1.0, "violet": 0.8, "white": 0.2}, "flowers": {"scabious": {"cover": 0.62}}},
+				"white_thyme": {"grass": 0.42, "share": 0.12, "likes": {"south": 1.0}, "small": {"much": 1.6, "white": 1.0}, "flowers": {"clover": {"cover": 0.3}, "sunthread": {"cover": 0.06}}},
+				"juniper_combe": {"share": 0.13, "likes": {"level": -0.8, "north": 0.8}, "small": {"much": 0.4, "white": 1.0}, "bushes": {"juniper": {"each": 70, "groups": [44, 0.4, 0.08]}, "hawthorn": {"each": 4, "groups": [50, 0.3, 0.2]}}, "flowers": {"scabious": {"cover": 0.05}}},
+				"thistle_hill": {"share": 0.11, "flowers": {"thistle": {"cover": 0.6}}}
+			}},
+		"frostspine": {"seed": 41607, "area": {"feature": "frostspine", "within": 1000},
+			"small": {"much": 0.5, "white": 0.6, "blue": 0.4},
+			"parts": {
+				"bare_slope": {"grass": 0.7, "share": 0.44, "small": {"much": 0.2, "white": 1.0}, "flowers": {"crocus": {"cover": 0.02, "strays": 0.002}}},
+				"crocus_alp": {"grass": 0.4, "share": 0.2, "likes": {"level": 0.6, "wet": 0.3}, "small": {"much": 0.6, "white": 0.6, "blue": 0.4}, "flowers": {"crocus": {"cover": 0.6}}},
+				"ling_slope": {"grass": 0.4, "share": 0.16, "likes": {"south": 0.8}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.5}}, "bushes": {"heather": {"each": 90, "groups": [22, 0.3, 0.03]}}},
+				"juniper_slope": {"share": 0.2, "likes": {"level": -0.4}, "small": {"much": 0.2, "white": 1.0}, "bushes": {"juniper_low": {"each": 80, "groups": [28, 0.36, 0.08]}, "juniper": {"each": 14, "groups": [40, 0.3, 0.1]}}, "flowers": {"thrift": {"cover": 0.08}}},
+				"snow_cup": {"grass": 0.5, "at": [[-1420, -4720, 62]], "small": {"much": 0.0}, "flowers": {"snowbell": {"cover": 0.62, "strays": 0.15, "bare_too": 1.0}}}
+			}},
+		"north_coast": {"seed": 41608, "area": {"line": [[-5700, -4700], [-4500, -5500], [-2600, -6100], [-1200, -6800], [600, -6300], [1700, -6100], [3400, -6800], [4600, -6300]], "within": 420},
+			"small": {"much": 0.5, "white": 0.7, "violet": 0.3},
+			"parts": {
+				"windy_grass": {"grass": 0.9, "share": 0.44, "small": {"much": 0.3, "white": 1.0}, "flowers": {"thistle": {"cover": 0.03, "strays": 0.01}}},
+				"aster_flat": {"share": 0.24, "likes": {"level": 0.5, "by_sea": 0.4}, "small": {"much": 0.6, "violet": 0.7, "white": 0.3}, "flowers": {"aster": {"cover": 0.6}}},
+				"ling_flat": {"grass": 0.38, "share": 0.17, "likes": {"ridge": 0.5, "by_sea": -0.6}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.55}}, "bushes": {"juniper_low": {"each": 14, "groups": [36, 0.2, 0.1]}, "heather": {"each": 60, "groups": [22, 0.25, 0.03]}}},
+				"wet_flag": {"share": 0.15, "likes": {"wet": 1.4, "by_water": 1.0}, "flowers": {"blue_flag": {"cover": 0.3}, "buttercup": {"cover": 0.25}}}
+			}},
+		"western_crags": {"seed": 41609, "area": [{"feature": "western_crags", "within": 700}, {"line": [[-6400, -900], [-6000, 300]], "within": 400}, {"line": [[-3900, -2400], [-3600, -1500], [-3300, -300]], "within": 420}],
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.7, "pink": 0.5, "white": 0.5},
+			"parts": {
+				"poor_grass": {"share": 0.38, "small": {"much": 0.4, "white": 0.6, "pink": 0.4}, "flowers": {"foxglove": {"cover": 0.02}}},
+				"gorse_foot": {"share": 0.2, "likes": {"level": -0.6, "south": 0.8}, "small": {"much": 0.3, "yellow": 1.0}, "bushes": {"gorse": {"each": 230, "groups": [38, 0.36, 0.02]}, "gorse_low": {"each": 200, "groups": [28, 0.32, 0.05]}}, "flowers": {"ling": {"cover": 0.1}}},
+				"heather_crag": {"grass": 0.38, "share": 0.17, "likes": {"ridge": 0.8, "high": 1.0}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.6}}, "bushes": {"heather": {"each": 120, "groups": [22, 0.35, 0.03]}}},
+				"heron_mead": {"share": 0.15, "likes": {"wet": 1.4, "by_water": 1.4, "level": 0.6}, "small": {"much": 1.0, "pink": 0.7, "yellow": 0.3}, "flowers": {"starmallow_damp": {"cover": 0.45}, "buttercup": {"cover": 0.12}}},
+				"foxglove_bank": {"share": 0.1, "likes": {"north": 0.8, "level": -0.5}, "small": {"much": 0.6, "pink": 1.0}, "flowers": {"foxglove": {"cover": 0.6}}, "bushes": {"bramble": {"each": 14, "groups": [30, 0.2, 0.1]}}}
+			}},
+		"gear_hills": {"seed": 41610, "area": [{"feature": "gear_hills", "within": 300}, {"line": [[-2000, 2400], [-900, 2300]], "within": 300}],
+			"everywhere": {"pennybright": {"cover": 0.55}},
+			"small": {"much": 0.7, "yellow": 0.5, "violet": 0.3, "white": 0.2},
+			"parts": {
+				"plain_grass": {"share": 0.36, "small": {"much": 0.4, "yellow": 0.5, "white": 0.5}, "flowers": {"yarrow": {"cover": 0.03, "strays": 0.004}}, "bushes": {"hawthorn": {"each": 1.2, "groups": [60, 0.1, 0.4]}}},
+				"yarrow_mead": {"share": 0.2, "likes": {"level": 0.3}, "small": {"much": 0.8, "yellow": 0.7, "white": 0.3}, "flowers": {"yarrow": {"cover": 0.6}, "scabious": {"cover": 0.07}}},
+				"rose_thicket": {"share": 0.16, "likes": {"south": 0.6, "level": -0.3}, "hedges": 0.4, "small": {"much": 0.6, "pink": 1.0}, "bushes": {"wild_rose": {"each": 90, "groups": [32, 0.36, 0.05]}, "wild_rose_low": {"each": 60, "groups": [26, 0.3, 0.05]}, "bramble": {"each": 20, "groups": [30, 0.2, 0.1]}}, "flowers": {"daisy": {"cover": 0.08}}},
+				"heather_top": {"grass": 0.38, "share": 0.13, "likes": {"ridge": 1.0, "high": 1.0}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.55}}, "bushes": {"gorse_low": {"each": 60, "groups": [30, 0.25, 0.05]}}},
+				"thistle_bank": {"share": 0.11, "likes": {"by_road": 0.6}, "flowers": {"thistle": {"cover": 0.5}, "yarrow": {"cover": 0.06}}},
+				"moonberry_dell": {"share": 0.04, "likes": {"hollow": 1.2, "north": 0.8, "by_road": -1.5}, "small": {"much": 0.3, "white": 1.0}, "bushes": {"moonberry": {"each": 75, "groups": [26, 0.4, 0.08]}}, "flowers": {"bluewick": {"cover": 0.05}}}
+			}},
+		"sedge_land": {"seed": 41611, "area": [{"line": [[-5600, 4300], [-4300, 4700], [-3000, 4100], [-2200, 3700]], "within": 700}, {"feature": "gull_isle", "within": 100}],
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.7, "white": 0.4, "blue": 0.3, "yellow": 0.3},
+			"parts": {
+				"plain_grass": {"share": 0.4, "small": {"much": 0.4, "white": 0.7, "yellow": 0.3}, "flowers": {"clover": {"cover": 0.03}}, "bushes": {"hawthorn": {"each": 0.8, "groups": [60, 0.1, 0.4]}}},
+				"flax_field": {"share": 0.18, "likes": {"level": 0.5}, "small": {"much": 2.0, "blue": 1.0}, "flowers": {"bluewick": {"cover": 0.12}, "daisy": {"cover": 0.06}}},
+				"tansy_lea": {"share": 0.14, "small": {"much": 0.7, "yellow": 1.0}, "flowers": {"tansy": {"cover": 0.45}, "clover": {"cover": 0.1}}},
+				"flag_brook": {"share": 0.14, "likes": {"by_water": 1.8, "wet": 1.2}, "small": {"much": 0.8, "yellow": 0.6, "white": 0.4}, "flowers": {"blue_flag": {"cover": 0.45}, "starmallow_damp": {"cover": 0.08}}},
+				"bramble_waste": {"share": 0.08, "likes": {"by_road": -0.8}, "bushes": {"bramble": {"each": 90, "groups": [28, 0.36, 0.05]}, "hawthorn": {"each": 9, "groups": [40, 0.3, 0.1]}}, "flowers": {"thistle": {"cover": 0.1}}},
+				"hedge_lanes": {"share": 0.06, "likes": {"by_road": 2.4}, "hedges": 0.65, "flowers": {"yarrow": {"cover": 0.08}}}
+			}},
+		"dry_south": {"seed": 41612, "area": [{"line": [[2200, 2800], [2100, 4300], [2900, 5600], [4400, 5700], [5600, 5300]], "within": 420}, {"line": [[3500, 2500], [5200, 2300]], "within": 300}],
+			"small": {"much": 0.4, "yellow": 0.5, "violet": 0.5},
+			"parts": {
+				"dry_grass": {"share": 0.42, "small": {"much": 0.2, "yellow": 1.0}, "flowers": {"sunthread": {"cover": 0.04, "strays": 0.01}}, "bushes": {"juniper": {"each": 1.5, "groups": [60, 0.15, 0.3]}}},
+				"lavender_slope": {"share": 0.25, "likes": {"south": 0.8, "wet": -0.8}, "small": {"much": 0.4, "violet": 1.0}, "flowers": {"lavender": {"cover": 0.66}}},
+				"sunthread_plain": {"share": 0.17, "likes": {"level": 0.5}, "small": {"much": 0.3, "yellow": 1.0}, "flowers": {"sunthread": {"cover": 0.66}, "thistle": {"cover": 0.04}}},
+				"juniper_scrub": {"share": 0.16, "likes": {"ridge": 0.6}, "small": {"much": 0.2, "white": 1.0}, "bushes": {"juniper": {"each": 45, "groups": [40, 0.36, 0.1]}, "juniper_low": {"each": 60, "groups": [28, 0.32, 0.08]}}, "flowers": {"lavender": {"cover": 0.08}}}
+			}},
+		"east_coast": {"seed": 41613, "area": [{"line": [[5300, -4000], [5900, -2900], [6300, -1900], [6000, -600], [6200, 700], [6200, 1800], [6300, 3000], [6600, 4300], [6300, 5300]], "within": 600}],
+			"everywhere": {"pennybright": {"cover": 0.5}},
+			"small": {"much": 0.8, "yellow": 0.5, "white": 0.3, "violet": 0.2},
+			"parts": {
+				"plain_grass": {"share": 0.4, "small": {"much": 0.4, "yellow": 0.5, "white": 0.5}, "flowers": {"tansy": {"cover": 0.02, "strays": 0.004}}},
+				"tansy_mead": {"share": 0.22, "likes": {"level": 0.4, "by_water": 0.3}, "small": {"much": 0.8, "yellow": 1.0}, "flowers": {"tansy": {"cover": 0.62}}},
+				"lupin_bank": {"share": 0.15, "likes": {"by_water": 0.8}, "small": {"much": 0.6, "violet": 1.0}, "flowers": {"lupin": {"cover": 0.5}, "tansy": {"cover": 0.05}}},
+				"aster_slope": {"share": 0.12, "likes": {"south": 0.6}, "small": {"much": 0.6, "violet": 0.7, "white": 0.3}, "flowers": {"aster": {"cover": 0.5}}},
+				"moonberry_dell": {"share": 0.05, "likes": {"hollow": 1.2, "north": 0.6, "by_road": -1.5}, "small": {"much": 0.3, "white": 1.0}, "bushes": {"moonberry": {"each": 80, "groups": [26, 0.42, 0.08]}}, "flowers": {"foxglove": {"cover": 0.06}}},
+				"rose_banks": {"share": 0.06, "likes": {"by_road": 0.6}, "hedges": 0.4, "bushes": {"wild_rose": {"each": 70, "groups": [30, 0.34, 0.06]}, "wild_rose_low": {"each": 50, "groups": [26, 0.3, 0.06]}}, "flowers": {"daisy": {"cover": 0.1}}},
+				"tansyfield": {"at": [[5750, -2950, 290]], "small": {"much": 1.3, "yellow": 1.0}, "flowers": {"tansy": {"cover": 0.72, "strays": 0.06}, "yarrow": {"cover": 0.1, "each": 0.8}, "lupin": {"cover": 0.05, "each": 0.8}}}
+			}},
+		"ironback": {"seed": 41614, "area": {"feature": "ironback", "within": 1100},
+			"small": {"much": 0.4, "yellow": 0.6, "white": 0.4},
+			"parts": {
+				"bare_slope": {"grass": 0.7, "share": 0.46, "small": {"much": 0.2, "yellow": 0.5, "white": 0.5}, "flowers": {"aster": {"cover": 0.02, "strays": 0.002}}},
+				"ling_slope": {"grass": 0.4, "share": 0.2, "likes": {"high": 0.6}, "small": {"much": 0.1, "white": 1.0}, "flowers": {"ling": {"cover": 0.5}}, "bushes": {"heather": {"each": 80, "groups": [22, 0.3, 0.03]}}},
+				"gorse_slope": {"share": 0.16, "likes": {"level": -0.6, "south": 0.8}, "small": {"much": 0.2, "yellow": 1.0}, "bushes": {"gorse": {"each": 190, "groups": [36, 0.32, 0.02]}, "gorse_low": {"each": 190, "groups": [28, 0.3, 0.05]}}, "flowers": {"thistle": {"cover": 0.06}}},
+				"aster_ledge": {"grass": 0.8, "share": 0.18, "likes": {"level": 0.6}, "small": {"much": 0.5, "violet": 1.0}, "flowers": {"aster": {"cover": 0.5}}}
+			}},
+		"moss_fens": {"seed": 41615, "area": {"feature": "moss_fens", "within": 60},
+			"small": {"much": 0.6, "yellow": 0.6, "white": 0.4},
+			"parts": {
+				"plain_fen": {"share": 0.5, "small": {"much": 0.4, "white": 0.5, "yellow": 0.5}, "flowers": {"buttercup": {"cover": 0.03}}},
+				"kingcup_fen": {"share": 0.24, "likes": {"wet": 0.8}, "small": {"much": 1.0, "yellow": 1.0}, "flowers": {"buttercup": {"cover": 0.6}}},
+				"mallow_fen": {"share": 0.2, "small": {"much": 0.6, "pink": 1.0}, "flowers": {"starmallow_damp": {"cover": 0.45}}},
+				"moonberry_isle": {"share": 0.06, "likes": {"ridge": 1.0, "by_road": -1.5}, "small": {"much": 0.3, "white": 1.0}, "bushes": {"moonberry": {"each": 70, "groups": [26, 0.42, 0.08]}}, "flowers": {"blue_flag": {"cover": 0.1}}}
+			}},
+		"cold_shore": {"seed": 41616, "over": true, "area": {"coast": 150, "south": [-9000, 600]},
+			"small": {"much": 0.5, "pink": 0.6, "white": 0.4},
+			"parts": {
+				"bare_shore": {"grass": 0.8, "share": 0.38, "small": {"much": 0.2, "white": 1.0}, "flowers": {"thrift": {"cover": 0.03, "strays": 0.005}}},
+				"thrift_turf": {"grass": 0.4, "share": 0.36, "small": {"much": 0.7, "pink": 1.0}, "flowers": {"thrift": {"cover": 0.62}}},
+				"aster_shore": {"share": 0.14, "likes": {"level": 0.6}, "small": {"much": 0.4, "violet": 1.0}, "flowers": {"aster": {"cover": 0.45}, "foamcup": {"cover": 0.06}}},
+				"gorse_cliff": {"share": 0.12, "likes": {"level": -0.6}, "small": {"much": 0.2, "yellow": 1.0}, "bushes": {"gorse_low": {"each": 260, "groups": [30, 0.36, 0.04]}}, "flowers": {"thrift": {"cover": 0.12}}}
+			}},
+		"warm_shore": {"seed": 41617, "over": true, "area": {"coast": 150, "south": [600, 9000]},
+			"small": {"much": 0.5, "white": 0.7, "pink": 0.3},
+			"parts": {
+				"bare_shore": {"grass": 0.8, "share": 0.38, "small": {"much": 0.2, "white": 1.0}, "flowers": {"foamcup": {"cover": 0.03, "strays": 0.005}}},
+				"foamcup_bank": {"grass": 0.75, "share": 0.34, "small": {"much": 0.7, "white": 1.0}, "flowers": {"foamcup": {"cover": 0.62}}},
+				"lavender_shore": {"share": 0.14, "likes": {"level": -0.3}, "small": {"much": 0.3, "violet": 1.0}, "flowers": {"lavender": {"cover": 0.45}, "thrift": {"cover": 0.06}}},
+				"rose_dune": {"share": 0.14, "small": {"much": 0.3, "pink": 1.0}, "bushes": {"wild_rose_low": {"each": 110, "groups": [26, 0.36, 0.05]}}, "flowers": {"foamcup": {"cover": 0.1}}},
+				"foam_garden": {"grass": 0.4, "at": [[-3050, 7000, 75]], "small": {"much": 1.2, "pink": 0.6, "white": 0.4}, "flowers": {"thrift": {"cover": 0.66, "strays": 0.2, "larger": 1.1}, "foamcup": {"cover": 0.4, "strays": 0.05}}}
+			}}
+	}
+}

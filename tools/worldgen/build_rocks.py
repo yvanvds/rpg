@@ -78,10 +78,7 @@ class Builder:
             with_trees = json.load(f)["forests"]
         self.forests = [feature["outline"] for feature in self.layout["features"] if with_trees.get(feature["id"], {}).get("layers")]
         self.trees = trees_of(world, self.ground["input"])
-        biome = np.load(os.path.join(world, "biome.npy")) == self.painter.biomes.index("sea")
-        pixel = self.painter.pixel
-        off = np.where(biome, -ndimage.distance_transform_edt(biome), ndimage.distance_transform_edt(~biome)) * pixel
-        self.coast = grids.Layer(grids.over_world(self.painter.size, pixel), off)
+        self.coast = coast_of(world, self.painter)
         self.regions = rocks.Regions(settings, self.layout, self.off_coast)
 
     def clear(self, number):
@@ -132,6 +129,13 @@ class Land:
     def above_all(self):
         """The same as if no water stood there."""
         return Land(self.grid, np.full((self.grid.count,) * 2, 1e4), {})
+
+
+def coast_of(world, painter):
+    """How many metres each place of the built [world] is from the coast, below 0 in the sea."""
+    sea = np.load(os.path.join(world, "biome.npy")) == painter.biomes.index("sea")
+    off = np.where(sea, -ndimage.distance_transform_edt(sea), ndimage.distance_transform_edt(~sea)) * painter.pixel
+    return grids.Layer(grids.over_world(painter.size, painter.pixel), off)
 
 
 def trees_of(world, ground):

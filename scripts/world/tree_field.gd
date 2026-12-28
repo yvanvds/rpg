@@ -66,6 +66,8 @@ var ground := ""
 ## Where the crowns cover the sky, as scenes/shaders/canopy.gdshaderinc has it, and where that map lies: x, z, and 1 / metres across.
 var canopy: ImageTexture
 var canopy_lies := Vector4.ZERO
+## Whether these are the crowns that cover the sky for all that is under them. There is one map of those: bushes in the open land (#416) don't.
+var covers_sky := true
 ## The dead wood and the boulders between them (#400), or null where there are none.
 var fallen: FallenField
 ## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at]; and the glades (#423).
@@ -116,8 +118,8 @@ func _init() -> void:
 	visibility_changed.connect(_set_quality)
 
 
-## The trees that are built in the folder [param world], or null if there are none.
-static func open(world: String) -> TreeField:
+## The trees that are built in the folder [param world], or null if there are none. Without [param with_roof] their crowns cover no sky ([member covers_sky]).
+static func open(world: String, with_roof := true) -> TreeField:
 	var folder := world.path_join("trees")
 	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("trees.json"))) \
 			if FileAccess.file_exists(folder.path_join("trees.json")) else null
@@ -130,12 +132,14 @@ static func open(world: String) -> TreeField:
 	var field := TreeField.new()
 	field.ground = facts.ground
 	field._cell = facts.cell
-	var lies: Dictionary = facts.canopy
-	var roof := FileAccess.get_file_as_bytes(folder.path_join("canopy.bin"))
-	if roof.size() != 4 * int(lies.columns) * int(lies.rows):
-		return null
-	field.canopy = ImageTexture.create_from_image(Image.create_from_data(int(lies.columns), int(lies.rows), false, Image.FORMAT_RGH, roof))
-	field.canopy_lies = Vector4(lies.x, lies.z, 1.0 / (lies.cell * lies.columns), 1.0 / (lies.cell * lies.rows))
+	field.covers_sky = with_roof
+	if with_roof:
+		var lies: Dictionary = facts.canopy
+		var roof := FileAccess.get_file_as_bytes(folder.path_join("canopy.bin"))
+		if roof.size() != 4 * int(lies.columns) * int(lies.rows):
+			return null
+		field.canopy = ImageTexture.create_from_image(Image.create_from_data(int(lies.columns), int(lies.rows), false, Image.FORMAT_RGH, roof))
+		field.canopy_lies = Vector4(lies.x, lies.z, 1.0 / (lies.cell * lies.columns), 1.0 / (lies.cell * lies.rows))
 	field.parts = ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")) if facts.has("parts") else PackedByteArray(),
 			FileAccess.get_file_as_bytes(folder.path_join("glades.bin")) if facts.has("glade_kinds") else PackedByteArray())
 	if field.parts == null:
@@ -322,7 +326,8 @@ func _enter_tree() -> void:
 
 func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
-		RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
+		if covers_sky:
+			RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
 		var numbers := seen_by(_camera, _sun, quality)
 		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
 		if fallen != null:
@@ -341,6 +346,8 @@ func drawn() -> PackedInt32Array:
 
 ## Has everything under the crowns get less of the sky's light, or no longer.
 func _cover_sky(covers: bool) -> void:
+	if not covers_sky:
+		return
 	if covers and canopy != null:
 		RenderingServer.global_shader_parameter_set(&"canopy", canopy)
 	RenderingServer.global_shader_parameter_set(&"canopy_lies", canopy_lies if covers else Vector4.ZERO)

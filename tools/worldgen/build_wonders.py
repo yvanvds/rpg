@@ -189,17 +189,17 @@ def read_wood(world, ground):
     return (*found, facts.get("hollows", []))
 
 
-def circles_of_rocks(world):
-    """What the rocks of build_rocks.py cover: circles, and how wide each is."""
-    path = os.path.join(world, "rocks", "rocks.json")
+def circles_of_rocks(world, what="rocks", settings=None):
+    """What the rocks of build_rocks.py cover, or [what] else was written as they are, of the [settings] given: circles, and how wide each is."""
+    path = os.path.join(world, what, f"{what}.json")
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as f:
         facts = json.load(f)
-    with open(os.path.join(world, "rocks", "rocks.bin"), "rb") as f:
+    with open(os.path.join(world, what, f"{what}.bin"), "rb") as f:
         table = np.frombuffer(f.read(4 * 6 * facts["squares"]), "<i4").reshape(-1, 6)
         numbers = np.frombuffer(f.read(), "<f4").reshape(-1, rocks.NUMBERS).astype(np.float64)
-    about = rocks.read_settings()["kinds"]
+    about = (settings or rocks.read_settings())["kinds"]
     y, z, w = numbers[:, 5], numbers[:, 6], numbers[:, 7]
     ways = np.arctan2(2.0 * (numbers[:, 4] * z - y * w), 1.0 - 2.0 * (y * y + z * z))
     for _, _, kind, _, first, count in table:

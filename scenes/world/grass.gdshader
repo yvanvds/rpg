@@ -23,6 +23,8 @@ uniform vec3 flower_white : source_color = vec3(0.92, 0.9, 0.84);
 uniform vec3 flower_yellow : source_color = vec3(0.9, 0.72, 0.16);
 uniform vec3 flower_blue : source_color = vec3(0.45, 0.42, 0.75);
 uniform vec3 flower_pink : source_color = vec3(0.74, 0.42, 0.58);
+uniform vec3 flower_red : source_color = vec3(0.82, 0.15, 0.08);
+uniform vec3 flower_violet : source_color = vec3(0.55, 0.32, 0.7);
 // How much darker it is between the blades, and how much lighter at their tips.
 uniform float foot = 0.42;
 uniform float tip = 1.2;
@@ -147,11 +149,12 @@ void vertex() {
 		vec2 aside = vec2(-out_.y, out_.x);
 		float whole = min(stands, smoothstep(0.02, 0.1, high));
 		if (kind >= 3.0) {
-			float which = kind - 3.0;
-			vec3 petals = which < 0.4 ? flower_white : which < 0.68 ? flower_yellow : which < 0.86 ? flower_pink : flower_blue;
-			float size = which < 0.4 ? 0.021 : which < 0.68 ? 0.013 : 0.015;
+			// As Meadows.SMALL has them.
+			int which = int(6.0 * (kind - 3.0));
+			vec3 petals = which == 0 ? flower_white : which == 1 ? flower_yellow : which == 2 ? flower_pink : which == 3 ? flower_blue : which == 4 ? flower_red : flower_violet;
+			float size = which == 0 ? 0.021 : which == 1 ? 0.013 : 0.015;
 			size = max(size * mix(0.85, 1.2, blade), 1.3 * half_width) * whole;
-			float cup = which < 0.4 ? 0.15 : which < 0.68 ? 0.5 : 0.8;
+			float cup = which == 0 ? 0.15 : which == 1 ? 0.5 : 0.8;
 			at += (vec3(out_.x, cup, out_.y) * head.x + vec3(aside.x, 0.0, aside.y) * head.y) * size;
 			v_colour = middle ? flower_yellow * 0.8 : petals * mix(0.75, 1.05, head.x);
 		} else if (!middle) {

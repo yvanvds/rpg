@@ -29,6 +29,8 @@ const ROUND := 1
 const NO_WATER := 6.0
 ## The same across a road, in the red, as tools/worldgen/paint.py puts it: 0 in its middle and 1 at its edge.
 const NO_ROAD := GroundMix.NO_ROAD
+## In [member gathers] the numbers up to this one are those of the forests, and of those after it the parts of the open land have the rest.
+const OPEN_LAND := 95
 ## Metres beside a road within which the grass gets as thick as it is.
 const BESIDE_ROAD := 1.4
 
@@ -50,7 +52,7 @@ var lies := PackedFloat32Array()
 ## Four bytes for each, for what lies on the ground ([StrewnField]): 255 where something may, which is not in nor by water nor at
 ## a hole; how many stones the ground has there, halfway where no cause says anything; 255 where the undergrowth of the woods may
 ## stand ([PlantField]), which is not in a settlement, at the mouth of a cave nor under a fallen trunk or a boulder; and the number of the part of a forest,
-## or of the kind of glade in it ([method ForestParts.grows_by]), or 0.
+## or of the kind of glade in it ([method ForestParts.grows_by]), or [constant OPEN_LAND] and that of a part of the open land ([Meadows]), or 0.
 var gathers := PackedByteArray()
 ## Four bytes for each, for the water plants ([WaterPlantField]), while there are [member shores]: how deep the water is there, in two (the lowest first): 0 where
 ## there is none, or that of the sea, and else 1 for nothing and one more for each quarter of a millimetre; how fast it runs, in cm/s; and the number of the kind of
@@ -67,6 +69,8 @@ var kept_free_round: Array[Vector3] = []
 var kept_open: Array[Vector3] = []
 ## The parts of the forests (#424), or null.
 var parts: ForestParts
+## The parts of the open land (#416), or null.
+var meadows: Meadows
 ## The dead wood and the boulders there (#400), or null.
 var fallen: FallenField
 ## The rocks outside the forests (#417), or null.
@@ -419,6 +423,9 @@ func _grow(begun: _Begun, z: int) -> void:
 					return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x) else 255
 		if parts != null:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)
+		if meadows != null and gathers[at + 3] == 0:
+			var number := meadows.number_at(place.x, place.z)
+			gathers[at + 3] = OPEN_LAND + number if number > 0 else 0
 		var above: Vector2 = _above[base if blend < 0.5 else upper]
 		if above.y > above.x:
 			allowed *= smoothstep(above.x, above.y, height - sea_level)

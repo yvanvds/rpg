@@ -1279,7 +1279,7 @@ asset file is part of it: the meshes are made by a script, and the rest is numbe
     blades the ground shows through more.
 - **Short grass is about 6 to 30 cm high, tall grass 35 to 60 cm**, which is the player's knee; seed heads stand a
   little higher. Tall patches come where the ground is damp and where a
-  noise says so. Among it stand flowers in four colours, in drifts,
+  noise says so. Among it stand flowers in six colours, in drifts, by [the part of the land](#the-meadows) (#416),
   weeds with broad leaves and, in tall grass, seed heads.
 - **Which tufts are drawn is worked out on the GPU**, each frame
   ([`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl)): it goes through the cells of four grids, the
@@ -2337,6 +2337,89 @@ hide water and ground, which cost more to draw. The order of the turns makes no 
 These times are of the drawing alone. Listing the plants takes some 0.05 ms more a frame. The map of what is far away takes the CPU 9 ms for each 32 m that one walks, at most about 0.7 ms a frame
 but for the last block it begins.
 
+### The meadows
+
+Flowers and bushes of the open land (#416). Which kinds there are, and what each region has, is in [Nature](nature.md#the-open-land). As in the forests, a region is laid out in **parts** of some hundreds of metres, and
+in each a few kinds dominate. Between a third and a half of each region is a plain part, with next to nothing.
+
+[`tools/worldgen/build_meadows.py`](../../tools/worldgen/build_meadows.py) lays out the parts and places the bushes, by [`meadows.json`](../../data/world/meadows.json), and writes `world_build/meadows/`: the map of the parts
+(`meadows.jpg` is a picture of it) and the bushes. Run it last, after the trees, the rocks and the wonders, and again when one of those, the ground, the water, the roads or the settlements changes.
+
+- **The land decides**: each region's parts are laid out [as those of a forest](#the-parts-of-a-forest), by what they like (`high`, `ridge`, `south`, `wet`, `level`, `by_road`, `by_sea` and so on). A place is in the region whose area is nearest, but
+  a strip of 150 m along the sea has a region of its own, colder in the north. Where a forest or the desert has parts, the open land has none.
+- **By hand** are only Poppy Ring, Snow Cup, Tansyfield and the Foam Garden. They have a sharp edge, and flowers also where the layout has a grove.
+- **The bushes** are drawn [as the trees are](#the-trees), by a `TreeField` of their own. They keep clear of roads, water, settlements, caves, trees, rocks and each other, and stand in groups, whose place hangs on the noise and never on their number.
+  **Hedges** go along both sides of the roads, in the parts that have `hedges`, with gaps.
+- **The GPU lists the flowers each frame**, as [the undergrowth](#the-undergrowth): [`MeadowField`](../../scripts/world/meadow_field.gd), and the version `meadow` of [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl), in three grids: a cell each
+  metre up to 170 m away, each 50 cm up to 150 m and each 30 cm up to 110 m. They shrink away with their distance, so none pops up. There are few under the crown of a tree. The parts go over into each other over some 11 m.
+- **The grass goes by the part too**: how many small flowers it has, in which of six colours, and how high it is, so that low flowers such as clover don't drown in it.
+- **[`Meadows`](../../scripts/world/meadows.gd)** tells which part is where.
+
+The player walks through the flowers, which bend aside, and through the low bushes, which don't: `gorse_low`, `heather` and `juniper_low`. The wood of the others is solid.
+
+| In `meadows.json` | What it does |
+| - | - |
+| `flowers` | the settings of [the undergrowth](#the-undergrowth), and `road`: from how many metres beside a road up to how many it grows |
+| `grounds` | how much grows on each painted ground |
+| `bushes` | of each kind how much room it needs (`free`), its `size`, and how `steep` it can stand |
+| `hedge` | along roads of which surface, of which bushes, how far off the road, how close, and how long its stretches are |
+| `regions` | each with its `area`, what grows in all its parts (`everywhere`) and its `parts` |
+| a part: `share`, `likes`, or `at` | how much of the region it has and which land; or a place by hand, as `x, z, metres`, with `ring` for one with a hole |
+| `flowers` | any setting of a flower that is other here, `larger`, and `bare_too`: how much of it grows on ground that bears nothing else, such as snow |
+| `small`, `grass` | how many of the grass's own flowers (`much`) and in which colours; how high the grass is, against elsewhere |
+| `bushes` | `each`: how many on a hectare; `groups`: how wide they are, on which share of the land, and which share stands elsewhere |
+
+The flowers, `small` and `grass` are read by the game: after a change to those nothing has to be built.
+
+#### Places to look at the meadows
+
+Start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`. All were tried on 2026-12-28; a new lake, wood or part can move what is there. Where no `--look` is given it is `0`, to the north.
+
+**A walk through five parts, 700 m**: from `-990,-138`, `--look 160`, straight on, some two minutes at a run: a wet meadow with starmallow and buttercups along the brook, banks of wild roses, a hollow with foxgloves and bramble,
+a heather moor, and scabious on the slope.
+
+**By hand**: Poppy Ring `-4400,1530`, Tansyfield `5956,-2943` (`--look -158`), Snow Cup `-1420,-4690`, the Foam Garden `-3050,7040`. **Hedges**: `-4668,1024` (`90`), `1451,1845` (`117`), `-2240,3851` (`-142`). **Moonberries**, with `--hour 23`: `300,-848` (`20`),
+`6024,-1516`.
+
+| Region | A place in each part |
+| - | - |
+| Goldmead | plain `-3080,1604`, poppies `-5104,3728`, clover `-2616,2348`, buttercups `-5132,2252`, hedge lanes `-4668,1024` (`90`) |
+| Brook Hills | plain `396,1120`, heather `-2128,204` (`60`), gorse `-236,1744`, bramble hollow `-92,512`, scabious `-988,1672` |
+| Moss vale | plain `-1528,-176`, bluewick `344,280`, daisies `844,-1232`, wet meadow `580,-748`, roses `40,-144`, moonberries `304,-868` |
+| Long Acres | plain `1184,1436`, cornflowers `2252,-716`, sunthread `952,2164`, yarrow `756,1868`, hedge lanes `1451,1845` (`117`) |
+| North vale | plain `1096,-3284`, lupins `1276,-3064` (`180`), thistles `1592,-3588`, juniper `-988,-3576`, blue flags `32,-3572` |
+| Eastern Downs | plain `2548,-2128`, scabious `3036,-2108`, clover and sunthread `3232,-3092`, juniper `3496,-1764`, thistles `3176,-1012` |
+| Frostspine | bare `-1332,-4884` (`300`), crocuses `-5900,-3964`, heather `-1880,-3876`, juniper `-2204,-5712` |
+| North coast | plain `1452,-5920`, asters `3468,-6616`, heather `-1196,-6720`, blue flags `-2620,-5900` |
+| Western crags | plain `-3568,-1148`, gorse `-5640,-684`, heather `-6384,-1732`, starmallow `-6104,-128`, foxgloves `-3204,-656` |
+| Gear Hills | plain `1120,3624`, yarrow `-188,2248`, roses `-1636,4448`, heather `-1096,4128`, thistles `-1732,2684`, moonberries `1204,4012` |
+| Sedge land | plain `-5604,4168`, bluewick `-1820,4460`, tansy `-2820,6908`, blue flags `-1804,3652`, brambles `-3316,4252`, hedge lanes `-2240,3851` (`-142`) |
+| Dry south | plain `5068,5724`, lavender `2312,4516`, sunthread `2964,5944`, juniper `1932,3096` |
+| East coast | plain `6352,2156`, tansy `6584,-2556` (`180`), lupins `6348,-1556`, asters `6156,3052`, moonberries `6024,-1516`, roses `6416,1548` |
+| Ironback | plain `3524,392`, heather `3052,2564`, gorse `5264,2168`, asters `3320,-828` |
+| Moss Fens | plain `-936,6744`, buttercups `-80,6484`, starmallow `-392,6024`, moonberries `696,6380` |
+| Cold shore | bare `-6512,192`, thrift `-5192,-5624`, asters `5808,-3580`, gorse `-1848,-6872` |
+| Warm shore | bare `-5896,3260`, foamcups `-3236,6848`, lavender `6348,672`, roses `-5928,3080` |
+
+#### What the meadows cost
+
+What the flowers and the bushes add, in ms of the GPU, on the owner's laptop (RTX 5070 Laptop, 2026-12-28), with `tools/render_forest.gd --time 1 --meadows 0`: three turns with them and three without. No other render ran, but other work kept some
+of the cores busy. "The owner's" are Medium with the owner's effects.
+
+| Where | Medium, 1920 × 1080 | The owner's, 2560 × 1440 |
+| - | - | - |
+| Lupin field, `1276,-3064` (`180`) | 1.8 (4.8 to 6.5) | 1.4 (17.5 to 18.9) |
+| Poppy Ring, `-4412,1468` | 0.8 (6.3 to 7.1) | 0.7 (19.4 to 20.1) |
+| Hedge lanes, `-4668,1024` (`90`) | nothing (5.8 to 5.5) | nothing (17.7 to 16.3) |
+| Heather moor, `-2128,204` (`60`) | 1.8 (6.4 to 8.2) | 1.7 (21.9 to 23.6) |
+
+- **The hedges cost nothing to see**: they hide the grass behind them.
+- **It is the flowers that cost, not the bushes**, and the wide drifts of a many-stalked kind most. The heather on the moor took 2.5 ms, until its mesh for afar lost its stalks, which nobody sees from there (220 triangles). With 112 it took 0.9 ms, but the flowers were scraps of paper from 8 m on.
+- **Of the CPU** it is too little to tell from the rest, some half a millisecond at most.
+
+[`tests/test_meadows.gd`](../../tests/test_meadows.gd) has a small ground of its own, with two parts and a ring; where flowers stand it sees only with a display (`xvfb-run`, without `--headless`).
+[`tests/assets/test_worldgen_meadows.gd`](../../tests/assets/test_worldgen_meadows.gd) tests the tool on a made-up kilometre.
+
 ### Tracks in snow and sand
 
 Feet leave prints in snow and sand, and kick up what is loose (#335). `GroundTracks`
@@ -2765,6 +2848,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at on
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
 godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
 godot --path . scenes/debug/world_walk.tscn -- --no-rocks                # without the rocks outside the forests
+godot --path . scenes/debug/world_walk.tscn -- --no-meadows              # without the flowers and bushes of the open land
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 godot --path . scenes/debug/world_walk.tscn -- --hour 23                 # by the sun and the moons at that hour, and it stays that hour
 ```

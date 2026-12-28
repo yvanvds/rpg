@@ -121,7 +121,7 @@ SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 # the whole. "berries": how many bunches hang on a card, how many "each" has, how large one is ("radius", metres),
 # and its colours. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
 # picture, against those of the trees. "pairs_over": the share of its stalk that the pairs of leaflets are along. The "berries"
-# of a kind with "glow" are buds that glow.
+# of a kind with "glow" are buds or berries that glow. "blossoms": how many open flowers a card has, how large one is, the colours of its petals and of its heart.
 # What hangs (#412) is drawn with its foot, from which it hangs, below, as any card has it, and is lit from the other side: "strands" are so many shoots
 # that hang beside each other, with leaves "off" by so many degrees, or "threads" of moss, so many in each; "pods": how many bells hang on a card, how
 # long and wide one is in metres, and its colours. A "frond" is one frond of a giant fern, on a square card, whose leaflets are each a scanned frond of a fern.
@@ -189,6 +189,14 @@ LEAVES = {
                  apart=0.085, droop=(10, 70), fold=(0, 20), color=["#1c3f30", "#2f6448", "#5d8c63"], twig=[0.17, 0.15, 0.10]),
     "giant_fern": dict(scans=["fern_02"], seed=35, metres=1.0, wide=1.35, droop=(-4, 30), fold=(0, 20), tilt=0.25, frond=True,
                        color=["#1f4a30", "#357049", "#79a566"], twig=[0.16, 0.20, 0.09]),
+    # The open land (#416).
+    "rose": dict(scans=["LeafSet001"], seed=36, whole=True, metres=0.9, long=(0.07, 0.11), wide=1.0, shoots=9, angle=(30, 66),
+                 apart=0.034, bunch=2, droop=(-10, 45), fold=(0, 30), color=["#2f4d24", "#547a38", "#8fa95a"], twig=[0.30, 0.17, 0.11],
+                 leaflets=(2, 3), leaflet=0.42,
+                 blossoms=dict(count=15, radius=(0.028, 0.038), petals=["#e2588c", "#ee94b4", "#cf4479"], heart="#e8b93a")),
+    "moonberry": dict(scans=["LeafSet015"], seed=37, whole=True, metres=0.9, long=(0.06, 0.1), wide=1.1, shoots=9, angle=(30, 62),
+                      apart=0.036, bunch=2, droop=(-10, 45), fold=(0, 25), color=["#23424a", "#3f6a6c", "#86a8a0"], twig=[0.17, 0.15, 0.17],
+                      berries=dict(bunches=30, each=(4, 8), radius=0.0115, spread=0.036, colors=["#dfe6f2", "#eef2f7", "#c5d3ea"], glow=True)),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
@@ -467,6 +475,42 @@ class Cluster:
                 self.draw(at + normal * (r * np.reshape(bumps, (-1, 1))), own * np.reshape(light * bumps ** 3, (-1, 1)) + shine[:, None])
         self.twig = twig
 
+    def blossoms(self):
+        """Open flowers of five notched petals, before the leaves, that look towards us, each a little another way."""
+        rng, look = self.rng, self.look["blossoms"]
+        colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in [*look["petals"], look["heart"]]]
+        metres = self.look["metres"]
+        done = []
+        for place in rng.permutation(len(self.buds)):
+            foot = self.buds[place][0]
+            if len(done) >= look["count"]:
+                break
+            if abs(foot[0]) > 0.41 * metres or not 0.15 < foot[1] / metres < 0.92 or any(np.hypot(*(foot - other)[:2]) < 1.7 * look["radius"][1] for other in done):
+                continue
+            done.append(foot)
+            r = rng.uniform(*look["radius"])
+            way = unit(np.array([rng.normal(0, 0.45), rng.normal(0.25, 0.4), 1.0]))
+            one = unit(np.cross(way, [0.1, 1.0, 0.0]))
+            other = np.cross(way, one)
+            middle = foot + np.array([0, 0, 0.06])
+            t, turn = np.meshgrid(np.sqrt(np.linspace(0, 1, 60)), np.linspace(0, 2 * np.pi, 300))
+            own = colors[min(int(rng.random() ** 1.5 * 3), 2)]
+            spin = rng.uniform(0, 6)
+            petal = np.abs(np.sin((turn - spin) * 2.5))  # 0 between two of them, 1 in the middle of one
+            edge = 0.72 + 0.28 * petal ** 0.5 - 0.07 * np.exp(-((1 - petal) / 0.03) ** 2)
+            cup = 0.34 * t ** 2 * r + 0.03 * r * np.sin(turn * 7 + spin) * t
+            points = middle + (t * edge * r)[..., None] * (np.cos(turn)[..., None] * one + np.sin(turn)[..., None] * other) + cup[..., None] * way
+            shade = (0.82 + 0.2 * petal * t) * (0.7 + 0.5 * max(way @ self.sun, 0))
+            color = colors[1] + (own - colors[1]) * np.clip(1.5 * t - 0.4, 0, 1)[..., None]
+            self.count += 1
+            self.draw(points.reshape(-1, 3), (color * shade[..., None]).reshape(-1, 3))
+            # Its stamens: a ring of gold drops.
+            self.count += 1
+            for _ in range(26):
+                angle, far = rng.uniform(0, 2 * np.pi), r * rng.uniform(0.05, 0.3)
+                drop = middle + far * (np.cos(angle) * one + np.sin(angle) * other) + 0.2 * r * way + rng.normal(0, 0.07 * r, (60, 3))
+                self.draw(drop, np.repeat((colors[3] * rng.uniform(0.7, 1.15))[None], 60, axis=0))
+
     def shoot(self, base, way, long, thick, depth):
         """A shoot with leaves on both sides by turns, and [depth] orders of side shoots."""
         rng, look = self.rng, self.look
@@ -523,6 +567,8 @@ class Cluster:
             (self.compound if "leaflets" in look else self.leaf)(place, way, rng.uniform(*look["long"]) * (0.7 if rng.random() < 0.18 else 1.0))
         if "berries" in look:
             self.berries()
+        if "blossoms" in look:
+            self.blossoms()
         return self.picture()
 
     def hang(self):

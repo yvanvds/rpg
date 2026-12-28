@@ -4,6 +4,7 @@ grass = "#define OF_GRASS";
 strewn = "#define OF_STREWN";
 plants = "#define OF_PLANTS";
 water = "#define OF_WATER";
+meadow = "#define OF_MEADOW";
 
 #[compute]
 #version 450
@@ -15,7 +16,8 @@ water = "#define OF_WATER";
 // on the ground (#337; "What lies on the ground"): for scripts/world/strewn_field.gd, in the same way and from the same maps;
 // strewn.gdshader draws that. In the version "plants" it is the undergrowth of the woods (#409; "The undergrowth"): for
 // scripts/world/plant_field.gd, and plant.gdshader draws it. And in the version "water" it is what grows in and by slow water (#418; "The
-// water plants"): for scripts/world/water_plant_field.gd, and water_plant.gdshader draws it.
+// water plants"): for scripts/world/water_plant_field.gd, and water_plant.gdshader draws it. The version "meadow" has the flowers of the open land (#416; "The
+// meadows"): for scripts/world/meadow_field.gd, and plant.gdshader draws them.
 //
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
 // number of its cell: where in it the tuft stands, how high it is, its kind and its colour. So the
@@ -101,6 +103,9 @@ struct Ground {
 };
 layout(set = 0, binding = 5, std140) uniform Grounds {
 	Ground kinds[32];
+	// Of each part of the open land its small flowers, as Meadows.small() has them, and first where there is none: how many times as many there are,
+	// and up to where each of the first five colours goes; and how high the grass is, against elsewhere.
+	vec4 small[2 * 160];
 };
 #endif
 #ifdef OF_STREWN
@@ -160,6 +165,36 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	Plant plants[PLANTS];
 } undergrowth;
 
+#endif
+#ifdef OF_MEADOW
+// A kind of flower, as MeadowField.numbers() fills them. As Plant in the version "plants", and:
+struct Plant {
+	vec4 size;
+	vec4 causes;
+	vec4 one;
+	vec4 other;
+	vec4 how;     // From and up to how many metres beside a road it grows, or twice the same for everywhere.
+};
+// One of the flowers of a part of the open land.
+struct Here {
+	vec4 amount;  // As in the version "plants".
+	vec4 which;   // Its number, or below 0 for none; whether the part has a sharp edge; and how much of it grows on ground that bears nothing else.
+};
+const int PLANTS = 24;
+const int SHAPES = 48;
+const int IN_ONE_PART = 8;
+layout(set = 0, binding = 5, std140) uniform Undergrowth {
+	vec4 about;
+	vec4 reaches;
+	vec4 roof_lies;
+	vec4 shapes[SHAPES];
+	vec4 on_ground[32];
+	// Of each part its flowers, and first of no part.
+	Here in_part[160 * IN_ONE_PART];
+	Plant plants[PLANTS];
+} undergrowth;
+#endif
+#if defined(OF_PLANTS) || defined(OF_MEADOW)
 // How much of the sky the crowns of the trees cover (TreeField.canopy).
 layout(set = 0, binding = 8) uniform sampler2D roof;
 #endif
@@ -198,11 +233,11 @@ layout(set = 0, binding = 8) uniform sampler2D waters;
 // The same farther away, for each place of ShoreMap: the height of the ground, how deep the water is, how fast, and the number.
 layout(set = 0, binding = 9) uniform sampler2D wide_waters;
 #endif
-#ifndef OF_GRASS
 // Where something may lie, how many stones the ground has there, where something may grow in the woods, and the number of the
-// part of a forest or the kind of glade, which is not to be mixed (GrassMap.gathers).
+// part of a forest or the kind of glade, or from OPEN_LAND on that of a part of the open land, which is not to be mixed (GrassMap.gathers).
 layout(set = 0, binding = 7) uniform sampler2D gathers;
-#endif
+// The number before the first part of the open land: GrassMap.OPEN_LAND.
+const int OPEN_LAND = 95;
 
 // What one draws with: indices, instances, and where they begin.
 struct Draw {
@@ -264,6 +299,56 @@ LIST(28, 60)
 LIST(29, 61)
 LIST(30, 62)
 LIST(31, 63)
+#endif
+#ifdef OF_MEADOW
+LIST(0, 48)
+LIST(1, 49)
+LIST(2, 50)
+LIST(3, 51)
+LIST(4, 52)
+LIST(5, 53)
+LIST(6, 54)
+LIST(7, 55)
+LIST(8, 56)
+LIST(9, 57)
+LIST(10, 58)
+LIST(11, 59)
+LIST(12, 60)
+LIST(13, 61)
+LIST(14, 62)
+LIST(15, 63)
+LIST(16, 64)
+LIST(17, 65)
+LIST(18, 66)
+LIST(19, 67)
+LIST(20, 68)
+LIST(21, 69)
+LIST(22, 70)
+LIST(23, 71)
+LIST(24, 72)
+LIST(25, 73)
+LIST(26, 74)
+LIST(27, 75)
+LIST(28, 76)
+LIST(29, 77)
+LIST(30, 78)
+LIST(31, 79)
+LIST(32, 80)
+LIST(33, 81)
+LIST(34, 82)
+LIST(35, 83)
+LIST(36, 84)
+LIST(37, 85)
+LIST(38, 86)
+LIST(39, 87)
+LIST(40, 88)
+LIST(41, 89)
+LIST(42, 90)
+LIST(43, 91)
+LIST(44, 92)
+LIST(45, 93)
+LIST(46, 94)
+LIST(47, 95)
 #endif
 #ifdef OF_WATER
 LIST(0, 16)
@@ -483,6 +568,13 @@ void draw(Tuft tuft, float away) {
 	}
 }
 
+// The number of the part of the open land there, or 0.
+int small_at(vec2 place) {
+	int side = textureSize(gathers, 0).x;
+	ivec2 vertex = ivec2(floor(place / field.more.z + 0.5));
+	return max(int(255.0 * texelFetch(gathers, (vertex + 65536 * side) % side, 0).w + 0.5) - OPEN_LAND, 0);
+}
+
 // A cell of the sward. Returns whether the ground there is all covered by it, so that there is no
 // room for clumps, or has its tuft.
 bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 ground, float away, float gone) {
@@ -500,6 +592,10 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	// Towards another ground it thins out, in patches, and gets shorter and drier.
 	float covers = smoothstep(0.2, 0.85, grown.x + (0.3 * n.noise0.w + 0.25 * n.noise1.y) * grown.x * (1.0 - grown.x) * 2.0);
 	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * n.noise1.w + 0.1 * n.noise0.w + 0.3 * (chance2.w - 0.5));
+	// The part of the open land, which goes over into the next by chance.
+	int part = small_at(place + 9.0 * (random(cell, 10 * grid.level + 3).xy - 0.5));
+	float lower = small[2 * part + 1].z;
+	tall *= clamp(4.0 * lower - 3.0, 0.0, 1.0);
 	float moist = 2.0 * grown.z - 1.0;
 	float dry = dry_of(moist);
 	// Dry grass is not all as dry: some patches are green still, and others bleached.
@@ -512,8 +608,12 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	float kind = GRASS;
 	if (stems) {
 		// Seed heads where it is tall or dry, and flowers here and there.
-		if (chance2.x < 0.85 * grown.w * (1.0 - 0.75 * tall) + 0.012) {
-			kind = FLOWER + min(fract(0.5 + 0.35 * n.noise2.y + 0.25 * n.noise1.w + 0.35 * chance.x), 0.99);
+		if (chance2.x < (0.85 * grown.w * (1.0 - 0.75 * tall) + 0.012) * small[2 * part].x) {
+			// In the colours that the part of the land has.
+			float which = min(fract(0.5 + 0.35 * n.noise2.y + 0.25 * n.noise1.w + 0.35 * chance.x), 0.99);
+			vec4 upto = small[2 * part];
+			int colour = which < upto.y ? 0 : which < upto.z ? 1 : which < upto.w ? 2 : which < small[2 * part + 1].x ? 3 : which < small[2 * part + 1].y ? 4 : 5;
+			kind = FLOWER + (float(colour) + 0.5) / 6.0;
 		} else {
 			kind = SEEDS;
 			much *= 0.5 * max(tall, 0.6 * dry) * smoothstep(-0.6, 0.9, n.noise1.z + 0.5 * n.noise2.z);
@@ -533,7 +633,7 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	float high = mix(field.heights.x, field.heights.y, clamp(0.65 * seasoned + 0.35 * chance2.y + 0.1 * lush, 0.0, 1.0)) * mix(0.5 + 0.2 * dry, 1.0, turf);
 	high *= mix(1.0, 0.5, mix(dry, parched, 0.5)) * mix(1.0, 1.35, lush);
 	high = mix(high, mix(field.heights.z, field.heights.w, clamp(0.55 * chance2.y + 0.45 * seasoned, 0.0, 1.0)) * mix(1.0, 1.1, lush), tall);
-	high *= mix(0.75, 1.0, covers);
+	high *= mix(0.75, 1.0, covers) * lower;
 	float blade = field.widths.x * mix(0.8, 1.25, chance2.z) * mix(1.0, 1.35, tall) * mix(1.0, 0.75, dry) * mix(1.0, 1.15, lush);
 	float spread = field.widths.y * mix(0.8, 1.3, chance2.z);
 	float pixel = field.widths.z * away;
@@ -860,7 +960,7 @@ void main() {
 }
 #endif
 
-#if defined(OF_PLANTS) || defined(OF_WATER)
+#if defined(OF_PLANTS) || defined(OF_WATER) || defined(OF_MEADOW)
 void plant(int shape, Lying it) {
 	uint most = uint(undergrowth.shapes[shape].y);
 	uint at;
@@ -883,7 +983,7 @@ void plant(int shape, Lying it) {
 		PUT(13)
 		PUT(14)
 		PUT(15)
-#ifdef OF_PLANTS
+#if defined(OF_PLANTS) || defined(OF_MEADOW)
 		PUT(16)
 		PUT(17)
 		PUT(18)
@@ -901,15 +1001,37 @@ void plant(int shape, Lying it) {
 		PUT(30)
 		PUT(31)
 #endif
+#ifdef OF_MEADOW
+		PUT(32)
+		PUT(33)
+		PUT(34)
+		PUT(35)
+		PUT(36)
+		PUT(37)
+		PUT(38)
+		PUT(39)
+		PUT(40)
+		PUT(41)
+		PUT(42)
+		PUT(43)
+		PUT(44)
+		PUT(45)
+		PUT(46)
+		PUT(47)
+#endif
 	}
 }
 
 // So many times its size away a plant begins to have fewer beside it, down to this share.
 const float THINS = 30.0;
+#ifdef OF_MEADOW
+const float FEWEST = 0.25;
+#else
 const float FEWEST = 0.4;
 #endif
+#endif
 
-#ifdef OF_PLANTS
+#if defined(OF_PLANTS) || defined(OF_MEADOW)
 // Metres from a plant up to which the place lies whose part of the forest it goes by.
 const float BORDER = 11.0;
 
@@ -919,9 +1041,14 @@ float roof_at(vec2 place) {
 	return any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))) ? 0.0 : textureLod(roof, at, 0.0).r;
 }
 
-// The number of the part of the forest or of the kind of glade there.
+// The number of the part of the forest or of the kind of glade there; in the version "meadow" that of the part of the open land.
 int part_at(vec2 place) {
-	return int(255.0 * texelFetch(gathers, texel(ivec2(floor(place / field.more.z + 0.5))), 0).w + 0.5);
+	int found = int(255.0 * texelFetch(gathers, texel(ivec2(floor(place / field.more.z + 0.5))), 0).w + 0.5);
+#ifdef OF_MEADOW
+	return max(found - OPEN_LAND, 0);
+#else
+	return found > OPEN_LAND ? 0 : found;
+#endif
 }
 
 // Whether that much is between the first and the second, with soft borders. From 0 or up to 1 there is no border.
@@ -943,6 +1070,21 @@ void main() {
 	if (open <= 0.0) {
 		return;
 	}
+	// The part of the forest that it goes by, some metres away by chance: so they go over into each other. A glade has a sharper edge.
+	vec4 chance5 = random(cell, 304 + 10 * grid.level);
+	vec2 aside_by = BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
+	int part = part_at(place + aside_by);
+#ifdef OF_MEADOW
+	int right_here = part_at(place);
+	if (part == 0 || undergrowth.in_part[part * IN_ONE_PART].which.y > 0.5 || undergrowth.in_part[right_here * IN_ONE_PART].which.y > 0.5) {
+		part = right_here;
+	}
+	if (part == 0) {
+		return;
+	}
+	open *= 1.0 - 0.9 * smoothstep(0.3, 0.75, roof_at(place));
+	float from_road = beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z));
+#else
 	// How much wood there is round it, some 15 m each way.
 	float over = roof_at(place);
 	float wood = 0.2 * over;
@@ -950,10 +1092,6 @@ void main() {
 		float turn = TAU * float(i) / 8.0;
 		wood += 0.1 * roof_at(place + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? 9.0 : 17.0));
 	}
-	// The part of the forest that it goes by, some metres away by chance: so they go over into each other. A glade has a sharper edge.
-	vec4 chance5 = random(cell, 304 + 10 * grid.level);
-	vec2 aside_by = BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
-	int part = part_at(place + aside_by);
 	int right_here = part_at(place + 0.25 * aside_by);
 	if (max(part, right_here) >= int(undergrowth.about.w)) {
 		part = right_here;
@@ -962,6 +1100,7 @@ void main() {
 	if (wood < 0.02 && part < int(undergrowth.about.w)) {
 		return;
 	}
+#endif
 
 	Noises n = noises_at(place);
 	vec4 chance2 = random(cell, 301 + 10 * grid.level);
@@ -970,7 +1109,7 @@ void main() {
 	// The ground it is on: that of one of the four vertices round it, by chance, as near as each is.
 	vec2 on = (place + beside(n, place)) / field.more.z;
 	vec4 painted = texelFetch(grounds, texel(ivec2(floor(on)) + ivec2(greaterThan(fract(on), chance4.xy))), 0);
-	open *= undergrowth.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)].x;
+	float bears = undergrowth.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)].x;
 	float moist = 2.0 * textureLod(growth, map_at(place), 0.0).z - 1.0;
 	vec3 lies_on = triangle_at(place);
 	vec2 rises = lies_on.xy;
@@ -982,9 +1121,18 @@ void main() {
 	Plant kind;
 	Here here;
 	bool found = false;
+#ifdef OF_MEADOW
+	for (int i = 0; i < IN_ONE_PART; i++) {
+		here = undergrowth.in_part[part * IN_ONE_PART + i];
+		if (here.which.x < 0.0) {
+			break;
+		}
+		kind = undergrowth.plants[int(here.which.x)];
+#else
 	for (int i = 0; i < int(undergrowth.reaches.w); i++) {
 		kind = undergrowth.plants[i];
 		here = undergrowth.in_part[part * PLANTS + i];
+#endif
 		if (int(kind.size.w) != grid.level || here.amount.x <= 0.0 || steep > kind.causes.y) {
 			continue;
 		}
@@ -993,7 +1141,14 @@ void main() {
 		vec4 sizes = mix(vec4(0.45, 0.72, 0.45, 0.28), vec4(0.2, 0.42, 0.75, 0.48), kind.size.z);
 		float there = dot(mine, fields * sizes) + kind.causes.x * moist - here.amount.z;
 		float much = mix(here.amount.y, 1.0, smoothstep(-0.2, 0.35, there));
-		much *= between(over, here.roof.xy, 0.12) * between(wood, here.roof.zw, 0.08);
+#ifdef OF_MEADOW
+		if (kind.how.y > kind.how.x) {
+			much *= smoothstep(kind.how.x, kind.how.x + 0.4, from_road) * (1.0 - smoothstep(0.35 * kind.how.y, kind.how.y, from_road));
+		}
+		much *= max(bears, here.which.z);
+#else
+		much *= bears * between(over, here.roof.xy, 0.12) * between(wood, here.roof.zw, 0.08);
+#endif
 		left -= here.amount.x * undergrowth.about.z * grid.pitch * grid.pitch * much * open * (1.0 - smoothstep(0.75 * kind.causes.y, kind.causes.y, steep));
 		if (left < 0.0) {
 			found = true;
@@ -1016,7 +1171,10 @@ void main() {
 	// Farther away there are fewer, and those are larger, so that a carpet stays one.
 	float share = clamp(THINS * large / away, FEWEST, 1.0);
 	stays *= clamp((share - chance4.z) / 0.1 + 1.0, 0.0, 1.0) * inversesqrt(share);
-	if (stays < 0.05 || beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z)) < 0.15 + 0.3 * large) {
+#ifndef OF_MEADOW
+	float from_road = beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z));
+#endif
+	if (stays < 0.05 || from_road < 0.15 + 0.3 * large) {
 		return;
 	}
 	size *= stays;
