@@ -265,6 +265,29 @@ godot --headless -s tools/generate_fallen.gd -- --only oak_trunk
 
 A new kind needs an entry in `KINDS` there, and its extent in `fallen.json`.
 
+## The water plants
+
+Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in
+the same way as the small plants of [the undergrowth](#the-undergrowth), each near by and lighter for farther away:
+
+| Plant | What it is |
+|---|---|
+| `reed` | 30 stalks with long leaves and brown plumes, up to 2.6 m, and higher in deeper water |
+| `bulrush` | narrow leaves from the foot, and brown heads up to 2.2 m |
+| `water_lily`, `yellow_water_lily` | nine leaves that lie on the water, with two flowers, on stalks that the shader makes as long as the water is deep |
+| `yellow_iris`, `blue_iris` | a fan of sword-shaped leaves, and flowers up to 0.95 m |
+| `starmallow` | invented: a branched mallow with large, pale pink stars |
+
+- **Reeds and bulrushes also have a whole stand of 4 m**, `reed_afar` and `bulrush_afar`: a few cards with a picture of a belt, for the other side of a lake.
+- **Their texture is drawn** (`water_plants.webp`, by [`tools/generate_water_plant_textures.py`](../../tools/generate_water_plant_textures.py)), because there are no free scans of these plants (looked for at Poly Haven and ambientCG on
+  2026-12-28). Only the leaf of the starmallow comes from one.
+- **They move** ([`water_plant.gdshader`](../../scenes/world/water_plant.gdshader)): gusts run over a whole belt, and lilies ride on the small waves. Each vertex knows where the foot of its stalk is (`CUSTOM0`), so that a stalk or a leaf goes aside as a whole.
+
+```sh
+tools/generate_water_plant_textures.py && godot --headless --import
+godot --headless -s tools/generate_water_plants.gd -- --only reed
+```
+
 ## From afar
 
 Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.

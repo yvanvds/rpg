@@ -65,6 +65,8 @@ var wind: Wind
 var strewn: StrewnField
 ## The undergrowth of the woods (#409), when there is a roof of trees ([method PlantField.cover]).
 var plants: PlantField
+## The plants in and by slow water (#418), from [method grow_by_water] on.
+var water_plants: WaterPlantField
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -75,6 +77,7 @@ var _growth: ImageTexture
 var _grounds: ImageTexture
 var _lies: ImageTexture
 var _gathers: ImageTexture
+var _waters: ImageTexture
 var _look := {}
 var _tufts := PackedByteArray()
 var _finer := 1.0
@@ -108,6 +111,8 @@ func _init() -> void:
 	add_child(strewn)
 	plants = PlantField.new()
 	add_child(plants)
+	water_plants = WaterPlantField.new()
+	add_child(water_plants)
 
 
 func _exit_tree() -> void:
@@ -133,23 +138,39 @@ func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed 
 	_grounds = ImageTexture.create_from_image(_bytes_image(map.grounds))
 	_lies = ImageTexture.create_from_image(_lies_image())
 	_gathers = ImageTexture.create_from_image(_bytes_image(map.gathers))
+	_waters = ImageTexture.create_from_image(_bytes_image(map.waters))
 	_set_quality()
 
 
 ## Has undergrowth in the woods of [param trees], but not in the settlements of [param layout] nor before the mouths of [param caves].
-## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade.
 func grow_under(trees: TreeField, layout := {}, caves: Array = []) -> void:
-	for place: Dictionary in layout.get("settlements", []):
-		if place.has("outline"):
-			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
-		elif not place.get("underground", false) and (trees.parts == null or trees.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()):
-			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
-	for cave: Dictionary in caves:
-		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
 	map.parts = trees.parts
+	keep_free(layout, caves)
 	map.fallen = trees.fallen
 	plants.cover(trees.canopy, trees.canopy_lies, trees.parts)
 	_set_quality()
+
+
+## Has reeds, lilies and what else there is in and by the slow waters, by those [param shores], but not in the settlements of [param layout]. Before the
+## first [method snap].
+func grow_by_water(shores: Shores, layout := {}, caves: Array = []) -> void:
+	keep_free(layout, caves)
+	map.shores = shores
+	_set_quality()
+
+
+## Has none of the plants in the settlements of [param layout], nor before the mouths of [param caves].
+## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade.
+func keep_free(layout: Dictionary, caves: Array) -> void:
+	map.kept_free.clear()
+	map.kept_free_round.clear()
+	for place: Dictionary in layout.get("settlements", []):
+		if place.has("outline"):
+			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
+		elif not place.get("underground", false) and (map.parts == null or map.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()):
+			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
+	for cave: Dictionary in caves:
+		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
 
 
 ## The camera round which the grass stands, and that sees it.
@@ -162,6 +183,7 @@ func snap() -> void:
 	map.move_to(_camera.global_position)
 	if map.work():
 		_show_map()
+	water_plants.snap(_camera.global_position)
 
 
 func _process(delta: float) -> void:
@@ -182,6 +204,7 @@ func _process(delta: float) -> void:
 		_lists.fill(numbers, _grids(), _seed)
 		strewn.fill(numbers, _camera.global_position, _seed)
 		plants.fill(numbers, _camera.global_position, _feet(), _seed)
+		water_plants.fill(numbers, _camera.global_position, _feet(), _seed)
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,
@@ -211,6 +234,7 @@ func _set_quality() -> void:
 	_lists.free_all()
 	strewn.stop()
 	plants.stop()
+	water_plants.stop()
 	if not is_visible_in_tree():
 		_colour_ground(GroundMix.AFAR, 0.0)
 		return
@@ -239,6 +263,7 @@ func _make_lists() -> void:
 	maps[7] = _gathers.get_rid()
 	strewn.start(_terrain, map.sea_level, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"strewn"))
 	plants.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"plants"))
+	water_plants.start(_terrain, map, _waters, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"water"))
 
 
 ## The grids to go through: for each [the first cell's x and z, cells on a side, pitch, level].
@@ -296,6 +321,8 @@ func _show_map() -> void:
 	_grounds.update(_bytes_image(map.grounds))
 	_lies.update(_lies_image())
 	_gathers.update(_bytes_image(map.gathers))
+	if map.shores != null:
+		_waters.update(_bytes_image(map.waters))
 
 
 func _land_image() -> Image:

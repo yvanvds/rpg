@@ -860,8 +860,8 @@ water. So a river goes over from one bed to the next over some hundred metres, a
   colour map **the place across the water**: 0 in the middle of a brook, 1 at the edge, up to 6. That is
   right between the vertices too. The ground's shader shows the one below 1 and the other above it, with a
   ragged edge, and makes the first centimetres outside it wet. The grass stands up to the same edge.
-- **Not here**: loose boulders and water plants, as models. What lies there is only paint. On the banks stand
-  [rushes](#tufts-on-the-other-grounds).
+- **Not here**: loose boulders, as models. What lies there is only paint. On the banks stand
+  [rushes](#tufts-on-the-other-grounds), and by slow water [the water plants](#the-water-plants).
 - [`tests/assets/test_worldgen_beds.gd`](../../tests/assets/test_worldgen_beds.gd) has small made-up rivers, brooks, coasts
   and a lake, and is pending without the environment.
 
@@ -1844,6 +1844,60 @@ as dear as the densest places of the Elderwood; how much of that is their four l
 
 **The dark firs are the dearest wood on the map**: one looks between the trunks over the whole forest, and 106,000 pictures of trees are drawn. An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 21 ms there on Medium: more
 than the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware), but within the 33 ms that it allows in the heaviest places. On Medium the GPU rested for a part of the time in the bog and over the larch slopes, so those two are rough.
+
+### The water plants
+
+Reeds and bulrushes in the shallows, lilies on the water, and irises and starmallow on the banks (#418). How they are made is in [Trees and foliage](trees-and-foliage.md#the-water-plants).
+
+- **Each stretch of a shore has one character**, of some 85 m (`length`), and near its ends they mix. [`Shores`](../../scripts/world/shores.gd) picks it by chance, by the shares that each water has.
+- **The first of `waters` that a place is in counts.** So the Moss Fens have their own, also on the wet land between their arms, and the forests and the mountains none. Neither the sea has any, nor a river within
+  60 m of it, nor one so low that the waves of the sea run up it.
+- **The GPU lists them each frame**, as [the undergrowth](#the-undergrowth): [`WaterPlantField`](../../scripts/world/water_plant_field.gd), and the version `water` of
+  [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). For each vertex `GrassMap.waters` has how deep the water is, how fast it runs, and the number of the shore.
+- **None grows** in fast or deep water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep bank. Ships need 4 m of water, and no plant stands in more than about 2.2 m.
+- **One sees them across a lake**: beyond some 100 to 170 m whole stands of 4 m take over, up to 470 m away. Those go by a map of their own ([`ShoreMap`](../../scripts/world/shore_map.gd)), with a place every 4 m.
+- **One wades and swims through them.** Stalks and leaves go aside, and so do the reeds between the camera and the player, or one would not see the player in a belt.
+- **"Model detail"** works as it does for the undergrowth.
+
+It is all in [`water_plants.json`](../../data/world/water_plants.json):
+
+| Setting | What it does |
+| - | - |
+| `plants`: `size`, `field`, `patch`, `colours`, `varies`, `shadow` | as for [the undergrowth](#the-undergrowth) |
+| `current`, `slope` | from how many m/s, and from how many degrees on, there is none |
+| `floats` | it lies on the water |
+| `taller`, `edge` | how many metres it is higher for each metre of water, and how gradually its patches end |
+| `grounds` | how much grows on each painted ground, out of the water |
+| `shores`: `each`, `cover`, `strays`, `larger` | for each plant along that shore: how many on a square metre of a patch, the share of the shore with patches, how many elsewhere, and how much larger they are |
+| `depth` | the least and the most water it stands in; below 0 is how high above the water |
+| `land`, `land_cover` | in a marsh, where there is no water: how many, against `each`, and the share of the land |
+| `waters`: `in`, `width`, `on_land`, `shores` | areas of the layout (without any it is everywhere), the width of the river, whether it counts for dry land, and the share of each kind of shore |
+
+Where several plants want the same place, the first in `plants` has it: so there are few lilies among dense reeds. The shader has room for exactly these seven plants, two stands and 15 kinds of shore.
+
+[`tests/test_water_plants.gd`](../../tests/test_water_plants.gd) checks it on a small lake of its own; where they stand is only tested with a display. To look at them:
+
+```sh
+godot scenes/debug/world_walk.tscn -- --at -3900,2916 --look 330   # a wall of reed on Reedwater
+godot scenes/debug/world_walk.tscn -- --at -4200,1876 --look 140   # a bay with lilies
+godot scenes/debug/world_walk.tscn -- --at -262,6700 --look 225    # irises in the Moss Fens
+godot scenes/debug/world_walk.tscn -- --at -220,6580 --look 200    # reeds by an arm of the Moss
+```
+
+#### What the water plants cost
+
+GPU time of a frame without → with them, by turns in one run on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but other work on the CPU). The plants make a frame cheaper, because they
+hide water and ground, which cost more to draw. The order of the turns makes no difference:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| before the wall of reed (`-3900,2916`) | 7.7 → 7.1 ms | 23.9 → 21.4 ms |
+| at its foot (`-3900,2904`), some 2,000 reeds and 380 stands | 8.1 → 6.6 ms | 25.2 → 19.4 ms |
+| the irises in the Moss Fens (`-262,6700`) | 5.7 → 5.5 ms | 18.6 → 17.3 ms |
+| the south shore of Reedwater, across the lake (`-4000,2872`) | 8.5 → 8.0 ms | 25.7 → 24.3 ms |
+
+These times are of the drawing alone. Listing the plants takes some 0.05 ms more a frame. The map of what is far away takes the CPU 9 ms for each 32 m that one walks, at most about 0.7 ms a frame
+but for the last block it begins.
 
 ### Tracks in snow and sand
 

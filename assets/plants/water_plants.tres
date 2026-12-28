@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/water_plant.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/plants/textures/water_plants.webp" id="2_plants"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_plants")

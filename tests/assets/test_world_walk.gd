@@ -799,6 +799,17 @@ func test_a_tree_with_a_name_is_a_place() -> void:
 	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
 
 
+## Those by the water (#418) go by the shores of the world, with trees and without; what they do with them is in tests/test_water_plants.gd.
+func test_plants_grow_by_the_water_without_trees_too() -> void:
+	_open("-60,40", "world", true, false)
+	assert_not_null(_walk.grass.map.shores)
+	var waters: PackedByteArray = _walk.grass.map.waters
+	assert_true(range(0, waters.size(), 4).any(func(at: int) -> bool: return waters.decode_u16(at) > 0 and waters[at + 3] > 0), "water with a kind of shore")
+	if RenderingServer.get_rendering_device() != null:
+		assert_not_null(_walk.grass.water_plants.map, "and those far away have their map")
+	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size() + 4, "not before the caves, nor in the four round settlements")
+
+
 ## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.
 func test_the_grass_stands_on_the_ground() -> void:
 	if RenderingServer.get_rendering_device() == null:

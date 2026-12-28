@@ -474,6 +474,7 @@ func _open_grass() -> void:
 	add_child(grass)
 	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
 	grass.walker = player
+	grass.grow_by_water(Shores.new(Shores.read(), Shores.read_features(layout)), BuiltRegions.read_json(layout), Caves.read(caves_file))
 
 
 func _open_trees(facts: Dictionary) -> void:

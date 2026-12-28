@@ -23,6 +23,9 @@ Nearly all of it is still to be made.
 - **Every other forest and region gets parts too**, each with a character of its own (the owner, 2026-12-27, after a walk through those of the Elderwood). What is
   proposed for each is in the comments on its issue: [#410](https://github.com/yvanvds/rpg/issues/410#issuecomment-8131916311), [#411](https://github.com/yvanvds/rpg/issues/411#issuecomment-8131916608), [#412](https://github.com/yvanvds/rpg/issues/412#issuecomment-8131916973), [#413](https://github.com/yvanvds/rpg/issues/413#issuecomment-8131917291), [#414](https://github.com/yvanvds/rpg/issues/414#issuecomment-8131917661), [#415](https://github.com/yvanvds/rpg/issues/415#issuecomment-8131917971), [#416](https://github.com/yvanvds/rpg/issues/416#issuecomment-8131918292).
 - **Each forest has its own density.** The Elderwood is among the dense ones, and is approved as it is; others are more open.
+- **No two shores are alike either** (#418): a water has stretches of some 85 m, each with a character of its own. Here is a wall of reed, there islands of it, bulrushes in clumps, a bay with
+  lilies, a bank of irises or starmallow, or open water. Reedwater and the Moss Fens are overgrown, Mirrormere is mostly open, and Frosttarn is nearly bare. Which water has which is in
+  [The water plants](world-building.md#the-water-plants).
 - **A forest has [glades](world-building.md#the-glades)** (#423): open places with grass and flowers, not very many, and different from each other, so that each is a
   place one remembers. Which kinds there are goes by the part.
 
@@ -230,7 +233,7 @@ All in the Ochre Waste.
 | Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, as the carpet of the bluebell wood: `bluebell` of `tools/generate_plants.gd` |
 | Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
 | Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. In Thimble Dell they are half as large again, so that many are as high as a man (#410) |
-| Irises | banks | planned (#416, #418) |
+| Irises | banks | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `yellow_iris` and `blue_iris` of `tools/generate_water_plants.gd`. Elsewhere planned (#416) |
 | Tansy | Tansyfield | planned (#416) |
 | Thrift | the Foam Garden | planned (#416) |
 | Cornflowers, daisies, buttercups, lupins, lavender, thistles, asters, crocuses, yarrow, scabious | | planned (#416) |
@@ -244,8 +247,8 @@ None of them is special.
 | Bluewick | upright blue spikes | meadows | planned (#416) |
 | Pennybright | small copper discs | along roads | planned (#416) |
 | Lady's lantern | hanging orange bells | wood edges | **made** (#409, approved) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
-| Starmallow | large, pale pink stars | damp ground | planned (#416, #418) |
-| Duskbell | dark purple | deep shade | the same: `duskbell` |
+| Starmallow | large, pale pink stars | damp ground | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `starmallow` of `tools/generate_water_plants.gd`; leaves from the scan LeafSet017. Elsewhere planned (#416) |
+| Duskbell | dark purple | deep shade | **made** (#409, approved) and **placed** in the Elderwood: `duskbell` of `tools/generate_plants.gd` |
 | Foamcup | white and turquoise | coast | planned (#416) |
 | Sunthread | thin yellow tufts | dry plains, desert | planned (#415, #416) |
 
@@ -256,8 +259,8 @@ None of them is special.
 | Ferns | woods, more where it is damp | **made** (#409, approved) and **placed** in the Elderwood: `fern` and `fern_young` of `tools/generate_plants.gd`, from the scan fern_02 |
 | Nettles | woods, where it is light and damp | the same: `nettle`, from the scan nettle_plant |
 | Ivy | on trunks in the woods, in patches | **made** (#409, approved) and **placed** in the Elderwood: `oak_tall_ivy`, `oak_broad_ivy`, `beech_tall_ivy` and `beech_old_ivy` in `data/trees/`; leaves from LeafSet017 |
-| Reeds, bulrushes | the shallows of Reedwater, the Moss Fens and other slow water | planned (#418) |
-| Water lilies | still water | planned (#418) |
+| Reeds, bulrushes | the shallows of Reedwater, the Moss Fens and other slow water | **made** (#418, draft) and **placed**: `reed`, up to some 3 m, and `bulrush` of `tools/generate_water_plants.gd` |
+| Water lilies | still water | **made** (#418, draft) and **placed**: `water_lily`, white to pink, and `yellow_water_lily` of `tools/generate_water_plants.gd` |
 | **Giant fern**, invented | Gloamwood | planned (#412) |
 | **Snowbell**, invented: flowers through the snow | Frostspine, Snow Cup | planned (#416) |
 | **Emberwort**, invented: a low, dark tuft with buds that glow | at the foot of [emberroots](#invented-trees), so near ember-crystal | **made** and **placed** (#410, draft), with `tools/generate_trees.gd` from `emberwort`; leaves from LeafSet013 |
