@@ -393,6 +393,80 @@ func test_a_dead_tree_ends_in_splinters() -> void:
 	assert_gt(ends[1], ends[0] + 0.15, "its end is jagged, and not when it is whole")
 
 
+## Its trunk goes from side to side in soft curves, and what grows on it goes with it (#439).
+func test_a_trunk_can_wind_with_its_branches_its_leaves_and_what_is_solid_of_it() -> void:
+	var data := _sample_data()
+	var straight := GenerateTrees.build(_species(data).species)
+	data["winds"] = {"by": 0.4, "each": 6.0}
+	var species: CosmoTreePreset = _species(data).species
+	var wound := GenerateTrees.build(species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var before: PackedVector3Array = _foliage(straight, lod)[Mesh.ARRAY_VERTEX]
+		var after: PackedVector3Array = _foliage(wound, lod)[Mesh.ARRAY_VERTEX]
+		assert_eq(after.size(), before.size())
+		var farthest := 0.0
+		for i in after.size():
+			assert_almost_eq(after[i].y, before[i].y, 0.0001)
+			farthest = maxf(farthest, after[i].distance_to(before[i]))
+			if absf(after[i].y - before[i].y) > 0.0001:
+				break
+		assert_gt(farthest, 0.15, "its leaves go to the side, in LOD %d" % lod)
+	var was := GenerateTrees.bark_tubes(_bark_arrays(straight, 0))
+	var bark := _bark_arrays(wound, 0)
+	var tubes := GenerateTrees.bark_tubes(bark)
+	assert_eq(tubes.size(), was.size(), "all its branches are there")
+	assert_gt(tubes[0].rings, 2 * was[0].rings, "with rings enough for a curve")
+	var axis := GenerateTrees._tube_axis(tubes[0], bark[Mesh.ARRAY_VERTEX])
+	var sharpest := 0.0
+	for i in range(1, axis.size() - 2):
+		sharpest = maxf(sharpest, axis[i - 1].direction_to(axis[i]).angle_to(axis[i].direction_to(axis[i + 1])))
+	assert_lt(rad_to_deg(sharpest), 40.0, "and without corners")
+	var foot := GenerateTrees._wound(PackedVector3Array([Vector3(0.2, 0, 0.1), Vector3(0.2, -0.3, 0.1)]), species)
+	assert_eq(foot[0], Vector3(0.2, 0, 0.1), "it stands where it stood")
+	assert_eq(foot[1], Vector3(0.2, -0.3, 0.1))
+	# What is solid of it is where its bark is.
+	var middle := axis.size() / 3
+	var solid := Vector3.ZERO
+	var count := 0
+	for shape: CollisionShape3D in wound.find_children("*", "CollisionShape3D", true, false):
+		for place in (shape.shape as ConcavePolygonShape3D).get_faces():
+			if absf(place.y - axis[middle].y) < 0.25 and Vector2(place.x - axis[middle].x, place.z - axis[middle].z).length() < 0.6:
+				solid += place
+				count += 1
+	if count > 0:
+		assert_lt(Vector2(solid.x / count - axis[middle].x, solid.z / count - axis[middle].z).length(), 0.25)
+	straight.free()
+	wound.free()
+
+
+func test_a_crown_can_die_back_from_its_top() -> void:
+	var data := _sample_data()
+	var whole := GenerateTrees.build(_species(data).species)
+	var high := (_foliage(whole, 0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	data["bare_above"] = 3.0
+	var bare := GenerateTrees.build(_species(data).species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var arrays := _foliage(bare, lod)
+		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		assert_gt(corners.size(), 0, "it has leaves still")
+		assert_lt(corners.size() / 6, places.size() / 4, "but fewer")
+		var highest := 0.0
+		for i in range(0, corners.size(), 6):
+			var card := corners[i] / 4 * 4
+			highest = maxf(highest, (places[card].y + places[card + 2].y) / 2.0)
+		assert_lt(highest, 3.0 + GenerateTrees.RAGGED, "and none at its top, in LOD %d" % lod)
+	assert_eq((_foliage(bare, 0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), high)
+	assert_eq((_bark_arrays(bare, 0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), (_bark_arrays(whole, 0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "its branches go on")
+	whole.free()
+	bare.free()
+	data["bare_above"] = "high"
+	data["winds"] = {"by": 0.5}
+	var messages := "\n".join(_species(data).errors)
+	assert_string_contains(messages, "bare_above")
+	assert_string_contains(messages, "winds: it needs a \"each\"")
+
+
 func _hollow_sample() -> Dictionary:
 	var data := _sample_data()
 	data.trunk.erase("roots")

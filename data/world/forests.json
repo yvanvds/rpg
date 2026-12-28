@@ -98,11 +98,47 @@
 		"lantern_oak_hollow": {"crown": 7.4, "free": 3.0, "size": [0.95, 1.15]},
 		"oak_spreading": {"crown": 10.4, "free": 2.4, "size": [0.85, 1.12], "likes": {"light": 0.6}},
 		"pine_umbrella": {"crown": 6.4, "free": 1.3, "size": [0.75, 1.1]},
-		"pine_windbent": {"crown": 5.2, "free": 1.4, "size": [0.75, 1.2], "likes": {"edge": 1.0}}
+		"pine_windbent": {"crown": 5.2, "free": 1.4, "size": [0.75, 1.2], "likes": {"edge": 1.0}},
+		"oak_crooked": {"crown": 6.4, "free": 1.6, "size": [0.86, 1.1]},
+		"oak_forked": {"crown": 7.4, "free": 1.6, "size": [0.86, 1.1]},
+		"oak_stag": {"crown": 6.0, "free": 1.6, "size": [0.86, 1.1]},
+		"oak_leaning": {"crown": 8.4, "free": 2.2, "size": [0.85, 1.12]},
+		"oak_burly": {"crown": 7.8, "free": 2.2, "size": [0.85, 1.12]},
+		"oak_bent": {"crown": 4.8, "free": 1.1, "size": [0.85, 1.2]},
+		"oak_young_bent": {"crown": 2.2, "free": 0.9, "size": [0.75, 1.2]},
+		"beech_mossy": {"crown": 6.4, "free": 1.6, "size": [0.84, 1.08]},
+		"beech_forked": {"crown": 7.6, "free": 1.6, "size": [0.84, 1.08]},
+		"beech_gnarled": {"crown": 8.6, "free": 2.2, "size": [0.85, 1.08]},
+		"beech_young_bent": {"crown": 2.6, "free": 0.9, "size": [0.7, 1.25]},
+		"beech_slender": {"crown": 5.6, "free": 1.2, "size": [0.84, 1.08]},
+		"beech_slender_tall": {"crown": 5.6, "free": 1.2, "size": [0.84, 1.08]},
+		"beech_slender_twin": {"crown": 6.4, "free": 1.4, "size": [0.84, 1.08]},
+		"beech_slender_bent": {"crown": 6.4, "free": 1.2, "size": [0.84, 1.08]},
+		"beech_airy": {"crown": 7.4, "free": 1.6, "size": [0.85, 1.08]},
+		"birch_twin": {"crown": 3.8, "free": 1.0, "size": [0.8, 1.15]},
+		"birch_leaning": {"crown": 5.4, "free": 1.3, "size": [0.85, 1.1]},
+		"oak_crooked_ivy": {"crown": 6.4, "free": 1.6, "size": [0.86, 1.1]},
+		"oak_forked_ivy": {"crown": 7.4, "free": 1.6, "size": [0.86, 1.1]},
+		"oak_burly_ivy": {"crown": 7.8, "free": 2.2, "size": [0.85, 1.12]},
+		"beech_forked_ivy": {"crown": 7.6, "free": 1.6, "size": [0.84, 1.08]}
 	},
 	"forests": {
 		"elderwood": {
 			"palette": "elderwood",
+			"shapes": {
+				"oak_tall": {"oak_tall": 0.8, "oak_crooked": 1.2, "oak_forked": 1.0, "oak_stag": 0.9},
+				"oak_tall_ivy": {"oak_tall_ivy": 0.8, "oak_crooked_ivy": 1.2, "oak_forked_ivy": 1.0},
+				"oak_broad": {"oak_broad": 1.0, "oak_leaning": 1.0, "oak_burly": 1.0},
+				"oak_broad_ivy": {"oak_broad_ivy": 1.0, "oak_burly_ivy": 1.0},
+				"oak": {"oak": 1.0, "oak_bent": 1.0},
+				"oak_young": {"oak_young": 1.0, "oak_young_bent": 1.0},
+				"beech_tall": {"beech_tall": 0.7, "beech_mossy": 1.2, "beech_forked": 1.0},
+				"beech_tall_ivy": {"beech_tall_ivy": 0.8, "beech_forked_ivy": 1.0},
+				"beech_old": {"beech_old": 0.8, "beech_gnarled": 1.2},
+				"beech_young": {"beech_young": 1.0, "beech_young_bent": 1.0},
+				"birch": {"birch": 1.0, "birch_twin": 1.0},
+				"birch_old": {"birch_old": 1.0, "birch_leaning": 1.0}
+			},
 			"seed": 408,
 			"layers": [
 				{
@@ -412,6 +448,15 @@
 		},
 		"brookwood": {
 			"palette": "brookwood",
+			"shapes": {
+				"beech_tall": {"beech_slender": 1.2, "beech_slender_tall": 1.0, "beech_slender_twin": 0.9, "beech_slender_bent": 1.0},
+				"beech_old": {"beech_airy": 2.0, "beech_old": 0.7},
+				"beech_young": {"beech_young": 1.0, "beech_young_bent": 1.0},
+				"oak_broad": {"oak_broad": 1.0, "oak_spreading": 1.0},
+				"oak_young": {"oak_young": 1.0, "oak_young_bent": 1.0},
+				"birch": {"birch": 1.0, "birch_twin": 1.0},
+				"birch_old": {"birch_old": 1.0, "birch_leaning": 1.0}
+			},
 			"seed": 410,
 			"layers": [
 				{
@@ -615,6 +660,9 @@
 		},
 		"hazelwick_coppice": {
 			"palette": "brookwood",
+			"shapes": {
+				"oak_broad": {"oak_broad": 1.0, "oak_spreading": 1.0}
+			},
 			"seed": 411,
 			"area": [[-2700, -1020], [-2560, -1040], [-2400, -1030], [-2270, -960], [-2240, -800], [-2330, -680], [-2480, -650], [-2600, -680], [-2725, -760], [-2715, -900]],
 			"layers": [
@@ -656,6 +704,9 @@
 		},
 		"northfirs": {
 			"palette": "northfirs",
+			"shapes": {
+				"birch": {"birch": 1.0, "birch_twin": 1.0}
+			},
 			"seed": 4110,
 			"heights": [-1000, -999, 250, 430],
 			"grows_in": ["winter_mothers"],
@@ -1224,6 +1275,11 @@
 		},
 		"southwood": {
 			"palette": "southwood", "seed": 4130, "grows_in": ["lantern_oaks"],
+			"shapes": {
+				"oak": {"oak": 1.0, "oak_bent": 1.0},
+				"oak_young": {"oak_young": 1.0, "oak_young_bent": 1.0},
+				"beech_young": {"beech_young": 1.0, "beech_young_bent": 1.0}
+			},
 			"layers": [
 				{"id": "old", "pitch": 5.0, "share": 0.9, "apart": 0.95, "kinds": {"oak_broad": 1.0, "oak_tall": 1.0, "beech_tall": 0.6}, "stands": [75, 1.2], "thin": [80, 0.1]},
 				{"id": "young", "pitch": 4.0, "share": 0.4, "apart": 0.9, "kin": 1.4, "kinds": {"oak_young": 1.0, "beech_young": 1.0, "pine_young": 0.4}, "stands": [40, 1.5], "groups": [22, 0.2, 0.03], "more": {"edge": 0.6, "light": 0.8}},

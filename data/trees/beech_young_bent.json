@@ -1,0 +1,20 @@
+{
+	"_comment": "A young beech, some 6 m, that leans out from under its elders, with two tops.",
+	"name": "BeechYoungBent",
+	"seed": 214,
+	"bark_material": "res://assets/trees/beech_bark.tres",
+	"leaf_material": "res://assets/trees/beech_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.75, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"leaves_lie": 0.45,
+	"winds": {"by": 0.2, "each": 4.5},
+	"trunk": {"height": 4.4, "radius_bottom": 0.08, "radius_top": 0.03, "lean": 1.3, "wobble": 0.2, "quality": 2, "flare": 0.4, "flare_height": 0.06, "flare_lobes": 0.6, "sink_depth": 0.12},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.25, "end": 0.95, "angle": 66.0, "length": 0.42, "radius": 0.6, "segments": 3, "gnarl": 0.4, "up_force": 0.3, "length_curve": [[0, 1], [0.5, 0.9], [1, 0.7]]},
+		{"count": 4, "terminal": true, "start": 0.15, "end": 0.95, "angle": 48.0, "length": 0.45, "radius": 0.5, "segments": 2, "gnarl": 0.25, "up_force": 0.05}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 5, "leaf_size": 0.85, "leaf_start": 0.05, "leaf_angle": 52.0, "leaf_double": false}
+}

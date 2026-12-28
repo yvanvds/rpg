@@ -1,0 +1,18 @@
+{
+	"_comment": "A birch of two stems from one foot, some 14 m, that lean apart.",
+	"name": "BirchTwin",
+	"seed": 231,
+	"bark_material": "res://assets/trees/birch_bark.tres",
+	"leaf_material": "res://assets/trees/birch_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.85, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"trunk": {"height": 10.5, "radius_bottom": 0.13, "radius_top": 0.03, "lean": 1.7, "wobble": 0.5, "quality": 2, "flare": 0.5, "flare_height": 0.05, "flare_lobes": 0.8, "sink_depth": 0.25, "amount": 2, "spread": 0.9},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.3, "end": 0.97, "angle": 42.0, "length": 0.27, "radius": 0.45, "segments": 4, "gnarl": 0.3, "up_force": 0.0, "length_curve": [[0, 0.9], [0.3, 1], [1, 0.5]]},
+		{"count": 4, "terminal": true, "start": 0.25, "end": 1, "angle": 42.0, "length": 0.5, "radius": 0.5, "segments": 3, "gnarl": 0.3, "up_force": -1.1}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.05, "leaf_start": 0.05, "leaf_angle": 32.0, "leaf_gravity": 0.5}
+}

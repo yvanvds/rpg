@@ -23,13 +23,13 @@ const float TILT = 25.0;
 uniform sampler2DArray looks : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray faces : filter_linear_mipmap, repeat_disable, hint_normal;
 // Of each kind, in metres: how wide a picture is, and how high its middle (TreeField.picture_of()).
-uniform vec2 sizes[128];
+uniform vec2 sizes[192];
 // The colour of the leaves of each kind, for a tree without one of a palette.
-uniform vec3 own_leaves[128];
+uniform vec3 own_leaves[192];
 // The colour in which the bark of each kind glows (#410), or black. The bark of such a kind has in G how much it does.
-uniform vec3 glows[128];
+uniform vec3 glows[192];
 // Of each kind, 1 when what glows is moss (#413): then the bark is as green there by day too.
-uniform float mossy[128];
+uniform float mossy[192];
 // Of such a kind the crown is lit from within at night, as painterly_foliage.gdshader has it.
 uniform vec4 lamp_color : source_color = vec4(0.6, 1.0, 0.45, 1.0);
 uniform float lamp_strength = 0.75;

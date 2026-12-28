@@ -64,6 +64,9 @@ extends SceneTree
 ##   their tips ([code]droop[/code]), in degrees. The leaf material has a frond on each clump.
 ## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
 ##   a twig stand out, against how thick it is there.
+## - [code]winds[/code] (optional): a trunk that winds on its way up, in soft curves (#439), with all that grows on it: how far to a side
+##   ([code]by[/code]) and how many metres up from one curve to the next ([code]each[/code]). The generator's [code]wobble[/code] has corners when it is large.
+## - [code]bare_above[/code] (optional): a crown that died back from its top (#439): about so many metres up its leaves end, and its branches go on.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
 ## - [code]solid_as_drawn[/code] (default false): for [TreeField], which else gives a tree a solid trunk that goes round its roots (#413). A hollow
@@ -137,6 +140,11 @@ const BUTTRESS_ACROSS: Array[Array] = [
 	[Vector2(0.0, 2.1), Vector2(0.5, 1.05), Vector2(1.0, 0.0)],
 ]
 const HANG_KEYS: Array[String] = ["material", "count", "size", "wide", "from", "to", "clear"]
+const WIND_KEYS: Array[String] = ["by", "each"]
+## A trunk that winds has so many times as many rings; how far up it stands straight, as a share of a curve; and how far over and under its height a crown ends that died back, in metres.
+const MORE_RINGS := 3
+const STRAIGHT := 0.4
+const RAGGED := 1.6
 const FROND_KEYS: Array[String] = ["count", "long", "wide", "rise", "droop"]
 ## How many pieces a frond has in each LOD, and which share of the fronds is there.
 const FROND_PIECES: Array[int] = [8, 5, 3]
@@ -156,6 +164,7 @@ const KEYS := {
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
 	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
+	"winds": false, "bare_above": false,
 }
 
 
@@ -253,6 +262,10 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"ivy", _with_material("ivy", data.get("ivy"), IVY_KEYS, errors))
 	preset.set_meta(&"buttresses", _with_material("buttresses", data.get("buttresses"), BUTTRESS_KEYS, errors))
 	preset.set_meta(&"fronds", _with_material("fronds", data.get("fronds"), FROND_KEYS, errors))
+	preset.set_meta(&"winds", _with_material("winds", data.get("winds"), WIND_KEYS, errors))
+	if data.has("bare_above") and not data.bare_above is float:
+		errors.append("bare_above: %s is not a number" % JSON.stringify(data.bare_above))
+	preset.set_meta(&"bare_above", data.bare_above if data.get("bare_above") is float else INF)
 	var hangs: Array[Dictionary] = []
 	for hang: Variant in data.get("hangs", []):
 		hangs.append(_with_material("hangs[%d]" % hangs.size(), hang, HANG_KEYS, errors))
@@ -446,6 +459,8 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 			grandchild.owner = root
 	generator.free()
 	_finish_bark(root, species)
+	if not (species.get_meta(&"winds") as Dictionary).is_empty():
+		_wind_crown(root, species)
 	var first := (root.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
 	var bark := first.surface_get_arrays(first.surface_find_by_name("bark")) if first.surface_find_by_name("bark") != -1 else []
 	if not (species.get_meta(&"hollow") as Dictionary).is_empty():
@@ -456,6 +471,8 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 		_add_tangents(root)
 	_lay_cards(root, species.get_meta(&"leaves_lie"))
 	_tell_cards_apart(root, species.get_meta(&"seed"))
+	if is_finite(species.get_meta(&"bare_above")):
+		_bare_top(root, species.get_meta(&"bare_above"))
 	if not (species.get_meta(&"ivy") as Dictionary).is_empty():
 		_grow_ivy(root, species.get_meta(&"ivy"), species.get_meta(&"seed"),
 				bark if not (species.get_meta(&"buttresses") as Dictionary).is_empty() else [])
@@ -1224,11 +1241,101 @@ static func _finish_bark(tree: Node3D, species: CosmoTreePreset) -> void:
 	whole[Mesh.ARRAY_VERTEX] = _taper_joins(whole, uvs)
 	if species.get_meta(&"snapped") > 0.0:
 		_snap(whole, species.get_meta(&"snapped"), species.get_meta(&"seed"))
-	whole[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(whole[Mesh.ARRAY_VERTEX], whole[Mesh.ARRAY_INDEX])
 	whole[Mesh.ARRAY_TEX_UV] = uvs
+	if not (species.get_meta(&"winds") as Dictionary).is_empty():
+		whole = _more_rings(whole, species.trunk_params.amount)
+		whole[Mesh.ARRAY_VERTEX] = _wound(whole[Mesh.ARRAY_VERTEX], species)
+	whole[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(whole[Mesh.ARRAY_VERTEX], whole[Mesh.ARRAY_INDEX])
 	for lod in LOD_COUNT:
 		_change_surface(tree, lod, "bark", func(_arrays: Array) -> Array:
 			return _thinned_bark(whole, lod, species.trunk_params.amount))
+
+
+## [param places] of the tree of [param species], moved to the side as far as its trunk winds at their height.
+static func _wound(places: PackedVector3Array, species: CosmoTreePreset) -> PackedVector3Array:
+	var winds: Dictionary = species.get_meta(&"winds")
+	var way := Vector3.RIGHT.rotated(Vector3.UP, fposmod(species.get_meta(&"seed") * 2.39996, TAU))
+	var aside := way.cross(Vector3.UP)
+	var moved := places.duplicate()
+	for i in moved.size():
+		var up := maxf(moved[i].y, 0.0)
+		var far: float = winds.by * smoothstep(0.0, STRAIGHT * winds.each, up)
+		moved[i] += far * (way * sin(TAU * up / winds.each) + 0.6 * aside * sin(TAU * 0.63 * up / winds.each))
+	return moved
+
+
+## The bark [param arrays] with [constant MORE_RINGS] times as many rings on the first [param trunks] tubes, on the straight lines between those that there are.
+static func _more_rings(arrays: Array, trunks: int) -> Array:
+	var tubes := bark_tubes(arrays)
+	var out := _no_arrays()
+	var places := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for t in tubes.size():
+		var first: int = tubes[t].first
+		var across: int = tubes[t].columns + 1
+		var rings: int = tubes[t].rings
+		var times := MORE_RINGS if t < trunks else 1
+		var start := places.size()
+		var rows := (rings - 1) * times + 1
+		for row in rows:
+			var ring := mini(row / times, rings - 1)
+			var up := float(row % times) / times
+			for side in across:
+				var at := first + ring * across + side
+				var above := at + across if up > 0.0 else at
+				places.append((arrays[Mesh.ARRAY_VERTEX][at] as Vector3).lerp(arrays[Mesh.ARRAY_VERTEX][above], up))
+				uvs.append((arrays[Mesh.ARRAY_TEX_UV][at] as Vector2).lerp(arrays[Mesh.ARRAY_TEX_UV][above], up))
+		var tip := places.size()
+		places.append(arrays[Mesh.ARRAY_VERTEX][first + rings * across])
+		uvs.append(arrays[Mesh.ARRAY_TEX_UV][first + rings * across])
+		for row in rows:
+			for side in across - 1:
+				var a := start + row * across + side
+				if row == rows - 1:
+					indices.append_array([tip, a, a + 1])
+				else:
+					indices.append_array([a + across + 1, a + across, a, a + across + 1, a, a + 1])
+	out[Mesh.ARRAY_VERTEX] = places
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	out[Mesh.ARRAY_INDEX] = indices
+	return out
+
+
+## Has the leaves of [param tree], and what is solid of it, go with its bark, which winds ([method _wound]).
+static func _wind_crown(tree: Node3D, species: CosmoTreePreset) -> void:
+	for lod in LOD_COUNT:
+		_change_surface(tree, lod, "foliage", func(arrays: Array) -> Array:
+			# Each card as a whole: the same card of a further LOD, which is larger, has the same middle.
+			var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var middles := PackedVector3Array()
+			for first in range(0, places.size(), 4):
+				middles.append((places[first] + places[first + 2]) * 0.5)
+			var moved := _wound(middles, species)
+			for i in places.size():
+				places[i] += moved[i / 4] - middles[i / 4]
+			arrays[Mesh.ARRAY_VERTEX] = places
+			return arrays)
+	for solid: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var shape := solid.shape as ConcavePolygonShape3D
+		shape.set_faces(_wound(shape.get_faces(), species))
+
+
+## Takes the leaf cards of [param tree] away that are higher than some [param height] metres, in every LOD the same ones.
+static func _bare_top(tree: Node3D, height: float) -> void:
+	for lod in LOD_COUNT:
+		_change_surface(tree, lod, "foliage", func(arrays: Array) -> Array:
+			var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var kept := PackedInt32Array()
+			var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, old.size(), 6):
+				var card := old[i] / 4 * 4
+				if (places[card].y + places[card + 2].y) / 2.0 < height + RAGGED * (2.0 * colors[card].g - 1.0):
+					kept.append_array(old.slice(i, i + 6))
+			# Only the indices: the generator's cards have six each.
+			arrays[Mesh.ARRAY_INDEX] = kept
+			return arrays)
 
 
 ## The vertices of a LOD0 bark surface's [param arrays], with the underside
