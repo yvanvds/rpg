@@ -34,10 +34,10 @@ var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
 var _pieces := PackedFloat32Array()
 var _lists := TreeLists.new()
 var _constants: Array[PackedByteArray] = []
-## Of each kind: its meshes, from the most to the least detail, its solid shapes, and the middle and the reach of all of it.
+## Of each kind: its meshes, from the most to the least detail, the shapes that are solid of it, which all its pieces share, and the middle and the reach of all of it.
 var _levels: Array[Array] = []
 var _shapes: Array[Array] = []
-## The box round those.
+## The box round those shapes.
 var _boxes: Array[AABB] = []
 var _middles := PackedVector3Array()
 var _reaches := PackedFloat32Array()
@@ -167,14 +167,14 @@ func _load() -> void:
 		_middles.append(box.get_center())
 		_reaches.append(box.size.length() / 2.0)
 		_farthest = maxf(_farthest, box.get_center().length() + _reaches[-1])
-		var shapes: Array[PackedVector3Array] = []
-		for shape: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
-			shapes.append(shape.transform * (shape.shape as ConvexPolygonShape3D).points)
-		_shapes.append(shapes)
+		var shapes: Array[Shape3D] = []
 		var solid := AABB()
-		for shape in shapes:
-			for corner in shape:
-				solid = solid.expand(corner) if solid.size != Vector3.ZERO or solid.position != Vector3.ZERO else AABB(corner, Vector3.ONE * 0.001)
+		for part: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
+			shapes.append(part.shape)
+			var corners: PackedVector3Array = part.shape.points if part.shape is ConvexPolygonShape3D else (part.shape as ConcavePolygonShape3D).get_faces()
+			for corner in corners:
+				solid = solid.expand(corner) if solid.has_surface() else AABB(corner, Vector3.ONE * 0.001)
+		_shapes.append(shapes)
 		_boxes.append(solid)
 		piece.free()
 
@@ -262,9 +262,10 @@ func _body(piece: int) -> StaticBody3D:
 	var lies := transform_of(piece)
 	var body := StaticBody3D.new()
 	body.position = lies.origin
-	for corners: PackedVector3Array in _shapes[_number_of_kind(piece)]:
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = Transform3D(lies.basis, Vector3.ZERO) * corners
-		body.shape_owner_add_shape(body.create_shape_owner(body), shape)
+	for shape: Shape3D in _shapes[_number_of_kind(piece)]:
+		var part := body.create_shape_owner(body)
+		# As large as it is seen; its shape is worked out only once.
+		body.shape_owner_set_transform(part, Transform3D(lies.basis, Vector3.ZERO))
+		body.shape_owner_add_shape(part, shape)
 	add_child(body)
 	return body

@@ -98,6 +98,16 @@ class _Round:
         return not (_to_lines(points, self.start[solid], self.end[solid]) < WAY + self.wide[solid]).any()
 
 
+def clear_of(trees, kinds, species=SPECIES):
+    """Says of places x, z whether what reaches [free] metres round them leaves the way to every hollow one of the [trees] free."""
+    names = list(kinds)
+    is_hollow = np.isin(trees.kind, [names.index(name) for name in of_species(names, species)])
+    if not is_hollow.any():
+        return lambda x, z, free: np.ones(len(x), bool)
+    standing = cKDTree(trees.places()[is_hollow])
+    return lambda x, z, free: standing.query(np.column_stack([x, z]))[0] > free + AHEAD[1]
+
+
 def _to_lines(points, start, end):
     """How far each of the [points] is from each line."""
     along = end - start

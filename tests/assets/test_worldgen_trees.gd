@@ -723,8 +723,36 @@ func test_some_old_trees_are_hollow_and_nothing_else_changes() -> void:
 	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json"))
 	assert_eq(_build(_with_hollows(), 1)[0], 0)
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json")) == once, "the same data gives the same ids")
+	_check_huge_boulders_change_nothing_else(field)
 	# For the other tests there are none.
 	assert_eq(_build(_forests())[0], 0)
+
+
+## Boulders as large as a house (#400) come after all that: what lies in the wood of [param field] and its hollow trees are as without them, and the
+## way to every opening stays free.
+func _check_huge_boulders_change_nothing_else(field: TreeField) -> void:
+	var list := func() -> Array: return JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/trees/trees.json"))).hollows
+	var hollows: Array = list.call()
+	var before := {}
+	for piece in field.fallen.count():
+		before[field.fallen.transform_of(piece)] = field.fallen.kind_of(piece)
+	var forests := _with_hollows()
+	forests.forests.wood.parts.wood.fallen["crags"] = 4
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	assert_eq_deep(list.call(), hollows)
+	var with := _trees().fallen
+	var crags: Array[Transform3D] = []
+	for piece in with.count():
+		if with.kind_of(piece).begins_with("crag"):
+			crags.append(with.transform_of(piece))
+		else:
+			assert_eq(before.get(with.transform_of(piece), ""), with.kind_of(piece))
+	assert_eq(with.count() - crags.size(), before.size())
+	assert_gt(crags.size(), 2)
+	for crag in crags:
+		for hollow: Dictionary in hollows:
+			assert_gt(_flat(crag.origin).distance_to(Vector2(hollow.x, hollow.z)), 10.0, "none stands before an opening")
 
 
 ## Each hollow tree is in the list, they are not alike nor beside each other, and there is room in each.

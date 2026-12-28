@@ -171,9 +171,14 @@ class Builder:
             return self.may_stand(land, x, z, free)
 
         trees = stands.grow(forest, self.settings["kinds"], land, may_stand)
-        kind, numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, may_stand)
+        lying = fallen.Lying()
+        kind, numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, may_stand, lying)
         trees = trees.only(~gone)
         hollows.make(forest, self.settings["kinds"], land, trees, fallen.lines(kind, numbers, self.fallen["kinds"]), may_stand)
+        clear = hollows.clear_of(trees, self.settings["kinds"])
+        more, their_numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, lambda x, z, free: may_stand(x, z, free) & clear(x, z, free), lying, last=True)
+        trees = trees.only(~gone)
+        kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
         if forest["only"] is not None:
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
             here = settlements.inside((numbers[:, 0], numbers[:, 2]), forest["only"])

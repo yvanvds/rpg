@@ -29,7 +29,10 @@
 		"boulder_e": {"wide": 0.75},
 		"boulder_f": {"wide": 0.55},
 		"boulder_g": {"wide": 0.95},
-		"boulder_h": {"wide": 0.75}
+		"boulder_h": {"wide": 0.75},
+		"crag_a": {"wide": 3.4},
+		"crag_b": {"wide": 3.5},
+		"crag_c": {"wide": 3.6}
 	},
 	"sets": {
 		"uprooted": {
@@ -84,6 +87,10 @@
 			"by": "old_trees", "moss": [0.2, 0.7],
 			"pieces": [{"kinds": {"oak_roots": 1.0, "beech_roots": 1.0}, "kin": true, "size": [1.0, 1.15]}],
 			"fits": {"oak_tall": 1.05, "oak_broad": 1.7, "beech_tall": 1.05, "beech_old": 1.65}
+		},
+		"crags": {
+			"likes": {"cliff_foot": 1.0, "hollow": 0.5}, "moves": 14.0, "last": true, "moss": [0.25, 0.5],
+			"pieces": [{"kinds": {"crag_a": 1.0, "crag_b": 1.0, "crag_c": 1.0}, "size": [0.95, 1.3]}]
 		}
 	}
 }

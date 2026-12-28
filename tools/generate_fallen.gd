@@ -1,7 +1,8 @@
 extends SceneTree
 ## Builds the dead wood and the boulders of the woods (#400; docs/design/trees-and-foliage.md, "Dead wood and boulders"), which
 ## FallenField draws: of each of [constant KINDS] a scene, res://assets/fallen/<id>.scn, with three meshes from the most to the
-## least detail (*_LOD0 to *_LOD2) and convex shapes where it is solid.
+## least detail (*_LOD0 to *_LOD2) and shapes where it is solid: of a scan the first mesh itself, so that one stands on what one sees, and
+## of what is made here convex ones along the trunk and the thicker branches.
 ##
 ## Trunks, branches, stubs and roots are made here, in the bark of the trees (assets/trees/), with bare wood where they broke. The boulders,
 ## the stumps and two old logs are scans, of which this takes the models from the cache of tools/generate_fallen_scans.py: run that first.
@@ -46,11 +47,15 @@ const KINDS := {
 	"boulder_f": ["_boulder", {"scan": "rock_moss_set_02", "node": "rock08", "material": "rocks_b"}],
 	"boulder_g": ["_boulder", {"scan": "rock_moss_set_02", "node": "rock10", "material": "rocks_b"}],
 	"boulder_h": ["_boulder", {"scan": "rock_moss_set_02", "node": "rock12", "material": "rocks_b"}],
+	"crag_a": ["_boulder", {"scan": "rock_moss_set_01", "node": "rock04", "material": "crags", "grown": Vector3(3.3, 2.9, 3.4), "triangles": CRAG_TRIANGLES}],
+	"crag_b": ["_boulder", {"scan": "rock_moss_set_01", "node": "rock05", "material": "crags", "grown": Vector3(3.3, 3.9, 2.7), "triangles": CRAG_TRIANGLES}],
+	"crag_c": ["_boulder", {"scan": "rock_moss_set_01", "node": "rock01", "material": "crags", "grown": Vector3(2.8, 3.4, 2.5), "triangles": CRAG_TRIANGLES}],
 }
 ## Metres that one turn of a bark's texture covers, as on the trees; and of the wood and the earth.
 const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "wood": 0.8, "earth": 1.6}
-## The most triangles of the meshes of a scan.
+## The most triangles of the meshes of a scan, and of one that is as large as a house.
 const SCAN_TRIANGLES: Array[int] = [2600, 700, 180]
+const CRAG_TRIANGLES: Array[int] = [9000, 3500, 1100]
 ## How much of a boulder is in the ground.
 const BURIED := 0.2
 
@@ -94,12 +99,11 @@ static func make(id: String) -> Node3D:
 	var how: Array = KINDS[id]
 	var root := Node3D.new()
 	root.name = id.to_pascal_case()
-	var hulls: Array[PackedVector3Array] = []
+	var solid: Array[Shape3D] = []
 	for level in 3:
 		var mesh: ArrayMesh
-		var solid: Array[PackedVector3Array] = []
 		if how[1].has("scan"):
-			mesh = _of_scan(id, how[0], how[1], level, solid)
+			mesh = _of_scan(id, how[0], how[1], level)
 		else:
 			var wood := Wood.new(id, level)
 			match how[0]:
@@ -113,27 +117,29 @@ static func make(id: String) -> Node3D:
 			var surfaces := wood.surfaces()
 			for material in surfaces:
 				_add_surface(mesh, surfaces[material], material)
-			solid = wood.hulls
+			if level == 0:
+				for hull in wood.hulls:
+					solid.append(ConvexPolygonShape3D.new())
+					solid[-1].points = hull
 		if mesh == null:
 			root.free()
 			return null
-		if level == 0:
-			hulls = solid
+		if level == 0 and how[1].has("scan"):
+			solid.append(mesh.create_trimesh_shape())
 		var part := MeshInstance3D.new()
 		part.name = "%s_LOD%d" % [root.name, level]
 		part.mesh = mesh
 		part.visible = level == 0
 		root.add_child(part)
 		part.owner = root
-	if not hulls.is_empty():
+	if not solid.is_empty():
 		var body := StaticBody3D.new()
 		body.name = "Solid"
 		root.add_child(body)
 		body.owner = root
-		for hull in hulls:
+		for one in solid:
 			var shape := CollisionShape3D.new()
-			shape.shape = ConvexPolygonShape3D.new()
-			shape.shape.points = hull
+			shape.shape = one
 			body.add_child(shape, true)
 			shape.owner = root
 	return root
@@ -186,8 +192,8 @@ static func _trunk(wood: Wood, how: Dictionary, from: Vector3, flare: float, spl
 		var aside: float = how.crooked * (sin(sways + t * 5.0) - sin(sways)) * minf(t * 3.0, 1.0)
 		path.append(Vector3(how.long * t, lerpf(from.y, how.thick.y * 0.8, pow(t, 0.8)) + 0.25 * how.crooked * sin(t * 7.0 + sways) * t * (1.0 - t) * 4.0, aside))
 	wood.limb(path, radii, how.bark, 14, splinters, 0.0)
-	for step in range(0, steps, 2):
-		wood.solid(path[step], path[step + 2], radii[step] * 0.95, radii[step + 2] * 0.95)
+	for step in steps:
+		wood.solid(path[step], path[step + 1], radii[step], radii[step + 1])
 	# What is left of its crown.
 	for i in int(how.limbs):
 		var spread := lerpf(-0.55, 0.55, float(i) / maxi(how.limbs - 1, 1)) + rng.randf_range(-0.12, 0.12)
@@ -219,8 +225,8 @@ static func _bough(wood: Wood, how: Dictionary, from: Vector3, way: Vector3, lon
 	var radii := _taper(steps + 1, thick, thick * 0.4)
 	wood.limb(path, radii, how.bark, 8 if thick > 0.1 else 6, 0.0, 1.8)
 	if thick > 0.1:
-		wood.solid(path[0], path[2], radii[0], radii[2])
-		wood.solid(path[2], path[5], radii[2], radii[5])
+		for step in steps:
+			wood.solid(path[step], path[step + 1], radii[step], radii[step + 1])
 	if wood.level == 2:
 		twigs = mini(twigs, 1)
 	for i in twigs:
@@ -251,8 +257,8 @@ static func _log(wood: Wood, how: Dictionary) -> void:
 		radii.append(thick * (1.0 + 0.05 * sin(t * 17.0 + sways)))
 		path.append(Vector3(how.long * (t - 0.5), thick * 0.72, how.crooked * (sin(t * 4.0 + sways))))
 	wood.limb(path, radii, how.bark, 14, 1.0, 1.4)
-	for step in range(0, 8, 2):
-		wood.solid(path[step], path[step + 2], radii[step], radii[step + 2])
+	for step in 8:
+		wood.solid(path[step], path[step + 1], radii[step], radii[step + 1])
 	for i in int(how.stubs):
 		var turn := rng.randf_range(-1.3, 1.3)
 		var way := Vector3(0.5, cos(turn), sin(turn)).normalized()
@@ -451,14 +457,14 @@ class Wood:
 				_corner(part, at, Vector2(at.z + 0.7 * at.x, -at.y) / COVERS.earth, Color.WHITE * 0.8)
 		_rows(part, first, profile.size(), round_)
 
-	## Solid from one place to another.
+	## Solid from one place to another, as thick as the bark is in the middle between its ridges and its cracks.
 	func solid(from: Vector3, to: Vector3, thick: float, thin: float) -> void:
 		var ahead := (to - from).normalized()
 		var one := ahead.cross(Vector3(0.13, 0.31, 1.0)).normalized()
 		var other := ahead.cross(one)
 		var hull := PackedVector3Array()
-		for k in 8:
-			var out_ := one * cos(TAU * k / 8.0) + other * sin(TAU * k / 8.0)
+		for k in 12:
+			var out_ := (one * cos(TAU * k / 12.0) + other * sin(TAU * k / 12.0)) * 1.04
 			hull.append_array([from + out_ * thick, to + out_ * thin])
 		hulls.append(hull)
 
@@ -515,13 +521,19 @@ static func _add_surface(mesh: ArrayMesh, arrays: Array, material: String) -> vo
 
 # -- What was scanned ----------------------------------------------------------
 
-## The mesh of a scan, moved to where it stands on the ground, in one of the levels of detail; null when it is not there. [param solid] gets its shapes.
-static func _of_scan(id: String, what: String, how: Dictionary, level: int, solid: Array[PackedVector3Array]) -> ArrayMesh:
+## The mesh of a scan, moved to where it stands on the ground, in one of the levels of detail; null when it is not there.
+static func _of_scan(id: String, what: String, how: Dictionary, level: int) -> ArrayMesh:
 	var arrays := _scan(how.scan, how.get("node", ""))
 	if arrays.is_empty():
 		printerr("generate_fallen.gd: %s is not in ~/%s. Run tools/generate_fallen_scans.py --all --force first." % [how.scan, SCANS])
 		return null
 	var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if how.has("grown"):
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in places.size():
+			places[i] *= how.grown
+			normals[i] = (normals[i] / how.grown).normalized()
+		arrays[Mesh.ARRAY_NORMAL] = normals
 	var box := AABB(places[0], Vector3.ZERO)
 	for at in places:
 		box = box.expand(at)
@@ -541,32 +553,10 @@ static func _of_scan(id: String, what: String, how: Dictionary, level: int, soli
 		for i in uvs.size():
 			uvs[i].y *= 1.5
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var few := _simplified(arrays, SCAN_TRIANGLES[level])
-	if level == 0:
-		_make_solid(what, _simplified(arrays, 260)[Mesh.ARRAY_VERTEX], solid)
+	var few := _simplified(arrays, how.get("triangles", SCAN_TRIANGLES)[level])
 	var mesh := ArrayMesh.new()
 	_add_surface(mesh, few, how.material)
 	return mesh
-
-
-static func _make_solid(what: String, places: PackedVector3Array, solid: Array[PackedVector3Array]) -> void:
-	match what:
-		"_boulder":
-			solid.append(places)
-		"_stump":
-			solid.append(PackedVector3Array(Array(places).filter(func(at: Vector3) -> bool: return at.y > 0.02 and Vector2(at.x, at.z).length() < 0.55)))
-		"_scanned_log":
-			var from := INF
-			var to := -INF
-			for at in places:
-				from = minf(from, at.x)
-				to = maxf(to, at.x)
-			for i in 4:
-				var a := lerpf(from, to, i / 4.0) - 0.15
-				var b := lerpf(from, to, (i + 1) / 4.0) + 0.15
-				var some := PackedVector3Array(Array(places).filter(func(at: Vector3) -> bool: return at.x >= a and at.x <= b and at.y > -0.05))
-				if some.size() > 3:
-					solid.append(some)
 
 
 ## The arrays of a model in the cache, or of the node in it whose name ends in [param node]; empty when it is not there.

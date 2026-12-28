@@ -301,6 +301,7 @@ SECONDS = {
     "tests/test_ci_import_cache_py.gd": 16,
     "tests/test_conversation.gd": 28,
     "tests/test_fallen_field.gd": 18,
+    "tests/test_fallen_solid.gd": 18,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
     "tests/test_dryads.gd": 7,
@@ -361,7 +362,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
-    "tests/assets/test_worldgen_trees.gd": 165,
+    "tests/assets/test_worldgen_trees.gd": 210,
     "tests/assets/test_world_walk.gd": 161,
 }
 

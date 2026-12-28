@@ -90,7 +90,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 middle; the birch heights dry, grassy knolls with foxgloves; the wet hollows damp glades and those along a brook; and the ancient heart a few still ones, each with a hollow
 oak. Here and there lies a meadow of some 100 m. How they work is in [The glades](world-building.md#the-glades).
 
-**Its dead wood and boulders** (#400) follow the parts too: many fallen trunks in the bramble wilderness, mossy boulders in the wet hollows and the ancient heart, white birch snags on the heights, stumps in the hazel thicket, roots over the
+**Its dead wood and boulders** (#400) follow the parts too: many fallen trunks in the bramble wilderness, mossy boulders in the wet hollows and the ancient heart, a few of them as large as a small house, white birch snags on the heights, stumps in the hazel thicket, roots over the
 ground and hardly anything else in the beech halls, and a fallen tree in each gap that one left. How they work is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders).
 
 **Its hollow trees** (#426) stand in every part, the closest together in the ancient heart: hollow beeches in the beech halls, oaks with a high or a low opening, trunks that are split in two, and broken, dead ones that are open to the sky, those most
@@ -210,7 +210,7 @@ In families by region, each from a pebble to the size of a house.
 | Grey granite | Frostspine; also the Western Crags (#417) | planned (#417) |
 | Dark slate | Tarnhold, the Slate River | planned (#417) |
 | Rusty ironstone | Ironback | planned (#417) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height; the rocks of the mountains and the coast planned (#417) |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; the rocks of the mountains and the coast planned (#417) |
 | Wind-carved sandstone | Ochre Waste | planned (#417) |
 | Sea stacks | coast | planned (#417) |
 

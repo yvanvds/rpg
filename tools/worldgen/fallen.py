@@ -11,6 +11,8 @@ boulders lie together, large ones and small ones. How many there are of each set
 - it is tried a few times, turned and moved, until each of its pieces has a place: on ground that is even enough, not where no tree can stand
   either (build_trees.py), and with room to walk past the trees and what lies there already.
 
+The sets that are "last" are laid when the hollow trees are settled (hollows.py), so that those are the same with and without them.
+
 Trees stay where they are, but for the low growth that the settings name, such as brambles, right where a solid piece comes to lie.
 
 Everything follows from the place and the seed: the same input gives the same.
@@ -31,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "fallen.json")
 ASSETS = os.path.join(HERE, "..", "..", "assets", "fallen")
 KIND = {"long": [0.0, 0.0], "wide": None, "foot": 0.0, "loose": False, "stands": False, "high": [0.9, 1.12]}
-SET = {"by": "land", "at": [0.0, 0.0], "likes": {}, "patches": None, "lies": "any", "moss": [0.0, 0.5], "fits": {}, "pieces": None}
+SET = {"by": "land", "at": [0.0, 0.0], "moves": 3.0, "likes": {}, "patches": None, "lies": "any", "moss": [0.0, 0.5], "fits": {}, "last": False, "pieces": None}
 PIECE = {"kinds": None, "kin": False, "count": [1, 1], "at": [0.0, 0.0], "points": "any", "size": [0.9, 1.1]}
 BY, LIES, POINTS = ("land", "old_trees"), ("any", "storm", "across"), ("any", "out")
 NUMBERS = 12  # of each piece in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss, damp
@@ -81,7 +83,7 @@ def check(forests, settings):
                 raise stands.SettingsError(f"forests.json: {where} has an unknown set {', '.join(sorted(unknown))} of what fell")
 
 
-class _Lying:
+class Lying:
     """The room that is taken: circles, each of a piece of a set."""
 
     def __init__(self):
@@ -96,7 +98,9 @@ class _Lying:
         touched, too_near = set(), set()
         for (x, z), radius in zip(circles, wide):
             column, row = int(x // BUCKET), int(z // BUCKET)
-            for square in ((column + i, row + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+            # One as large as a house reaches farther than the next square.
+            reach = max(math.ceil((radius + 2.0 * ROOM) / BUCKET), 1)
+            for square in ((column + i, row + j) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1)):
                 for other_x, other_z, other_wide, other_loose, other_set, number in self.squares.get(square, ()):
                     away = math.hypot(x - other_x, z - other_z)
                     if away < other_wide + radius + (0.0 if loose or other_loose else 2.0 * ROOM):
@@ -108,9 +112,10 @@ class _Lying:
         return too_near <= touched
 
 
-def lay(forest, kinds_of_trees, settings, land, trees, may_stand):
+def lay(forest, kinds_of_trees, settings, land, trees, may_stand, lying, last=False):
     """What lies in a [forest] of the settings of the trees, on that [land] with those [trees], of the [kinds_of_trees] of the settings: (the number of the kind of
-    each piece, its NUMBERS, which of the trees give way). [may_stand](x, z, free) says where a tree can."""
+    each piece, its NUMBERS, which of the trees give way). [may_stand](x, z, free) says where a tree can. [lying] is a Lying, which it fills. Once for the sets that are
+    not the [last], and once, when some trees are hollow, for those that are."""
     names, kinds, tree_names = list(settings["kinds"]), settings["kinds"], list(kinds_of_trees)
     free = np.array([kinds_of_trees[name]["free"] for name in tree_names], np.float64)[trees.kind] * trees.size
     old = np.flatnonzero(np.array([kinds_of_trees[name]["crown"] >= OLD for name in tree_names])[trees.kind])
@@ -118,9 +123,11 @@ def lay(forest, kinds_of_trees, settings, land, trees, may_stand):
     everything = cKDTree(trees.places()) if len(trees) else None
     gives_way = np.isin(np.array(tree_names)[trees.kind], settings["gives_way"])
     parts = [forest, *forest["parts"].values()]
-    lying, found, gone = _Lying(), [], np.zeros(len(trees), bool)
+    found, gone = [], np.zeros(len(trees), bool)
 
     for number, (name, how) in enumerate(settings["sets"].items()):
+        if how["last"] != last:
+            continue
         seed = [forest["seed"], 400, number]
         middles = _middles(forest, parts, name, how, land, trees, tree_names, old, seed)
         for attempt in range(TRIES):
@@ -209,7 +216,7 @@ def _middles(forest, parts, name, how, land, trees, tree_names, old, seed):
             inside = smoothstep((fractal(x, z, forest["seed"], f"fallen_{name}", metres, 2) + stands.below(covers)) / 0.1 + 0.5)
             share = share * (strays + (1.0 - strays) * inside) / (strays + (1.0 - strays) * covers)
         some = _chances(own, [*seed, 3]) < share
-        found += [(x[i], z[i], 3.0, *own[i], -1) for i in np.flatnonzero(some)]
+        found += [(x[i], z[i], how["moves"], *own[i], -1) for i in np.flatnonzero(some)]
     for i, glade in enumerate(land.glades):
         much = forest["glades"]["kinds"][glade["kind"]]["fallen"].get(name, 0.0)
         chance = np.random.default_rng([*seed, glade["seed"]])

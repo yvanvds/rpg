@@ -1645,6 +1645,7 @@ Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods 
 | `old_logs` | lengths of old trunk with moss | the bramble wilderness, the wet hollows |
 | `stumps` | broken off low, long ago | the hazel thicket, the bluebell wood |
 | `rocks`, `stones` | a large boulder with others round it; a few small ones | the wet hollows, the ancient heart, the birch heights, the dry knolls |
+| `crags` | one boulder as large as a small house, 3 to 5 m high and up to 10 m long: 28 in all | the wet hollows, the ancient heart; a few on the heights and as a landmark in a glade |
 | `boughs` | fresh branches under an old tree | everywhere, few in the beech halls |
 | `roots` | roots over the ground, at the foot of an old tree | the ancient heart, the beech halls |
 
@@ -1656,6 +1657,8 @@ Of each set the file says:
 | `likes`, `patches` | by which [causes](#the-land-decides) there is more, and how wide its patches are, on which share of the land, and how many lie outside them |
 | `lies` | `storm`: all over the forest about the same way, which `storm` sets (degrees from east over south, and how much that differs). `across` the slope, as what rolled and stayed. Or `any` |
 | `moss` | the least and the most, 0 to 1. A damp place and a north slope have more |
+| `moves` | up to how many metres from where the chance puts it a set of the land looks for room: 3, but 14 for the huge boulders, for which there is a gap between the trees only here and there |
+| `last` | it is laid when [the hollow trees](#hollow-trees) are settled, and keeps clear of the way to their openings: so for the huge boulders nothing else moved, and only two saplings gave way |
 | `pieces` | one after another: the `kinds` with how common each is, `kin` (of the family of the old trees there, where it can be), how many (`count`), how far from the first (`at`), and the `size` |
 
 And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, and how `high` it is against its size.
@@ -1669,6 +1672,9 @@ And of each of the `kinds`, which are the assets: how far it reaches along (`lon
 **In the game** [`FallenField`](../../scripts/world/fallen_field.gd), a part of `TreeField`, draws them as the trees are, on the GPU, in three levels of detail. A piece shrinks away with its distance: on Medium a stone of a metre is gone after some
 50 m, and a trunk after some 200. "Model detail" sets that, and how many branches and roots there are (half on Low). What is solid is there on any setting, within 16 m of the player.
 
+**One stands on what one sees.** A boulder, a stump and an old log are solid as their nearest mesh is, triangle for triangle. At first each had one convex shape round a coarse copy of 260 triangles, of which one had lost a quarter of its height: the owner sank
+into some mossy rocks, on the largest by up to a metre. Trunks and thick branches have a row of convex shapes along them, as thick as the bark is between its ridges and its cracks. All pieces of a kind share their shapes, each in its own size.
+
 **What they cost**: GPU time of a frame without → with them, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but a virtual machine of another project):
 
 | At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
@@ -1680,10 +1686,11 @@ And of each of the `kinds`, which are the assets: how far it reaches along (`lon
 So it is nothing that can be told from what two turns differ (see [the trees](#what-the-trees-cost)): some 150 of them are drawn at a time.
 
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: a snag with its trunk, and an uprooted oak behind it, in the bramble wilderness `60,-1655` (`--look 345`), two great trunks there
-`-2514,-1640` (240), a fallen oak in the ancient heart `-1166,-1166` (225), a beech in the halls `-799,-2742` (255), and a boulder in a wet hollow `163,-1614` (315).
+`-2514,-1640` (240), a fallen oak in the ancient heart `-1166,-1166` (225), a beech in the halls `-799,-2742` (255), and a boulder in a wet hollow `163,-1614` (315). A huge boulder stands in the ancient heart `-1326,-965` (6), and one in a meadow `-2693,-3061` (0).
 
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
-[`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them.
+[`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them, and
+[`tests/test_fallen_solid.gd`](../../tests/test_fallen_solid.gd) has the player stand on every solid kind, as small and as large as it is laid, and run at the huge ones and away again.
 
 ### Hollow trees
 
