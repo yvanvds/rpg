@@ -305,6 +305,8 @@ limits are the ones the approved assets were held to when they were made, in
 - **A gear piece or a hairstyle**: its sidecar, its skin and shapes, and clipping
   with the body, and of the hair and the underwear with each chest piece, on the three race
   presets. Clipping on extreme bodies is only noted.
+- **A tree**: its materials, linked and all there, and its trunk collider, by what
+  its species says, also what it takes from the one it is `"like"`.
 - **An AI pipeline model**: what its batch entry asks for, its textures, and the
   owner's `keep`.
 - **An icon, a portrait or a tree texture**: its size, its tint mask, how it is

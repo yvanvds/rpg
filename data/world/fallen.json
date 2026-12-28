@@ -1,0 +1,96 @@
+{
+	"_comment": "The dead wood and the boulders of the woods (#400): what there is, and in which sets it lies. How many of each set there are is up to the parts and the glades of a forest, in forests.json (\"fallen\"). What each setting means: docs/design/world-building.md, \"Dead wood and boulders\". tools/worldgen/build_trees.py places them, with the trees.",
+	"storm": [65, 30],
+	"steep": 27,
+	"gives_way": ["bramble", "bramble_large", "oak_sapling", "beech_sapling", "birch_sapling"],
+	"kinds": {
+		"oak_trunk": {"long": [0.0, 11.2], "wide": 0.55, "foot": 1.6},
+		"beech_trunk": {"long": [0.0, 14.8], "wide": 0.5, "foot": 1.5},
+		"birch_trunk": {"long": [0.0, 9.4], "wide": 0.25},
+		"oak_log": {"long": [-2.9, 2.9], "wide": 0.42},
+		"beech_log": {"long": [-2.3, 2.3], "wide": 0.32},
+		"birch_log": {"long": [-1.6, 1.6], "wide": 0.16},
+		"old_log": {"long": [-1.5, 1.5], "wide": 0.15},
+		"old_limb": {"long": [-2.0, 2.0], "wide": 0.4},
+		"oak_branch": {"long": [-1.7, 1.7], "wide": 0.1, "loose": true},
+		"beech_branch": {"long": [-1.6, 1.6], "wide": 0.1, "loose": true},
+		"birch_branch": {"long": [-1.2, 1.2], "wide": 0.1, "loose": true},
+		"oak_snag": {"wide": 0.65, "stands": true},
+		"beech_snag": {"wide": 0.55, "stands": true},
+		"birch_snag": {"wide": 0.25, "stands": true},
+		"stump_a": {"wide": 0.6, "high": [1.2, 1.7]},
+		"stump_b": {"wide": 0.6, "high": [1.2, 1.7]},
+		"oak_roots": {"wide": 2.0, "loose": true},
+		"beech_roots": {"wide": 2.0, "loose": true},
+		"boulder_a": {"wide": 1.45},
+		"boulder_b": {"wide": 1.45},
+		"boulder_c": {"wide": 1.1},
+		"boulder_d": {"wide": 1.25},
+		"boulder_e": {"wide": 0.75},
+		"boulder_f": {"wide": 0.55},
+		"boulder_g": {"wide": 0.95},
+		"boulder_h": {"wide": 0.75},
+		"crag_a": {"wide": 3.4},
+		"crag_b": {"wide": 3.5},
+		"crag_c": {"wide": 3.6}
+	},
+	"sets": {
+		"uprooted": {
+			"lies": "storm", "moss": [0.1, 0.65],
+			"pieces": [
+				{"kinds": {"oak_trunk": 1.0, "beech_trunk": 1.0}, "kin": true, "size": [0.95, 1.4]},
+				{"kinds": {"oak_branch": 1.0, "beech_branch": 1.0}, "kin": true, "count": [0, 3], "at": [3.0, 11.0], "size": [0.7, 1.1]}
+			]
+		},
+		"snapped": {
+			"lies": "storm", "moss": [0.15, 0.7],
+			"pieces": [
+				{"kinds": {"oak_snag": 1.0, "beech_snag": 1.0, "birch_snag": 1.0}, "kin": true, "size": [0.9, 1.35]},
+				{"kinds": {"oak_log": 1.0, "beech_log": 1.0, "birch_trunk": 1.0}, "kin": true, "points": "out", "size": [1.05, 1.5]},
+				{"kinds": {"oak_branch": 1.0, "beech_branch": 1.0, "birch_branch": 1.0}, "kin": true, "count": [0, 3], "at": [2.0, 8.0], "size": [0.7, 1.1]}
+			]
+		},
+		"rocks": {
+			"likes": {"fallen_stones": 1.5, "cliff_foot": 1.5, "hollow": 0.5, "wet": 0.4}, "patches": [70, 0.35, 0.25], "moss": [0.15, 0.6],
+			"pieces": [
+				{"kinds": {"boulder_a": 1.0, "boulder_b": 1.0, "boulder_c": 1.0, "boulder_d": 1.0, "boulder_g": 0.6}, "size": [1.1, 2.5]},
+				{"kinds": {"boulder_a": 1.0, "boulder_c": 1.0, "boulder_d": 1.0, "boulder_e": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [0, 2], "at": [2.5, 6.0], "size": [0.6, 1.3]},
+				{"kinds": {"boulder_e": 1.0, "boulder_f": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "count": [1, 5], "at": [2.0, 6.5], "size": [0.35, 0.8]}
+			]
+		},
+		"old_logs": {
+			"likes": {"wet": 0.4}, "lies": "across", "patches": [60, 0.4, 0.3], "moss": [0.35, 0.9],
+			"pieces": [
+				{"kinds": {"oak_log": 1.0, "beech_log": 1.0, "birch_log": 1.0, "old_log": 0.8, "old_limb": 0.8}, "kin": true, "size": [1.05, 1.7]},
+				{"kinds": {"old_log": 1.0, "old_limb": 0.7, "oak_branch": 0.5}, "count": [0, 1], "at": [1.5, 4.0], "size": [0.7, 1.1]}
+			]
+		},
+		"stumps": {
+			"patches": [45, 0.35, 0.3], "moss": [0.1, 0.55],
+			"pieces": [{"kinds": {"stump_a": 1.0, "stump_b": 1.0}, "size": [1.4, 2.4]}]
+		},
+		"stones": {
+			"likes": {"fallen_stones": 1.5, "wet": 0.4}, "patches": [50, 0.35, 0.3], "moss": [0.1, 0.6],
+			"pieces": [
+				{"kinds": {"boulder_c": 0.4, "boulder_e": 1.0, "boulder_g": 1.0, "boulder_h": 1.0}, "size": [0.6, 1.2]},
+				{"kinds": {"boulder_e": 1.0, "boulder_f": 1.0, "boulder_h": 1.0}, "count": [0, 3], "at": [1.0, 3.5], "size": [0.3, 0.65]}
+			]
+		},
+		"boughs": {
+			"by": "old_trees", "at": [1.6, 5.0], "moss": [0.0, 0.5],
+			"pieces": [
+				{"kinds": {"oak_branch": 1.0, "beech_branch": 1.0, "birch_branch": 1.0}, "kin": true, "size": [0.6, 1.2]},
+				{"kinds": {"oak_branch": 1.0, "beech_branch": 1.0, "birch_branch": 1.0}, "kin": true, "count": [0, 2], "at": [0.5, 2.0], "size": [0.45, 0.8]}
+			]
+		},
+		"roots": {
+			"by": "old_trees", "moss": [0.2, 0.7],
+			"pieces": [{"kinds": {"oak_roots": 1.0, "beech_roots": 1.0}, "kin": true, "size": [1.0, 1.15]}],
+			"fits": {"oak_tall": 1.05, "oak_broad": 1.7, "beech_tall": 1.05, "beech_old": 1.65}
+		},
+		"crags": {
+			"likes": {"cliff_foot": 1.0, "hollow": 0.5}, "moves": 14.0, "last": true, "moss": [0.25, 0.5],
+			"pieces": [{"kinds": {"crag_a": 1.0, "crag_b": 1.0, "crag_c": 1.0}, "size": [0.95, 1.3]}]
+		}
+	}
+}

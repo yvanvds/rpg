@@ -117,6 +117,12 @@ func _build(world: String) -> void:
 		{"id": "gap", "type": "pass", "name": "Gap", "line": [[0, 0], [20, 50], [40, 100]]},
 		{"id": "mere", "type": "lake", "name": "Mere", "center": [LAKE.x, LAKE.y], "radius": 60},
 		{"id": "beck", "type": "river", "name": "Beck", "source": [-500, RIVER_Z]},
+	], "settlements": [
+		{"id": "village", "name": "Village", "kind": "town", "at": [-60, 40], "radius": 50},
+		{"id": "old_ring", "name": "The Old Ring", "kind": "grove", "at": [60, 60], "radius": 40},
+		{"id": "ford", "name": "Greenford", "kind": "camp", "at": [0, RIVER_Z - 50], "radius": 50},
+		{"id": "wide", "name": "Wide", "kind": "city", "at": [100, 100], "outline": [[50, 50], [160, 50], [160, 180], [50, 180]]},
+		{"id": "holm", "name": "Holm", "kind": "grove", "at": [LAKE.x, LAKE.y], "radius": 20},
 	]})
 	# The lake and the river, each as one square of water.
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
@@ -273,7 +279,7 @@ func test_there_is_no_height_in_a_hole_nor_outside_the_regions() -> void:
 func test_every_kind_of_place_can_be_reached() -> void:
 	_open("mere")
 	var player: Player = _walk.player
-	assert_eq(_walk.place_ids().slice(0, 8), ["village", "land", "tops", "wood", "gap", "mere", "beck", "rill_brook"])
+	assert_eq(_walk.place_ids().slice(0, 12), ["village", "land", "tops", "wood", "gap", "mere", "beck", "old_ring", "ford", "wide", "holm", "rill_brook"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
 	assert_eq(_walk.water.get_child_count(), 5, "the lake, the river, the brooks, their stones and the boulders of the rapids")
@@ -507,7 +513,7 @@ func test_the_grounds_lie_there_and_have_their_places() -> void:
 	_open("-60,40")
 	assert_eq(_walk.problem, "")
 	var ids: Array = _walk.place_ids()
-	assert_eq(ids.slice(8), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
+	assert_eq(ids.slice(12), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
 	assert_eq(ids[0], "village")
 	var material: Terrain3DMaterial = _walk.terrain.material
 	assert_eq(material.resource_path, GroundMix.MATERIAL)
@@ -774,7 +780,7 @@ func test_plants_grow_where_there_are_trees() -> void:
 	SmallForest.write(_scratch("world"), {"oak_tall": [Vector3(-60, _ground(-60, 34), 34)]}, "small")
 	_open("-60,40", "world", true, true)
 	assert_true(_walk.grass.plants.is_covered())
-	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size(), "but not before the caves")
+	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size() + 4, "but not before the caves, nor in the four round settlements")
 	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
 
 
@@ -1218,9 +1224,11 @@ func test_a_place_is_picked_from_the_list() -> void:
 	assert_true(window.is_open())
 	assert_false(_walk.player.controls_enabled)
 	var rows: Array[BvListRow] = _walk.get_places_list().get_rows()
-	assert_eq(rows.slice(0, 8).map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck", "Rill Brook"])
-	assert_eq(rows[2].meta, "Mountains")
-	assert_eq([rows[8].title, rows[8].meta], ["Beach", "Ground"])
+	assert_eq(rows.slice(0, 12).map(func(row: BvListRow) -> String: return row.title),
+			["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck", "The Old Ring", "Greenford", "Wide", "Holm", "Rill Brook"])
+	assert_eq([rows[0].meta, rows[2].meta, rows[7].meta], ["Town", "Mountains", "Grove"])
+	var beach: BvListRow = rows[_walk.place_ids().find("ground_beach")]
+	assert_eq([beach.title, beach.meta], ["Beach", "Ground"])
 	assert_true(rows[0].row_selected, "where the player is")
 	_walk.get_places_list().activated.emit(2)
 	assert_false(window.is_open())
@@ -1231,6 +1239,149 @@ func test_a_place_is_picked_from_the_list() -> void:
 	_press(KEY_P)
 	assert_true(rows[2].row_selected, "where the player is now")
 	await wait_process_frames(2)
+
+
+## The titles in the list of places.
+func _titles() -> Array:
+	return _walk.get_places_list().get_rows().map(func(row: BvListRow) -> String: return row.title)
+
+
+## Types [param text] on the keyboard, as [method _press] does.
+func _type(text: String) -> void:
+	for letter in text:
+		var event := InputEventKey.new()
+		event.keycode = OS.find_keycode_from_string(letter.to_upper()) if letter != " " else KEY_SPACE
+		event.physical_keycode = event.keycode
+		event.unicode = letter.unicode_at(0)
+		event.pressed = true
+		Input.parse_input_event(event)
+		var release: InputEventKey = event.duplicate()
+		release.pressed = false
+		Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	await wait_process_frames(1)  # A LineEdit tells it at the end of the frame.
+
+
+func _tap(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func test_the_search_bar_narrows_the_list() -> void:
+	_open()
+	await wait_process_frames(2)
+	_tap(KEY_P)
+	var window: BvWindow = _walk.get_places_window()
+	var search: BvField = _walk.get_places_search()
+	var list: BvList = _walk.get_places_list()
+	var all := _titles()
+	assert_eq(all.size(), _walk.place_ids().size())
+	assert_true(search.control.has_focus())
+	assert_eq(search.value, "", "the P that opened it is not in it")
+	await _type("GROVE")
+	assert_eq(search.value, "GROVE")
+	assert_eq(_titles(), ["The Old Ring", "Holm", "Deer Path to the Old Grove"], "by kind and by name, whatever the case")
+	assert_eq(list.selected, 0)
+	_tap(KEY_DOWN)
+	assert_eq(list.selected, 1)
+	_tap(KEY_UP)
+	_tap(KEY_UP)
+	assert_eq(list.selected, 0, "no farther than the first")
+	assert_true(search.control.has_focus(), "one can go on typing")
+	_tap(KEY_ENTER)
+	assert_false(window.is_open())
+	assert_true(_walk.player.controls_enabled)
+	var at: Vector3 = _walk.player.global_position
+	assert_almost_eq(Vector2(at.x, at.z), Vector2(60, 100), Vector2.ONE * 0.1, "at the southern edge of the ring")
+	await wait_process_frames(2)
+
+	_tap(KEY_P)
+	assert_eq(search.value, "")
+	assert_eq(_titles(), all, "all again")
+	assert_eq(_walk.place_ids()[list.selected], "old_ring", "where the player is now")
+	await _type("old_r")
+	assert_eq(_titles(), ["The Old Ring"], "by id")
+	await _type("xyz")
+	assert_eq(_titles(), [])
+	var nothing: Label = window.find_child("Nothing", true, false)
+	assert_true(nothing.is_visible_in_tree())
+	assert_string_contains(nothing.text, "old_rxyz")
+	_tap(KEY_ENTER)
+	_tap(KEY_DOWN)
+	assert_true(window.is_open(), "there is nowhere to go")
+	for i in 8:
+		_tap(KEY_BACKSPACE)
+	await wait_process_frames(1)
+	assert_eq(_titles(), all)
+	assert_false(nothing.visible)
+	_tap(KEY_ESCAPE)
+	assert_false(window.is_open())
+	assert_true(_walk.player.controls_enabled)
+	assert_eq(_walk.player.global_position, at, "Escape goes nowhere")
+	await wait_process_frames(2)
+
+
+func test_who_types_in_the_search_bar_stays_where_they_are() -> void:
+	_open("", "world", true)
+	await wait_physics_frames(10)
+	_tap(KEY_P)
+	var at: Vector3 = _walk.player.global_position
+	await _type("wasd pfgv")
+	# And one that is held down.
+	var held := InputEventKey.new()
+	held.keycode = KEY_W
+	held.physical_keycode = KEY_W
+	held.unicode = "w".unicode_at(0)
+	held.pressed = true
+	Input.parse_input_event(held)
+	Input.flush_buffered_events()
+	await wait_physics_frames(20)
+	var release: InputEventKey = held.duplicate()
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	assert_eq(_walk.get_places_search().value, "wasd pfgvw")
+	assert_true(_walk.get_places_window().is_open())
+	assert_almost_eq(_walk.player.global_position, at, Vector3.ONE * 0.01)
+	assert_false(_walk.flying)
+	assert_true(_walk.grass.visible)
+	assert_true(is_nan(_walk.wind.fixed))
+
+
+func test_one_arrives_at_the_edge_of_a_settlement() -> void:
+	_open("old_ring")
+	var player: Player = _walk.player
+	assert_eq(_walk.problem, "")
+	assert_almost_eq(Vector2(player.global_position.x, player.global_position.z), Vector2(60, 100), Vector2.ONE * 0.1)
+	assert_almost_eq(player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "looking at its middle")
+	_walk.go_to("wide")
+	assert_almost_eq(Vector2(player.global_position.x, player.global_position.z), Vector2(100, 180), Vector2.ONE * 0.1, "on its outline")
+	_walk.go_to("ford")
+	var at := Vector2(player.global_position.x, player.global_position.z)
+	assert_null(player.water.at(player.global_position), "not in the river, which is in the south")
+	assert_almost_eq(at.distance_to(Vector2(0, RIVER_Z - 50)), 50.0, 0.1)
+	_walk.go_to("holm")
+	assert_true(player.global_position.is_finite(), "all of it is under water")
+	_walk.go_to("village")
+	assert_almost_eq(Vector2(player.global_position.x, player.global_position.z), Vector2(-60, 40), Vector2.ONE * 0.1, "a fixed point stays what it is")
+
+
+## The layout of the game, on the small world.
+func test_every_settlement_of_the_layout_is_a_place() -> void:
+	_open()
+	_walk.layout = "res://data/world/layout.json"
+	_walk._read_places()
+	for place: Dictionary in _walk.BuiltRegions.read_json(_walk.layout).settlements:
+		assert_true(_walk.go_to(place.id), place.id)
+		assert_eq(_walk._kind_of(place.id), place.kind.capitalize(), place.id)
+		assert_has(_walk.find_places(place.name), place.id)
+		assert_has(_walk.find_places(place.kind), place.id)
+	_walk.go_to("village")
 
 
 func test_without_a_world_it_says_how_to_build_one() -> void:

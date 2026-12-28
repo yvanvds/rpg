@@ -52,7 +52,8 @@ The issues, roughly in the order in which they are done:
 | #416 | flowers and bushes of the open land |
 | #417 | rocks |
 | #418 | water plants |
-| #419 | mushrooms, crystals, ice and hollow trees |
+| #419 | mushrooms, crystals and ice |
+| #426 | hollow trees |
 
 The issues #410 to #414 wait until the owner has approved the first piece of the Elderwood (#408, #409, #400).
 
@@ -89,7 +90,11 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 middle; the birch heights dry, grassy knolls with foxgloves; the wet hollows damp glades and those along a brook; and the ancient heart a few still ones, each with a hollow
 oak. Here and there lies a meadow of some 100 m. How they work is in [The glades](world-building.md#the-glades).
 
-Dead wood and boulders come in #400, and can go by the part and the glade that a place is in.
+**Its dead wood and boulders** (#400) follow the parts too: many fallen trunks in the bramble wilderness, mossy boulders in the wet hollows and the ancient heart, a few of them as large as a small house, white birch snags on the heights, stumps in the hazel thicket, roots over the
+ground and hardly anything else in the beech halls, and a fallen tree in each gap that one left. How they work is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders).
+
+**Its hollow trees** (#426) stand in every part, the closest together in the ancient heart: hollow beeches in the beech halls, oaks with a high or a low opening, trunks that are split in two, and broken, dead ones that are open to the sky, those most
+of all on the birch heights. Something small lies in a few of them. How they work is in [Hollow trees](world-building.md#hollow-trees).
 
 ## Trees
 
@@ -97,8 +102,8 @@ Dead wood and boulders come in #400, and can go by the part and the glade that a
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_sapling` as the oak's (#409, approved) |
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved) |
 | Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
 | Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
@@ -205,7 +210,7 @@ In families by region, each from a pebble to the size of a house.
 | Grey granite | Frostspine; also the Western Crags (#417) | planned (#417) |
 | Dark slate | Tarnhold, the Slate River | planned (#417) |
 | Rusty ironstone | Ironback | planned (#417) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; the others planned (#400, #417) |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; the rocks of the mountains and the coast planned (#417) |
 | Wind-carved sandstone | Ochre Waste | planned (#417) |
 | Sea stacks | coast | planned (#417) |
 
@@ -215,15 +220,15 @@ The Slate River comes out of the Ironback, so two families meet there: slate alo
 
 | Thing | Where | State |
 |---|---|---|
-| Fallen trunks and branches, stumps | woods; dead wood also in the desert | planned (#400, #415) |
-| Exposed roots | woods | planned; no issue names them yet, #400 is the nearest |
+| Fallen trunks and branches, stumps | woods; dead wood also in the desert | **made** for the Elderwood (#400): oak, beech and birch; the desert's planned (#415) |
+| Exposed roots | woods | **made** for old oaks and beeches (#400) |
 | Mushrooms, from small to the size of a tree | woods | one small cluster **made** (approved), `mushroom_cluster` of the batch `test3d_02`; the others planned (#412, #419) |
 | Hanging moss and vines | Gloamwood | planned (#412) |
 | Crystals | caves, mountains, under old woods | planned (#419) |
 | Termite mounds and bones | desert | planned (#415) |
 | Ice formations | the high Frostspine | planned (#419) |
 | Landmarks: stone arches | places chosen by hand | planned (#417) |
-| Landmarks: hollow trees | places chosen by hand | planned (#419) |
+| Hollow trees, to hide in | woods | **made** for the Elderwood (#426), in five shapes, and **placed** there by `build_trees.py`; the four new ones wait for the owner (draft) |
 
 ## The places on the map
 

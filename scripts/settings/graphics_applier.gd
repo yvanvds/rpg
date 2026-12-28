@@ -31,18 +31,25 @@ const DIRECTIONAL_SHADOW := "rendering/lights_and_shadows/directional_shadow/"
 
 ## Shadow quality -> the sun's shadow atlas (px), the filter of the sun's and
 ## the lamps' shadows, how many times farther than the scene says the sun's
-## shadows reach, whether its splits blend, how many splits, and the lamps'
-## atlas as a multiple of the viewport's own. Medium is project.godot's.
+## shadows reach, whether its splits blend, how many splits, how far each of
+## those reaches as a share of what the scene says, and the lamps' atlas as a
+## multiple of the viewport's own. Medium is project.godot's.
+##
+## An atlas of 8192 px costs up to 8 ms in a forest, for four times the leaves
+## to fill it with, so only Ultra has it. High has Medium's, and gets its sharp
+## shadows near by from a first split of half as many metres (#427), but not of
+## fewer than [constant NEAREST_SPLIT], so that the player is still in it.
 const SHADOWS := {
 	"low": {"atlas": 2048, "filter": RenderingServer.SHADOW_QUALITY_HARD, "reach": 0.6, "blend": false,
-		"mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "lamp_atlas": 0.5},
+		"mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "splits": [1.0, 1.0, 1.0], "lamp_atlas": 0.5},
 	"medium": {"atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "reach": 1.0, "blend": false,
-		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "lamp_atlas": 1.0},
-	"high": {"atlas": 8192, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "reach": 1.5, "blend": true,
-		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "lamp_atlas": 1.0},
+		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "splits": [1.0, 1.0, 1.0], "lamp_atlas": 1.0},
+	"high": {"atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "reach": 1.5, "blend": true,
+		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "splits": [0.5, 0.75, 0.9], "lamp_atlas": 1.0},
 	"ultra": {"atlas": 8192, "filter": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "reach": 2.0, "blend": true,
-		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "lamp_atlas": 2.0},
+		"mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "splits": [1.0, 1.0, 1.0], "lamp_atlas": 2.0},
 }
+const NEAREST_SPLIT := 8.0
 const SPLITS: Array[StringName] = [&"directional_shadow_split_1", &"directional_shadow_split_2",
 	&"directional_shadow_split_3"]
 const SUN_PROPERTIES: Array[StringName] = [&"directional_shadow_split_1", &"directional_shadow_split_2",
@@ -187,14 +194,17 @@ func apply_environment(environment: Environment) -> void:
 
 
 ## Sets how far the shadows of [param sun] reach, and their splits. The
-## splits stay where the scene put them, in metres, so shadows near the
-## camera stay as sharp when the far ones reach farther.
+## splits go by the metres that the scene gave them, not by the reach, so shadows
+## near the camera stay as sharp when the far ones reach farther.
 func apply_sun(sun: DirectionalLight3D) -> void:
 	var quality: Dictionary = SHADOWS[settings.get_value("shadows")]
 	var authored := _authored(sun, SUN_PROPERTIES)
-	sun.directional_shadow_max_distance = authored.directional_shadow_max_distance * quality.reach
-	for split in SPLITS:
-		sun.set(split, minf(authored[split] / quality.reach, 1.0))
+	var reach: float = authored.directional_shadow_max_distance * quality.reach
+	sun.directional_shadow_max_distance = reach
+	for i in SPLITS.size():
+		var ends: float = authored[SPLITS[i]] * authored.directional_shadow_max_distance
+		ends = maxf(ends * quality.splits[i], minf(ends, NEAREST_SPLIT))
+		sun.set(SPLITS[i], minf(ends / reach, 1.0))
 	# A sun its scene gives fewer splits keeps them.
 	sun.directional_shadow_mode = mini(authored.directional_shadow_mode, quality.mode)
 	sun.directional_shadow_blend_splits = authored.directional_shadow_blend_splits or quality.blend

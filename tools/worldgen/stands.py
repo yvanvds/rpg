@@ -18,7 +18,8 @@ In the glades (#423; glades.py) none stands, of any layer, but one that is meant
 over the edge. From some sides one sees a glade between the trunks from afar: in those ways in only the old trees stand, the first layer. In the rim
 round it a kind of glade says what is other in the layers, as a part does, on top of what the part says.
 
-At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are.
+At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are. Then, when the dead wood lies,
+some become hollow (#426; hollows.py).
 
 Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
 also when only a part of them is kept.
@@ -34,6 +35,7 @@ from scipy.spatial import cKDTree
 import causes
 import forest_parts
 import glades
+import hollows
 from noise import _hash as hashed
 from noise import fractal, smoothstep
 
@@ -44,9 +46,9 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
-PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}}
+PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
 # them; the share where it is thin; and how much larger its trees are.
 IN_PART = {"share": 1.0, "apart": 1.0, "kinds": {}, "groups": [], "thin": -1.0, "larger": 1.0}
@@ -150,6 +152,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
                 raise SettingsError(f"forests.json: {what} has an unknown glade {', '.join(sorted(set(part['glades']) - set(forest['glades'].get('kinds', {}))))}")
             if part["ivy"]:
                 part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
+    hollows.check(settings, filled, species)
     return settings
 
 
@@ -190,10 +193,11 @@ class Land:
 
 
 class Trees:
-    """Trees that stand: x and z, the number of the kind of each, and how large it is against its kind."""
+    """Trees that stand: x and z, the number of the kind of each, how large it is against its kind, and how it is turned (radians), where that is not up to chance: else no number."""
 
-    def __init__(self, x, z, kind, size):
+    def __init__(self, x, z, kind, size, turn=None):
         self.x, self.z, self.kind, self.size = x, z, kind, size
+        self.turn = np.full(len(x), np.nan) if turn is None else turn
 
     def __len__(self):
         return len(self.x)
@@ -202,10 +206,13 @@ class Trees:
         return np.column_stack([self.x, self.z])
 
     def only(self, which):
-        return Trees(*(values[which] for values in (self.x, self.z, self.kind, self.size)))
+        return Trees(*(values[which] for values in self._all()))
 
     def and_also(self, others):
-        return Trees(*(np.concatenate(both) for both in zip((self.x, self.z, self.kind, self.size), (others.x, others.z, others.kind, others.size))))
+        return Trees(*(np.concatenate(both) for both in zip(self._all(), others._all())))
+
+    def _all(self):
+        return self.x, self.z, self.kind, self.size, self.turn
 
 
 def chances(columns, rows, seed, which):
@@ -304,9 +311,9 @@ def grow(forest, kinds, land, may_stand):
         share = by_part("share") * layer["share"] * bears * np.exp(sum(much * there[name] for name, much in layer["more"].items()))
         ragged = RAGGED * noise("ragged", 9.0)
         if layer["thin"]:
-            share = share * smoothstep((noise("glades", layer["thin"][0]) + ragged - _below(by_part("thin"))) / 0.1)
+            share = share * smoothstep((noise("glades", layer["thin"][0]) + ragged - below(by_part("thin"))) / 0.1)
         if layer["groups"]:
-            share = share * np.maximum(smoothstep((noise("groups", layer["groups"][0]) + ragged + _below(by_part("groups", 0))) / 0.12), by_part("groups", 1))
+            share = share * np.maximum(smoothstep((noise("groups", layer["groups"][0]) + ragged + below(by_part("groups", 0))) / 0.12), by_part("groups", 1))
 
         # How common each kind is in each part.
         mine = sorted({names.index(name) for one in in_parts for name in one["kinds"]})
@@ -347,7 +354,7 @@ def _with_ivy(trees, ivy, parts, names, land, seed):
     part = _part_near(land, trees.x, trees.z, seed)
     has = [(1.0, ivy["groups"][1:])] + [(one["ivy"]["share"], one["ivy"]["groups"] or ivy["groups"][1:]) if one["ivy"] else (0.0, [1.0, 1.0]) for one in parts.values()]
     share, covers, strays = (np.array(values, np.float64)[part] for values in ([one for one, _ in has], [some[0] for _, some in has], [some[1] for _, some in has]))
-    share = share * ivy["share"] * np.maximum(smoothstep((fractal(trees.x, trees.z, seed, "ivy", ivy["groups"][0], 2) + _below(covers)) / 0.12), strays)
+    share = share * ivy["share"] * np.maximum(smoothstep((fractal(trees.x, trees.z, seed, "ivy", ivy["groups"][0], 2) + below(covers)) / 0.12), strays)
     share = share * np.exp(sum(much * land.at(land.causes[name], trees.x, trees.z) for name, much in ivy["more"].items()))
     has = chances(np.rint(trees.x * 100.0), np.rint(trees.z * 100.0), seed, 50) < share
     becomes = np.arange(len(names))
@@ -356,7 +363,7 @@ def _with_ivy(trees, ivy, parts, names, land, seed):
     trees.kind = np.where(has, becomes[trees.kind], trees.kind)
 
 
-def _below(share):
+def below(share):
     """What a fractal noise of two octaves is below on this [share] of the land: it is as good as normal, and 0.24 wide."""
     from scipy.special import ndtri
     return 0.24 * ndtri(np.clip(share, 1e-6, 1.0 - 1e-6))

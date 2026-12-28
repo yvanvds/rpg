@@ -7,6 +7,7 @@ extends Node3D
 ##
 ##     godot scenes/debug/world_walk.tscn
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
+##     godot scenes/debug/world_walk.tscn -- --at old_grove              # so are the settlements
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
@@ -14,7 +15,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --no-trees                  # without the trees
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##
-## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
+## F flies (sprint is faster, jump rises) and lands again; P opens the list of places, with a search bar.
 ## G takes the grass away and brings it back. V goes from the wind that the clock gives to a calm, a breeze and so on to
 ## a storm, and back.
 ## Without a built world it says how to build one.
@@ -48,6 +49,14 @@ const BEFORE_CAVE := 8.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
 const LIST_SIZE := Vector2(380, 460)
+## What a settlement of the layout can be.
+const SETTLEMENTS := ["city", "town", "camp", "grove"]
+## From how many sides one can arrive at a settlement, and how far from its middle, as parts of the way to its edge.
+const SIDES := 16
+const INWARD := [1.0, 0.75, 0.5, 0.25]
+## One arrives where the ground rises at most so many metres in a metre, with no trunk nearer than this.
+const STEEPEST := 0.6
+const CLEAR_OF_TRUNKS := 2.0
 
 ## Where the world is built, and the layout with its places.
 @export var world := "res://world_build"
@@ -100,6 +109,11 @@ var _lakes := {}
 var _rivers := {}
 var _place := ""
 var _list: BvList
+## The ids of the places in the list, one for each row.
+var _found := []
+var _search: BvField
+var _nothing: Label
+var _scroll: ScrollContainer
 var _list_window: BvWindow
 var _status: Label
 
@@ -205,7 +219,7 @@ func _physics_process(delta: float) -> void:
 		_put_down(at)
 
 
-## The ids of the layout's fixed points and features, in its order.
+## The ids of all places: the layout's fixed points, features and settlements, in its order, and then the brooks, caves and grounds.
 func place_ids() -> Array:
 	return _layout.keys()
 
@@ -271,16 +285,68 @@ func change_wind() -> void:
 		player.show_message("Wind", "By the clock")
 
 
-## Opens the list of places; it takes the player's controls.
+## Opens the list of places, all of them, with the focus in the search bar; it takes the player's controls.
 func open_places() -> void:
 	player.set_controls_enabled(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_search.value = ""
 	_list_window.open()
-	_list.select(maxi(place_ids().find(_place), 0), true)
-	# The first time, the rows have no place yet to scroll to.
-	await get_tree().process_frame
-	var row := _list.get_rows()[_list.selected]
-	(_list.get_parent() as ScrollContainer).ensure_control_visible(row)
+	(_search.control as LineEdit).edit()
+	_show_places("")
+	_choose(maxi(_found.find(_place), 0))
+
+
+## The ids of the places whose name, id or kind has [param text] in it, whatever the case; all of them if it is empty.
+func find_places(text: String) -> Array:
+	text = text.strip_edges().to_lower()
+	return place_ids().filter(func(id: String) -> bool:
+		return text.is_empty() or [_layout[id].name, id, _kind_of(id)].any(func(of: String) -> bool: return text in of.to_lower()))
+
+
+## Has the list show the places with [param text] in them, and the first of those chosen.
+func _show_places(text: String) -> void:
+	var found := find_places(text)
+	if found != _found:
+		_found = found
+		_list.clear()
+		for id: String in found:
+			_list.add_row(_layout[id].name, _kind_of(id))
+	_nothing.text = "No place has \"%s\" in its name, id or kind." % text.strip_edges()
+	_nothing.visible = found.is_empty()
+	_scroll.visible = not found.is_empty()
+	_choose(0)
+
+
+func _kind_of(id: String) -> String:
+	return str(_layout[id].get("type", "place")).capitalize()
+
+
+## Selects a row, and scrolls to it once it has its place. The focus stays where it is.
+func _choose(index: int) -> void:
+	_list.select(index)
+	if not get_tree().process_frame.is_connected(_scroll_to_chosen):
+		get_tree().process_frame.connect(_scroll_to_chosen, CONNECT_ONE_SHOT)
+
+
+func _scroll_to_chosen() -> void:
+	if _list.selected >= 0:
+		_scroll.ensure_control_visible(_list.get_rows()[_list.selected])
+
+
+## The keys that are the list's while one types in the search bar.
+func _on_search_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_down", true):
+		_choose(_list.selected + 1)
+	elif event.is_action_pressed(&"ui_up", true):
+		_choose(_list.selected - 1)
+	elif event.is_action_pressed(&"ui_text_submit"):
+		if _list.selected >= 0:
+			_list.activated.emit(_list.selected)
+	elif event.is_action_pressed(&"ui_cancel"):
+		_list_window.close()
+	else:
+		return
+	_search.control.accept_event()
 
 
 func get_places_window() -> BvWindow:
@@ -289,6 +355,10 @@ func get_places_window() -> BvWindow:
 
 func get_places_list() -> BvList:
 	return _list
+
+
+func get_places_search() -> BvField:
+	return _search
 
 
 func _put_down(at: Vector3) -> void:
@@ -421,6 +491,9 @@ func _read_places() -> void:
 	var spec := BuiltRegions.read_json(layout)
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
 		_layout[place.id] = place
+	for place: Dictionary in spec.get("settlements", []):
+		# One that is a fixed point too stays where that is, for there the game starts, and gets its kind.
+		_layout[place.id] = _layout[place.id].merged({"type": place.kind}) if _layout.has(place.id) else place.merged({"type": place.kind})
 	var waters := BuiltRegions.read_json(world.path_join("ground/water.json"))
 	for lake: Dictionary in waters.get("lakes", []):
 		_lakes[lake.id] = lake.level
@@ -441,8 +514,8 @@ func _read_places() -> void:
 
 
 ## Where to stand to see the place [param id], and what to look at from there: the
-## highest peak of a range, the shore of a lake or a coast, the bank of a river or a brook, and
-## else the middle.
+## highest peak of a range, the shore of a lake or a coast, the bank of a river or a brook, the edge
+## of a settlement, and else the middle.
 func _view_of(id: String) -> Array[Vector2]:
 	var place: Dictionary = _layout[id]
 	var middle := _middle_of(place)
@@ -467,6 +540,8 @@ func _view_of(id: String) -> Array[Vector2]:
 			return [_highest(place), Vector2.ZERO]
 		"pass":
 			return [middle, _point(place.line[-1])]
+		var kind when kind in SETTLEMENTS and (place.has("radius") or place.has("outline")):
+			return [_edge_of(place, middle), middle]
 	return [middle, middle + Vector2.from_angle(deg_to_rad(place.get("look", 0.0) - 90.0))]
 
 
@@ -483,6 +558,43 @@ static func _middle_of(place: Dictionary) -> Vector2:
 	for corner: Array in place.outline:
 		sum += _point(corner)
 	return sum / place.outline.size()
+
+
+## Where to arrive at the settlement [param place]: on its edge, in the south if one can stand there, else as near to that
+## as one can, and else farther in.
+func _edge_of(place: Dictionary, middle: Vector2) -> Vector2:
+	for part: float in INWARD:
+		for i in SIDES:
+			# South, and then in turn a side more to the east and to the west.
+			var side := (i + 1) / 2 * (1 if i % 2 == 0 else -1)
+			var way := Vector2.DOWN.rotated(TAU * side / SIDES)
+			var at := middle + way * _reach_of(place, middle, way) * part
+			if _can_stand(at):
+				return at
+	return middle
+
+
+## How far it is from the [param middle] of a settlement to its edge, going [param way].
+static func _reach_of(place: Dictionary, middle: Vector2, way: Vector2) -> float:
+	if place.has("radius"):
+		return place.radius
+	var reach := 0.0
+	for i: int in place.outline.size():
+		var crossing: Variant = Geometry2D.segment_intersects_segment(middle, middle + way * SEE, _point(place.outline[i - 1]), _point(place.outline[i]))
+		if crossing != null:
+			reach = maxf(reach, middle.distance_to(crossing))
+	return reach
+
+
+## Whether there is dry ground at [param at], not too steep, and no tree on it.
+func _can_stand(at: Vector2) -> bool:
+	var place := GroundHeight.on_ground(terrain, Vector3(at.x, NAN, at.y))
+	if not is_finite(place.y) or place.y < _sea_level or player.water.at(place) != null:
+		return false
+	for step: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		if not absf(GroundHeight.at(terrain, place + step) - place.y) <= STEEPEST:
+			return false
+	return trees == null or not Array(trees.near(place, CLEAR_OF_TRUNKS)).any(trees.is_solid)
 
 
 ## Goes from [param from] in steps until the ground is as [param found] wants it, or
@@ -564,24 +676,35 @@ func _build_ui() -> void:
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"
+	var column_of_list := VBoxContainer.new()
+	column_of_list.custom_minimum_size = LIST_SIZE
+	_list_window.body.add_child(column_of_list)
+	_search = BvField.create_text("Search", "Name, id or kind")
+	_search.name = "Search"
+	_search.changed.connect(_show_places)
+	_search.control.gui_input.connect(_on_search_input)
+	column_of_list.add_child(_search)
+	_nothing = Label.new()
+	_nothing.name = "Nothing"
+	_nothing.theme_type_variation = UiTokens.TYPE_BODY_MUTED
+	_nothing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_nothing.hide()
+	column_of_list.add_child(_nothing)
 	_list = BvList.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for id: String in place_ids():
-		var place: Dictionary = _layout[id]
-		_list.add_row(place.name, str(place.get("type", "place")).capitalize())
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = LIST_SIZE
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	scroll.add_child(_list)
-	_list_window.body.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.add_child(_list)
+	column_of_list.add_child(_scroll)
 	_list_window.hide()
 	_ui.add_child(_list_window)
 	_list_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_list_window.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_list_window.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_list.activated.connect(func(index: int) -> void:
-		go_to(place_ids()[index])
+		go_to(_found[index])
 		_list_window.close())
 	_list_window.closed.connect(func() -> void:
 		player.set_controls_enabled(true)

@@ -1,11 +1,11 @@
 class_name BvField
 extends VBoxContainer
 ## A form control with its label above it and an optional hint below it
-## (design_system/components/Field): a select (OptionButton), a range slider
+## (design_system/components/Field): a text input, a select (OptionButton), a range slider
 ## with its value beside it, or a lever toggle, which holds its label
 ## itself. The controls take their look from the theme.
 ##
-## [method create_select], [method create_range] and [method create_toggle]
+## [method create_text], [method create_select], [method create_range] and [method create_toggle]
 ## make one. [member value] is what it holds, and [signal changed] tells
 ## when the player changes it; setting [member value] is silent.
 
@@ -15,9 +15,9 @@ signal changed(value: Variant)
 ## The width a range's value takes ("100%").
 const VALUE_WIDTH := UiTokens.SPACE_7
 
-## The OptionButton, HSlider or CheckButton.
+## The LineEdit, OptionButton, HSlider or CheckButton.
 var control: Control
-## What the field holds: a select's value (as in its choices), a range's
+## What the field holds: a text, a select's value (as in its choices), a range's
 ## number, or whether a toggle is on.
 var value: Variant:
 	get = get_value,
@@ -46,6 +46,16 @@ func _init() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.visible = false
 	add_child(_hint)
+
+
+## A text input labelled [param label], with [param example] in it while it is empty.
+static func create_text(label: String, example := "", hint := "") -> BvField:
+	var field := BvField.new()
+	var input := LineEdit.new()
+	input.placeholder_text = example
+	field._build(input, label, hint)
+	input.text_changed.connect(func(text: String) -> void: field.changed.emit(text))
+	return field
 
 
 ## A select labelled [param label] of [param choices], [value, text] pairs.
@@ -109,6 +119,8 @@ func get_choice_values() -> Array:
 
 
 func get_value() -> Variant:
+	if control is LineEdit:
+		return control.text
 	if control is OptionButton:
 		return _values[control.selected] if control.selected >= 0 else null
 	if control is Range:
@@ -119,7 +131,9 @@ func get_value() -> Variant:
 ## Shows [param new_value] without emitting [signal changed]. A select shows
 ## nothing chosen for a value it doesn't have.
 func set_value(new_value: Variant) -> void:
-	if control is OptionButton:
+	if control is LineEdit:
+		control.text = new_value
+	elif control is OptionButton:
 		control.select(_values.find(new_value))
 	elif control is Range:
 		control.set_value_no_signal(new_value)
@@ -130,7 +144,7 @@ func set_value(new_value: Variant) -> void:
 
 func set_disabled(value_: bool) -> void:
 	disabled = value_
-	if control is Range:
+	if control is Range or control is LineEdit:
 		control.editable = not value_
 	else:
 		control.disabled = value_

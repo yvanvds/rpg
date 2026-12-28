@@ -15,6 +15,7 @@ extends SceneTree
 ## as frames, 30 a second, in <out>/<view>_<hour>/. Without --palette the trees have their own leaves. With --time 1 it
 ## writes nothing, and measures instead what drawing takes without the trees, with them, and with the palette too, by turns.
 
+const GpuTime := preload("res://tools/gpu_time.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const SIZE := Vector2i(1920, 1080)
 ## The middle of the group, and the hill that looks out over it.
@@ -29,8 +30,6 @@ const WAY := 2.2
 const NEAR := 7.5
 const UP := {"near": 0.32, "inside": 0.1, "hill": -0.15}
 const SCALES := Vector2(0.9, 1.35)
-const OWNER := {"gi": "sdfgi", "ssao": "medium", "ssil": "high", "ssr": "medium", "volumetric_fog": "medium",
-	"contact_shadows": "medium", "screen_aa": "fxaa"}
 
 var _walk: Node3D
 
@@ -61,7 +60,10 @@ func _run() -> void:
 	root.size = Vector2i(2560, 1440) if given["--settings"] == "owner" and given["--time"] == "1" else SIZE
 	var settings: Node = root.get_node(^"GameSettings")
 	settings.reset()
-	settings.set_values(OWNER if given["--settings"] == "owner" else SettingsCatalog.PRESETS[given["--settings"]])
+	var set_to := GpuTime.settings_in(given["--settings"])
+	if set_to.is_empty():
+		return _fail("there are no such settings: %s" % given["--settings"])
+	settings.set_values(set_to)
 	Engine.max_fps = 0
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -151,21 +153,20 @@ func _plant(ids: Array, palette: StringName, count: int) -> float:
 
 
 func _measure(named: String, palette: StringName) -> void:
-	const TURNS := 6
+	const TURNS := 3
 	const SETTLE := 15
-	const TIMED := 60
-	var viewport := root.get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	var sums := [0.0, 0.0, 0.0]  # Without the trees, with them, and in the colours of the palette.
+	var times: Array[Array] = [[], [], []]  # Without the trees, with them, and in the colours of the palette.
 	for turn in TURNS * 3:
 		for tree: ProceduralTree in _walk.find_children("*", "ProceduralTree", false, false):
 			tree.visible = turn % 3 > 0
 			tree.leaf_palette = palette if turn % 3 == 2 else &""
-		for frame in SETTLE + TIMED:
+		for frame in SETTLE:
 			await process_frame
-			if frame >= SETTLE:
-				sums[turn % 3] += RenderingServer.viewport_get_measured_render_time_gpu(viewport) / TIMED / TURNS
-	print("%s: gpu %.2f ms without the trees, %.2f with them, %.2f with the palette" % ([named] + sums))
+		var spent := GpuTime.of(root.get_viewport_rid())
+		if not GpuTime.doubt(spent).is_empty():
+			print("%s: %s" % [named, GpuTime.doubt(spent)])
+		times[turn % 3].append(spent.gpu)
+	print("%s: gpu %s without the trees, %s with them, %s with the palette" % ([named] + times.map(GpuTime.told)))
 
 
 func _picture(file: String) -> void:

@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/fallen.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/fallen/textures/rocks_b_albedo.webp" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/fallen/textures/rocks_b_normal.webp" id="3_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="4_moss"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_cliff_albedo.webp" id="5_detail"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo")
+shader_parameter/normal_texture = ExtResource("3_normal")
+shader_parameter/moss_texture = ExtResource("4_moss")
+shader_parameter/detail_texture = ExtResource("5_detail")
+shader_parameter/detail_strength = 0.5
+shader_parameter/roughness = 0.86

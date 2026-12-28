@@ -113,6 +113,27 @@ func interact(player: Node) -> void:
 	super(player)
 
 
+## Has it give a little light in the material's colour, so that one finds it. Once it is in the tree.
+func glow() -> void:
+	if item == null:
+		return
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var tinted := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if tinted != null:
+				tinted.emission_enabled = true
+				tinted.emission = item.tint
+				tinted.emission_energy_multiplier = 0.9
+	var light := OmniLight3D.new()
+	light.light_color = item.tint
+	light.light_energy = 0.35
+	light.omni_range = 1.4
+	light.position = Vector3.UP * 0.35
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 25.0
+	add_child(light)
+
+
 ## Every MaterialPickup under [param root].
 static func all(root: Node) -> Array[MaterialPickup]:
 	var result: Array[MaterialPickup] = []

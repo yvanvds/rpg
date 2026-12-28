@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/fallen.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/generated/trees_01/oak_bark_painted_6.png" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="4_moss"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo")
+shader_parameter/moss_texture = ExtResource("4_moss")

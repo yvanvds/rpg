@@ -1,7 +1,7 @@
 extends GutTest
 ## The trees of the forests (#408; docs/design/world-building.md, "The trees"): tools/worldgen/build_trees.py gives the same
 ## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, lays out the parts of a
-## forest (#424) and goes by them, leaves its glades open (#423), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
+## forest (#424) and goes by them, leaves its glades open (#423), lays dead wood and boulders where there is room (#400), has hollow trees of several shapes and a list of them (#426), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
 ## environment of "The detailed ground"; without it (CI has none) its tests are pending.
 
 const BUILD := "res://tools/worldgen/build_trees.py"
@@ -196,7 +196,7 @@ func test_the_same_seed_gives_the_same_trees_and_none_stands_in_the_way() -> voi
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) != once, "another seed gives others")
 
 
-func _check_nothing_is_in_the_way(places: Array[Vector3]) -> void:
+func _check_nothing_is_in_the_way(places: Array[Vector3], some := 10) -> void:
 	var town := PackedVector2Array(TOWN)
 	# Name -> how far each place is from what must stay free, below 0 in it.
 	var away := {
@@ -221,7 +221,7 @@ func _check_nothing_is_in_the_way(places: Array[Vector3]) -> void:
 			nearest = minf(nearest, far)
 			beside += int(far < 25.0)
 		assert_gt(nearest, 0.5, "none stands in or on " + what)
-		assert_gt(beside, 10, "but there are trees near " + what)
+		assert_gt(beside, some, "but there are some near " + what)
 
 
 func _check_they_stand_on_the_ground(field: TreeField, places: Array[Vector3]) -> void:
@@ -536,6 +536,270 @@ func _add_glades(forests: Dictionary) -> Dictionary:
 	return forests.forests.wood
 
 
+## The wood with brambles all over it, and with dead wood and boulders between them (#400): much of it, for a wood of 80 hectares.
+func _with_fallen() -> Dictionary:
+	var forests := _forests()
+	forests.kinds["bramble"] = {"crown": 1.1, "free": 1.25, "size": [0.75, 1.2]}
+	forests.forests.wood.layers.append({"id": "briars", "pitch": 3.0, "share": 0.6, "apart": 0.8, "kinds": {"bramble": 1.0}})
+	forests.forests.wood["fallen"] = {"uprooted": 8, "snapped": 5, "rocks": 12, "old_logs": 12, "stumps": 10, "stones": 10, "boughs": 0.1, "roots": 0.3}
+	return forests
+
+
+func test_what_fell_lies_where_there_is_room_for_it() -> void:
+	if not _has_world():
+		return
+	var without := _with_fallen()
+	without.forests.wood.erase("fallen")
+	assert_eq(_build(without)[0], 0)
+	assert_null(_trees().fallen, "nothing lies in a wood that names none")
+	var before := {}
+	var field := _trees()
+	for tree in field.count():
+		before[field.transform_of(tree)] = field.kind_of(tree)
+
+	var built := _build(_with_fallen())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin"))
+	field = _trees()
+	for tree in field.count():
+		before.erase(field.transform_of(tree))
+	assert_between(before.size(), 10, 2000, "some low growth gives way")
+	assert_eq(before.values().filter(func(kind: String) -> bool: return kind != "bramble").size(), 0, "but no tree")
+
+	var fallen := field.fallen
+	assert_gt(fallen.count(), 1500)
+	var solid: Array[Vector3] = []
+	for piece in fallen.count():
+		var kind := fallen.kind_of(piece)
+		if not kind.ends_with("_branch") and not kind.ends_with("_roots"):
+			solid.append(fallen.transform_of(piece).origin)
+	_check_nothing_is_in_the_way(solid, 3)
+	_check_one_gets_past(field)
+	_check_it_lies_on_the_ground(fallen)
+
+	assert_eq(_build(_with_fallen(), 1)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin")) == once, "the same seed lays the same")
+	var other := _with_fallen()
+	other.forests.wood.seed = 6
+	assert_eq(_build(other)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin")) != once, "another seed something else")
+	# For the other tests there is none.
+	assert_eq(_build(_forests())[0], 0)
+
+
+## Between what lies there and a trunk there is room for a player, who is 0.6 m wide; and none of it reaches onto the road or into the water.
+func _check_one_gets_past(field: TreeField) -> void:
+	var tightest := INF
+	var way := INF
+	for piece in field.fallen.lying_in(Rect2(-460, -460, 780, 920)):
+		var middle := (piece[0] + piece[1]) / 2.0
+		for at in [piece[0], middle, piece[1]]:
+			way = minf(way, minf(absf(at.y - ROAD_Z) - ROAD_WIDE / 2.0, absf(at.y - BROOK_Z) - BROOK_WIDE / 2.0) - piece[2].x)
+		for tree in field.near(Vector3(middle.x, 0, middle.y), piece[0].distance_to(piece[1]) / 2.0 + 4.0, "oak_tall"):
+			var stands := _flat(field.transform_of(tree).origin)
+			tightest = minf(tightest, stands.distance_to(Geometry2D.get_closest_point_to_segment(stands, piece[0], piece[1])) - piece[2].x)
+	# The trunk of such an oak is half a metre thick from its middle.
+	assert_gt(tightest, 1.1, "beside a trunk")
+	assert_gt(way, 0.0, "not on the road nor in the brook")
+
+
+func _check_it_lies_on_the_ground(fallen: FallenField) -> void:
+	var highest := -INF
+	var lowest := INF
+	for piece in fallen.count():
+		var lies := fallen.transform_of(piece)
+		var end := lies * Vector3(3.0 if fallen.kind_of(piece).ends_with("_trunk") else 0.0, 0.0, 0.0)
+		for at in [lies.origin, end]:
+			# As in MAKE, away from the lake and the wall.
+			if _flat(at).distance_to(Vector2(LAKE.x, LAKE.y)) > LAKE.z + 6.0 and (at.x < WALL.x - 20.0 or at.x > WALL.y + 20.0):
+				var up: float = at.y - (100.0 if at.x < WALL.x else 150.0)
+				highest = maxf(highest, up)
+				lowest = minf(lowest, up)
+	assert_between(highest, -0.1, 0.1, "none floats")
+	assert_gt(lowest, -0.3, "and none is buried")
+
+
+func test_what_fell_goes_by_the_parts_and_the_glades() -> void:
+	if not _has_world():
+		return
+	var forests := _with_glades()
+	forests.forests.wood.parts = {
+		"wild": {"share": 0.5, "layers": {"old": {}, "young": {}}, "glades": {"lawn": 6}, "fallen": {"old_logs": 20}},
+		"halls": {"share": 0.5, "layers": {"old": {}}, "glades": {"lawn": 6}, "fallen": {"stones": 10}},
+	}
+	forests.forests.wood.glades.kinds = {"lawn": {"size": [14, 17], "fallen": {"uprooted": 1}}}
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var field := _trees()
+	var found := {"wild": {}, "halls": {}}
+	var trunks := 0
+	for piece in field.fallen.count():
+		var kind := field.fallen.kind_of(piece)
+		var part := _middle_of(field.parts, field.fallen.transform_of(piece).origin)
+		if kind.ends_with("_trunk"):
+			trunks += 1
+		elif not part.is_empty() and not kind.ends_with("_branch"):
+			found[part][kind.get_slice("_", 0)] = true
+	assert_false(found.wild.is_empty() or found.halls.is_empty(), "%s" % found)
+	assert_false(found.wild.has("boulder"), "no stones where the part names none: %s" % found)
+	assert_eq(found.halls.keys(), ["boulder"], "and nothing but stones in the other")
+	var glades := field.parts.glades.size()
+	assert_between(trunks, ceili(0.7 * glades), glades, "a fallen tree in each glade, where it has room")
+	for glade in field.parts.glades:
+		for piece in field.fallen.near(Vector3(glade.x, 0, glade.z), 0.5 * glade.size):
+			assert_false(field.fallen.kind_of(piece).begins_with("boulder"), "in a glade only what that names")
+	assert_eq(_build(_forests())[0], 0)
+
+
+func test_what_is_wrong_with_what_fell_is_said() -> void:
+	if not _has_world():
+		return
+	var right: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/fallen.json"))
+	var wrong := {
+		"there is no palm_log in assets/fallen": func(fallen: Dictionary) -> void: fallen.kinds["palm_log"] = {"wide": 0.3},
+		"a piece of stumps has an unknown palm_log": func(fallen: Dictionary) -> void: fallen.sets.stumps.pieces[0].kinds["palm_log"] = 1.0,
+		"the set stones goes by an unknown moon": func(fallen: Dictionary) -> void: fallen.sets.stones.likes["moon"] = 1.0,
+		"the set stones needs pieces": func(fallen: Dictionary) -> void: fallen.sets.stones.erase("pieces"),
+		"wood has an unknown set stones": func(fallen: Dictionary) -> void: fallen.sets.erase("stones"),
+	}
+	for part: String in wrong:
+		var fallen := right.duplicate(true)
+		wrong[part].call(fallen)
+		_write("fallen.json", fallen)
+		var built := _build(_with_fallen(), 2, ["--fallen", _scratch("fallen.json")])
+		assert_eq(built[0], 2, part)
+		assert_string_contains(built[1], part)
+
+
+## The wood with dead wood in it, in one part, in which there are hollow trees.
+func _with_hollows(each := 45) -> Dictionary:
+	var forests := _with_fallen()
+	for kind: String in ["oak_hollow", "oak_hollow_low", "oak_hollow_split", "oak_hollow_broken"]:
+		forests.kinds[kind] = {"crown": 6.0, "free": 2.8, "size": [0.95, 1.1]}
+	var wood: Dictionary = forests.forests.wood
+	wood["hollow"] = {"apart": 45, "becomes": {"oak_tall": ["oak_hollow", "oak_hollow_low", "oak_hollow_split", "oak_hollow_broken"], "oak_hollow": ["oak_hollow_low"]}}
+	wood["parts"] = {"wood": {"share": 1.0, "layers": {"old": {}, "young": {}, "briars": {}}, "fallen": wood.fallen}}
+	if each > 0:
+		wood.parts.wood["hollow"] = {"each": each, "kinds": {"oak_hollow": 1.0, "oak_hollow_low": 1.0, "oak_hollow_split": 1.0, "oak_hollow_broken": 1.0}}
+	return forests
+
+
+func test_some_old_trees_are_hollow_and_nothing_else_changes() -> void:
+	if not _has_world():
+		return
+	assert_eq(_build(_with_hollows(0))[0], 0)
+	var field := _trees()
+	assert_eq(field.hollows.all.size(), 0)
+	var before := {}
+	for tree in field.count():
+		before[_flat(field.transform_of(tree).origin)] = [field.kind_of(tree), field.transform_of(tree)]
+	var lying := FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin"))
+
+	var built := _build(_with_hollows())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/fallen.bin")) == lying, "what lies there lies as it did")
+	field = _trees()
+	assert_eq(field.count(), before.size())
+	var changed := {}
+	var wrong := PackedStringArray()
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var was: Array = before.get(_flat(stands.origin), ["none", null])
+		var kind := field.kind_of(tree)
+		if kind.begins_with("oak_hollow"):
+			changed[_flat(stands.origin)] = kind
+			wrong.append_array([] if was[0] == "oak_tall" else ["%s was %s" % [kind, was[0]]])
+		elif was[0] != kind or was[1] != stands:
+			wrong.append("%s at %s was %s" % [kind, stands.origin, was])
+	assert_eq(wrong.slice(0, 4), PackedStringArray(), "only old trees became something else, where they stood")
+	await _check_the_list(field, changed)
+
+	var once := FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json"))
+	assert_eq(_build(_with_hollows(), 1)[0], 0)
+	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.json")) == once, "the same data gives the same ids")
+	_check_huge_boulders_change_nothing_else(field)
+	# For the other tests there are none.
+	assert_eq(_build(_forests())[0], 0)
+
+
+## Boulders as large as a house (#400) come after all that: what lies in the wood of [param field] and its hollow trees are as without them, and the
+## way to every opening stays free.
+func _check_huge_boulders_change_nothing_else(field: TreeField) -> void:
+	var list := func() -> Array: return JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/trees/trees.json"))).hollows
+	var hollows: Array = list.call()
+	var before := {}
+	for piece in field.fallen.count():
+		before[field.fallen.transform_of(piece)] = field.fallen.kind_of(piece)
+	var forests := _with_hollows()
+	forests.forests.wood.parts.wood.fallen["crags"] = 4
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	assert_eq_deep(list.call(), hollows)
+	var with := _trees().fallen
+	var crags: Array[Transform3D] = []
+	for piece in with.count():
+		if with.kind_of(piece).begins_with("crag"):
+			crags.append(with.transform_of(piece))
+		else:
+			assert_eq(before.get(with.transform_of(piece), ""), with.kind_of(piece))
+	assert_eq(with.count() - crags.size(), before.size())
+	assert_gt(crags.size(), 2)
+	for crag in crags:
+		for hollow: Dictionary in hollows:
+			assert_gt(_flat(crag.origin).distance_to(Vector2(hollow.x, hollow.z)), 10.0, "none stands before an opening")
+
+
+## Each hollow tree is in the list, they are not alike nor beside each other, and there is room in each.
+func _check_the_list(field: TreeField, changed: Dictionary) -> void:
+	var all := field.hollows.all
+	assert_gt(changed.size(), 20)
+	assert_eq(all.size(), changed.size(), "every one is in the list")
+	var ids := {}
+	var kinds := {}
+	var looks := {}
+	for hollow in all:
+		ids[hollow.id] = true
+		kinds[hollow.kind] = kinds.get(hollow.kind, 0) + 1
+		looks[roundi(rad_to_deg(hollow.looks[0].signed_angle_to(Vector3.FORWARD, Vector3.UP)) / 90.0)] = true
+		assert_eq(hollow.part, "wood")
+		assert_eq(hollow.looks.size(), 2 if hollow.kind == "oak_hollow_split" else 1)
+		assert_eq(hollow.holds, HollowTrees.SMALL if hollow.kind == "oak_hollow_low" else HollowTrees.PERSON)
+		assert_eq(field.hollows.near(hollow.place, 44.0).size(), 1, "none is beside another")
+	assert_eq(ids.size(), all.size(), "each has an id of its own")
+	assert_eq(kinds.size(), 4, "%s" % kinds)
+	assert_gt(kinds.values().min(), all.size() / 8, "%s" % kinds)
+	assert_gt(looks.size(), 2, "their openings look different ways")
+
+	# The solid trunks, as the game has them.
+	add_child(field)
+	field.begin(null, null, null)
+	var in_the_wood := PackedStringArray()
+	for hollow in all:
+		field.solidify_near(hollow.place)
+		await wait_physics_frames(2)
+		var room := CylinderShape3D.new()
+		room.radius = hollow.wide
+		room.height = hollow.high - 0.1
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = room
+		query.transform.origin = hollow.place + Vector3.UP * (0.1 + room.height / 2.0)
+		if not field.get_world_3d().direct_space_state.intersect_shape(query).is_empty():
+			in_the_wood.append(hollow.id)
+		# And out through each opening.
+		for way in hollow.looks:
+			var ray := PhysicsRayQueryParameters3D.create(hollow.place + Vector3.UP * 0.35, hollow.place + Vector3.UP * 0.35 + way * 4.0)
+			if not field.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				in_the_wood.append("%s, to %s" % [hollow.id, way])
+	assert_eq(in_the_wood, PackedStringArray(), "what is put there touches no wood")
+	remove_child(field)
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -556,6 +820,11 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"the glade lawn of wood has an unknown layer middle": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.rim["middle"] = {},
 		"the glade lawn of wood goes by an unknown moon": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn["likes"] = {"moon": 1.0},
 		"the glade lawn of wood needs size": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.erase("size"),
+		"the hollow trees of wood needs becomes": func(forests: Dictionary) -> void: forests.forests.wood["hollow"] = {"apart": 50},
+		"the hollow trees of wood have an unknown kind yew": func(forests: Dictionary) -> void: forests.forests.wood["hollow"] = {"apart": 50, "becomes": {"yew": ["birch"]}},
+		"the hollow trees in the part halls of wood have a kind that is not hollow: birch": func(forests: Dictionary) -> void:
+			forests.forests.wood["hollow"] = {"apart": 50, "becomes": {"oak_tall": ["birch"]}}
+			forests.forests.wood["parts"] = {"halls": {"share": 1.0, "hollow": {"each": 5, "kinds": {"birch": 1.0}}}},
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:

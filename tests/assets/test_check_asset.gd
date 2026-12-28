@@ -205,6 +205,37 @@ func test_a_hairstyle_passes_and_a_broken_one_fails() -> void:
 	assert_string_contains(report.problems[0], "its sidecar is not valid")
 
 
+# --- Trees ----------------------------------------------------------------------
+
+
+## #429: it takes all but its ivy from the species that it is "like".
+func test_a_tree_that_is_like_another_passes_and_one_without_a_material_or_its_collider_fails() -> void:
+	const TREE := "res://assets/trees/oak_broad_ivy.scn"
+	var own := Checks.read_json("res://data/trees/oak_broad_ivy.json")
+	assert_true(own.has("like") and not own.has("bark_material"), "a species that needs the other one")
+	var report := _report()
+	await CheckAsset.check(TREE, "tree", {}, self, report)
+	assert_eq(report.problems, [] as Array[String], "the oak with ivy")
+
+	var data: Dictionary = CheckAsset.GenerateTrees.species_data("res://data/trees/oak_broad_ivy.json").data
+	var broken := Checks.load_model(TREE)
+	var collision := broken.get_node("Collision")
+	broken.remove_child(collision)
+	collision.free()
+	var instance := broken.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D
+	var mesh := instance.mesh.duplicate() as ArrayMesh
+	mesh.surface_set_material(mesh.surface_find_by_name("ivy"), null)
+	instance.mesh = mesh
+	report = _report()
+	Checks.tree(broken, data, report)
+	broken.free()
+	assert_eq(report.problems, [
+		"LOD0 does not link its species' materials (\"\")",
+		"LOD0 has nothing of %s" % own.ivy.material,
+		"it has a trunk collider only with collision_max_height",
+	] as Array[String])
+
+
 # --- The other kinds ----------------------------------------------------------------
 
 

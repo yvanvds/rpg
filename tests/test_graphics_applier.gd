@@ -117,6 +117,24 @@ func test_shadow_quality_sets_the_atlas_the_filter_and_the_suns_splits() -> void
 	assert_eq(_root.positional_shadow_atlas_size, lamp_atlas)
 
 
+func test_high_shadows_are_sharp_near_by_without_a_larger_atlas_than_mediums() -> void:
+	# In a forest every split of the atlas is full of leaves, so its size is what shadows cost (#427).
+	assert_eq(GraphicsApplier.SHADOWS.high.atlas, GraphicsApplier.SHADOWS.medium.atlas)
+	_settings.set_value("shadows", "high")
+	assert_eq(_sun.directional_shadow_max_distance, 120.0)
+	assert_almost_eq(_sun.directional_shadow_split_1 * 120.0, 8.0, 0.001, "the player is in the first, however near the scene has it")
+	assert_almost_eq(_sun.directional_shadow_split_2 * 120.0, 12.0, 0.001)
+	assert_almost_eq(_sun.directional_shadow_split_3 * 120.0, 36.0, 0.001)
+	# As far as on the continent (BuiltRegions.light()).
+	var wide: DirectionalLight3D = DirectionalLight3D.new()
+	wide.directional_shadow_max_distance = 400.0
+	add_child_autofree(wide)
+	assert_eq(wide.directional_shadow_max_distance, 600.0)
+	assert_almost_eq(wide.directional_shadow_split_1 * 600.0, 20.0, 0.001, "half as far as on Medium, so twice as sharp")
+	_settings.set_value("shadows", "medium")
+	assert_almost_eq(wide.directional_shadow_split_1, 0.1, 0.0001)
+
+
 func test_the_footprints_follow_the_presets() -> void:
 	var tracks := GroundTracks.new()
 	add_child_autofree(tracks)

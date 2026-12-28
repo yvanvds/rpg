@@ -9,6 +9,7 @@ extends GutTest
 ## - A save made in the village opens at the start with its character, clothes, pack and clock, and
 ##   what it knows of NPCs, quests, events and law is still there after saving again.
 ## - The sky goes on as it was too, and its keys set the clouds, the sun and what it seldom does (#386).
+## - What lies in a hollow tree is gathered, and stays gone (#426).
 ## - One goes on in flight, and is put on the ground when the save has them under it.
 ## - Without a built world it says how to build one and leads back to the menu, and the save stays
 ##   as it was.
@@ -25,6 +26,7 @@ const TIMEOUT := 30.0
 const SPACING := 2.0
 const SIZE := 64
 const START := Vector2(-20, 30)
+const HOLLOW := Vector2(-10, 10)
 
 var _saves: Node
 var _clock: Node
@@ -34,6 +36,7 @@ var _creator: CharacterCreator
 var _continent: Continent
 var _world := SCRATCH.path_join("world")
 var _has_started := false
+var _with_trees := false
 
 
 func before_all() -> void:
@@ -94,7 +97,7 @@ func _build_world() -> void:
 	_write(_world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0,
 			"ground": "small", "grounds": GroundMix.grounds()})
 	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}],
-			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "at": [60, -40]}]})
+			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "kind": "city", "at": [60, -40]}]})
 
 
 func _write(path: String, data: Dictionary) -> void:
@@ -108,6 +111,7 @@ func _read(path: String) -> Variant:
 ## As when the game was just started: nothing in memory.
 func _restart() -> void:
 	_free_game()
+	_with_trees = false
 	_saves.end_session()
 	_saves.new_game()
 	_clock.paused = false
@@ -141,7 +145,7 @@ func _start_continent() -> void:
 	_continent.world = _world
 	_continent.layout = SCRATCH.path_join("layout.json")
 	_continent.with_grass = false
-	_continent.with_trees = false
+	_continent.with_trees = _with_trees
 	_continent.started.connect(func() -> void: _has_started = true)
 	add_child(_continent)
 
@@ -458,6 +462,34 @@ func test_dust_is_gathered_while_it_lies() -> void:
 	await wait_until(func() -> bool: return weather.settled == 0.0, TIMEOUT)
 	_continent.dust.look()
 	assert_eq(_continent.dust.heaps(), [], "when the dust is gone there is nothing to gather")
+
+
+## In a hollow tree near by lies something; the player gathers it, and after loading it is still gone (#426).
+func test_what_lies_in_a_hollow_tree_is_gathered_and_stays_gone() -> void:
+	assert_eq(_saves.write_slot(_village_save()), OK)
+	SmallForest.write(_world, {"oak_hollow_broken": [Vector3(HOLLOW.x, _ground(HOLLOW.x), HOLLOW.y)]}, "small", {},
+			[SmallForest.hollow("elderwood_1_2", Vector3(HOLLOW.x, _ground(HOLLOW.x), HOLLOW.y), "oak_hollow_broken")])
+	_with_trees = true
+	await _continue()
+	_clock.paused = true
+	var lies := {"elderwood": {"share": 1.0, "person": {"owl_feather": 1.0}}}
+	_continent.finds.settings = lies
+	_continent.finds.look()
+	var find: MaterialPickup = _continent.finds.finds()["elderwood_1_2"]
+	var player := _continent.player
+	assert_almost_eq(find.global_position.y, _ground(find.global_position.x), 0.05, "it lies on the ground")
+	_beside(player, find)
+	await wait_until(func() -> bool: return player.current_interactable == find, TIMEOUT)
+	assert_true(player.interact())
+	assert_eq(player.inventory.count_of("owl_feather"), 1)
+	_close_window()
+	_restart()
+	_with_trees = true
+	await _continue()
+	_continent.finds.settings = lies
+	_continent.finds.look()
+	assert_eq(_continent.player.inventory.count_of("owl_feather"), 1, "it is saved")
+	assert_false(_continent.finds.finds()["elderwood_1_2"].is_available(), "and it does not lie there again on the same day")
 
 
 ## Puts [param player] in front of [param heap], and has them face it.

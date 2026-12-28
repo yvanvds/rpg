@@ -1,0 +1,8 @@
+{
+	"_comment": "What one can gather in the hollow trees of a forest (#426; docs/design/world-building.md, \"Hollow trees\"): in which share of them there is something, and what, with how common each is (materials of data/items/materials.json). In a hollow with room for a person, or with room only for something small. A forest that is not here has nothing in them.",
+	"elderwood": {
+		"share": 0.22,
+		"person": {"owl_feather": 3.0, "glowmoss": 1.5, "glowcap": 1.5},
+		"small": {"glowcap": 3.0, "glowmoss": 2.0, "owl_feather": 0.5}
+	}
+}

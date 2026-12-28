@@ -1,0 +1,31 @@
+{
+	"_comment": "What is left of a very old oak that broke off, some 6 m: a dead, hollow trunk that one can go into, open to the sky, with a few stubs.",
+	"name": "OakHollowBroken",
+	"seed": 14,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.6, 1.0],
+	"takes_leaf_palette": false,
+	"collision_max_height": 7.0,
+	"hollow": {"height": 2.7, "width": 1.5, "wall": 0.2, "facing": 0.0, "arch": 0.6, "broken": 0.75, "material": "res://assets/trees/oak_hollow_broken.tres"},
+	"trunk": {
+		"height": 6.0,
+		"radius_bottom": 1.15,
+		"radius_top": 0.8,
+		"lean": 0.25,
+		"wobble": 0.3,
+		"quality": 2,
+		"flare": 0.6,
+		"flare_height": 0.3,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 5, "start": 0.45, "end": 0.75, "angle": 62.0, "length": 0.32, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.2, "segments": 4, "gnarl": 1.0, "up_force": 0.3},
+		{"count": 2, "start": 0.35, "end": 0.9, "angle": 50.0, "length": 0.4, "radius": 0.5, "segments": 2, "gnarl": 0.8, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "none"
+	}
+}

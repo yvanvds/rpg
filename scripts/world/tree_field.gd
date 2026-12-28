@@ -62,8 +62,12 @@ var ground := ""
 ## Where the crowns cover the sky, as scenes/shaders/canopy.gdshaderinc has it, and where that map lies: x, z, and 1 / metres across.
 var canopy: ImageTexture
 var canopy_lies := Vector4.ZERO
+## The dead wood and the boulders between them (#400), or null where there are none.
+var fallen: FallenField
 ## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at]; and the glades (#423).
 var parts: ForestParts
+## The hollow ones, in which something can hide (#426).
+var hollows: HollowTrees
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -126,6 +130,10 @@ static func open(world: String) -> TreeField:
 			FileAccess.get_file_as_bytes(folder.path_join("glades.bin")) if facts.has("glade_kinds") else PackedByteArray())
 	if field.parts == null:
 		return null
+	field.hollows = HollowTrees.of(facts)
+	field.fallen = FallenField.of(facts, folder)
+	if field.fallen != null:
+		field.add_child(field.fallen)
 	field._read(facts.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())
 	return field
 
@@ -217,6 +225,8 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
 		tree.free()
 		_trunks.append(faces if _hollow[-1] or faces.is_empty() else trunk(faces))
+	if fallen != null:
+		fallen.begin()
 	_set_quality()
 
 
@@ -270,7 +280,10 @@ func _enter_tree() -> void:
 func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
 		RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
-		_lists.fill(_numbers(), _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+		var numbers := _numbers()
+		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+		if fallen != null:
+			fallen.fill(numbers)
 
 
 ## How many were drawn in the last frame: [with each level of detail, shadows, pictures, shadows of pictures]. It waits
@@ -292,6 +305,8 @@ func _cover_sky(covers: bool) -> void:
 
 func _set_quality() -> void:
 	_lists.free_all()
+	if fallen != null:
+		fallen.quality = quality
 	_cover_sky(_camera != null and is_inside_tree() and is_visible_in_tree())
 	if _camera != null and is_inside_tree() and is_visible_in_tree() and RenderingServer.get_rendering_device() != null:
 		_make_lists()
@@ -318,7 +333,7 @@ func _make_lists() -> void:
 	shadow.set_shader_parameter(&"for_shadow", true)
 	_lists.add(_quad(_far_material), count(), scenario, false)
 	_lists.add(_quad(shadow), mini(count(), MOST_FAR_SHADOWS), scenario, true)
-	_lists.start(_trees.to_byte_array(), FIELD_BYTES, COMPUTE.get_spirv())
+	_lists.start(_trees.to_byte_array(), FIELD_BYTES, COMPUTE.get_spirv(&"trees"))
 
 
 ## The most trees of a kind that can be near enough to be more than a picture: those of three by three squares as large as that is far.
@@ -427,9 +442,11 @@ func _physics_process(_delta: float) -> void:
 		solidify_near(walker.global_position, SOLID_A_STEP)
 
 
-## Has the trunks round [param place] solid: at once those that one could soon reach, and of the others at most
+## Has the trunks round [param place] solid, and the dead wood and the boulders there: at once those that one could soon reach, and of the others at most
 ## [param most] more. Forgets those far from it.
 func solidify_near(place: Vector3, most := 1 << 30) -> void:
+	if fallen != null:
+		fallen.solidify_near(place, most)
 	var here := Vector2(place.x, place.z)
 	if _trunks.is_empty() or _all_solid and here.distance_to(_was_at) < 1.0:
 		return

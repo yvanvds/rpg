@@ -42,7 +42,7 @@ settings come later.
 | Section | Settings |
 |---|---|
 | Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog, which also says how finely the beams of light [under water](world-building.md#under-water) are drawn: each off, low, medium, high or ultra; glow, on or off; and light under the skin, off or up to high |
-| Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
+| Shadows | shadow quality: the sun's atlas (2048, 4096, 4096, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times what the scene says: 80 m, and 400 m on the continent). The near splits don't go farther away with it, so near shadows stay as sharp; on High [they end nearer by](#what-shadows-cost-in-a-forest) |
 | Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches); footprints: off, or how fine [the tracks in snow and sand](world-building.md#tracks-in-snow-and-sand) are and how far they reach; [glints on snow and sand](world-building.md#glints-and-what-the-wind-blows), on or off, and how much of them the wind blows and how far away: off, low, medium, high or ultra; [how finely the clouds are drawn](#clouds): low, medium, high or ultra; [how much rain and snow is drawn](#rain-and-snow): low, medium, high or ultra; skin detail, on or off |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
@@ -84,7 +84,7 @@ times a frame of each. By day, over the square and by the entrance path:
 ![A character, an oak and a berry bush: each technique alone, and the high and ultra presets](../images/settings_techniques_close.jpg)
 
 A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
-60 fps), each technique at high:
+60 fps), each technique at high. High is from before #427, which made its shadows cheaper: in a later run by 0.3 ms over the square and 1.2 ms by the character.
 
 | | Square | Character |
 |---|---|---|
@@ -155,6 +155,71 @@ The fill lights, by day, at dusk and at night:
 The painterly shaders' fill at dusk, at sunset and at night:
 
 ![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](../images/settings_sdfgi_night_fill.jpg)
+
+## What the presets cost on the continent
+
+Low takes 41 to 51 % of what Medium does (#421). GPU time of a frame at 1920 × 1080 in [the walk](world-building.md#a-walk-on-the-continent), the presets by turns, on the owner's
+laptop (RTX 5070 Laptop, 2026-12-28, no other render going on; the middle one of three turns, which mostly differed by less than 0.1 ms). High is as it is since #427, measured later that night:
+
+| At, and looking to | Low | Medium | High |
+|---|---|---|---|
+| deep in the forest, the dearest of the three measured there (`-1200,-3000`, 90°) | 3.6 ms | 9.0 ms | 17.8 ms |
+| deep in the forest, elsewhere (`-125,-1650`, 90°) | 2.9 ms | 6.6 ms | 14.7 ms |
+| a brook in the wood (`-1863,-3730`, 90°) | 2.2 ms | 4.7 ms | 12.0 ms |
+| the forest's edge (`-900,-470`, 323°) | 3.6 ms | 7.2 ms | 14.2 ms |
+| the shore of Mirrormere (`mirrormere`, 0°) | 4.8 ms | 9.4 ms | 16.2 ms |
+
+It adds up from everything that Low lowers. At the first place, of Medium's 9.0 ms, by itself: shadow quality saves 1.8 ms, a render scale of 75 % 1.9 ms, no MSAA 1.5 ms (1.2 with SMAA in its place)
+and model detail 1.3 ms. There are no clouds in the walk; with them Low saves [more](#clouds).
+
+### What shadows cost in a forest
+
+The size of the sun's atlas, and little else (#427): in a forest each of its four splits is full of leaves, and 8192 px has four times as many pixels to fill with them as 4096. High had 8192, and at the first place above
+a frame took 24.1 ms. One thing at a time as Medium has it, and otherwise High's (at 14:00, by turns, as below):
+
+| High with | ms |
+|---|---|
+| an atlas of 4096 px | 15.7 |
+| Medium's filter | 23.8 |
+| Medium's reach | 23.9 |
+| splits that don't blend | 24.5 |
+| all of Medium's shadows | 15.1 |
+| no shadows of the sun at all | 11.1 |
+
+So **High has an atlas of 4096 px, and shorter splits**: the first ends at half as many metres as the scene says, the second at three quarters and the third at nine tenths. On the continent that is 20, 60 and 180 m, so shadows
+within 20 m are as sharp as they were with 8192 px, and twice as sharp as on Medium; from there on they are up to half as sharp as they were. The first split never ends nearer than 8 m (`NEAREST_SPLIT`), or the player would be past it in the village.
+There, High's shadows near by are as sharp as Medium's, with a softer filter. In stills and in motion, in the wood and in the open, at 14:00 and at 16:30, we saw no difference with 8192 px. In ms, by turns in one run at 14:00:
+
+| At | High before | High now | High with Medium's shadows |
+|---|---|---|---|
+| `-1200,-3000` | 24.2 | 16.8 | 15.2 |
+| `-125,-1650` | 16.3 | 13.1 | 12.6 |
+| `-1863,-3730` | 14.7 | 12.7 | 11.9 |
+| `-900,-470` | 12.2 | 11.6 | 11.1 |
+| `mirrormere` | 13.3 | 13.1 | 12.6 |
+
+Ultra keeps 8192 px, for who has a GPU to spare.
+
+## Measuring what a frame costs
+
+**Compare only times of a GPU that is at work all the time.** The clock of a GPU follows its load, so one that rests between frames takes now less and now far longer for the same frame. That is most likely how Low
+once came out as dearer than Medium (#421): the tool showed its frames, and under Xvfb that takes 50 ms for each, of which the GPU had something to do for only 5 to 15 %. The same frame of Low then took anything from
+2.4 to 10 ms, and the mean of a turn 3.0 to 5.6 ms in one night and 10.8 ms the day before. Drawn one right after another, it was 3.3 ms in every turn.
+
+- **[`tools/gpu_time.gd`](../../tools/gpu_time.gd) does it right**: `GpuTime.of(viewport)` draws frames one right after another without showing them, and `GpuTime.doubt(spent)` says so when the GPU rested
+  all the same. Use it in a new tool.
+- **By turns, in one run**, and then the middle turn: a laptop's GPU also slows down as it gets warm or reaches its power limit. `GpuTime.told(times)` says it, and how far the turns
+  lie apart.
+- **With nothing else on the GPU**: a game that runs at the same time doubles the times. `heavy-run --status` shows only the renders that go through it; the list at the end of `nvidia-smi` shows any.
+- **The clock that `nvidia-smi` gives doesn't settle it**: it is a snapshot, which jumps between 540 and 2220 MHz while the times stay the same.
+- **In the game the same happens** and does no harm: at the cap of 60 fps the GPU rests between frames, most of all on Low, so a time that is read there says little about how much faster it could go.
+
+To compare settings, each a preset, or `owner`, and after it others of the settings, at places of the walk:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/measure_world_walk.gd -- --out DIR \
+    --at -1200,-3000 90 --settings low --settings medium --settings medium,msaa=off,render_scale=0.75
+```
 
 ## Clouds
 
