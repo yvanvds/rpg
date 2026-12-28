@@ -1116,7 +1116,7 @@
 						"rim": {"young": {"share": 1.4, "groups": [0.5, 0.1], "kinds": {"alder_young": 1.0}}, "ferns": {"share": 0.8, "groups": [0.35, 0.05], "kinds": {"giant_fern_young": 1.0, "giant_fern": 0.5}}},
 						"plants": {},
 						"fallen": {"alder_logs": 2, "alders_down": 0.7},
-						"ground": {"loose": -1.0, "damp": 1.4, "favours": {"marsh": 36.0, "leaf_wood": -3.0, "earth": -3.0}}
+						"ground": {"loose": -1.0, "damp": 1.6, "stones": -1.6, "favours": {"marsh": 51.0, "leaf_wood": 8.0, "grassland": -8.0, "earth": -6.0, "plains": -8.0, "heath": -5.0}}
 					}
 				}
 			},
@@ -1181,7 +1181,7 @@
 					},
 					"plants": {"fern": {"each": 0.4, "cover": 0.2, "strays": 0.03, "wood": [0.0, 1.0], "over": [0.0, 1.0]}},
 					"fallen": {"alders_down": 7, "alder_logs": 16},
-					"ground": {"loose": -1.2, "damp": 1.6, "favours": {"marsh": 35.0, "leaf_wood": 0.5, "grassland": -5.0, "earth": -2.0}},
+					"ground": {"loose": -1.2, "damp": 1.6, "favours": {"marsh": 50.0, "leaf_wood": 12.0, "grassland": -8.0, "earth": -5.0, "plains": -8.0, "heath": -5.0}},
 					"bears": {"marsh": 1.0, "grassland": 1.0, "earth": 1.0}
 				},
 				"rainmother": {

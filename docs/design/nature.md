@@ -157,7 +157,7 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 | Giants' halls | giants, 30 to 50 m apart, some hollow, some with vines; one sees far between them | moss and grass, a few ferns, duskbells, mossy boulders, the boughs that they dropped | level ground, deep in the wood | 35 % |
 | Duskleaf wood | blue and violet duskleaves, close together under a broken roof, a giant here and there | bluebells and young ferns | slopes to the south, ridges | 25 % |
 | Fern sea | giants, somewhat farther apart | giant ferns, over one's head | slopes to the north, damp hollows | 20 % |
-| Alder swamp | alders and willows with hanging moss | black pools, wet moss, fallen alders | level, wet ground, along the Gloam and the brooks | 19 % |
+| Alder swamp | alders and willows with hanging moss | pools of black water, dark wet moss with tussocks, fallen alders | level, wet ground, along the Gloam and the brooks | 19 % |
 | The Rainmother | the oldest giants, with much room round them | grass, duskbells, lady's lanterns | the grove, by hand | 2 % |
 | Fallen giants | a giant that fell, on which one can walk | light, foxgloves, young giants and duskleaves that come up | six places, by hand; they are [glades](world-building.md#the-glades) | under 1 % |
 

@@ -50,3 +50,21 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		var built := _build(forests)
 		assert_eq(built[0], 2, part)
 		assert_string_contains(built[1], part)
+
+
+## A forest has clearings that the coarse map calls grassland. What a part wants for its ground can lie only on land whose biome has it, so there the Gloamwood's
+## swamp was a green meadow (#412).
+func test_the_ground_that_a_part_asks_for_can_lie_all_over_a_forest() -> void:
+	const FAVOURED := 20.0  # As -UNLESS_FAVOURED in tools/worldgen/paint.py: grounds that lie only where something favours them.
+	var biomes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/ground_causes.json")).biomes
+	var forests: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/forests.json")).forests
+	var count := 0
+	for id: String in forests:
+		for part: String in forests[id].get("parts", {}):
+			var favours: Dictionary = forests[id].parts[part].get("ground", {}).get("favours", {})
+			for ground: String in favours:
+				if favours[ground] > FAVOURED:
+					count += 1
+					for biome: String in ["forest", "grassland"]:
+						assert_true(biomes[biome].cover == ground or biomes[biome].patches.has(ground), "%s in %s of %s, on %s" % [ground, part, id, biome])
+	assert_gt(count, 0)

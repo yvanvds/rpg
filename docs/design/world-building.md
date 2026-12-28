@@ -1500,7 +1500,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 | `layers` | what is other in each of the forest's [layers](#what-grows-where): times its `share` and its `apart`, its `kinds`, `groups` (the share of the land with groups, and how many stand outside them), `thin` (the share where it is missing), and how much `larger` its trees are |
 | `ivy` | times how many trees have it, and its `groups` |
 | `plants` | the small plants, each with what is other than in [`undergrowth.json`](../../data/world/undergrowth.json): `each`, `cover`, `strays`, `over`, `wood`, and how much `larger` they are |
-| `ground` | what it does to the ground: the same as [a cause](#the-land-decides), so `favours`, `damp`, `loose`, `stones`. The grass follows |
+| `ground` | what it does to the ground: the same as [a cause](#the-land-decides), so `favours`, `damp`, `loose`, `stones`. The grass follows. Where `stones` is well below 0, black water stands all year (#412), see below |
 | `bears` | how many trees a ground bears there, where that is other than `grounds` says |
 | `glades` | which kinds of [glades](#the-glades) it has, and how many of each in a square kilometre |
 | `fallen` | which sets of [dead wood and boulders](#dead-wood-and-boulders) lie there, and how many of each |
@@ -1522,6 +1522,11 @@ places the trees, and writes `world_build/parts/`:
 - in the game, `trees.parts` ([`ForestParts`](../../scripts/world/forest_parts.gd)): `at(place)` is the id of the part there, such as `"beech_halls"`, or `""` outside the forests, and `forest_of(number_at(x, z))` the forest;
 - in Python, `forest_parts.read(folder)`: `at(forest, x, z)` gives numbers, and `number(forest, part)` which is which;
 - in a shader that has `GrassMap.gathers`, its fourth byte is the number, each 2 m, or in a glade that of its kind, which are higher; `ForestParts.settings_of(number)` is what the data says of it.
+
+**Black water** (#412): the pools of the Gloamwood's swamp are glades with `"stones": -1.6`. [`ground.gdshader`](../../scenes/world/ground.gdshader) draws dark, level water there, a finger deep, as it draws the puddles of the rain, and only where the ground is nearly level;
+tufts and ferns stand in it. To the game it is ground: one doesn't wade or swim, and the [water plants](#the-water-plants) don't know it. Real water with a bed is planned (#436). [`tests/test_standing_water.gd`](../../tests/test_standing_water.gd) sees that it is dark.
+
+**A ground that isn't a biome's own needs a place in it**: the `patches` in [`ground_causes.json`](../../data/world/ground_causes.json). A forest has clearings that the coarse map calls grassland, so what a part favours to lie there has to be named for `forest` and for `grassland`.
 
 **One gets through all of them.** Brambles are the only ones in one's way: they stand at least so far apart that the player fits between any two, so one winds one's way through. None is on [a road](#the-roads), and their part keeps away from roads.
 
@@ -1721,7 +1726,7 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 
 ### The rocks
 
-Rocks lie outside the forests that have trees (#417), some 848,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
+Rocks lie outside the forests that have trees (#417), some 824,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
 
 ```sh
 tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
@@ -1940,20 +1945,20 @@ than the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware), but wit
 
 #### To look at the Gloamwood, and what it costs
 
-[The Gloamwood](nature.md#the-parts-of-the-gloamwood) (#412) has 62,000 trees and bushes, half of them giant ferns and only 1,000 of them grown giants, and 7,200 pieces of dead wood and boulders. Each of these places was looked at in the running game, with
+[The Gloamwood](nature.md#the-parts-of-the-gloamwood) (#412) has 64,000 trees and bushes, half of them giant ferns and only 1,000 of them grown giants, and 7,700 pieces of dead wood and boulders. Each of these places was looked at in the running game, with
 `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
 
 | | Where |
 | - | - |
-| A walk through all five parts | `-6092,-1622` (`--look 110`), and 950 m straight on: duskleaf wood, fern sea, alder swamp, giants' halls, the Rainmother's grove, and duskleaves again |
+| A walk through all five parts, 870 m | from `-6092,-1622`: south-east (`--look 135`) for 125 m, through duskleaf wood and into the fern sea at `-6002,-1537`; east (`90`) for 180 m, into the alder swamp and to a black pool at `-5822,-1533`; east-south-east (`104`) for 270 m, through the giants' halls to `-5555,-1455`; south-east (`130`) for 60 m to `-5511,-1417`; then east (`90`) for 215 m, to the foot of the Rainmother. The slopes on it are gentle; one only goes round trunks |
 | The Rainmother | in her grove `-5281,-1368` (`300`), and before one of the oldest giants `-5324,-1409` (`48`); or each by its name |
-| The parts | giants' halls `-5380,-2960` (`300`) and `-5512,-1546` (`106`), duskleaf wood `-4510,-2440` (`20`), fern sea `-4275,-1625` (`60`) and `-5405,-2560` (`10`), alder swamp `-5855,-2770` (`234`) |
+| The parts | giants' halls `-5380,-2960` (`300`) and `-5512,-1546` (`106`), duskleaf wood `-4510,-2440` (`20`), fern sea `-4275,-1625` (`60`) and `-5405,-2560` (`10`), alder swamp `-5855,-2770` (`234`), and a black pool in it `-5884,-2690` (`190`) |
 | Fallen giants | `-5700,-1395` (`200`), and in a wide lawn `-4590,-2300` (`115`) |
-| Hollow giants | `-4227,-1891` (`127`) and, broken, `-5641,-1604` (`180`) |
-| Bellwillows | `-5967,-1361` (`256`), `-4275,-1625` (`60`), at dusk too, or `chime_mother` |
-| Other trees | a giant with vines `-5388,-2985` (`264`), giants and their saplings `-4493,-2119` (`134`), blue duskleaves `-6100,-1700` (`80`), forked ones `-5205,-2832` (`181`), tall giant ferns `-4610,-2740` (`211`), alders with several trunks `-3699,-1840` (`310`), willows by a lake `-5286,-2767` (`18`) |
+| Hollow giants | `-4227,-1891` (`127`) and, broken, `-5383,-1681` (`190`) |
+| Bellwillows | `-5557,-1478` (`291`), `-5501,-2754` (`34`), by a pool `-5679.5,-2349` (`150`), or `chime_mother` |
+| Other trees | a giant with vines `-5388,-2985` (`264`), giants and their saplings `-4493,-2119` (`134`), blue duskleaves `-6100,-1700` (`80`), forked ones `-5205,-2832` (`181`), tall giant ferns `-4610,-2740` (`211`), alders with several trunks `-3699,-1840` (`310`), willows by a brook `-5286,-2767` (`18`) |
 
-**What it costs**: GPU time of a frame without → with all the trees, the middle one of the turns, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but tests of other work on the CPU):
+**What it costs**: GPU time of a frame without → with all the trees, the middle one of the turns, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but tests of other work on the CPU). It was measured before the swamp got its wet ground and black pools, which moved some of the trees, and not again since:
 
 | At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
 | - | - | - |

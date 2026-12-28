@@ -782,6 +782,12 @@ void fragment() {
 			puddle = rain_puddle(low, up.y) * wetted * smoothstep(0.25, 0.7, open_ground) * (1.0 - smoothstep(60.0, 90.0, away));
 		}
 	}
+	// Black water stands all year where the land says that there are fewer stones than none (#412): the pools of a swamp. It is level, whatever lies under it.
+	float stands = 0.0;
+	if (land.y < -0.3) {
+		stands = smoothstep(0.55, 0.7, -land.y + 0.1 * noise2.w + 0.08 * noise1.z + 0.03 * noise0.x - 0.12 * sum.height) * smoothstep(0.96, 0.985, up.y);
+		puddle = max(puddle, stands);
+	}
 	// Where feet have been: trodden firm, so less light comes in, and wet sand gets darker and smoother.
 	float open = 1.0;
 	float holds = sum.holds * track.near;
@@ -812,16 +818,19 @@ void fragment() {
 		sum.bump = mix(sum.bump, -vec3(rings.x, 0.0, rings.y), puddle);
 		sum.albedo *= mix(1.0, 0.5, puddle);
 		sum.rough = mix(sum.rough, 0.06, puddle);
+		sum.albedo *= mix(vec3(1.0), vec3(0.3, 0.32, 0.3), stands);
+		up = normalize(mix(up, vec3(0.0, 1.0, 0.0), stands));
 	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
-	SPECULAR = mix(SHINE, 0.5, puddle);
+	SPECULAR = mix(SHINE, 0.5, puddle) * (1.0 - 0.5 * stands);
 	float pits = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
-	AO = pits * v_sky_open;
+	// Crowns stand round a pool, so it mirrors less of the sky than there is above it.
+	AO = mix(pits, 0.62, stands) * v_sky_open;
 	// The pits take some of the sun too, and the crowns do not.
-	AO_LIGHT_AFFECT = 0.35 * (1.0 - pits) / max(1.0 - AO, 0.001);
+	AO_LIGHT_AFFECT = 0.35 * (1.0 - pits) * (1.0 - stands) / max(1.0 - AO, 0.001);
 	if (dust_lies > 0.0 && away < 140.0) {
 		EMISSION = dust_glow(place, pixel, up.y) * (1.0 - puddle) * (1.0 - smoothstep(60.0, 140.0, away));
 	}

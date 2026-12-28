@@ -49,7 +49,7 @@
 		}
 	},
 	"biomes": {
-		"grassland": {"cover": "grassland", "patches": {"heath": -4.6, "plains": -2.0, "earth": -2.3, "leaf_wood": -30.0}},
+		"grassland": {"cover": "grassland", "patches": {"heath": -4.6, "plains": -2.0, "earth": -2.3, "leaf_wood": -30.0, "marsh": -50.0}},
 		"plains": {"cover": "plains", "damp": -0.35, "patches": {"grassland": -1.4, "earth": -2.0}},
 		"heath": {"cover": "heath", "patches": {"earth": -1.7, "grassland": -1.8, "plains": -2.6}},
 		"forest": {"cover": "leaf_wood", "damp": 0.05, "patches": {"grassland": -1.6, "earth": -1.9, "heath": -30.0, "marsh": -30.0}},
