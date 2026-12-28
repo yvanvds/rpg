@@ -42,6 +42,7 @@ LANDMARK = {"id": None, "name": None, "kind": None, "at": None, "way": 0.0, "siz
 LIES = ("any", "down", "way", "faces", "ring")
 NUMBERS = 12  # of each rock in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss below the point and before it how many centimetres it is in the ground, and what _packed() makes
 RAGGED = 90.0  # metres by which the edge of a region goes in and out
+BORDER = 45.0  # metres from a set up to which the place lies whose region it goes by, so that one goes over into the next
 TRIES = 5
 BURIED = 0.5  # the most of its height that a rock sinks into a slope
 LEAST_SEEN = 0.05  # metres of it that are above the ground
@@ -129,6 +130,7 @@ class Regions:
     def __init__(self, settings, layout, off_coast):
         self.regions, self.off_coast = settings["regions"], off_coast
         self.small_lakes = None  # small_lakes.Built, for the regions that are those round some
+        self.border = BORDER
         self.features = {feature["id"]: feature for feature in layout["features"]}
 
     def _depth(self, area, x, z):
@@ -241,6 +243,12 @@ def _middles(settings, regions, name, how, each, firsts, land, box, seed):
     x, z, own = x[here], z[here], own[here]
     chance = _chances(own, [*seed, 3])
     region = regions.at(x, z, how["over"])
+    if regions.border and not how["over"]:
+        away, turn = regions.border * np.sqrt(_chances(own, [*seed, 4])), 2.0 * np.pi * _chances(own, [*seed, 5])
+        by = regions.at(x + away * np.cos(turn), z + away * np.sin(turn))
+        # By the water a region ends at its edge.
+        soft = np.array([not _is_by_water(one) for one in settings["regions"].values()] + [True])
+        region = np.where(soft[region] & soft[by], by, region)
     part = np.full(len(x), -1)
     for one in np.unique(region[region >= 0]):
         some = region == one

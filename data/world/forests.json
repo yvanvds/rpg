@@ -1,5 +1,5 @@
 {
-	"_comment": "Which trees each forest has, how many and where (docs/design/world-building.md, \"The trees\"): tools/worldgen/build_trees.py places them, after build_ground.py. A forest has the id that it has in the layout. The kinds are species of data/trees/. The parts of a forest are pieces with a character of their own (\"The parts of a forest\"): what a part does not name of the layers and the plants does not grow there. With no \"layers\" it is open land that only has parts and glades, as the desert: what stands there is of wonders.json.",
+	"_comment": "Which trees each forest has, how many and where (docs/design/world-building.md, \"The trees\"): tools/worldgen/build_trees.py places them, after build_ground.py. A forest has the id that it has in the layout. The kinds are species of data/trees/. The parts of a forest are pieces with a character of their own (\"The parts of a forest\"): what a part does not name of the layers and the plants does not grow there. They mix where they meet, but for a part that is \"sharp\", and with \"edge\" a forest thins out into the open land (\"The borders\"). With no \"layers\" it is open land that only has parts and glades, as the desert: what stands there is of wonders.json.",
 	"grounds": {"leaf_wood": 1.0, "fir_wood": 1.0, "earth": 0.55, "heath": 0.15, "marsh": 0.3, "grassland": 0.05, "scree": 0.06},
 	"steep": [30, 41],
 	"kinds": {
@@ -125,6 +125,16 @@
 	"forests": {
 		"elderwood": {
 			"palette": "elderwood",
+			"edge": {
+				"inside": 90, "outside": 85, "strays": 190, "lasts": {"old": [0.0, 0.9], "young": [0.1, 1.0], "hazel": [0.1, 0.95], "bushes": [0.2, 1.0], "saplings": [0.2, 1.0]},
+				"rim": {
+					"old": {"apart": 1.1, "kinds": {"oak_broad": 2.2, "oak_tall": 1.2, "beech_tall": 0.8, "beech_old": 0.8, "birch_old": 1.2}},
+					"young": {"share": 1.3, "groups": [0.5, 0.12], "kinds": {"oak_young": 1.2, "oak": 0.8, "beech_young": 0.8, "birch_young": 1.2, "birch": 1.1}},
+					"hazel": {"groups": [0.3, 0.05]},
+					"bushes": {"share": 1.4, "groups": [0.34, 0.1], "kinds": {"bramble": 1.0, "bramble_large": 0.6, "elder": 0.7, "hawthorn": 1.5}},
+					"saplings": {"share": 1.2, "groups": [0.34, 0.12], "kinds": {"oak_sapling": 1.2, "beech_sapling": 0.8, "birch_sapling": 1.1}}
+				}
+			},
 			"shapes": {
 				"oak_tall": {"oak_tall": 0.8, "oak_crooked": 1.2, "oak_forked": 1.0, "oak_stag": 0.9},
 				"oak_tall_ivy": {"oak_tall_ivy": 0.8, "oak_crooked_ivy": 1.2, "oak_forked_ivy": 1.0},
@@ -429,6 +439,7 @@
 					"ground": {"favours": {"leaf_wood": 1.0, "earth": 1.0, "grassland": -1.5}}
 				},
 				"ancient_heart": {
+					"sharp": true,
 					"at": [[-2300, -2000, 220], [-1100, -1050, 185]],
 					"glades": {"still": 15},
 					"layers": {
@@ -448,6 +459,16 @@
 		},
 		"brookwood": {
 			"palette": "brookwood",
+			"edge": {
+				"inside": 70, "outside": 60, "strays": 150, "lasts": {"old": [0.0, 0.92], "young": [0.1, 1.0], "hazel": [0.1, 0.95], "bushes": [0.2, 1.0], "saplings": [0.2, 1.0]},
+				"rim": {
+					"old": {"kinds": {"oak_broad": 1.6, "beech_tall": 1.0, "beech_old": 0.8, "birch_old": 1.0}},
+					"young": {"share": 1.4, "groups": [0.46, 0.1], "kinds": {"oak_young": 1.0, "beech_young": 0.8, "birch_young": 1.2, "birch": 1.0}},
+					"hazel": {"groups": [0.28, 0.05]},
+					"bushes": {"share": 1.5, "groups": [0.32, 0.1], "kinds": {"hawthorn": 1.4, "bramble": 0.8, "elder": 0.5}},
+					"saplings": {"share": 1.3, "groups": [0.32, 0.1]}
+				}
+			},
 			"shapes": {
 				"beech_tall": {"beech_slender": 1.2, "beech_slender_tall": 1.0, "beech_slender_twin": 0.9, "beech_slender_bent": 1.0},
 				"beech_old": {"beech_airy": 2.0, "beech_old": 0.7},
@@ -571,6 +592,7 @@
 			},
 			"parts": {
 				"coppice": {
+					"sharp": true,
 					"share": 0.24, "likes": {"level": 2.0, "by_road": 1.6, "south": 0.8, "deep_wood": -0.5, "ridge": -0.5},
 					"glades": {"hearth": 9, "hay_glade": 1, "brook_lawn": 4},
 					"layers": {
@@ -587,6 +609,7 @@
 					"bears": {"grassland": 1.0, "earth": 1.0}
 				},
 				"felled_ground": {
+					"sharp": true,
 					"share": 0.12, "likes": {"level": 1.0, "by_road": 1.0, "deep_wood": 0.4},
 					"glades": {"hearth": 8},
 					"layers": {
@@ -642,6 +665,7 @@
 					"bears": {"heath": 1.0, "grassland": 1.0, "earth": 1.0}
 				},
 				"thimble_dell": {
+					"sharp": true,
 					"at": [[-1850, 1000, 92]],
 					"layers": {
 						"old": {"share": 0.7, "apart": 1.05, "thin": 0.05, "kinds": {"birch_old": 1.6, "beech_tall": 0.6, "oak_tall": 0.5}},
@@ -689,6 +713,7 @@
 			},
 			"parts": {
 				"coppice": {
+					"sharp": true,
 					"share": 1.0,
 					"glades": {"hearth": 14},
 					"layers": {"old": {}, "stools": {}},
@@ -704,6 +729,16 @@
 		},
 		"northfirs": {
 			"palette": "northfirs",
+			"edge": {
+				"inside": 75, "outside": 60, "strays": 155, "lasts": {"old": [0.0, 0.92], "birches": [0.1, 1.0], "dead": [0.0, 0.7], "young": [0.1, 1.0], "juniper": [0.2, 1.0], "saplings": [0.2, 1.0]},
+				"rim": {
+					"old": {"apart": 1.25, "kinds": {"fir": 2.0, "fir_tall": 0.8, "larch": 1.0, "pine": 0.8}},
+					"birches": {"groups": [0.18, 0.02]},
+					"young": {"share": 1.4, "groups": [0.46, 0.12], "kinds": {"fir_young": 1.6, "fir": 0.7, "larch_young": 1.0, "pine_young": 0.7}},
+					"juniper": {"groups": [0.14, 0.03]},
+					"saplings": {"share": 1.3, "groups": [0.32, 0.1]}
+				}
+			},
 			"shapes": {
 				"birch": {"birch": 1.0, "birch_twin": 1.0}
 			},
@@ -917,6 +952,7 @@
 					"bears": {"marsh": 1.0, "grassland": 1.0, "earth": 1.0}
 				},
 				"felled_ground": {
+					"sharp": true,
 					"at": [[4110, -5530, 290], [4430, -5400, 170]],
 					"glades": {"log_yard": 13},
 					"layers": {
@@ -946,6 +982,7 @@
 					"bears": {"grassland": 1.0, "earth": 1.0, "heath": 1.0, "scree": 0.3}
 				},
 				"winter_mothers": {
+					"sharp": true,
 					"at": [[4800, -5000, 125]],
 					"layers": {
 						"old": {"share": 0.6, "apart": 1.15, "thin": 0.2, "larger": 0.8, "kinds": {"fir": 1.0}},
@@ -1071,6 +1108,15 @@
 		},
 		"gloamwood": {
 			"palette": "gloamwood",
+			"edge": {
+				"inside": 80, "outside": 60, "strays": 155, "lasts": {"giants": [0.0, 0.6], "roof": [0.0, 0.94], "young": [0.1, 1.0], "ferns": [0.05, 0.9], "saplings": [0.2, 1.0]},
+				"rim": {
+					"roof": {"apart": 1.15, "kinds": {"duskleaf": 2.0, "duskleaf_forked": 1.6, "duskleaf_old": 0.5, "alder": 0.8, "alder_stems": 0.8}},
+					"young": {"share": 1.4, "groups": [0.46, 0.12]},
+					"ferns": {"groups": [0.2, 0.03]},
+					"saplings": {"share": 1.3, "groups": [0.34, 0.1]}
+				}
+			},
 			"seed": 4120,
 			"grows_in": ["rainmother"],
 			"layers": [
@@ -1242,6 +1288,7 @@
 					"bears": {"marsh": 1.0, "grassland": 1.0, "earth": 1.0}
 				},
 				"rainmother": {
+					"sharp": true,
 					"at": [[-5300, -1400, 130]],
 					"layers": {
 						"giants": {"share": 0.9, "apart": 1.1, "larger": 1.05, "kinds": {"giant": 1.0, "giant_broad": 1.0}},
@@ -1275,6 +1322,14 @@
 		},
 		"southwood": {
 			"palette": "southwood", "seed": 4130, "grows_in": ["lantern_oaks"],
+			"edge": {
+				"inside": 70, "outside": 65, "strays": 155, "lasts": {"old": [0.0, 0.95], "young": [0.1, 1.0], "bushes": [0.2, 1.0], "saplings": [0.2, 1.0]},
+				"rim": {
+					"young": {"share": 1.4, "groups": [0.42, 0.1]},
+					"bushes": {"share": 1.4, "groups": [0.32, 0.1]},
+					"saplings": {"share": 1.4, "groups": [0.3, 0.1]}
+				}
+			},
 			"shapes": {
 				"oak": {"oak": 1.0, "oak_bent": 1.0},
 				"oak_young": {"oak_young": 1.0, "oak_young_bent": 1.0},
@@ -1413,6 +1468,7 @@
 					"bears": {"grassland": 1.0, "earth": 1.0}
 				},
 				"lantern_oaks": {
+					"sharp": true,
 					"at": [[900, 5300, 135]],
 					"layers": {
 						"old": {"share": 0.85, "apart": 1.02, "thin": 0.04, "kinds": {"lantern_oak": 1.3, "lantern_oak_low": 0.9, "lantern_oak_hollow": 0.3, "oak_broad": 0.9}},

@@ -8,6 +8,8 @@ extends RefCounted
 ## what grows in it goes by its kind, whose number goes on after those of the parts.
 
 const PATH := "res://data/world/forests.json"
+## In the maps of the glades: here, at the edge of a forest that thins out (#440), grows what grows in the open land, and not what does in its part.
+const OPEN := 255
 
 ## All glades: of each its "forest", its "kind", the "x" and "z" of its middle, and its "size": metres from there to its edge, about.
 var glades: Array[Dictionary] = []
@@ -19,7 +21,7 @@ var _parts := 0
 var _maps: Array[PackedFloat64Array] = []
 var _first := PackedInt32Array()
 var _numbers := PackedByteArray()
-## The same maps of the glades; empty when there are none.
+## The same maps of the glades, and of where the land is open at the edge of a forest ([constant OPEN]); empty when there are none.
 var _glades := PackedByteArray()
 
 
@@ -58,10 +60,10 @@ func number_at(x: float, z: float) -> int:
 	return _on(_numbers, x, z)
 
 
-## The number by which plants grow at a place: that of the kind of glade there, or of the part, or 0.
+## The number by which plants grow at a place: that of the kind of glade there, or of the part, or 0, as where the forest ends.
 func grows_by(x: float, z: float) -> int:
 	var glade := _on(_glades, x, z) if not _glades.is_empty() else 0
-	return glade if glade != 0 else number_at(x, z)
+	return 0 if glade == OPEN else glade if glade != 0 else number_at(x, z)
 
 
 func _on(numbers: PackedByteArray, x: float, z: float) -> int:
@@ -83,7 +85,8 @@ func at(place: Vector3) -> String:
 
 ## The kind of the glade at [param place], such as "meadow", or "" where there is none.
 func glade_at(place: Vector3) -> String:
-	return id_of(_on(_glades, place.x, place.z)) if not _glades.is_empty() else ""
+	var glade := _on(_glades, place.x, place.z) if not _glades.is_empty() else 0
+	return id_of(glade) if glade != OPEN else ""
 
 
 func id_of(number: int) -> String:

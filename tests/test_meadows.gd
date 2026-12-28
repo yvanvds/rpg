@@ -9,6 +9,8 @@ extends GutTest
 const SPACING := 2.0
 const SIDE := 128
 const BORDER_X := 120.0
+## Metres past a border up to which a flower of the other part can stand, as grass_tufts.glsl has it, and a bit for how coarse the map is.
+const PAST := 33.0
 const ROAD_X := 180.0
 const SEA_Z := 40.0
 const HAMLET := Vector3(220.0, 200.0, 18.0)
@@ -189,6 +191,7 @@ func test_the_grass_has_the_small_flowers_of_its_part() -> void:
 	assert_eq(small.size(), 2 * Meadows.MAX_PARTS)
 	assert_eq([small[2], small[3]], [Vector4(2, 0, 0, 0), Vector4(0, 1, 0.6, 0)], "red ones only, twice as many, in low grass")
 	assert_eq(small[4].x, 0.0, "and none in the ring")
+	assert_eq([small[3].w, small[5].w], [0.0, 1.0], "whose edge is sharp, for it is by hand")
 	var elsewhere := Meadows.small_elsewhere()
 	assert_almost_eq(elsewhere[0], Vector4(1, 0.4, 0.68, 0.86), Vector4.ONE * 1e-5, "where there is no part")
 	assert_almost_eq(elsewhere[1].x, 1.0, 1e-5)
@@ -228,10 +231,10 @@ func test_flowers_stand_on_the_ground_in_their_part_and_nowhere_that_they_should
 					strays.append("%s in a settlement at %s" % [id, at])
 				if absf(at.y - GroundHeight.at(_terrain, at)) > 0.12:
 					strays.append("%s not on the ground at %s" % [id, at])
-				if at.z > NONE_Z + 14.0:
+				if at.z > NONE_Z + PAST:
 					strays.append("%s where there is no part at %s" % [id, at])
 				var in_ring := flat.distance_to(Vector2(RING.x, RING.y))
-				if id == "poppy" and (at.x > BORDER_X + 14.0 or in_ring < RING.z - 4.5) or id == "thrift" and at.x < BORDER_X - 14.0 or id == "snowbell" and in_ring > RING.z + 4.5:
+				if id == "poppy" and (at.x > BORDER_X + PAST or in_ring < RING.z - 4.5) or id == "thrift" and at.x < BORDER_X - PAST or id == "snowbell" and in_ring > RING.z + 4.5:
 					strays.append("%s in another part at %s" % [id, at])
 		assert_eq(strays.slice(0, 4), PackedStringArray(), "%s, %d" % [place, strays.size()])
 		field.free()

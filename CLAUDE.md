@@ -294,7 +294,7 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   (#184; now only the tests of a tool that changed), each lane took about
   385 s, the load average peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
-- Memory: 8G for gate 2, or both gates; 11G when the tests of `worldgen`
+- Memory: 8G for gate 2, or both gates; 13G when the tests of `worldgen`
   and `world_walk` run too. Reserve what the job needs with
   `heavy-run --mem`, not more: a worker waits for all it reserves. Peaks are
   from `~/.cache/heavy-run/log.tsv` (2026-12-23 to 26, #344, #359); update a figure
@@ -303,13 +303,14 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | Job | Peak | Reserve |
   |---|---|---|
   | Gate 2, or both gates in one command | 7.9 GB | 8G |
-  | The same, with the tests of `worldgen` and `world_walk` | 9.8 GB | 11G |
+  | The same, with the tests of `worldgen` and `world_walk` | 12.7 GB | 13G |
   | Gate 1 alone | 6.5 GB | 7G |
   | One render, film or timing in Godot | 3.4 GB (97 %) | 3G |
   | One or a few GUT scripts | 2.3 GB (97 %) | 2G; 5G for the worldgen tools |
   | `godot --headless --import` | 3.0 GB | 3G |
   | `build_detailed_props.py` | 6.5 GB | 7G |
   | Other Blender builds | mostly under 3 GB | 3G, or as measured |
+  | `build_trees.py`, all forests | 9.4 GB | 10G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
   | The same with `--jobs 3` | 10.2 GB | 13G |
 
@@ -464,7 +465,7 @@ status (`draft` or `approved`), in
   this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
   [The small lakes](docs/design/world-building.md#the-small-lakes).
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
-  [`data/world/forests.json`](data/world/forests.json), in 3.5 to 5 minutes for all forests (2026-12-28, with other
+  [`data/world/forests.json`](data/world/forests.json), in 6.5 to 7 minutes and up to 10 GB for all forests (2026-12-28, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
   by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. A new kind also needs its pictures from afar
   (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).

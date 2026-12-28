@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+import borders
 import causes
 import forest_parts
 import grids
@@ -29,6 +30,7 @@ SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", 
 WIDE = forest_parts.WIDE  # metres from place to place where the land is looked at, and the parts are laid out
 CELL = 4.0  # and of the map, on which the places chosen by hand are finer
 RAGGED = (190.0, 900.0, 3)  # metres by which noise moves the borders between regions, how long that is, and its octaves
+INTO_EDGES = 260.0  # metres that a part goes on in the edge of a forest beside it
 SHORE_RAGGED = (45.0, 300.0, 3)  # and that of the strip along the sea
 MOST = 160  # numbers that the parts can have, with that of none: as Meadows.MAX_PARTS
 MOST_FLOWERS = 8  # kinds in one part: as MeadowField.IN_ONE_PART
@@ -165,7 +167,18 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast):
             if not part["ring"]:
                 away = away / np.maximum(1.0 + 0.45 * fractal(ax, az, 416, "meadows_by_hand", 0.9 * reach, 3), 0.4)
             numbers[here] = np.where((away < reach) & (away >= part["ring"]) & (numbers[here] > 0), number, numbers[here])
-    return Meadows(names, fine, numbers), shares, grids.Layer(grid, height)
+    return Meadows(names, fine, _into_the_edges(numbers, fine, painter, parts, index, land | of_others(parts, grid) & (height > painter.sea_level) & ~in_lake)), shares, grids.Layer(grid, height)
+
+
+def _into_the_edges(numbers, grid, painter, parts, index, land):
+    """[numbers] on [grid], with the parts that lie beside a forest going on in its edge, where that thins out (#440): the map of the coarse grid says where there is [land], by that [index]."""
+    if painter.edges is None or not (numbers > 0).any():
+        return numbers
+    x, z = grid.places()
+    more = (numbers == 0) & land[np.ix_(index, index)]
+    more[more] = painter.edges.gone_at(x[more], z[more]) > borders.GONE
+    away, nearest = ndimage.distance_transform_edt(numbers == 0, return_indices=True)
+    return np.where(more & (away * grid.pixel < INTO_EDGES), numbers[tuple(nearest)], numbers)
 
 
 def of_others(parts, grid):
