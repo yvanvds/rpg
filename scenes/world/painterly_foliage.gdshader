@@ -98,6 +98,15 @@ uniform bool keeps_own_colour = false;
 // Buds that glow (#410), where the green of leaf_map says so.
 uniform vec4 glow_color : source_color = vec4(1.0, 0.5, 0.15, 1.0);
 uniform float glow_strength : hint_range(0.0, 10.0) = 0.0;
+// How much of that there is by day.
+uniform float glow_by_day : hint_range(0.0, 1.0) = 1.0;
+
+// The crown of a tree whose trunk glows (#413) is lit from within at night: in which colour and how strongly, and how high over its foot that light is, in metres.
+// tree_far.gdshader does the same.
+uniform vec4 lamp_color : source_color = vec4(0.6, 1.0, 0.45, 1.0);
+uniform float lamp_strength : hint_range(0.0, 10.0) = 0.0;
+uniform float lamp_height = 3.0;
+varying float lamp;
 
 // Leaves with another colour below (#412), and how much of it: one sees it where the under side of a card faces the camera.
 uniform vec4 under_color : source_color = vec4(0.62, 0.7, 0.7, 1.0);
@@ -137,6 +146,11 @@ void vertex() {
 	float phase = dot(world_position, vec3(1.0, 0.7, 1.3)) * wind_phase_scale;
 	float sway = (1.0 - UV.y) * wind_strength * wind_bends * wind_wave(TIME * wind_speed, phase);
 	VERTEX += normalize(wind_direction * mat3(MODEL_MATRIX)) * sway;
+	lamp = 0.0;
+	if (lamp_strength > 0.0) {
+		float away = length(mat3(MODEL_MATRIX) * (VERTEX - vec3(0.0, lamp_height, 0.0))) / 4.0;
+		lamp = lamp_strength / (1.0 + away * away);
+	}
 	if (COLOR.a < 1.0 && fract(COLOR.g * 13.7) >= COLOR.a) {
 		VERTEX = vec3(0.0);
 	}
@@ -203,7 +217,10 @@ void fragment() {
 	SPECULAR = mirrored;
 	AO = sky_open;
 	if (glow_strength > 0.0) {
-		EMISSION = glow_color.rgb * (glow_strength * on_map.y * dot(albedo.rgb, vec3(1.2, 0.8, 0.0)));
+		EMISSION = glow_color.rgb * (glow_strength * on_map.y * dot(albedo.rgb, vec3(1.2, 0.8, 0.0)) * mix(1.0, glow_by_day, twilight));
+	}
+	if (lamp > 0.0) {
+		EMISSION += lamp_color.rgb * ALBEDO * (lamp * (1.0 - twilight));
 	}
 #ifdef FOR_PICTURE
 	// For tools/render_tree_pictures.gd: 1 how light and how ripe the leaf is, 2 the way it faces.

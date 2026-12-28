@@ -233,6 +233,11 @@ def squares_of(kind, numbers, forest, cell=CELL):
     return numbers[order], np.column_stack([keys[first][:, [1, 2, 0, 3]], first, np.diff(np.append(first, len(keys)))])
 
 
+def _palette_of(part):
+    """The colours that the leaves have in a [part], if it has its own."""
+    return {"palette": part["palette"]} if part["palette"] else {}
+
+
 def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fell=fallen.SETTINGS):
     global _builder
     start = time.perf_counter()
@@ -286,7 +291,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
              "families": [kind["family"] or name.split("_")[0] for name, kind in _builder.settings["kinds"].items()],
              "forests": [{"id": name, "palette": palette} for name, palette, *_ in sets],
              "fallen": {"count": len(lying), "squares": len(lying_table), "kinds": list(_builder.fallen["kinds"])},
-             "parts": [{"forest": forest, "id": part} for forest, part in _builder.parts.names],
+             "parts": [{"forest": forest, "id": part, **_palette_of(_builder.settings["forests"][forest]["parts"][part])} for forest, part in _builder.parts.names],
              "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
              "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades.list],
              "named": with_name,

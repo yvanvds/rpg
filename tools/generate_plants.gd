@@ -20,7 +20,7 @@ extends SceneTree
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const OUT := "res://assets/plants/%s.res"
 const MATERIAL := "res://assets/plants/plants.tres"
-const PLANTS: Array[String] = ["fern", "fern_young", "nettle", "bluebell", "primrose", "foxglove", "ladys_lantern", "duskbell"]
+const PLANTS: Array[String] = ["fern", "fern_young", "nettle", "bluebell", "primrose", "foxglove", "ladys_lantern", "duskbell", "daisy", "yarrow", "bluewick", "lavender"]
 ## Where what is on the texture lies: x, y, width and height, in pixels of its 2048. As in tools/generate_plant_textures.py.
 const CELLS := {
 	"fern_a": Rect2(0, 0, 448, 1408), "fern_b": Rect2(448, 0, 448, 1408), "fern_c": Rect2(896, 0, 448, 1408),
@@ -74,6 +74,10 @@ static func make(id: String, far: bool) -> ArrayMesh:
 		"foxglove": _foxglove(plant)
 		"ladys_lantern": _ladys_lantern(plant)
 		"duskbell": _duskbell(plant)
+		"daisy": _daisy(plant)
+		"yarrow": _yarrow(plant)
+		"bluewick": _bluewick(plant)
+		"lavender": _lavender(plant)
 	return plant.mesh()
 
 
@@ -240,6 +244,95 @@ static func _duskbell(plant: Plant) -> void:
 		if i % 2 == 0:
 			var at := _along(path, 0.72)
 			plant.bell(at + out_ * 0.012, (Vector3.DOWN * 0.8 + out_.rotated(Vector3.UP, 2.0)).normalized(), size * 0.75, [0.2, 0.42, 0.4, 0.5], Color(0.1, 0.018, 0.2, 1), Color(0.46, 0.18, 0.68, 1), 6, 0.8)
+
+
+## White flowers with a yellow heart (#413), each on its stalk over low leaves, in a tuft.
+static func _daisy(plant: Plant) -> void:
+	var rng := plant.rng
+	for i in 8:
+		plant.part = (i + 0.5) / 16.0
+		var out_ := Vector3(cos(i * 2.39996), rng.randf_range(0.2, 0.6), sin(i * 2.39996)).normalized()
+		plant.leaf(out_ * 0.02 * i * Vector3(1, 0, 1), out_, rng.randf_range(0.08, 0.13), 0.035, "foxglove_a" if i % 2 == 0 else "foxglove_b", 0.3, 0.9, 0.3)
+	for i in 9:
+		plant.part = (i + 0.5) / 9
+		var out_ := Vector3(cos(i * 2.39996 + 0.8), 0, sin(i * 2.39996 + 0.8))
+		var foot := out_ * 0.06 * sqrt(i)
+		var at := foot + out_ * rng.randf_range(0.02, 0.07) + Vector3.UP * rng.randf_range(0.2, 0.36)
+		plant.tube(PackedVector3Array([foot, foot.lerp(at, 0.55) - out_ * 0.012, at]), Vector2(0.0024, 0.0018), Color(0.95, 1.0, 0.7, 0))
+		var way := (Vector3.UP + out_ * rng.randf_range(0.1, 0.8)).normalized()
+		var reach := rng.randf_range(0.025, 0.032) * (1.3 if plant.far else 1.0)
+		plant.flower(at, way, reach, 5 if plant.far else 9, Color(0.85, 0.8, 0.62, 1), Color(0.95, 0.94, 0.9, 1), i)
+		plant.bell(at + way * reach * 0.42, -way, reach * 0.3, [0.5, 1.15, 1.35, 1.2], Color(0.95, 0.55, 0.03, 1), Color(0.75, 0.36, 0.02, 1), 5, 0.7)
+
+
+## Flat heads of many small, golden flowers on stiff stalks.
+static func _yarrow(plant: Plant) -> void:
+	var rng := plant.rng
+	for i in 9:
+		plant.part = (i + 0.5) / 18.0
+		var out_ := Vector3(cos(i * 2.39996), rng.randf_range(0.5, 1.2), sin(i * 2.39996)).normalized()
+		plant.leaf(Vector3.ZERO, out_, rng.randf_range(0.14, 0.24), 0.06, "foxglove_b", 0.4, 0.9, 0.35, Color(0.8, 0.95, 0.85, 0))
+	for i in 5:
+		plant.part = (i + 0.5) / 5
+		var out_ := Vector3(cos(i * 2.39996 + 0.5), 0, sin(i * 2.39996 + 0.5))
+		var foot := out_ * 0.05 * sqrt(i)
+		var top := foot + out_ * rng.randf_range(0.03, 0.12) + Vector3.UP * rng.randf_range(0.42, 0.66)
+		var path := PackedVector3Array([foot, foot.lerp(top, 0.5) - out_ * 0.02, top])
+		plant.tube(path, Vector2(0.0042, 0.003), Color(0.95, 0.95, 0.75, 0))
+		for k in 2 if plant.far else 4:
+			var side := Vector3(cos(k * 2.4 + i), 0.7, sin(k * 2.4 + i)).normalized()
+			plant.leaf(_along(path, 0.2 + 0.16 * k), side, 0.09 - 0.012 * k, 0.03, "foxglove_a", 0.3, 0.7, 0.4, Color(0.8, 0.95, 0.85, 0))
+		var wide := rng.randf_range(0.055, 0.08)
+		var heads := 5 if plant.far else 13
+		for k in heads:
+			var away := wide * sqrt((k + 0.3) / heads)
+			var aside := Vector3(cos(k * 2.39996), 0, sin(k * 2.39996))
+			var at := top + aside * away + Vector3.UP * (0.03 - 1.8 * away * away)
+			if not plant.far and k % 2 == 0:
+				plant.tube(PackedVector3Array([top - Vector3.UP * 0.035, at]), Vector2(0.0016, 0.001), Color(0.95, 0.95, 0.75, 0))
+			plant.flower(at, (Vector3.UP + aside * away * 4.0).normalized(), wide * (0.52 if plant.far else 0.3), 4 if plant.far else 5, Color(0.6, 0.34, 0.03, 1),
+					Color(0.95, 0.66, 0.12, 1), k)
+
+
+## Upright, blue spikes like candles, lighter at the tip, where they still are in bud.
+static func _bluewick(plant: Plant) -> void:
+	var rng := plant.rng
+	_straps(plant, 11, Vector2(0.2, 0.36), 0.013, Color(0.85, 1.0, 1.1, 0))
+	for i in 5:
+		plant.part = (i + 0.5) / 5
+		var out_ := Vector3(cos(i * 2.39996 + 1.1), 0, sin(i * 2.39996 + 1.1))
+		var foot := out_ * 0.055 * sqrt(i)
+		var top := foot + out_ * rng.randf_range(0.0, 0.05) + Vector3.UP * rng.randf_range(0.5, 0.8)
+		var path := PackedVector3Array([foot, foot.lerp(top, 0.5), top])
+		plant.tube(path, Vector2(0.0045, 0.0025), Color(0.8, 0.95, 0.9, 0))
+		var rows := 9 if plant.far else 22
+		for k in rows:
+			var up := float(k) / (rows - 1)
+			var side := Vector3(cos(k * 2.39996), 0, sin(k * 2.39996))
+			var size := lerpf(0.034, 0.012, pow(up, 1.6)) * (1.6 if plant.far else 1.0)
+			var way := (side + Vector3.UP * lerpf(0.35, 1.5, up)).normalized()
+			plant.bell(_along(path, lerpf(0.46, 1.0, up)), way, size, [0.24, 0.42, 0.4, 0.62], Color(0.03, 0.09, 0.5, 1).lerp(Color(0.3, 0.55, 0.8, 1), up * up),
+					Color(0.12, 0.3, 0.95, 1).lerp(Color(0.6, 0.85, 1.0, 1), up * up), 5, 0.5 + 0.5 * up)
+
+
+## A low, grey bush with a spike of purple on each of its many stalks.
+static func _lavender(plant: Plant) -> void:
+	var rng := plant.rng
+	_straps(plant, 20, Vector2(0.18, 0.3), 0.008, Color(1.05, 1.15, 1.35, 0))
+	for i in 15:
+		plant.part = (i + 0.5) / 15
+		var out_ := Vector3(cos(i * 2.39996), 0, sin(i * 2.39996))
+		var away := sqrt(i / 15.0)
+		var foot := out_ * 0.07 * away
+		var top := foot + out_ * 0.24 * away + Vector3.UP * rng.randf_range(0.4, 0.54) * lerpf(1.0, 0.82, away)
+		var path := PackedVector3Array([foot, foot.lerp(top, 0.5) + Vector3.UP * 0.03 * away, top])
+		plant.tube(path if not plant.far else PackedVector3Array([foot, top]), Vector2(0.0022, 0.0016), Color(0.95, 1.05, 1.05, 0))
+		var rows := 3 if plant.far else 7
+		for k in rows:
+			var up := float(k) / (rows - 1)
+			var side := Vector3(cos(k * 2.4 + i), 0, sin(k * 2.4 + i))
+			plant.bell(_along(path, lerpf(0.78, 1.0, up)), (Vector3.UP * 1.3 + side).normalized(), lerpf(0.026, 0.018, up) * (1.7 if plant.far else 1.0), [0.3, 0.42, 0.36, 0.3],
+					Color(0.16, 0.07, 0.34, 1), Color(0.42, 0.24, 0.72, 1), 4, 0.8)
 
 
 ## Long leaves from the ground, which bend over.

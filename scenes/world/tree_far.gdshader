@@ -28,6 +28,14 @@ uniform vec2 sizes[128];
 uniform vec3 own_leaves[128];
 // The colour in which the bark of each kind glows (#410), or black. The bark of such a kind has in G how much it does.
 uniform vec3 glows[128];
+// Of each kind, 1 when what glows is moss (#413): then the bark is as green there by day too.
+uniform float mossy[128];
+// Of such a kind the crown is lit from within at night, as painterly_foliage.gdshader has it.
+uniform vec4 lamp_color : source_color = vec4(0.6, 1.0, 0.45, 1.0);
+uniform float lamp_strength = 0.75;
+uniform float lamp_height = 3.0;
+varying vec2 off_foot;
+uniform vec4 moss_color : source_color = vec4(0.45, 0.56, 0.2, 1.0);
 uniform bool for_shadow = false;
 uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
 uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;
@@ -37,6 +45,7 @@ uniform float sun_share : hint_range(0.0, 1.0) = 0.8;
 varying flat vec3 own_color;
 varying flat float bark_light;
 varying flat vec3 glow;
+varying flat float is_mossy;
 varying flat vec3 right;
 varying flat vec3 up;
 varying flat vec3 toward;
@@ -61,7 +70,9 @@ void vertex() {
 	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : own_leaves[kind];
 	bark_light = INSTANCE_CUSTOM.r;
 	glow = glows[kind];
+	is_mossy = mossy[kind];
 	vec2 at = vec2(UV.x - 0.5, 0.5 - UV.y) * sizes[kind].x;
+	off_foot = vec2(at.x * size.x, at.y * size.y + sizes[kind].y * size.y);
 	VERTEX = middle + right * at.x * size.x + up * at.y * size.y - (for_shadow ? 0.4 * sizes[kind].y * toward : vec3(0.0));
 	NORMAL = toward;
 	sky_open = canopy_open(VERTEX);
@@ -90,8 +101,11 @@ void fragment() {
 	vec3 leaves = leaf_colour(own_color, light, look.g * 2.0 - 1.0);
 	float is_glowing = step(1e-4, glow.r);
 	vec3 wood = min(look.r * look.r * bark_light * (1.0 + 1.1 * (1.0 - is_glowing) * (look.g - 0.5) * vec3(1.0, 0.0, -1.0)), vec3(1.0));
+	wood *= mix(vec3(1.0), moss_color.rgb / dot(moss_color.rgb, vec3(0.2126, 0.7152, 0.0722)), is_mossy * look.g);
 	ALBEDO = mix(leaves, wood, bark);
-	EMISSION = glow * (look.g * bark * is_glowing);
+	EMISSION = glow * (look.g * bark * is_glowing) * mix(1.0, 0.1, twilight * is_mossy);
+	vec2 away = (off_foot - vec2(0.0, lamp_height)) / 4.0;
+	EMISSION += lamp_color.rgb * leaves * ((1.0 - bark) * is_mossy * lamp_strength * (1.0 - twilight) / (1.0 + dot(away, away)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(right * face.x + up * face.y + toward * face.z, 0.0)).xyz);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.1;

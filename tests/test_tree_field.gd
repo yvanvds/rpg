@@ -225,7 +225,7 @@ func test_only_bark_that_glows_gives_light() -> void:
 
 func test_the_nearest_emberroots_light_their_foot() -> void:
 	var world := "user://test_tree_field_embers"
-	SmallForest.write(world, {"emberroot": [Vector3(0, 0, -10), Vector3(20, 0, 0), Vector3(-15, 0, 0), Vector3(0, 0, 30), Vector3(0, 0, 40), Vector3(0, 0, 300)],
+	SmallForest.write(world, {"emberroot": [Vector3(0, 0, -10), Vector3(20, 0, 0), Vector3(-15, 0, 0), Vector3(0, 0, 30), Vector3(0, 0, 40), Vector3(-25, 0, 0), Vector3(0, 0, 35), Vector3(0, 0, 300)],
 			"palewood_low": [Vector3(5, 0, 5)]})
 	var field := TreeField.open(world)
 	add_child_autofree(field)
@@ -234,10 +234,14 @@ func test_the_nearest_emberroots_light_their_foot() -> void:
 	field.begin(camera, null, null)
 	field.embers._process(0.1)
 	var feet := field.embers.lit().map(func(light: OmniLight3D) -> Vector2: return Vector2(light.position.x, light.position.z))
-	assert_eq(feet, [Vector2(0, -10), Vector2(-15, 0), Vector2(20, 0), Vector2(0, 30)], "the nearest first, and not the palewood")
+	assert_eq(feet, [Vector2(0, -10), Vector2(-15, 0), Vector2(20, 0), Vector2(-25, 0), Vector2(0, 30), Vector2(0, 35)], "the six nearest first, and not the palewood")
 	var light: OmniLight3D = field.embers.lit()[0]
 	assert_gt(light.light_energy, 0.5)
 	assert_gt(light.light_color.r, 1.4 * light.light_color.b, "a warm light")
+	assert_lt(field.embers.lit()[5].light_energy, 0.6 * EmberLights.STRENGTH, "the last one is dim, so that one doesn't see it go to another tree")
+	field.quality = "low"
+	field.embers._process(1.0)
+	assert_eq(field.embers.lit().size(), EmberLights.LIGHTS.low, "fewer on the lowest setting")
 	camera.position = Vector3(0, 0, 1000)
 	field.embers._process(1.0)
 	assert_eq(field.embers.lit().size(), 0, "and none where there are none")

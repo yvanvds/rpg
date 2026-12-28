@@ -1,0 +1,42 @@
+{
+	"_comment": "A lantern oak, some 17 m high and wider than that: an oak older than any other, with moss in the furrows of its bark that glows, and more of it that hangs from its boughs.",
+	"name": "LanternOak",
+	"seed": 131,
+	"bark_material": "res://assets/trees/lantern_bark.tres",
+	"leaf_material": "res://assets/trees/lantern_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.85, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"trunk": {
+		"height": 6.6,
+		"radius_bottom": 1.05,
+		"radius_top": 0.45,
+		"lean": 0.5,
+		"wobble": 0.7,
+		"quality": 3,
+		"flare": 0.8,
+		"flare_height": 0.25,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.45,
+		"roots": {"count": 9, "start": 0.0, "end": 0.03, "angle": 90.0, "length": 0.3, "segments": 5, "gnarl": 1.0, "up_force": -0.84}
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.42, "end": 0.98, "angle": 64.0, "length": 1.12, "length_curve": [[0.4, 1], [0.9, 0.85], [1, 0.45]], "radius": 0.52, "segments": 7, "gnarl": 1.15, "up_force": 0.42},
+		{"count": 6, "terminal": true, "start": 0.28, "end": 1.0, "angle": 52.0, "length": 0.4, "radius": 0.58, "segments": 4, "gnarl": 0.95, "up_force": 0.3},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.45,
+		"leaf_start": 0.15,
+		"leaf_angle": 55.0
+	},
+	"hangs": [{"material": "res://assets/trees/lantern_moss.tres", "count": 46, "size": 1.7, "wide": 0.55, "from": 3.6, "to": 10.0, "clear": 2.4}]
+}

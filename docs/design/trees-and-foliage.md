@@ -81,8 +81,8 @@ the rules behind them, are in [The nature of the continent](nature.md#the-forest
 - **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, and
   `northfirs.larch` for a kind with colours of its own in that forest: a palette `<forest>.<family>` is for the kinds of that family (#411), so there larches are golden, birches pale
   yellow, pines lighter than firs, and the Winter Mothers blue-white. A palette has its main colours with their weights, its less natural ones and
-  the share of trees that have those, and how wide its drifts are. Those of the Elderwood, the Brookwood, the Northfirs and the Gloamwood are tuned by eye; the Southwood's is a first guess, for the
-  issue that makes that forest.
+  the share of trees that have those, and how wide its drifts are. All five are tuned by eye. A [part](world-building.md#the-parts-of-a-forest) can have a palette of its
+  own too (#413), such as `southwood.wine_wood`.
 - **A tree's colour follows from its place** (x and z) and the palette's `seed`, worked out by `LeafPalette`
   ([`scripts/world/leaf_palette.gd`](../../scripts/world/leaf_palette.gd)), so it is the same after every load and in every LOD:
   - the forest is divided into **drifts** of uneven outline, in the Elderwood about 30 m across, and each has one of the main colours. They mix a little
@@ -148,6 +148,7 @@ meet the same tree again. Where they stand and what is in them is in [Hollow tre
 | `oak_hollow_broken` | 2.7 m, 1.5 m | dead, without bark or leaves; broken off at some 6 m in splinters, and open to the sky |
 | `fir_hollow`, `fir_hollow_broken` | 2.7 m, 1.3 m | a very old fir, and what is left of one (#411) |
 | `giant_hollow`, `giant_hollow_broken` | 3.6 m, 1.7 m; 3.4 m, 1.7 m, and one behind of 2.7 m, 1.3 m | a giant between two of whose roots one goes in; and the stump of one, 13 m high, open to the sky (#412) |
+| `lantern_oak_hollow` | 3.1 m, 1.7 m | a lantern oak whose hollow is lined with moss that glows (#413) |
 
 The keys of `"hollow"`, in metres and degrees: `height` and `width` of the opening, the `wall`, which way it is `facing`, and the `material` of the inside. Beside those can be given: `through`, a second opening with its `height`,
 `width` and how far it is turned from the first (`turn`); `arch`, how pointed the opening is; and `broken`, from 0 to 1, how deep the splinters go of a trunk that is open at its top.
@@ -160,7 +161,7 @@ Made in #410; how common they are is in [The nature of the continent](nature.md#
 
 - **Emberroot** (`emberroot`, `emberroot_twin` with two trunks, `emberroot_low`, wide and leaning; 13 to 15 m): black, cracked bark, and deep in the cracks a dull orange glow that comes and goes slowly, a piece of
   the trunk at a time. [`glowing_bark.gdshader`](../../scenes/world/glowing_bark.gdshader) draws it: the alpha of the bark's albedo says where it glows, most near the ground and hardly in the twigs. The branches begin high, so that the leaves
-  don't hide the trunk. [Its pictures from afar](#from-afar) glow too, and [`EmberLights`](../../scripts/world/ember_lights.gd) gives the four nearest a light at their foot, which one sees at dusk and at night.
+  don't hide the trunk. [Its pictures from afar](#from-afar) glow too, and [`EmberLights`](../../scripts/world/ember_lights.gd) gives the six nearest a light at their foot, which one sees at dusk and at night.
 - **Palewood** (`palewood` 8 m, `palewood_split` 7 m, `palewood_low` 5 m): bare, bone-white wood without bark, twigs or leaves, broken off in splinters. That sets it apart from a tree that lost its leaves for the
   winter. `"snapped"` in the data of a species does the splinters: everything that is thicker than a twig ends in them, that many times its radius long. At night it keeps a trace of cold light, less than moonlight.
 - **Rowan** (`rowan`, `rowan_stems`, `rowan_old`; 7 to 10 m): compound leaves with bunches of red berries.
@@ -234,6 +235,25 @@ What the generator had not yet, and a species can now have. Each is described ab
 
 **So high a tree is a tree for longer**: one stands right below it while its crown is 40 m up. From a height of 36 m on, a tree has its levels of detail and its picture farther away, in proportion (`TALL` in `trees.glsl`, #412).
 
+## The trees of the Southwood
+
+Made in #413. Oaks, beeches and pines are those of the Elderwood and the Northfirs; new are the oaks that glow, and shapes for open land and for the coast.
+
+| Kind | Species (`data/trees/`) | What tells it from the others |
+|---|---|---|
+| Lantern oak | `lantern_oak` 17 m, `lantern_oak_low` 14 m and wider than high, `lantern_oak_hollow` 14 m, with room for a person | a very old oak, with moss in the furrows of its bark and on its boughs that glows at night |
+| Spreading oak | `oak_spreading` 14 m, 23 m wide | a short trunk, and limbs that go out level: an oak that never had a neighbour |
+| Umbrella pine | `pine_umbrella` 18 m | a bare, reddish trunk under a crown like an umbrella |
+| Bent pine | `pine_windbent` 13 m | grew up leaning, in the wind from the sea |
+
+- **The moss** ([`lantern_bark.gdshader`](../../scenes/world/lantern_bark.gdshader)): the alpha of the bark's albedo says how deep a furrow is. There the moss begins; at the foot of the trunk and on what faces up it swells over the
+  ridges. It glows, most where it is thickest, slowly brighter and dimmer, a piece of the trunk at a time; by day only a trace of that is left (`glow_by_day`), and one sees green moss. More of it hangs from the boughs (`hangs`).
+- **At night the crown is lit from within**: `lamp_strength` of the leaf material, by the distance from the trunk. [The pictures from afar](#from-afar) have the moss and that light too, brighter the farther they are, so one finds the grove by it.
+- **The ground round the foot** has its light from [`EmberLights`](../../scripts/world/ember_lights.gd), as round the emberroots: the six nearest trees that glow (two on the lowest setting), beside [those of the mushrooms and crystals](world-building.md#mushrooms-crystals-and-ice), each in the colour of its kind; that of moss hangs higher and reaches farther.
+- **`solid_as_drawn`** in the data of a species: it is solid as it is drawn, as the hollow ones and those with buttresses are, and not as a round trunk that also closes the room between its roots.
+- [`tests/test_lantern_oaks.gd`](../../tests/test_lantern_oaks.gd) looks at the light, walks up to each of these trees from all sides with the player, and into the hollow one.
+- **A part of a forest can have its own leaf colours**, as the wine wood does ([Leaf colours](#leaf-colours)).
+
 ## The undergrowth
 
 Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
@@ -252,7 +272,8 @@ strands. The tool lays clumps of leaves along those strands, in every LOD. Its m
 ivy: beyond 115 m on Medium the ivy is gone.
 
 **The small plants** are meshes of their own, near by and lighter for farther away, that [`tools/generate_plants.gd`](../../tools/generate_plants.gd) builds in code into
-`assets/plants/`: `fern`, `fern_young`, `nettle`, `bluebell`, `primrose`, `foxglove`, `ladys_lantern` and `duskbell`.
+`assets/plants/`: `fern`, `fern_young`, `nettle`, `bluebell`, `primrose`, `foxglove`, `ladys_lantern` and `duskbell`, and for the Southwood (#413) `daisy`, `yarrow`,
+`bluewick`, upright blue spikes, and `lavender`.
 
 - **One texture for all** (`plants.webp`), so one material: the leaves of the fern, the nettle, the foxglove and the primrose come from scans, and the bells, petals, stalks and long leaves are
   drawn, by [`tools/generate_plant_textures.py`](../../tools/generate_plant_textures.py). The colour of a flower is in its vertices.
@@ -265,7 +286,7 @@ tools/generate_plant_textures.py --only plants && godot --headless --import
 godot --headless -s tools/generate_plants.gd -- --only fern
 ```
 
-A new plant needs a function there, and a list in the shader (`SHAPES` in `grass_tufts.glsl`), which has room for eight.
+A new plant needs a function there. The shader has lists for 16 (`PLANTS` in `grass_tufts.glsl`), of which 12 are taken. One that `undergrowth.json` gives a `cover` of 0 grows only in the parts that name it.
 
 ## Dead wood and boulders
 

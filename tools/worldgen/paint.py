@@ -111,6 +111,7 @@ class Painter:
         self.rock_above, self.snow_above = facts["rock_above"], facts["snow_above"]
         biome = np.load(os.path.join(folder, "biome.npy"))
         self.biomes = facts["biomes"]
+        self.sea = biome == self.biomes.index("sea") if "sea" in self.biomes else np.zeros(biome.shape, bool)
         self.settings = causes.read_settings(GROUNDS)
         self.parts, self.glades = None, None
         if with_parts:

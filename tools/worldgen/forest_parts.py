@@ -39,8 +39,9 @@ WIDE = 8.0  # and where the land is looked at
 AFAR = 42.0  # metres over which it is
 LEVEL = (13.0, 4.0)  # degrees: from where on, on average, land is a little level, and where it is wholly so
 BY_WATER, BY_ROAD = (85.0, 20.0), (90.0, 45.0)  # metres from a river or a brook, and from a road, at which that begins to count and does so wholly
+BY_SEA = (620.0, 260.0)  # metres from the sea, as the coarse map has it
 # What the land can be like, beside the causes of the ground.
-OF_LAND = ("level", "by_water", "by_road")
+OF_LAND = ("level", "by_water", "by_road", "by_sea")
 NOISE = (480.0, 2, 4.4)  # metres long, octaves and how strong: the noise of each part
 RAGGED = (46.0, 3, 0.9)  # and what makes their borders ragged
 BY_HAND = 0.45  # how much that moves the border of one that is placed by hand, against how far it reaches
@@ -166,7 +167,15 @@ def land_seen(painter, ground, folder, grid):
     there = {name: values if name == "level" else ndimage.gaussian_filter(np.asarray(values, np.float32), AFAR / grid.pixel) for name, values in there.items()}
     there["by_water"] = causes.between(_away(painter.rivers + painter.brooks, grid), BY_WATER)
     there["by_road"] = causes.between(_away([line[:, [roads.X, roads.Z]] for _, line in roads.read(os.path.join(folder, "ground"))], grid), BY_ROAD)
+    there["by_sea"] = by_sea(painter, grid)
     return there, height
+
+
+def by_sea(painter, grid):
+    """How near each place of [grid] is to the sea, 0 to 1."""
+    if not painter.sea.any():
+        return np.zeros(grid.shape)
+    return causes.between(painter._coarse_at(ndimage.distance_transform_edt(~painter.sea) * painter.pixel, *grid.places()), BY_SEA)
 
 
 def _away(lines, grid):

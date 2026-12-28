@@ -22,6 +22,7 @@ const LOOKS := "res://assets/trees/far/%s_looks.webp"
 const FACES := "res://assets/trees/far/%s_faces.webp"
 const FAR_SHADER := preload("res://scenes/world/tree_far.gdshader")
 const GLOWING_BARK := preload("res://scenes/world/glowing_bark.gdshader")
+const LANTERN_BARK := preload("res://scenes/world/lantern_bark.gdshader")
 const COMPUTE := preload("res://scenes/world/trees.glsl")
 ## In the file: the numbers of a square of trees of one kind (its column and row, the kind, the forest, its first tree and how
 ## many there are), and those of a tree (x, y, z, turn; width, height, bark, a chance; the colour of its leaves, 0).
@@ -96,6 +97,8 @@ var _pictured: Array[String] = []
 var _own_leaves := PackedVector3Array()
 ## Of each kind, as [method glow_of] has it.
 var _glows := PackedVector3Array()
+## Of each kind, 1 when what glows on it is moss, which one sees by day too (#413).
+var _mossy := PackedFloat32Array()
 ## Of each kind: the corners of its trunk; or, of one that is solid as it is drawn, its faces.
 var _trunks: Array[PackedVector3Array] = []
 var _as_drawn: Array[bool] = []
@@ -199,6 +202,12 @@ func kind_of(tree: int) -> String:
 	return _kinds[_number_of_kind(tree)]
 
 
+## The colour of its leaves, linear, or nothing for those that its kind has.
+func leaves_of(tree: int) -> Vector3:
+	var at := tree * NUMBERS
+	return Vector3(_trees[at + 8], _trees[at + 9], _trees[at + 10])
+
+
 ## Whether one can bump against the tree of that number, once [method begin] has been: not against a sapling.
 func is_solid(tree: int) -> bool:
 	return not _trunks[_number_of_kind(tree)].is_empty()
@@ -227,6 +236,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_pictures.append(picture_of(_levels[-1][0]))
 		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
 		_glows.append(glow_of(_levels[-1][0]))
+		_mossy.append(float(is_mossy(_levels[-1][0])))
 		var faces := PackedVector3Array()
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
@@ -239,8 +249,17 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		glows[_kinds[i]] = _glows[i]
 	embers = EmberLights.new()
 	add_child(embers)
-	embers.begin(self, glows, camera)
+	embers.begin(self, glows, camera, _kinds_that(_mossy))
 	_set_quality()
+
+
+## The kinds that have something, by a number for each.
+func _kinds_that(have: PackedFloat32Array) -> Array[String]:
+	var found: Array[String] = []
+	for i in have.size():
+		if have[i] > 0.0:
+			found.append(_kinds[i])
+	return found
 
 
 ## The kind whose pictures the kind [param id] has: its own, or those of the one that it is like.
@@ -253,7 +272,7 @@ static func pictured(id: String) -> String:
 static func is_as_drawn(id: String) -> bool:
 	for one: String in [id, pictured(id)]:
 		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % one))
-		if species is Dictionary and (species.has("hollow") or species.has("buttresses")):
+		if species is Dictionary and (species.has("hollow") or species.has("buttresses") or species.get("solid_as_drawn", false)):
 			return true
 	return false
 
@@ -431,7 +450,7 @@ static func own_leaves(mesh: Mesh) -> Vector3:
 static func glow_of(mesh: Mesh) -> Vector3:
 	for surface in mesh.get_surface_count():
 		var material := mesh.surface_get_material(surface) as ShaderMaterial
-		if material == null or material.shader != GLOWING_BARK:
+		if material == null or material.shader not in [GLOWING_BARK, LANTERN_BARK]:
 			continue
 		var numbers := {}
 		for named: StringName in [&"glow_color", &"glow_deep", &"glow_strength", &"glow_sinks"]:
@@ -440,6 +459,13 @@ static func glow_of(mesh: Mesh) -> Vector3:
 		var color: Color = (numbers.glow_color as Color).srgb_to_linear().lerp((numbers.glow_deep as Color).srgb_to_linear(), 0.5) * (numbers.glow_strength * (1.0 - 0.5 * numbers.glow_sinks))
 		return Vector3(color.r, color.g, color.b)
 	return Vector3.ZERO
+
+
+## Whether what glows on [param mesh] is the moss of a lantern oak (#413).
+static func is_mossy(mesh: Mesh) -> bool:
+	return range(mesh.get_surface_count()).any(func(surface: int) -> bool:
+		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		return material != null and material.shader == LANTERN_BARK)
 
 
 ## What the pictures are drawn with.
@@ -456,6 +482,7 @@ func _pictures_material() -> ShaderMaterial:
 	material.set_shader_parameter(&"sizes", _pictures)
 	material.set_shader_parameter(&"own_leaves", _own_leaves)
 	material.set_shader_parameter(&"glows", _glows)
+	material.set_shader_parameter(&"mossy", _mossy)
 	return material
 
 

@@ -13,7 +13,11 @@
 		"foxglove": {"each": 0.55, "cover": 0.13, "strays": 0.015, "field": 3, "patch": 0.2, "size": [0.6, 1.1], "damp": -0.1, "slope": 38, "over": [0.0, 0.8], "wood": [0.12, 0.68], "varies": 0.4,
 			"shadow": true},
 		"ladys_lantern": {"each": 0.6, "cover": 0.15, "strays": 0.0, "field": 2, "patch": 0.5, "size": [0.75, 1.1], "slope": 30, "over": [0.0, 0.7], "wood": [0.07, 0.5]},
-		"duskbell": {"each": 1.4, "cover": 0.12, "strays": 0.01, "field": 3, "patch": 0.4, "size": [0.75, 1.15], "damp": 0.2, "slope": 32, "over": [0.72, 1.0], "wood": [0.72, 1.0], "varies": 0.15}
+		"duskbell": {"each": 1.4, "cover": 0.12, "strays": 0.01, "field": 3, "patch": 0.4, "size": [0.75, 1.15], "damp": 0.2, "slope": 32, "over": [0.72, 1.0], "wood": [0.72, 1.0], "varies": 0.15},
+		"daisy": {"each": 1.5, "cover": 0.0, "strays": 0.0, "field": 1, "patch": 0.6, "size": [0.75, 1.2], "slope": 34, "over": [0.0, 0.8], "varies": 0.1, "seen": 1.3},
+		"yarrow": {"each": 0.7, "cover": 0.0, "strays": 0.0, "field": 2, "patch": 0.5, "size": [0.75, 1.15], "damp": -0.2, "slope": 34, "over": [0.0, 0.8], "varies": 0.3},
+		"bluewick": {"each": 1.1, "cover": 0.0, "strays": 0.0, "field": 3, "patch": 0.7, "size": [0.75, 1.15], "damp": 0.2, "slope": 32, "over": [0.0, 0.8], "varies": 0.3, "shadow": true},
+		"lavender": {"each": 0.9, "cover": 0.0, "strays": 0.0, "field": 0, "patch": 0.5, "size": [0.8, 1.3], "damp": -0.3, "slope": 34, "over": [0.0, 0.85], "varies": 0.3, "shadow": true}
 	},
-	"grounds": {"leaf_wood": 1.0, "fir_wood": 0.8, "earth": 0.6, "grassland": 0.8, "leaf_mud": 0.4, "marsh": 0.3}
+	"grounds": {"leaf_wood": 1.0, "fir_wood": 0.8, "earth": 0.6, "grassland": 0.8, "leaf_mud": 0.4, "marsh": 0.3, "plains": 0.8, "beach": 0.4}
 }

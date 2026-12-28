@@ -82,7 +82,7 @@ func before_each() -> void:
 func _data() -> Dictionary:
 	var plants := {}
 	for id: String in PlantField.read().plants:
-		plants[id] = {"each": 0.12, "cover": 0.5, "strays": 0.4, "slope": 35}
+		plants[id] = {"each": 0.96 / PlantField.read().plants.size(), "cover": 0.5, "strays": 0.4, "slope": 35}
 	plants.fern["over"] = [0.7, 1.0]
 	plants.primrose["over"] = [0.0, 0.3]
 	return {"plants": plants, "grounds": {"leaf_wood": 1.0}}
@@ -156,6 +156,10 @@ func test_the_plants_of_the_parts_are_all_right() -> void:
 
 func test_what_is_wrong_with_the_data_is_said() -> void:
 	var problems := PlantField.problems({"grounds": {"moor": 1.0}, "plants": {"triffid": {"each": 40, "size": [1], "colour": 1}}})
+	var many := {}
+	for i in PlantField.MAX_PLANTS + 1:
+		many["plant_%d" % i] = {}
+	problems.append_array(PlantField.problems({"plants": many}))
 	for part: String in ["no such ground: moor", "plant triffid has no mesh", "unknown setting: colour", "needs 2 numbers for size",
 			"more plants than there are cells for", "the shader has lists for %d" % PlantField.MAX_PLANTS]:
 		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
@@ -303,7 +307,7 @@ func test_in_a_part_only_that_grows_which_it_names() -> void:
 	assert_eq(found.get("north", {}).keys(), ["fern"], "%s" % found)
 	assert_eq(found.get("south", {}).keys(), ["primrose"], "%s" % found)
 	assert_gt(found.south.primrose, 50, "under the trees too, as the part says")
-	assert_eq(found.get("without parts", {}).size(), PlantField.MAX_PLANTS, "%s" % found)
+	assert_eq(found.get("without parts", {}).size(), PlantField.read().plants.size(), "%s" % found)
 	assert_gt(sizes[true].max(), 1.6 * sizes[false].max(), "and larger")
 
 

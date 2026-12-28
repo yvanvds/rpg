@@ -66,6 +66,8 @@ extends SceneTree
 ##   a twig stand out, against how thick it is there.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
+## - [code]solid_as_drawn[/code] (default false): for [TreeField], which else gives a tree a solid trunk that goes round its roots (#413). A hollow
+##   one, and one with buttresses, is so without saying it.
 ##
 ## After the generator, the tool maps the bark round each trunk and branch in
 ## whole repeats, and tapers each branch's underside into its parent. Twigs get
@@ -153,7 +155,7 @@ const KEYS := {
 	"texel_density": true, "bark_brightness": false, "takes_leaf_palette": false,
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
-	"like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
+	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
 }
 
 

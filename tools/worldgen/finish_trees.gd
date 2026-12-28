@@ -68,12 +68,20 @@ func _run(raw: String, out: String) -> String:
 		palettes.append(facts.families.map(func(family: String) -> LeafPalette: return LeafPalette.of(forest.palette, family)))
 		if palettes[-1].has(null):
 			return "there is no palette %s" % forest.palette
+	# Of each part that has colours of its own (#413), by its number, for each kind.
+	var of_parts: Dictionary[int, Array] = {}
+	for i in facts.parts.size():
+		if facts.parts[i].has("palette"):
+			of_parts[i + 1] = facts.families.map(func(family: String) -> LeafPalette: return LeafPalette.of(facts.parts[i].palette, family))
+			if of_parts[i + 1].has(null):
+				return "there is no palette %s" % facts.parts[i].palette
+	var where := _parts_of(facts, raw.get_base_dir())
 	var parts: Array[PackedFloat32Array] = []
 	parts.resize(squares)
 	var work := func(row: int) -> void:
 		var about := table.slice(row * TreeField.ROW, (row + 1) * TreeField.ROW)
 		parts[row] = _finished(trees.slice(about[4] * RAW, (about[4] + about[5]) * RAW), feet[about[2]], barks[about[2]],
-				palettes[about[3]][about[2]] if coloured[about[2]] else null)
+				palettes[about[3]][about[2]] if coloured[about[2]] else null, of_parts, about[2], where)
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, squares))
 	var all := PackedFloat32Array()
 	for part in parts:
@@ -94,13 +102,18 @@ func _run(raw: String, out: String) -> String:
 	return ""
 
 
-## The [constant TreeField.NUMBERS] of each of some trees of one kind.
-func _finished(trees: PackedFloat32Array, foot: Vector2, bark: Vector2, palette: LeafPalette) -> PackedFloat32Array:
+## The [constant TreeField.NUMBERS] of each of some trees of the one [param kind], whose leaves have the colours of [param palette], or none; or, in a part of
+## [param of_parts], those of that part. [param parts] says which part is where.
+func _finished(trees: PackedFloat32Array, foot: Vector2, bark: Vector2, palette: LeafPalette, of_parts: Dictionary[int, Array], kind: int, parts: ForestParts) -> PackedFloat32Array:
 	var found := PackedFloat32Array()
 	for i in range(0, trees.size(), RAW):
 		var place := Vector3(trees[i], trees[i + 1], trees[i + 2])
+		var there := palette
+		if palette != null and not of_parts.is_empty():
+			var own: Array = of_parts.get(parts.number_at(place.x, place.z), [])
+			there = own[kind] if not own.is_empty() else palette
 		# None is as the texture of the kind has them.
-		var leaves := LeafPalette.for_shader(palette.color_at(place)) if palette != null else Vector3.ZERO
+		var leaves := LeafPalette.for_shader(there.color_at(place)) if there != null else Vector3.ZERO
 		var wide := trees[i + 4]
 		var high := trees[i + 5]
 		place.y -= maxf(wide * foot.x * trees[i + 6] - high * foot.y * (1.0 - STAYS), 0.0)
@@ -109,9 +122,14 @@ func _finished(trees: PackedFloat32Array, foot: Vector2, bark: Vector2, palette:
 	return found
 
 
+## The parts of the forests, whose maps are in [param folder].
+static func _parts_of(facts: Dictionary, folder: String) -> ForestParts:
+	return ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")), FileAccess.get_file_as_bytes(folder.path_join("glades.bin")))
+
+
 ## The hollow trees, as [HollowTrees] reads them, in the order of their ids. The maps of the parts are in [param folder].
 static func _hollows(facts: Dictionary, table: PackedInt32Array, trees: PackedFloat32Array, folder: String) -> Array[Dictionary]:
-	var parts := ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")), FileAccess.get_file_as_bytes(folder.path_join("glades.bin")))
+	var parts := _parts_of(facts, folder)
 	var rooms := {}
 	var found: Array[Dictionary] = []
 	for square in range(0, table.size(), TreeField.ROW):
