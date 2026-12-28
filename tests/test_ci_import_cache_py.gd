@@ -7,6 +7,8 @@ extends GutTest
 
 const TOOLS: Array[String] = ["tools/ci_import_cache.py", "tools/check_scripts.py"]
 const CI := "res://.github/workflows/ci.yml"
+## What ci.yml's jobs share: Godot, the cache and the import.
+const CI_PROJECT := "res://.github/actions/godot-project/action.yml"
 const SCRATCH := "user://test_ci_import_cache_py/"
 const STAMP := "ci_import_cache.json"
 const SVG := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"><rect width=\"8\" height=\"8\" fill=\"%s\"/></svg>\n"
@@ -243,15 +245,31 @@ func test_gate_1_fails_on_a_broken_and_a_removed_asset_with_a_cache_too() -> voi
 	assert_string_contains(output, "FAILED: 2 of 4 assets are not imported; no script was checked: blue.svg, red.svg")
 
 
-## The steps of ci.yml, in both jobs: nothing uses a restored cache before
-## `keep` went through it, and only an import that passed gate 1 is saved.
+## The steps of CI: nothing uses a restored cache before `keep` went through it,
+## every job that uses Godot starts there, and only an import that passed gate 1
+## is saved, by one job.
 func test_ci_checks_the_cache_before_it_uses_it() -> void:
+	var project := FileAccess.get_file_as_string(CI_PROJECT)
 	var ci := FileAccess.get_file_as_string(CI)
-	var last := -1
-	for step: String in ["ci_import_cache.py key", "actions/cache/restore@", "ci_import_cache.py keep", "godot --headless --import",
-			"tools/check_scripts.py\n", "ci_import_cache.py stamp", "actions/cache/save@", "gut_cmdln.gd"]:
-		assert_eq(ci.count(step), 1, step)
-		assert_gt(ci.find(step), last, step + " comes after the step before it")
-		last = ci.find(step)
+	_assert_in_order(project, ["ci_import_cache.py key", "actions/cache/restore@", "ci_import_cache.py keep",
+			"godot --headless --import"])
+	var jobs := ci.get_slice("\njobs:\n", 1).split("\n    runs-on: ")
+	assert_eq(jobs.size(), 4, "three jobs, after the first one's name")
+	_assert_in_order(jobs[1], ["uses: ./.github/actions/godot-project\n", "tools/check_scripts.py\n", "ci_import_cache.py stamp",
+			"actions/cache/save@"])
+	for job: String in [jobs[2], jobs[3]]:
+		_assert_in_order(job, ["uses: ./.github/actions/godot-project\n", " --shards 1 --verbose\n"])
+	assert_eq(ci.count("actions/cache/save@"), 1, "one job saves")
+	assert_false(ci.contains("actions/cache/restore@") or ci.contains("actions/cache@"), "and none restores a cache itself")
+	assert_false(ci.contains("godot -"), "or runs Godot itself")
 	for forbidden: String in ["always()", "failure()", "cancelled()", "continue-on-error"]:
-		assert_false(ci.contains(forbidden), "%s: a step runs only when the ones before it passed" % forbidden)
+		assert_false((ci + project).contains(forbidden), "%s: a step runs only when the ones before it passed" % forbidden)
+
+
+## Each of [param steps] is in [param text] once, after the one before it.
+func _assert_in_order(text: String, steps: Array) -> void:
+	var last := -1
+	for step: String in steps:
+		assert_eq(text.count(step), 1, step)
+		assert_gt(text.find(step), last, step + " comes after the step before it")
+		last = text.find(step)

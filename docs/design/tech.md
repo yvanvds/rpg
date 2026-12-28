@@ -200,7 +200,7 @@ The engine, the tools and their versions.
   issue (decided 2026-12-13; see
   [`CLAUDE.md`](../../CLAUDE.md#tests-that-need-the-runtime-ai)). Locally,
   `tools/run_tests.py` shares the test scripts out over a few Godot
-  processes, each with its own `user://` (#181); CI runs them in one. The
+  processes, each with its own `user://` (#181); in CI over a few jobs (#452). The
   tests of an asset tool (`tests/assets/`) run only when that tool changes,
   and approved assets are not tested (#237, #269; see
   [Asset lifecycle](assets.md#tests-and-checks)). The

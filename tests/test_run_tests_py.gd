@@ -215,6 +215,23 @@ func test_the_shards_together_have_every_script_gut_finds_once() -> void:
 	assert_eq(_listed(["--shards", "4"]), _listed(["--shards", "4"]), "they are dealt out the same way every time")
 
 
+## CI's jobs each run one part of the game tests (#452).
+func test_the_parts_together_have_every_script_gut_finds_once() -> void:
+	for count in [1, 3, 4]:
+		var all := []
+		for part in range(1, count + 1):
+			var mine := _all_scripts(_listed(["--shards", "2", "--part", "%d/%d" % [part, count]]))
+			assert_gt(mine.size(), 0, "part %d/%d" % [part, count])
+			all.append_array(mine)
+		assert_eq(_sorted(all), _gut_scripts(), "%d parts have exactly GUT's scripts" % count)
+	assert_eq(_all_scripts(_listed(["--part", "2/3"], _live_env())), _all_scripts(_listed(["--part", "2/3"])),
+			"a part is the same where the live-LLM tests run")
+	for wrong: Array in [["--part", "0/3"], ["--part", "4/3"], ["--part", "2"], ["--part", "1/3", "--only-tools"],
+			["--part", "9999/9999"]]:
+		var refused := _run(["--list", "--tools", "none"] + wrong)
+		assert_eq(refused[0], 2, "%s: %s" % [wrong, refused[1]])
+
+
 func test_the_tool_tests_are_apart_from_the_game_tests() -> void:
 	var tool_tests := _gut_scripts(ASSETS)
 	assert_gt(tool_tests.size(), 15, "tests/assets/ has the tool tests")
@@ -481,12 +498,12 @@ func test_every_tool_and_what_it_uses_is_listed() -> void:
 					"%s is in TOOLS or WITHOUT_TESTS (tools/run_tests.py)" % path)
 
 
-## The shell script of ci.yml's step that chooses the tests.
-func _ci_step() -> String:
+## The shell script of ci.yml's step [param name].
+func _ci_step(name: String) -> String:
 	var script := ""
 	var state := 0
 	for line in FileAccess.get_file_as_string(CI).split("\n"):
-		if state == 0 and line.strip_edges() == "- name: Which tests run":
+		if state == 0 and line.strip_edges().replace("\"", "") == "- name: " + name:
 			state = 1
 		elif state == 1 and line.strip_edges() == "run: |":
 			state = 2
@@ -497,38 +514,41 @@ func _ci_step() -> String:
 	return script
 
 
-## The options ci.yml's step gives GUT in the scratch checkout, for the job
-## [param job] of the event [param event].
-func _ci_options(event: String, job := "tools", before := "", asked := "") -> String:
+## The tool tests that CI runs for the event [param event] in the scratch
+## checkout, by the options that its step which chooses them gives run_tests.py.
+func _ci_tool_tests(event: String, before := "", asked := "") -> Array:
 	var out := _scratch("github_output")
 	DirAccess.remove_absolute(out)
 	# In a file: OS.execute() with output goes through a shell, which would
 	# read the script's quotes and variables itself.
-	_write_program("step.sh", _ci_step())
+	_write_program("step.sh", _ci_step("Which tests run"))
 	var output := []
 	var code := OS.execute("env", PackedStringArray(["-C", _scratch("checkout"), "GITHUB_EVENT_NAME=" + event,
-			"GITHUB_OUTPUT=" + out, "SET=" + job, "BEFORE=" + before, "ASKED=" + asked, "bash", "-eo", "pipefail",
-			_scratch("step.sh")]), output, true)
+			"GITHUB_OUTPUT=" + out, "BEFORE=" + before, "ASKED=" + asked, "bash", "-eo", "pipefail", _scratch("step.sh")]),
+			output, true)
 	assert_eq(code, 0, "".join(output))
+	if not FileAccess.file_exists(out):
+		assert_string_contains("".join(output), "The tool tests that run:\n(none)")
+		return []
 	var line := FileAccess.get_file_as_string(out).strip_edges()
 	assert_true(line.begins_with("options="), line)
-	return line.trim_prefix("options=")
-
-
-## GUT's option for the tests of [param names], the tools.
-func _gtest(names: Array) -> String:
-	return "-gtest=" + ",".join(_res(_tests_of(names)))
+	var chosen := _chosen(line.trim_prefix("options=").split(" "))
+	assert_gt(chosen.size(), 0, "with options, there is something to run")
+	for script: String in chosen:
+		assert_string_contains("".join(output), script)
+	return chosen
 
 
 ## CI's own step, run as it is written: it asks run_tests.py, so it chooses as a
 ## local run does.
 func test_ci_runs_the_tests_of_the_tools_that_changed() -> void:
-	assert_string_contains(_ci_step(), "tools/run_tests.py --list")
+	assert_string_contains(_ci_step("Which tests run"), "tools/run_tests.py --list")
+	assert_string_contains(_ci_step("Gate 2: tool tests (GUT)"), "tools/run_tests.py --only-tools $OPTIONS")
 	_make_checkout()
-	var every := _ci_options("workflow_dispatch", "tools", "", "true")
-	assert_eq(_sorted(every.trim_prefix("-gtest=").split(",")), _res(_tests_of(_tools().keys())), "all, when asked for")
-	assert_eq(_ci_options("workflow_dispatch", "tools", "", "false"), "", "or none")
-	assert_eq(_ci_options("push"), every, "a push of a new branch has no commit before it")
+	var every := _tests_of(_tools().keys())
+	assert_eq(_ci_tool_tests("workflow_dispatch", "", "true"), every, "all, when asked for")
+	assert_eq(_ci_tool_tests("workflow_dispatch", "", "false"), [], "or none")
+	assert_eq(_ci_tool_tests("push"), every, "a push of a new branch has no commit before it")
 
 	# A pull request is tested as its merge into the base branch.
 	_git(["checkout", "-q", "-b", "work"])
@@ -540,16 +560,45 @@ func test_ci_runs_the_tests_of_the_tools_that_changed() -> void:
 	_edit("tools/worldgen/noise.py", "two\n")
 	var base := _commit("worldgen, on main")
 	_git(["merge", "-q", "--no-ff", "-m", "merge", "work"])
-	assert_eq(_ci_options("pull_request"), _gtest(["cull"]), "only what the pull request changes")
-	assert_eq(_ci_options("pull_request", "game"), "-gdir=res://tests", "the other job runs the game tests")
+	assert_eq(_ci_tool_tests("pull_request"), _tests_of(["cull"]), "only what the pull request changes")
 	_git(["remote", "add", "origin", _scratch("checkout")])
-	assert_eq(_ci_options("push", "tools", base), _gtest(["cull"]), "a push against the commit before it")
+	assert_eq(_ci_tool_tests("push", base), _tests_of(["cull"]), "a push against the commit before it")
 
 	_edit("assets/hair/mohawk.glb", "new\n")
 	_edit("tools/asset_manifest.json", "with the new one\n")
 	_commit("an asset")
-	assert_eq(_ci_options("pull_request"), "", "an asset runs no tool tests")
-	assert_eq(_ci_options("pull_request", "game"), "-gdir=res://tests")
+	assert_eq(_ci_tool_tests("pull_request"), [], "an asset runs no tool tests")
+
+
+## CI's jobs for the game tests, each as it is written, with a fake Godot (#452):
+## together they run every script GUT finds, each once, and a script that GUT
+## leaves out fails the job that has it.
+func test_ci_shares_every_game_test_out_over_its_jobs() -> void:
+	_write_program("bin/godot", FAKE_GODOT)
+	_write_program("step.sh", _ci_step("Gate 2: game tests (GUT)"))
+	var ci := FileAccess.get_file_as_string(CI)
+	var matrix := RegEx.create_from_string("(?m)^        part: \\[([\\d, ]+)\\]$").search(ci)
+	assert_not_null(matrix, "the job's matrix")
+	assert_eq(ci.count("matrix:"), 1)
+	assert_string_contains(ci, "INDEX: ${{ strategy.job-index }}\n          JOBS: ${{ strategy.job-total }}\n")
+	var jobs := matrix.get_string(1).split(",").size()
+	var failed := 0
+	for index in jobs:
+		var output := []
+		var code := OS.execute("env", PackedStringArray(["-C", ProjectSettings.globalize_path("res://"), "INDEX=%d" % index,
+				"JOBS=%d" % jobs, "RPG_SKIP_LLM_TESTS=1", "FAKE_GUT=missing=" + VICTIM, "FAKE_LOG=" + _scratch("log"),
+				"XDG_DATA_HOME=" + _scratch("data"), "PATH=%s:%s" % [_scratch("bin"), OS.get_environment("PATH")],
+				"bash", "-eo", "pipefail", _scratch("step.sh")]), output, true)
+		assert_string_contains(output[0], "\nfake output\n", "the job's log has GUT's own output")
+		if code != 0:
+			failed += 1
+			assert_string_contains(output[0], VICTIM + ": did not run")
+	assert_eq(failed, 1, "the job with the script that did not run fails, and no other")
+	var ran := []
+	for process: Dictionary in _processes():
+		ran.append_array(_res(process.scripts))
+	assert_eq(_processes().size(), jobs, "one process in each of the %d jobs" % jobs)
+	assert_eq(_sorted(ran), _gut_scripts(), "every script, once")
 
 
 ## A test script that is in neither set, or in no tool, would never run: a copy
