@@ -163,6 +163,11 @@ func _keeps_free(_wide: float) -> bool:
 	return true
 
 
+## The share of the pieces of that kind that there is on the player's graphics setting.
+func _share(kind: int) -> float:
+	return LOOSE[quality] if _shapes[kind].is_empty() else 1.0
+
+
 ## Up to how far from where it ends that piece is solid.
 func _solid_within(_piece: int) -> float:
 	return SOLID_WITHIN
@@ -245,7 +250,7 @@ func _set_quality() -> void:
 		_lists.add(_levels[kind][1], room, scenario, true)
 		var middle := _middles[kind]
 		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
-				+ PackedFloat32Array([0.0, _reaches[kind], LOOSE[quality] if _shapes[kind].is_empty() else 1.0]).to_byte_array()
+				+ PackedFloat32Array([0.0, _reaches[kind], _share(kind)]).to_byte_array()
 				+ PackedInt32Array([surfaces, room | room << 16]).to_byte_array()
 				+ PackedFloat32Array([_large, middle.x, middle.y, middle.z, farther * _gone(kind)]).to_byte_array())
 	_lists.start(_pieces.to_byte_array(), TreeField.FIELD_BYTES, TreeField.COMPUTE.get_spirv(&"fallen"))

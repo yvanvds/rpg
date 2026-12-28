@@ -1,0 +1,212 @@
+class_name WonderField
+extends RockField
+## The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"), which tools/worldgen/build_wonders.py placed
+## by data/world/wonders.json.
+##
+## They are listed, drawn and solid as the rocks are; the small mushrooms are not solid, and one walks through them. What glows is seen from farther away than its size would have it,
+## and those nearest to the camera light the ground round them at night, a few at a time ([constant LIGHTS]).
+
+const WONDERS := "res://assets/wonders/%s.scn"
+## The surface that shines round what glows (tools/generate_wonders.gd) is of a material with this shader.
+const HALO := preload("res://scenes/world/halo.gdshader")
+## How many times farther away what glows is gone than something else of its size, and never nearer than this, in metres.
+const GLOWS_FARTHER := 3.0
+const GLOWS_LEAST := 110.0
+## The mushrooms of a hand are gone not nearer than this, in metres, on Medium.
+const SMALL_GONE := 55.0
+## The player's graphics setting "lod" -> how many lights there are at the most.
+const LIGHTS := {"low": 2, "medium": 3, "high": 5, "ultra": 6}
+## Metres from the camera up to which one is lit, and over how many of those it fades out.
+const LIT_WITHIN := 42.0
+const LIT_FADES := 14.0
+## Seconds in which a light goes out before it shines somewhere else, and comes up there: or one sees it jump.
+const LIT_CHANGES := 0.7
+## What glows within so many metres shares one light.
+const SITE := 5.0
+## How bright the light of one is that shines a metre wide, and how far it reaches: metres, and that many more for each metre of its shine.
+const LIGHT_ENERGY := 1.15
+const LIGHT_REACH := Vector2(3.4, 2.0)
+## Up to which twilight they shine: at dusk they begin.
+const LIT_BELOW := 0.75
+## Plants stay so many metres away from the middle of a small mushroom, for its size: or one would not see it.
+const KEEPS_PLANTS_OFF := 1.15
+## Seconds after which one looks anew which are nearest.
+const LOOKS_ANEW := 0.3
+
+## Which trees they were placed between: [method trees_of] of the same world, or they stand in trunks, and brackets hang in the air.
+var trees := ""
+
+## A site: x, y and z of its light, and the colour, with in its alpha how wide it shines.
+var _sites := PackedVector3Array()
+var _site_colours := PackedColorArray()
+var _site_squares: Dictionary[Vector2i, PackedInt32Array] = {}
+var _lights: Array[OmniLight3D] = []
+## The site of each light, or -1.
+var _lit := PackedInt32Array()
+## The site that it goes to when it is out, or -1; and how far it is up, 0 to 1.
+var _next := PackedInt32Array()
+var _up := PackedFloat32Array()
+var _until_look := 0.0
+
+
+func _init() -> void:
+	super()
+	name = "Wonders"
+
+
+## Those that are built in the folder [param world], or null if there are none.
+static func open(world: String) -> WonderField:
+	var field := WonderField.new()
+	var facts := field._open(world.path_join("wonders/wonders"))
+	if facts.is_empty():
+		field.free()
+		return null
+	field.trees = facts.trees
+	return field
+
+
+## What tells the trees of the folder [param world] from others, or "" without trees.
+static func trees_of(world: String) -> String:
+	var path := world.path_join("trees/trees.json")
+	return FileAccess.get_md5(path) if FileAccess.file_exists(path) else ""
+
+
+## The colour in which the kind with that [param mesh] glows and how many metres that shines, and how high above its origin; or an empty array when it doesn't.
+static func glow_of(mesh: Mesh) -> Array:
+	for surface in mesh.get_surface_count():
+		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		if material != null and material.shader == HALO:
+			var colour: Color = material.get_shader_parameter(&"colour")
+			colour.a = material.get_shader_parameter(&"reach")
+			return [colour, (mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0].y]
+	return []
+
+
+## How many lights shine now.
+func lit() -> int:
+	return _lights.reduce(func(sum: int, light: OmniLight3D) -> int: return sum + int(light.visible), 0)
+
+
+func _scene_of(id: String) -> String:
+	return WONDERS % id
+
+
+func _load() -> void:
+	if not _levels.is_empty():
+		return
+	super()
+	for kind in _kinds.size():
+		var glow := glow_of(_levels[kind][0])
+		if glow.is_empty():
+			continue
+		for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
+			var lies := transform_of(piece)
+			var at := lies * (Vector3.UP * (glow[1] as float))
+			var wide: float = glow[0].a * _pieces[piece * NUMBERS + 3]
+			# A bracket shines away from its trunk.
+			_add_to_site(at + lies.basis.z.normalized() * (0.5 if _kinds[kind].begins_with("bracket") else 0.0), Color(glow[0], wide))
+
+
+## Adds a shine at that place to the site that is there, or makes one.
+func _add_to_site(at: Vector3, colour: Color) -> void:
+	var square := Vector2i((Vector2(at.x, at.z) / LIT_WITHIN).floor())
+	var near_by: PackedInt32Array = _site_squares.get(square, PackedInt32Array())
+	for site in near_by:
+		var has := _site_colours[site]
+		if _sites[site].distance_to(at) < SITE and absf(has.h - colour.h) < 0.08:
+			# In the middle of them, and brighter for each.
+			var share := colour.a / (has.a + colour.a)
+			_sites[site] = _sites[site].lerp(at, share)
+			_site_colours[site].a = sqrt(has.a * has.a + colour.a * colour.a)
+			return
+	_sites.append(at)
+	_site_colours.append(colour)
+	near_by.append(_sites.size() - 1)
+	_site_squares[square] = near_by
+
+
+func _gone(kind: int) -> float:
+	var gone := maxf(super(kind), SMALL_GONE)
+	return maxf(gone * GLOWS_FARTHER, GLOWS_LEAST) if not glow_of(_levels[kind][0]).is_empty() else gone
+
+
+## On every setting all of them: a ring with gaps is none.
+func _share(_kind: int) -> float:
+	return 1.0
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_until_look -= delta
+	if not is_instance_valid(_camera) or not _camera.is_inside_tree():
+		return
+	var night := 1.0 - smoothstep(0.0, LIT_BELOW, SunCycle.shown_twilight)
+	if _until_look <= 0.0:
+		_until_look = LOOKS_ANEW
+		_look(_camera.global_position if night > 0.0 else Vector3.INF)
+	for i in _lights.size():
+		if _lit[i] != _next[i] and _up[i] <= 0.0:
+			_shine_at(i, _next[i])
+		_up[i] = move_toward(_up[i], 1.0 if _lit[i] == _next[i] else 0.0, delta / LIT_CHANGES)
+		if _lit[i] < 0:
+			continue
+		var away := _sites[_lit[i]].distance_to(_camera.global_position)
+		var wide := _site_colours[_lit[i]].a
+		_lights[i].light_energy = LIGHT_ENERGY * minf(sqrt(wide), 2.2) * night * (1.0 - smoothstep(LIT_WITHIN - LIT_FADES, LIT_WITHIN, away)) * _up[i]
+		_lights[i].visible = _lights[i].light_energy > 0.004
+
+
+## Has the lights go to the sites nearest to [param eye]: each keeps the one that it has as long as that is among them.
+func _look(eye: Vector3) -> void:
+	var wanted: Array = []
+	if eye.is_finite():
+		var middle := Vector2i((Vector2(eye.x, eye.z) / LIT_WITHIN).floor())
+		for row in range(-1, 2):
+			for column in range(-1, 2):
+				for site in _site_squares.get(middle + Vector2i(column, row), PackedInt32Array()):
+					var away := _sites[site].distance_to(eye)
+					if away < LIT_WITHIN:
+						wanted.append([away, site])
+	wanted.sort()
+	var chosen := wanted.slice(0, LIGHTS[quality]).map(func(one: Array) -> int: return one[1])
+	while _lights.size() < LIGHTS[quality]:
+		var light := OmniLight3D.new()
+		light.shadow_enabled = false
+		light.light_specular = 0.3
+		light.omni_attenuation = 1.3
+		light.visible = false
+		add_child(light)
+		_lights.append(light)
+		_lit.append(-1)
+		_next.append(-1)
+		_up.append(0.0)
+	for i in _lights.size():
+		if _next[i] in chosen:
+			chosen.erase(_next[i])
+		else:
+			_next[i] = -1
+	for i in _lights.size():
+		if _next[i] < 0 and not chosen.is_empty():
+			_next[i] = chosen.pop_front()
+
+
+func _shine_at(light: int, site: int) -> void:
+	_lit[light] = site
+	if site < 0:
+		_lights[light].visible = false
+		return
+	var colour := _site_colours[site]
+	_lights[light].position = _sites[site] + Vector3.UP * 0.25
+	_lights[light].light_color = Color(colour, 1.0)
+	_lights[light].omni_range = LIGHT_REACH.x + LIGHT_REACH.y * minf(colour.a, 5.0)
+
+
+## As [method FallenField.lying_in], and round the small mushrooms too.
+func lying_in(area: Rect2) -> Array[PackedVector2Array]:
+	var found := super(area)
+	for piece in near(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
+		var kind := _number_of_kind(piece)
+		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket"):
+			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
+			found.append(PackedVector2Array([at, at, Vector2(KEEPS_PLANTS_OFF * _reaches[kind] * _pieces[piece * NUMBERS + 3], 0.0)]))
+	return found

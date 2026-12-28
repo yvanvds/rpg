@@ -94,6 +94,9 @@ var clouds := "medium"
 ## How much of the fill lights is left: they shine through a roof, so less for who is under one ([Caves]).
 var fill_share := 1.0
 
+## How far the day has begun, 0 to 1, as the shaders have it now: for what else goes by it, such as [WonderField].
+static var shown_twilight := 0.0
+
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _sky: ShaderMaterial
@@ -144,12 +147,18 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	RenderingServer.global_shader_parameter_set(&"twilight", 0.0)
+	show_twilight(0.0)
 	RenderingServer.global_shader_parameter_set(&"cloud_state", Vector4(0.0, 0.0, 0.0, 1.0))
 
 
 func _process(_delta: float) -> void:
 	update()
+
+
+## Tells the shaders, and [member shown_twilight], how far the day has begun, 0 to 1.
+static func show_twilight(share: float) -> void:
+	shown_twilight = share
+	RenderingServer.global_shader_parameter_set(&"twilight", share)
 
 
 ## Puts the sun and the moons where the clock says.
@@ -179,7 +188,7 @@ func update() -> void:
 	var through := now.light_left() if is_instance_valid(now) else Vector3.ONE
 	var left := _light_through_clouds(strongest)
 	_shine(strongest, left * through.x)
-	RenderingServer.global_shader_parameter_set(&"twilight", 1.0 - dark)
+	show_twilight(1.0 - dark)
 
 	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark) * through.y
 	for fill in _fill_lights:

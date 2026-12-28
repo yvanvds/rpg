@@ -1802,6 +1802,71 @@ With `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, o
 [`tests/test_rocks_solid.gd`](../../tests/test_rocks_solid.gd) has the real player stand on every kind, as small and as large as it is laid, and walk against the large ones; [`tests/test_rock_field.gd`](../../tests/test_rock_field.gd) the rest of the game's side;
 and [`tests/assets/test_worldgen_rocks.gd`](../../tests/assets/test_worldgen_rocks.gd) lays them on a small ground.
 
+### Mushrooms, crystals and ice
+
+What one comes upon now and then (#419): small mushrooms in troops and in rings, brackets on trunks, mushrooms as large as a tree, crystals that glow, and ice. How they are made is in
+[Trees and foliage](trees-and-foliage.md#mushrooms-crystals-and-ice).
+
+```sh
+tools/worldgen/build_wonders.py    # after build_trees.py and build_rocks.py: about 4 minutes (2026-12-28, 7 at a time, with other work going on)
+tools/worldgen/check_wonders.py    # looks at every one of them, and counts them by region
+```
+
+**[`wonders.json`](../../data/world/wonders.json) says which there are, where and how many**, in the way that `rocks.json` does for [the rocks](#the-rocks), by the same code (`rocks.py`). So they lie in sets too, sit in the ground, and keep away from roads,
+water, settlements and caves. What is different:
+
+- **They stand between what is there** and move none of it: a small one up to a trunk or a stone, a large one with room round it, and none before a hollow tree.
+- **A region can be a `"forest"`**: then its parts are [those that the forest has](#the-parts-of-a-forest), `"glade_<kind>"` or `"glade_*"` are its glades, and `"*"` is every other part. **While a forest has no trees there is nothing of it**, and what is in
+  the file for the Gloamwood and the Southwood is there once they do: run `build_wonders.py` again after `build_trees.py`. The walk says so when they are of other trees.
+- **A set can lie in a `"ring"`**, with nothing in the middle, or be one that `"faces"` down the slope, as a frozen fall does.
+- **`"brackets"`** says in each part of a forest on which share of the old trees there are some, on 1.6 times as many of the fallen trunks and stumps, and how many of them glow. Only the mesh of a tree says where its bark is, so Godot looks for that (`place_on_wood.gd`).
+- **`"places"`** are put there by hand, and in the walk's list.
+
+| Where | What |
+| - | - |
+| Elderwood | each part has its own: chanterelles and boletes in the beech halls, violet caps among the bluebells, redcaps under the birches, glowcaps in the wet hollows and in the ancient heart, which has ember-crystal too; rings mostly in the glades |
+| Moss Fens | glowcaps, and bells that glow |
+| Frostspine, where snow lies | blue ice, spires, hanging ice or frost crystals, each in parts of its own, and hardly any in between |
+| Ironback | sun crystal, and ember-crystal in veins |
+| Western Crags | amethyst |
+| the Trial Cave | ember-crystal and amethyst on its floor (`"crystals"` in `caves.json`) |
+
+**In the game** [`WonderField`](../../scripts/world/wonder_field.gd), a kind of `RockField`, draws them. The large ones are solid as they are seen; one walks through the small mushrooms and the brackets. No grass grows where they would be hidden by it. All of them are
+there on any setting: a ring with gaps is none.
+
+**At night** what glows shines brighter, with a shine round it that shows from farther than it does itself, and it is drawn three times as far away as something else of its size. The nearest light the ground round them too: at most 2, 3, 5 or 6 lights at once, on
+Low to Ultra, without shadows, within 42 m; what stands together shares one, and a light goes out before it comes up somewhere else.
+
+**What they cost**: GPU time of a frame without → with them, by turns in one run, at night, when they shine, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| the Lantern Bells (`-1318,-3444`) | 8.3 → 8.6 ms | 25.5 → 25.9 ms |
+| a wet part of the Elderwood, where the most stand that glow (`-1504,-1020`) | 8.3 → 8.3 ms | 21.1 → 21.1 ms |
+| the Fen Lanterns (`-92,6262`) | 6.6 → 6.7 ms | 17.7 → 17.8 ms |
+
+By day it is less than 0.1 ms on Medium. They take 1.6 MB on disk.
+
+#### To look at them and to test them
+
+With `godot --path . scenes/debug/world_walk.tscn -- --at PLACE` for those that were put there by hand; `--hour 0.5` makes it night, and `--no-wonders` leaves all of them out:
+
+| Place | What |
+| - | - |
+| `russet_court`, The Russet Court | russets as large as trees in a glade of the Elderwood |
+| `lantern_bells`, The Lantern Bells | bells that glow, by a wet hollow in the north of the Elderwood; best at night |
+| `old_tables`, The Old Tables | mushrooms in tiers, near the Old Grove |
+| `fen_lanterns`, The Fen Lanterns | bells in the open Moss Fens; best at night |
+| `ember_hearth`, The Ember Hearth | ember-crystal by the Hollowheart; best at night |
+| `cave_embers`, The Embers by the Trial Cave | a cluster before that cave |
+| `winter_porch`, The Winter Porch | a ledge with hanging ice, in the Snow Cup |
+| `frost_crown`, The Frost Crown | frost crystals, in the Snow Cup |
+
+`tools/render_forest.gd` films and measures them (`--view X,Z,DEGREES`, `--hour 0.5`, `--time 1 --wonders 0`).
+
+[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every large kind, as small and as large as it is there, and walk against it; [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) the rest of the game's side;
+and [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) places them on a small ground with a wood.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
@@ -2456,6 +2521,7 @@ godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the b
 godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
 godot --path . scenes/debug/world_walk.tscn -- --no-rocks                # without the rocks outside the forests
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
+godot --path . scenes/debug/world_walk.tscn -- --hour 23                 # by the sun and the moons at that hour, and it stays that hour
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
@@ -2817,7 +2883,7 @@ mine entrances and the like. Why this cave was made is a story still to be writt
 ### How a cave is made
 
 - **Its place and shape are data**, in [`data/world/caves.json`](../../data/world/caves.json): the mouth, the way in as a line of
-  points with a width and a height, chambers, lamps, and how far daylight comes. Another cave is another entry; the
+  points with a width and a height, chambers, lamps, crystals ([#419](#mushrooms-crystals-and-ice)), and how far daylight comes. Another cave is another entry; the
   file says what each number is.
 - **`Caves`** ([`caves.gd`](../../scripts/world/caves.gd)) digs them when the world opens, for the game as for the walk. It cuts the hole in
   the ground in memory, so the built world stays as it is and needs no new build.

@@ -240,7 +240,7 @@ func _apply_trees(field: TreeField) -> void:
 	field.quality = settings.get_value("lod")
 
 
-## How far away the rocks have all their detail, and are seen at all.
+## How far away the rocks, and the mushrooms, the crystals and the ice, have all their detail, and are seen at all.
 func _apply_rocks(field: RockField) -> void:
 	field.quality = settings.get_value("lod")
 

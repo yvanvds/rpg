@@ -33,11 +33,11 @@ LEAST_SEEN = 0.03  # metres of it that are above the ground
 NARROWEST = 2.0 * fallen.ROOM - 0.02  # metres to walk through
 
 
-def read(world):
-    """The facts of the rocks, the kind of each, by its number, and their numbers."""
-    with open(os.path.join(world, "rocks", "rocks.json"), encoding="utf-8") as f:
+def read(world, what="rocks"):
+    """The facts of the rocks, the kind of each, by its number, and their numbers; or of what else is in files such as theirs."""
+    with open(os.path.join(world, what, f"{what}.json"), encoding="utf-8") as f:
         facts = json.load(f)
-    with open(os.path.join(world, "rocks", "rocks.bin"), "rb") as f:
+    with open(os.path.join(world, what, f"{what}.bin"), "rb") as f:
         table = np.frombuffer(f.read(4 * 6 * facts["squares"]), "<i4").reshape(-1, 6)
         numbers = np.frombuffer(f.read(), "<f4").reshape(-1, rocks.NUMBERS).astype(np.float64)
     kind = np.zeros(len(numbers), np.int64)
@@ -70,6 +70,65 @@ def turned(numbers, x, y, z):
     return x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx
 
 
+class Pieces:
+    """Rocks, or what else lies as they do, of these [names], and what they cover: "circles", how "wide" those are and "whose"; and the "problems" that are found."""
+
+    def __init__(self, builder, names, kind, numbers):
+        self.builder, self.names, self.kind, self.numbers = builder, names, kind, numbers
+        self.about = [builder.settings["kinds"][name] for name in names]
+        self.x, self.y, self.z, self.size, self.high = (numbers[:, i] for i in (0, 1, 2, 3, 8))
+        self.ground, self.problems = Heights(builder.tiles), []
+        circles, wide, whose = [], [], []
+        ahead = turned(numbers, np.ones((len(self.x), 1)), np.zeros((len(self.x), 1)), np.zeros((len(self.x), 1)))
+        ways = np.arctan2(ahead[2][:, 0], ahead[0][:, 0])
+        for i in range(len(self.x)):
+            some, how_wide = rocks.covered(self.about[kind[i]], self.size[i], ways[i])
+            circles.append(some + (self.x[i], self.z[i]))
+            wide.append(how_wide)
+            whose.append(np.full(len(some), i))
+        self.circles, self.wide, self.whose = np.concatenate(circles), np.concatenate(wide), np.concatenate(whose)
+        self.deep, self.top = (np.array([one[key] for one in self.about])[kind] * self.size * self.high for key in ("deep", "top"))
+
+    def none(self, which, text):
+        some = np.flatnonzero(which)
+        if len(some):
+            places = ", ".join(f"{self.names[self.kind[i]]} at {self.x[i]:.0f}, {self.z[i]:.0f}" for i in some[:4])
+            self.problems.append(f"{len(some)} {self.builder.what} {text}: {places}")
+
+    def any_of(self, which):
+        found = np.zeros(len(self.x), bool)
+        found[self.whose[which]] = True
+        return found
+
+    def check_height(self):
+        """None may hang above the ground or be under it."""
+        foot = np.array([one["foot"] for one in self.about])[self.kind] * self.size[:, None]
+        turns = 2.0 * np.pi * np.arange(foot.shape[1]) / foot.shape[1]
+        low_x, low_y, low_z = turned(self.numbers, foot * np.cos(turns), -self.deep[:, None] * np.ones(len(turns)), foot * np.sin(turns))
+        under = self.ground.at((self.x[:, None] + low_x).ravel(), (self.z[:, None] + low_z).ravel()).reshape(foot.shape)
+        self.none((self.y[:, None] + low_y - under).max(axis=1) > HANGS, "hang above the ground")
+        self.none(self.y + self.top - self.ground.at(self.x, self.z) < LEAST_SEEN, "are under the ground")
+
+    def check_place(self, of_sea):
+        """None may reach into water, but those [of_sea] into that, over a road, or into a settlement or the mouth of a cave."""
+        builder, circles, wide = self.builder, self.circles, self.wide
+        self.none(self.any_of(builder.water.beside(*circles.T, 8.0) < wide), "reach into a river or a brook")
+        self.none(self.any_of(builder.roads.beside(*circles.T, 8.0) < wide), "reach over a road")
+        height = self.ground.at(*circles.T)
+        self.none(self.any_of(height < builder.painter._coarse_at(builder.painter.lake_level, *circles.T, 0)), "lie in a lake")
+        self.none(self.any_of(height < builder.painter.sea_level) & ~of_sea, "lie in the sea")
+        in_town = np.zeros(len(wide), bool)
+        for place in builder.layout.get("settlements", []):
+            if place.get("underground"):
+                continue
+            if "outline" in place:
+                in_town |= rocks.inside_outline(*circles.T, place["outline"]) > -wide
+            else:
+                in_town |= np.hypot(circles[:, 0] - place["at"][0], circles[:, 1] - place["at"][1]) < place["radius"] + wide
+        self.none(self.any_of(in_town), "lie in a settlement")
+        self.none(self.any_of(np.any([np.hypot(circles[:, 0] - cave["mouth"][0], circles[:, 1] - cave["mouth"][1]) < build_trees.BY_CAVE + wide for cave in builder.caves], axis=0)), "lie at the mouth of a cave")
+
+
 def check(world, layout, caves, forests, what):
     settings = rocks.read_settings(what)
     facts, kind, numbers = read(world)
@@ -77,57 +136,12 @@ def check(world, layout, caves, forests, what):
     if facts["ground"] != builder.ground["input"]:
         return ["the rocks are of an earlier ground: run build_rocks.py"]
     names = facts["kinds"]
-    about = [settings["kinds"][name] for name in names]
-    x, y, z, size, high = (numbers[:, i] for i in (0, 1, 2, 3, 8))
-    problems = []
-
-    def none(which, text):
-        some = np.flatnonzero(which)
-        if len(some):
-            places = ", ".join(f"{names[kind[i]]} at {x[i]:.0f}, {z[i]:.0f}" for i in some[:4])
-            problems.append(f"{len(some)} rocks {text}: {places}")
-
-    ground = Heights(builder.tiles)
-    foot = np.array([one["foot"] for one in about])[kind] * size[:, None]
-    turns = 2.0 * np.pi * np.arange(foot.shape[1]) / foot.shape[1]
-    deep = np.array([one["deep"] for one in about])[kind] * size * high
-    top = np.array([one["top"] for one in about])[kind] * size * high
-    low_x, low_y, low_z = turned(numbers, foot * np.cos(turns), -deep[:, None] * np.ones(len(turns)), foot * np.sin(turns))
-    under = ground.at((x[:, None] + low_x).ravel(), (z[:, None] + low_z).ravel()).reshape(foot.shape)
-    none((y[:, None] + low_y - under).max(axis=1) > HANGS, "hang above the ground")
-    none(y + top - ground.at(x, z) < LEAST_SEEN, "are under the ground")
-
-    of_sea = np.array([name.startswith("coast_") for name in names])[kind]
-    circles, wide, whose = [], [], []
-    ways = np.arctan2(turned(numbers, np.ones((len(x), 1)), np.zeros((len(x), 1)), np.zeros((len(x), 1)))[2][:, 0], turned(numbers, np.ones((len(x), 1)), np.zeros((len(x), 1)), np.zeros((len(x), 1)))[0][:, 0])
-    for i in range(len(x)):
-        some, how_wide = rocks.covered(about[kind[i]], size[i], ways[i])
-        circles.append(some + (x[i], z[i]))
-        wide.append(how_wide)
-        whose.append(np.full(len(some), i))
-    circles, wide, whose = np.concatenate(circles), np.concatenate(wide), np.concatenate(whose)
-
-    def any_of(which):
-        found = np.zeros(len(x), bool)
-        found[whose[which]] = True
-        return found
-
-    none(any_of(builder.water.beside(*circles.T, 8.0) < wide), "reach into a river or a brook")
-    none(any_of(builder.roads.beside(*circles.T, 8.0) < wide), "reach over a road")
-    height = ground.at(*circles.T)
-    none(any_of(height < builder.painter._coarse_at(builder.painter.lake_level, *circles.T, 0)), "lie in a lake")
-    none(any_of(height < builder.painter.sea_level) & ~of_sea, "lie in the sea")
-    in_town = np.zeros(len(wide), bool)
-    for place in builder.layout.get("settlements", []):
-        if place.get("underground"):
-            continue
-        if "outline" in place:
-            in_town |= rocks.inside_outline(*circles.T, place["outline"]) > -wide
-        else:
-            in_town |= np.hypot(circles[:, 0] - place["at"][0], circles[:, 1] - place["at"][1]) < place["radius"] + wide
-    none(any_of(in_town), "lie in a settlement")
-    none(any_of(np.any([np.hypot(circles[:, 0] - cave["mouth"][0], circles[:, 1] - cave["mouth"][1]) < build_trees.BY_CAVE + wide for cave in builder.caves], axis=0)), "lie at the mouth of a cave")
-    none(any_of(np.any([rocks.inside_outline(*circles.T, outline) > -wide for outline in builder.forests] or [np.zeros(len(wide), bool)], axis=0)), "lie in a forest that has trees")
+    pieces = Pieces(builder, names, kind, numbers)
+    pieces.check_height()
+    pieces.check_place(np.array([name.startswith("coast_") for name in names])[kind])
+    x, z, top, problems = pieces.x, pieces.z, pieces.top, pieces.problems
+    circles, wide, whose = pieces.circles, pieces.wide, pieces.whose
+    pieces.none(pieces.any_of(np.any([rocks.inside_outline(*circles.T, outline) > -wide for outline in builder.forests] or [np.zeros(len(wide), bool)], axis=0)), "lie in a forest that has trees")
 
     # Between two solid ones one can walk, or there is no gap.
     solid = (top > rocks.STEPPED_OVER)[whose]

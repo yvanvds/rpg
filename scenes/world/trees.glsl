@@ -180,7 +180,8 @@ void main() {
 		vec4 packed = unpackUnorm4x8(floatBitsToUint(looks.w));
 		piece.custom.z = packed.x;
 		piece.custom.y = fract(looks.z);
-		piece.colour = vec4(packed.yz, 0.01 * floor(looks.z), 1.0);
+		// Without an alpha: this is no colour (fallen.gdshader, whose mossy boulders lie among the rocks too).
+		piece.colour = vec4(packed.yz, 0.01 * floor(looks.z), 0.0);
 	}
 	uint room = kind.room & 0xffffu;
 	if (!is_hidden(middle, reach)) {

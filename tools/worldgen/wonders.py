@@ -1,0 +1,196 @@
+"""The mushrooms, the crystals and the ice (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"), for build_wonders.py: which stand where. It needs scipy.
+
+data/world/wonders.json says what there is, in the way that rocks.json does for the rocks, and rocks.py lays it. What is different:
+
+- a region can be a "forest": then its parts are those that the forest really has there (forest_parts.py), and "glade_<kind>" those of its glades; "*" is every other
+  one. While that forest has no trees, there is nothing of it there;
+- a set can lie in a "ring", round a middle in which there is nothing, or be one that "faces" down the slope, as a frozen fall does;
+- "places": what is put down by hand, a few pieces together, with what stands "round" it;
+- "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
+  finds that out.
+"""
+
+import os
+
+import numpy as np
+
+import fallen
+import rocks
+import stands
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
+SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
+PLACE = {"id": None, "name": None, "from": None, "clear": 6.0, "pieces": None, "round": []}
+OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
+ROUND = {"kinds": None, "count": None, "at": None, "size": None}
+BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None}
+GLADE = "glade_"
+OF_WOOD = 8  # numbers of a try to place a bracket: whether on something fallen, the number of that tree or trunk, where to, x, y and z, and from which side, x and z, and a chance
+
+
+def read_settings(path=SETTINGS, sizes=SIZES):
+    settings = rocks.read_settings(path, sizes, more=("seed", "places", "brackets"))
+    file = os.path.basename(path)
+
+    def filled(what, found, keys):
+        missing = {key for key, value in keys.items() if value is None} - set(found)
+        if missing or set(found) - set(keys):
+            raise stands.SettingsError(f"{file}: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
+        return {**keys, **found}
+
+    def known(what, found):
+        if set(found) - set(settings["kinds"]):
+            raise stands.SettingsError(f"{file}: {what} has an unknown {', '.join(sorted(set(found) - set(settings['kinds'])))}")
+
+    for i, place in enumerate(settings["places"]):
+        place = settings["places"][i] = filled(f"the place {place.get('id')}", place, PLACE)
+        place["pieces"] = [filled(f"a piece of {place['id']}", piece, OF_PLACE) for piece in place["pieces"]]
+        place["round"] = [filled(f"what is round {place['id']}", piece, ROUND) for piece in place["round"]]
+        known(f"the place {place['id']}", [piece["kind"] for piece in place["pieces"]] + [kind for piece in place["round"] for kind in piece["kinds"]])
+    for forest, some in settings["brackets"].items():
+        some = settings["brackets"][forest] = filled(f"the brackets of {forest}", some, BRACKETS)
+        known(f"the brackets of {forest}", [*some["kinds"], *some["glowing"]])
+    return settings
+
+
+class Regions(rocks.Regions):
+    """As those of the rocks, with the forests that have trees: [parts] and [glades] are theirs."""
+
+    def __init__(self, settings, layout, off_coast, parts, glades):
+        super().__init__(settings, layout, off_coast)
+        self.of_forest, self.glades = parts, glades
+
+    def at(self, x, z):
+        found = super().at(x, z)
+        for number, region in enumerate(self.regions.values()):
+            if region["forest"] is not None and region["forest"] not in self.of_forest.maps:
+                found[found == number] = -1
+        return found
+
+    def parts(self, number, land, x, z):
+        region = list(self.regions.values())[number]
+        if region["forest"] is None:
+            return super().parts(number, land, x, z)
+        return self.part_of(region["forest"], list(region["parts"]), x, z)
+
+    def part_of(self, forest, names, x, z):
+        """Which of [names], the parts of a [forest] and its glades as the settings have them, each place is in."""
+        found = np.full(np.shape(x), names.index("*") if "*" in names else -1)
+        numbers = self.of_forest.at(forest, x, z)
+        for one, name in enumerate(names):
+            if (forest, name) in self.of_forest.names:
+                found[numbers == self.of_forest.number(forest, name)] = one
+        for glade in self.glades.list:
+            name = GLADE + glade["kind"]
+            if glade["forest"] == forest and (name in names or GLADE + "*" in names):
+                near = np.hypot(x - glade["x"], z - glade["z"]) < 0.62 * glade["size"]
+                found[near] = names.index(name if name in names else GLADE + "*")
+        if (found < 0).any():
+            raise stands.SettingsError(f"wonders.json: the parts of {forest} need a \"*\" for those that are not named")
+        return found
+
+
+def places(settings, land_at, may_stand):
+    """What is put down by hand, as rocks.landmarks() gives it. What is only "round" something stands there when it can."""
+    found = []
+    for number, place in enumerate(settings["places"]):
+        x, z = place["pieces"][0]["at"]
+        land = land_at(x, z)
+        chance = np.random.default_rng([settings["seed"], 2000, number])
+        some, lying = [], fallen.Lying()
+
+        def put(kind, at, way, size, high):
+            about = settings["kinds"][kind]
+            piece = rocks._rock(kind, about, at[0], at[1], way, size, chance, chance.uniform(0.94, 1.04), 0.15, "snowy")
+            if high is not None:
+                piece["high"], piece["sink"] = high, 0.0
+            rocks.rest([piece], land)
+            return piece
+
+        for piece in place["pieces"]:
+            made = put(piece["kind"], piece["at"], np.radians(piece["way"]), piece["size"], 1.0)
+            if made["numbers"] is None or not may_stand(land, made["circles"][:, 0], made["circles"][:, 1], made["wide"], False).all():
+                raise stands.SettingsError(f"wonders.json: the {piece['kind']} of {place['id']} can't stand at {piece['at']}: "
+                                           f"{'it is too steep there' if made['numbers'] is None else 'there is a tree or a rock, or it is by a road, in water or in a settlement'}")
+            lying.add(made["circles"], made["wide"], made["loose"], (0,), len(some))
+            some.append(made)
+        for how in place["round"]:
+            names, weights = list(how["kinds"]), np.cumsum(list(how["kinds"].values()))
+            for _ in range(chance.integers(how["count"][0], how["count"][1] + 1)):
+                for _ in range(6):
+                    about, turn = place["pieces"][int(chance.integers(len(place["pieces"])))], chance.uniform(0.0, 2.0 * np.pi)
+                    away = chance.uniform(*how["at"])
+                    low, high = how["size"]
+                    made = put(names[int(np.searchsorted(weights / weights[-1], chance.random()))], (about["at"][0] + away * np.cos(turn), about["at"][1] + away * np.sin(turn)),
+                               chance.uniform(0.0, 2.0 * np.pi), low * (high / low) ** (chance.random() ** 1.6), None)
+                    if made["numbers"] is not None and lying.clear(made["circles"], made["wide"], made["loose"], (len(some) + 1,)) \
+                            and may_stand(land, made["circles"][:, 0], made["circles"][:, 1], made["wide"], False).all():
+                        lying.add(made["circles"], made["wide"], made["loose"], (len(some) + 1,), 0)
+                        some.append(made)
+                        break
+        found.append((-1 - number, (0, 0), some))
+    return found
+
+
+def tries(settings, regions, wood):
+    """Where brackets can grow: for each forest that has some and stands, the kind of each and its size, and OF_WOOD numbers of where to look for the bark. [wood] is of the trees,
+    and then of what fell: the kinds, the number of the kind of each, and its numbers."""
+    kinds, sizes, looks = [], [], []
+    for number, (forest, how) in enumerate(settings["brackets"].items()):
+        if forest not in regions.of_forest.maps:
+            continue
+        names = list(how["parts"])
+        for is_fallen, (names_of_wood, kind, numbers) in enumerate(wood):
+            may = np.flatnonzero(np.isin(np.array(names_of_wood)[kind], how["fallen" if is_fallen else "trees"]))
+            x, z = numbers[may, 0], numbers[may, 2]
+            inside = rocks.inside_outline(x, z, regions.features[forest]["outline"]) > -200.0
+            may, x, z = may[inside], x[inside], z[inside]
+            share = np.array([how["parts"][name] for name in names], np.float64).reshape(-1, 2)[regions.part_of(forest, names, x, z)]
+            own = np.column_stack([np.rint(x * 100.0), np.rint(z * 100.0)]).astype(np.int64) & 0xFFFFFFFF
+            # On what fell there is more of it.
+            for tree, glows in zip(may[(chance := fallen._chances(own, [settings["seed"], 3000, number, is_fallen])) < share[:, 0] * (1.6 if is_fallen else 1.0)],
+                                   (fallen._chances(own, [settings["seed"], 3001, number, is_fallen]) < share[:, 1])[chance < share[:, 0] * (1.6 if is_fallen else 1.0)]):
+                draw = np.random.default_rng([settings["seed"], 3002, number, is_fallen, int(tree)])
+                some = how["glowing"] if glows else how["kinds"]
+                weights = np.cumsum(list(some.values()))
+                side, at = draw.uniform(0.0, 2.0 * np.pi), draw.uniform(*how["high"])
+                for _ in range(draw.integers(how["count"][0], how["count"][1] + 1)):
+                    turn = side + 0.45 * draw.normal()
+                    to, y = np.array([numbers[tree, 0], numbers[tree, 2]]), numbers[tree, 1] + at
+                    if is_fallen:
+                        to, y, turn = _along(numbers[tree], settings["wood"][names_of_wood[kind[tree]]], draw, turn, at)
+                    kinds.append(list(some)[int(np.searchsorted(weights / weights[-1], draw.random()))])
+                    low, high = how["size"]
+                    sizes.append(low * (high / low) ** draw.random())
+                    looks.append([is_fallen, tree, to[0], y, to[1], np.cos(turn), np.sin(turn), draw.random()])
+                    # The next one is higher up, or begins again below.
+                    at += draw.uniform(0.22, 0.5)
+                    if at > how["high"][1]:
+                        at = how["high"][0] + draw.uniform(0.0, 0.3)
+    return kinds, np.array(sizes, np.float64), np.array(looks, np.float64).reshape(-1, OF_WOOD)
+
+
+def _along(numbers, about, draw, turn, at):
+    """A place in the middle of a trunk that lies there, or of one that still stands, and the side of it to look from."""
+    to = np.array([numbers[0], numbers[2]])
+    if about["stands"] or about["long"] == [0.0, 0.0]:
+        return to, numbers[1] + min(at, 0.55 * about["wide"] * numbers[3] if not about["stands"] else at), turn
+    x, y, z, w = numbers[4:8]
+    ahead = np.array([1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y + z * w), 2.0 * (x * z - y * w)])
+    start, end = np.array(about["long"]) * numbers[3]
+    along = start + (end - start) * draw.uniform(0.1, 0.75)
+    across = np.arctan2(ahead[2], ahead[0]) + (0.5 if draw.random() < 0.5 else -0.5) * np.pi
+    return to + along * ahead[[0, 2]], numbers[1] + along * ahead[1] + 0.45 * about["wide"] * numbers[3], across + 0.12 * draw.normal()
+
+
+def on_wood(kinds, sizes, found, settings, chances):
+    """The numbers of the brackets of those [kinds] and [sizes], for the places [found] on the bark: x, y, z and the way it faces, three numbers more."""
+    numbers = []
+    for size, one, chance in zip(sizes, found, chances):
+        out = np.array([one[3], 0.0, one[5]])
+        out /= np.linalg.norm(out)
+        up = np.array([0.0, 1.0, 0.0])
+        axes = np.column_stack([np.cross(up, out), up, out])
+        numbers.append([*one[:3], size, *fallen._quaternion(axes), 1.0, 0.88 + 0.2 * chance, 0.0, rocks._packed(0.0, 0.0, 0.0)])
+    return np.array(numbers, np.float64).reshape(-1, rocks.NUMBERS)

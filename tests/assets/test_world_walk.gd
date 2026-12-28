@@ -190,7 +190,7 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false, with_wonders := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
@@ -199,6 +199,7 @@ func _open(at := "", world := "world", with_grass := false, with_trees := false,
 	_walk.with_grass = with_grass
 	_walk.with_trees = with_trees
 	_walk.with_rocks = with_rocks
+	_walk.with_wonders = with_wonders
 	add_child_autofree(_walk)
 
 
@@ -799,6 +800,33 @@ func test_there_are_rocks_and_landmarks_unless_one_wants_none() -> void:
 	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
 	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-rocks"]))
 	assert_false(_walk.with_rocks)
+
+
+## The mushrooms, the crystals and the ice (#419).
+func test_there_are_large_mushrooms_to_go_to_unless_one_wants_none() -> void:
+	var stands := Transform3D(Basis.IDENTITY, Vector3(-60, _ground(-60, 30), 30))
+	SmallRocks.write(_scratch("world"), {"giant_russet": [stands]}, "small",
+			[{"id": "court", "name": "The Court", "kind": "giant_russet", "from": [-60, 44], "look": 0.0}], "wonders")
+	_open("court", "world", true, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_almost_eq(_walk.player.global_position.x, -60.0, 1.0, "one arrives where it is seen from")
+	assert_almost_eq(_walk.player.global_position.z, 44.0, 1.0)
+	assert_eq(_walk.wonders.find_children("*", "StaticBody3D", true, false).size(), 1, "it is solid from the start")
+	assert_eq(_walk.grass.map.wonders, _walk.wonders, "the grass keeps clear of it")
+	_walk.free()
+	SmallForest.write(_scratch("world"), {"oak_tall": [Vector3(-60, _ground(-60, 34), 34)]}, "small")
+	_open("-60,40", "world", false, true, false, true)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that they were placed between other trees")
+	_walk.free()
+	for folder: String in ["trees", "wonders"]:
+		OS.execute("rm", PackedStringArray(["-r", _scratch("world/" + folder)]))
+	_open("-60,40", "world", false, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.wonders)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-wonders"]))
+	assert_false(_walk.with_wonders)
 
 
 ## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.
@@ -1667,11 +1695,39 @@ func test_the_wind_is_one_and_can_be_set() -> void:
 	assert_eq(_walk.wind.strength, 0.3, "from the start")
 
 
+## What glows shines at night (WonderField, #419), and in the walk it is day, or the hour that one asks for.
+func test_it_is_day_or_the_hour_that_one_asks_for() -> void:
+	_open()
+	assert_eq(SunCycle.shown_twilight, 1.0)
+	assert_null(_walk.get_node_or_null(^"SunCycle"), "the light of the day, without a clock")
+	_walk.free()
+	assert_eq(SunCycle.shown_twilight, 0.0)
+	var clock := get_node(^"/root/GameClock")
+	var was := [clock.hour, clock.paused]
+	_walk = SCENE.instantiate()
+	_walk.read_arguments = false
+	_walk.world = _scratch("world")
+	_walk.layout = _scratch("layout.json")
+	_walk.with_grass = false
+	_walk.with_trees = false
+	_walk.with_rocks = false
+	_walk.with_wonders = false
+	_walk._read_arguments(PackedStringArray(["--hour", "0.5", "--world", _walk.world, "--no-grass", "--no-trees", "--no-rocks", "--no-wonders"]))
+	add_child_autofree(_walk)
+	await wait_process_frames(2)
+	assert_eq(_walk.problem, "")
+	assert_eq(clock.hour, 0.5)
+	assert_lt(SunCycle.shown_twilight, 0.1, "the middle of the night")
+	_walk.free()
+	clock.hour = was[0]
+	clock.paused = was[1]
+
+
 func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"], ["--wind", "gale"], ["--wind", "1.5"]]:
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"], ["--wind", "gale"], ["--wind", "1.5"], ["--hour", "25"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

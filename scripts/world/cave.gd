@@ -20,6 +20,8 @@ const LEAST_LIGHT := Color(0.15, 0.16, 0.18)
 const GREYER := 0.6
 ## From so many metres the ground is whole, and what is dark in the mouth is painted before it.
 const FAR := 170.0
+## How bright the light of a cluster of crystals is, at size 1.
+const CRYSTAL_LIGHT := 1.1
 
 var shape: CaveShape
 var data: Dictionary
@@ -59,6 +61,8 @@ func _ready() -> void:
 		lamp.position = Vector3(at[1], shape.section_at(at[1], -at[0]).floor, -at[0])
 		(lamp.get_node(^"Light") as OmniLight3D).light_energy *= at[2]
 		add_child(lamp)
+	for at: Array in data.get("crystals", []):
+		_add_crystal(at)
 
 
 ## Gives the rock and the rooms their share of [param light], that from all round outside.
@@ -96,6 +100,25 @@ func _add_probe(at: Vector3, size: Vector3, layers: int) -> ReflectionProbe:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	add_child(probe)
 	return probe
+
+
+## Has a cluster of crystals grow on the floor (#419): [param at] is how many metres ahead and to the right, the id of an asset of [WonderField], its size, and how it is turned, in degrees.
+## Their light is there by day too.
+func _add_crystal(at: Array) -> void:
+	var crystal: Node3D = (load(WonderField.WONDERS % at[2]) as PackedScene).instantiate()
+	crystal.name = "Crystal"
+	crystal.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(at[4])).scaled(Vector3.ONE * at[3]), Vector3(at[1], shape.section_at(at[1], -at[0]).floor, -at[0]))
+	add_child(crystal, true)
+	var glow := WonderField.glow_of(TreeField.meshes_of(crystal)[0])
+	for part: MeshInstance3D in crystal.find_children("*", "MeshInstance3D", false, false):
+		part.layers = RENDER_LAYER
+		part.set_instance_shader_parameter(&"in_the_dark", 1.0)
+	var light := OmniLight3D.new()
+	light.light_color = Color(glow[0], 1.0)
+	light.light_energy = CRYSTAL_LIGHT * at[3]
+	light.omni_range = 7.0 * at[3]
+	light.position = Vector3.UP * (glow[1] + 0.3)
+	crystal.add_child(light)
 
 
 ## From afar the ground has no hole: it would show in the mouth.

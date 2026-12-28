@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the shapes of the rocks for which there is no scan (#417; docs/design/trees-and-foliage.md, "Rocks"): plates of slate, towers and
-arches of sandstone, tors, ledges and sea stacks. tools/generate_rocks.gd makes the assets of them, and runs this first where one is missing.
+arches of sandstone, tors, ledges and sea stacks; and of the ice of the Frostspine (#419). tools/generate_rocks.gd and tools/generate_wonders.gd make the assets of them, and run this first where one is missing.
 
     tools/generate_rock_shapes.py                  # those that are not in the cache
     tools/generate_rock_shapes.py --only sand_arch # one of them, anew (repeatable)
@@ -171,6 +171,11 @@ def joint(d, p, way, at, wide, deep, seed, bends=0.25):
     way /= np.linalg.norm(way)
     away = np.abs(sum(axis * part for axis, part in zip(p, way)) - at + bends * noise(p, 2.2, seed, 2))
     return np.maximum(d, np.minimum(wide - away, d + deep))
+
+
+def smooth(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
 
 def weathered(d, p, seed, large=(0.0, 1.0), small=(0.0, 0.3)):
@@ -510,6 +515,121 @@ def coast_arch(p):
     return within(d, -hole, 0.4)
 
 
+# -- Ice, with the rock that it hangs from (#419): the two are made apart, each with its own look --------------
+
+def _icicles(p, hanging):
+    """Of each where it hangs, x, y and z, how long it is and how thick at its root."""
+    d = None
+    for x, y, z, long, thick in hanging:
+        down = np.clip((y - p[1]) / long, 0.0, 1.0)
+        bend = 0.05 * thick * np.sin(5.0 * p[1] + 7.0 * x)
+        one = np.hypot(p[0] - x - bend, p[2] - z) - thick * (1.0 - down) ** 0.75 * (1.0 + 0.16 * np.sin(17.0 * p[1] / (0.5 + thick) + 3.0 * x))
+        one = 0.8 * np.maximum(np.maximum(one, y - long - p[1]), p[1] - y - 0.35)
+        d = one if d is None else both(d, one, 0.07)
+    return d
+
+
+def _fluted(p, seed, much):
+    """Bumps that run down, as water does that froze on its way."""
+    return much * noise(p, (0.55, 5.0, 0.55), seed, 3) + 0.45 * much * noise(p, (0.17, 1.6, 0.17), seed + 1, 2)
+
+
+def ice_fall_rock(p):
+    q = moved(p, *(0.5 * noise(p, 3.2, seed, 2) for seed in (201, 202, 203)))
+    d = broken(moved(q, -4.7, 1.4, -2.0), (3.0, 6.4, 3.5), 14, 204, 0.12, 0.8)
+    d = both(d, broken(moved(q, 4.6, 1.0, -2.2), (3.0, 6.0, 3.4), 14, 205, 0.12, 0.8), 0.15)
+    d = both(d, block(moved(q, 0, 2.1, -3.6), (3.6, 3.7, 2.3), 0.5), 0.5)
+    d = both(d, broken(moved(q, -5.4, 0.1, 0.0), (1.9, 2.3, 1.7), 12, 206, 0.12, 0.8), 0.1)
+    d = both(d, broken(moved(q, 5.5, 0.0, -0.9), (2.2, 2.9, 2.0), 13, 207, 0.12, 0.8), 0.1)
+    for i, level in enumerate((1.4, 3.1, 4.7)):
+        d = joint(d, p, (0.1 * (-1) ** i, 1, 0.08), level, 0.05, 0.5, 208 + i, 0.4)
+    return weathered(d, p, 211, (0.14, 1.4), (0.03, 0.26))
+
+
+def ice_fall(p):
+    x, y, z = p
+    # Over the lip, down the face in two steps, and out in a mound at its foot.
+    face = -0.6 + 0.75 * smooth((3.4 - y) / 0.9) + 1.5 * smooth((1.1 - y) / 1.9) - 2.6 * smooth((y - 5.5) / 1.2)
+    wide = 2.1 + 0.55 * smooth((3.0 - y) / 2.0) + 1.0 * smooth((0.9 - y) / 1.4) + 0.35 * noise((x * 0.0, y, z * 0.0), 1.3, 221, 2)
+    front = z - face - 0.5 * noise(p, (1.7, 5.0, 1.7), 222, 2)
+    d = within(front, np.abs(x + 0.3 * np.sin(0.8 * y)) - wide, 0.55)
+    d = within(d, y - 6.1 - 0.2 * noise(p, 1.5, 223, 2), 0.3)
+    d = np.maximum(d, -3.2 - z)
+    d = 0.8 * (d + _fluted(p, 224, 0.42))
+    chance = np.random.default_rng(225)
+    hanging = [(at + chance.uniform(-0.12, 0.12), 3.5 + chance.uniform(-0.3, 0.2), -0.3 + chance.uniform(-0.15, 0.2), chance.uniform(0.7, 2.6), chance.uniform(0.1, 0.22)) for at in np.linspace(-2.1, 2.1, 13)]
+    return weathered(both(d, _icicles(p, hanging), 0.3), p, 226, (0.0, 1.0), (0.012, 0.16))
+
+
+LIP = 3.35  # metres: how high the roof is that the ice hangs from
+
+
+def ice_ledge_rock(p):
+    q = moved(p, *(0.45 * noise(p, 2.8, seed, 2) for seed in (231, 232, 233)))
+    d = block(moved(q, 0, 1.6, -3.2), (4.9, 3.6, 1.6), 0.5)
+    d = both(d, broken(moved(q, -0.4, LIP + 1.35, -0.9), (6.0, 1.75, 3.9), 15, 234, 0.12, 0.8), 0.45)
+    d = both(d, broken(moved(q, -4.9, 0.6, -1.9), (1.7, 3.4, 2.3), 12, 235, 0.14, 0.8), 0.3)
+    d = both(d, broken(moved(q, 4.7, 0.3, -2.3), (1.9, 3.0, 2.0), 13, 236, 0.14, 0.8), 0.3)
+    # Level below, so that one can stand under all of it.
+    d = np.maximum(d, -np.maximum(np.maximum(np.abs(p[0]) - 3.3, p[1] - LIP - 0.25 * noise(p, 1.6, 237, 2)), -1.9 - p[2]))
+    for i, level in enumerate((LIP + 0.75, LIP + 1.7)):
+        d = joint(d, p, (0.08 * (-1) ** i, 1, 0.05), level, 0.045, 0.5, 238 + i, 0.3)
+    return weathered(d, p, 241, (0.1, 1.2), (0.028, 0.24))
+
+
+
+
+def ice_ledge(p):
+    chance = np.random.default_rng(244)
+    hanging = []
+    for at in np.linspace(-3.6, 3.4, 27):
+        # Long at the sides and short in the middle, where one walks in.
+        long = chance.uniform(0.35, 1.0) + 1.5 * chance.random() * abs(at / 3.6) ** 1.5
+        hanging.append((at + chance.uniform(-0.1, 0.1), LIP + 0.3, 1.45 + 0.35 * np.cos(0.8 * at) + chance.uniform(-0.3, 0.2), long + 0.2, chance.uniform(0.07, 0.15) + 0.03 * long))
+    hanging += [(chance.uniform(-3.0, 3.0), LIP + 0.25, chance.uniform(-1.4, 0.9), chance.uniform(0.3, 0.75), chance.uniform(0.05, 0.1)) for _ in range(14)]
+    d = _icicles(p, hanging)
+    # Two pillars that grew together, and what stands below the longest.
+    for x, z, thick in ((-2.95, 1.25, 0.34), (-2.35, 1.5, 0.2), (3.0, 0.95, 0.3)):
+        level = np.clip((p[1] - 0.2) / LIP, 0.0, 1.0)
+        one = np.hypot(p[0] - x - 0.05 * np.sin(3.0 * p[1]), p[2] - z) - thick * (0.62 + 1.6 * (level - 0.5) ** 2 + 0.3 * (1.0 - level) ** 3)
+        d = both(d, 0.8 * np.maximum(one, p[1] - LIP - 0.4), 0.16)
+    for x, z, high, thick in ((-1.95, 1.75, 0.5, 0.22), (2.45, 1.5, 0.75, 0.24), (2.0, 1.75, 0.35, 0.2)):
+        d = both(d, 0.8 * (np.hypot(p[0] - x, p[2] - z) - thick * np.clip(1.0 - p[1] / high, 0.0, 1.6) ** 0.6 * (p[1] < high)), 0.12)
+    # What ran down the wall at the back.
+    sheet = within(p[2] + 1.45 + 0.35 * noise(p, (0.9, 4.0, 0.9), 246, 2), np.abs(p[0] + 0.8) - 1.5 - 0.3 * np.sin(1.3 * p[1]), 0.3)
+    d = both(d, 0.8 * np.maximum(np.maximum(sheet, p[1] - LIP - 0.2), -2.6 - p[2]), 0.15)
+    return weathered(d + _fluted(p, 247, 0.05), p, 248, (0.0, 1.0), (0.008, 0.14))
+
+
+def _shard(p, x, z, radii, turn, tilt, seed):
+    q = turned(moved(p, x, 0.0, z), turn, tilt, 0)
+    q = (q[0] * (1 + 0.16 * np.maximum(q[1], 0) / radii[1] * 2.2), q[1], q[2] * (1 + 0.16 * np.maximum(q[1], 0) / radii[1] * 2.2))
+    return broken(q, radii, 13, seed, 0.03, 0.74)
+
+
+def ice_spires(p):
+    d = None
+    for i, (x, z, wide, high, deep, turn, tilt) in enumerate(((0, 0, 0.95, 5.6, 0.8, 10, 5), (1.3, 0.5, 0.75, 3.9, 0.65, 50, -13), (-1.2, 0.35, 0.75, 4.4, 0.6, -20, 15), (0.35, -1.15, 0.7, 3.2, 0.6, 80, -9),
+                                                              (-0.5, 1.25, 0.6, 2.5, 0.55, 30, 12), (2.2, -0.5, 0.5, 2.0, 0.5, 15, -22), (-2.1, -0.6, 0.55, 2.3, 0.5, -50, 24), (1.2, 1.7, 0.45, 1.4, 0.45, 70, -16))):
+        one = _shard(p, x, z, (wide, high, deep), turn, tilt, 251 + i)
+        d = one if d is None else both(d, one, 0.05)
+    return 0.8 * weathered(d, p, 261, (0.05, 1.2), (0.012, 0.2))
+
+
+def ice_block_a(p):
+    q = moved(p, *(0.22 * noise(p, 2.0, seed, 2) for seed in (271, 272, 273)))
+    d = broken(turned(moved(q, 0, 0.9, 0), 12, 9, 4), (2.1, 2.5, 1.8), 11, 274, 0.04, 0.76)
+    d = both(d, broken(turned(moved(q, 2.1, 0.2, 0.7), 40, -14, 0), (1.3, 1.45, 1.2), 11, 275, 0.04, 0.78), 0.04)
+    d = joint(d, p, (0.4, 1, 0.1), 1.35, 0.035, 0.35, 276)
+    return weathered(d, p, 277, (0.06, 1.1), (0.016, 0.2))
+
+
+def ice_block_b(p):
+    q = moved(p, *(0.1 * noise(p, 1.0, seed, 2) for seed in (281, 282, 283)))
+    d = broken(turned(moved(q, 0, 0.3, 0), 20, 16, -7), (1.0, 0.85, 0.8), 14, 288, 0.035, 0.76)
+    return weathered(d, p, 285, (0.03, 0.7), (0.008, 0.12))
+
+
 # Of each shape: what it is; from where to where it reaches, in metres; and how fine it is looked at. Its faces are up to generate_rocks.gd.
 SHAPES = {
     "granite_tor": (granite_tor, ((-3.6, -1.3, -3.0), (4.4, 6.4, 3.0)), 0.06),
@@ -543,7 +663,17 @@ SHAPES = {
     "coast_stack_a": (coast_stack_a, ((-5.6, -5.0, -5.2), (6.2, 14.6, 5.0)), 0.11),
     "coast_stack_b": (coast_stack_b, ((-8.6, -7.0, -7.4), (9.6, 25.0, 6.6)), 0.16),
     "coast_arch": (coast_arch, ((-18.0, -7.0, -7.0), (18.0, 20.0, 7.0)), 0.17),
+    "ice_fall_rock": (ice_fall_rock, ((-8.2, -1.6, -6.2), (8.2, 8.6, 2.4)), 0.085),
+    "ice_fall": (ice_fall, ((-5.2, -1.6, -3.4), (5.2, 6.2, 3.0)), 0.05),
+    "ice_ledge_rock": (ice_ledge_rock, ((-7.0, -1.6, -5.4), (6.8, 6.6, 3.4)), 0.075),
+    "ice_ledge": (ice_ledge, ((-4.4, -1.6, -2.7), (4.3, 3.75, 2.4)), 0.036),
+    "ice_spires": (ice_spires, ((-3.8, -1.0, -2.6), (3.8, 5.6, 2.9)), 0.05),
+    "ice_block_a": (ice_block_a, ((-2.8, -1.2, -2.4), (3.8, 3.7, 2.4)), 0.045),
+    "ice_block_b": (ice_block_b, ((-2.4, -0.7, -2.2), (2.4, 1.6, 2.2)), 0.034),
 }
+
+# Those that hang from the rock of another shape.
+HANGS = ("ice_fall", "ice_ledge")
 
 
 # -- The surface of a solid ------------------------------------------------------
@@ -594,9 +724,9 @@ def make(name):
     count = np.ceil((np.array(high) - corner) / cell).astype(int) + 1
     p = np.meshgrid(*(corner[i] + cell * np.arange(count[i]) for i in range(3)), indexing="ij")
     d = what([axis.astype(np.float64) for axis in p]).astype(np.float64)
-    # Only what hangs together.
+    # Only what hangs together; what hangs from another shape is in more pieces.
     parts, many = ndimage.label(d < 0.0)
-    if many > 1:
+    if many > 1 and name not in HANGS:
         largest = np.argmax(ndimage.sum_labels(np.ones(d.shape), parts, np.arange(1, many + 1))) + 1
         d = np.where((parts > 0) & (parts != largest), 0.5 * cell, d)
     # Closed at the sides, and open below, where it is in the ground.

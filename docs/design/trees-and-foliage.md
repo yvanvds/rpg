@@ -315,6 +315,17 @@ godot --headless -s tools/generate_rocks.gd -- --only granite_tor            # t
 
 A new kind needs an entry in `KINDS` of `generate_rocks.gd`, and one in `"kinds"` and a set of `rocks.json`.
 
+## Mushrooms, crystals and ice
+
+Made in code (#419), by [`tools/generate_wonders.gd`](../../tools/generate_wonders.gd), in `assets/wonders/`; where they stand is in [World building](world-building.md#mushrooms-crystals-and-ice). No library that we may use had scans of them, but for the cracks in the
+ice. Glow, shape and size mark what is magic about them, and not their colour.
+
+- **Mushrooms**: a stem that bends, a cap that is turned round it, uneven, with gills below, and for some a ring or tiers; each level of detail is made anew with fewer sides. The gills of a large one are really there near by. `mushroom.gdshader` gives them their
+  fibres (of the bark of a beech), warts and moss, and lets the sun through the cap.
+- **Crystals**: prisms of six sides that grow out of a boulder of `assets/fallen/` or `assets/rocks/`, close together in the middle and small round it. `crystal.gdshader` looks up the cracks some way behind each face, so that one sees into them.
+- **Ice**: shapes of [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py), as the towers of [the rocks](#rocks), with their rock apart, so that each has its own look. `ice.gdshader`: blue where it is thick, white where it is thin, and snow on top.
+- **What glows** has a last surface with `halo.gdshader`, a shine that turns to the camera and is there only at night.
+
 ## The water plants
 
 Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in

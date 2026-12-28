@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/halo.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/colour = Color(0.28, 0.9, 0.78, 1)
+shader_parameter/strength = 0.14
+shader_parameter/reach = 0.8

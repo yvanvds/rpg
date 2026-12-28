@@ -62,6 +62,7 @@ _builder = None  # What the workers get from this process.
 class Builder:
     """What decides on where a rock can be: as build_trees.Builder, which says it for a tree."""
 
+    what = "rocks"
     may_stand = build_trees.Builder.may_stand
 
     def __init__(self, world, layout, caves, forests, settings):
@@ -82,6 +83,10 @@ class Builder:
         off = np.where(biome, -ndimage.distance_transform_edt(biome), ndimage.distance_transform_edt(~biome)) * pixel
         self.coast = grids.Layer(grids.over_world(self.painter.size, pixel), off)
         self.regions = rocks.Regions(settings, self.layout, self.off_coast)
+
+    def clear(self, number):
+        """How many metres the sets stay away from the landmark of that number, from -1 down."""
+        return self.settings["landmarks"][-1 - number]["clear"]
 
     def off_coast(self, x, z):
         grid = self.coast.grid
@@ -157,7 +162,7 @@ def _lay(corner):
     lying = fallen.Lying()
     for number, of, some in _builder.landmarks:
         for i, rock in enumerate(some):
-            lying.add(rock["circles"], rock["wide"] + _builder.settings["landmarks"][-1 - number]["clear"], False, (number, *of), i)
+            lying.add(rock["circles"], rock["wide"] + _builder.clear(number), False, (number, *of), i)
     found = rocks.lay(_builder.settings, _builder.regions, land, box, lambda x, z, free, in_sea: _builder.can_lie(land, x, z, free, in_sea), lying)
     sets = []
     for number, of, some in found:
@@ -168,42 +173,24 @@ def _lay(corner):
     return sets
 
 
-def build(world, layout, caves, forests, jobs, what):
+def everything(builder, jobs, say):
+    """All that lies on the continent of a [builder], which has its "landmarks": the number of the kind of each, and its numbers."""
     global _builder
-    start = time.perf_counter()
-
-    def say(text):
-        print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
-
-    settings = rocks.read_settings(what)
-    _builder = Builder(world, layout, caves, forests, settings)
-    pixel = _builder.tiles.pixel
-
-    def land_at(x, z):
-        return _builder.land(grids.Grid(round(x / pixel) * pixel - 64.0, round(z / pixel) * pixel - 64.0, pixel, round(128.0 / pixel) + 1))
-
-    if not np.isnan(_builder.tiles.read(grids.Grid(-_builder.tiles.size / 2, -_builder.tiles.size / 2, _builder.tiles.side / 2, 2 * _builder.tiles.across + 1))).all():
-        # In a part of the world there are only those that are on it.
-        here = [one for one in settings["landmarks"] if not np.isnan(_builder.tiles.read(grids.Grid(round(one["at"][0] / pixel) * pixel, round(one["at"][1] / pixel) * pixel, pixel, 1))).any()]
-        settings["landmarks"] = here
-    _builder.landmarks = rocks.landmarks(settings, land_at, _builder.can_lie)
-    out = os.path.join(world, "rocks")
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out)
-    side = PIECE * pixel
-    half = _builder.tiles.size / 2
+    _builder = builder
+    side = PIECE * builder.tiles.pixel
+    half = builder.tiles.size / 2
     corners = [(column * side - half, row * side - half) for row in range(round(2 * half / side)) for column in range(round(2 * half / side))]
-    names = list(settings["kinds"])
+    names = list(builder.settings["kinds"])
     kinds, numbers, dropped = [], [], 0
     lying = fallen.Lying()
-    for _, _, some in _builder.landmarks:
+    for _, _, some in builder.landmarks:
         for rock in some:
             kinds.append(names.index(rock["kind"]))
             numbers.append(rock["numbers"])
     with multiprocessing.get_context("fork").Pool(jobs) as pool:
         for at, sets in enumerate(pool.imap(_lay, corners)):
             if at % 32 == 31:
-                say(f"{at + 1} of {len(corners)} pieces of the continent, {len(numbers)} rocks")
+                say(f"{at + 1} of {len(corners)} pieces of the continent, {len(numbers)} {builder.what}")
             for at_border, set_of, some in sets:
                 # Two that lie across the border between two pieces have not seen each other.
                 if at_border and not all(lying.clear(circles, wide, loose, (at, *set_of)) for _, _, circles, wide, loose in some):
@@ -215,13 +202,39 @@ def build(world, layout, caves, forests, jobs, what):
                     kinds.append(names.index(kind))
                     numbers.append(one)
     kinds, numbers = np.array(kinds, np.int64), np.array(numbers, np.float64).reshape(-1, rocks.NUMBERS)
-    say(f"{len(numbers)} rocks; {dropped} sets left out where two pieces of the continent meet")
+    say(f"{len(numbers)} {builder.what}; {dropped} sets left out where two pieces of the continent meet")
     print("          " + ", ".join(f"{count} {name}" for name, count in zip(names, np.bincount(kinds, minlength=len(names))) if count))
+    return kinds, numbers
+
+
+def build(world, layout, caves, forests, jobs, what):
+    start = time.perf_counter()
+
+    def say(text):
+        print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
+
+    settings = rocks.read_settings(what)
+    builder = Builder(world, layout, caves, forests, settings)
+    pixel = builder.tiles.pixel
+
+    def land_at(x, z):
+        return builder.land(grids.Grid(round(x / pixel) * pixel - 64.0, round(z / pixel) * pixel - 64.0, pixel, round(128.0 / pixel) + 1))
+
+    if not np.isnan(builder.tiles.read(grids.Grid(-builder.tiles.size / 2, -builder.tiles.size / 2, builder.tiles.side / 2, 2 * builder.tiles.across + 1))).all():
+        # In a part of the world there are only those that are on it.
+        here = [one for one in settings["landmarks"] if not np.isnan(builder.tiles.read(grids.Grid(round(one["at"][0] / pixel) * pixel, round(one["at"][1] / pixel) * pixel, pixel, 1))).any()]
+        settings["landmarks"] = here
+    builder.landmarks = rocks.landmarks(settings, land_at, builder.can_lie)
+    out = os.path.join(world, "rocks")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    names = list(settings["kinds"])
+    kinds, numbers = everything(builder, jobs, say)
     numbers, table = build_trees.squares_of(kinds, numbers, np.zeros(len(kinds), np.int64), CELL)
     with open(os.path.join(out, "rocks.bin"), "wb") as f:
         f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
-    grid = grids.over_world(_builder.tiles.size, TONE_CELL)
-    region = _builder.regions.at(*(some.ravel() for some in grid.places())).reshape(grid.shape)
+    grid = grids.over_world(builder.tiles.size, TONE_CELL)
+    region = builder.regions.at(*(some.ravel() for some in grid.places())).reshape(grid.shape)
     tones = np.array([[1.0, 1.0, 1.0], *(one["tone"] for one in settings["regions"].values())])[region + 1]
     tones = ndimage.gaussian_filter(tones, (TONE_BLENDS / TONE_CELL, TONE_BLENDS / TONE_CELL, 0), mode="nearest")
     with open(os.path.join(out, "tones.bin"), "wb") as f:
@@ -229,7 +242,7 @@ def build(world, layout, caves, forests, jobs, what):
     seen = [{"id": one["id"], "name": one["name"], "kind": one["kind"], "at": one["at"], "from": one["from"],
              "look": round(float(np.degrees(np.arctan2(one["at"][0] - one["from"][0], one["from"][1] - one["at"][1]))) % 360.0, 1)} for one in settings["landmarks"]]
     with open(os.path.join(out, "rocks.json"), "w", encoding="utf-8") as f:
-        json.dump({"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names, "landmarks": seen,
+        json.dump({"ground": builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names, "landmarks": seen,
                    "tones": {"x": grid.x0 - TONE_CELL / 2, "z": grid.z0 - TONE_CELL / 2, "cell": TONE_CELL, "count": grid.count}}, f, indent=1)
         f.write("\n")
     say(f"written to {out}: {len(numbers)} rocks in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'rocks.bin')) / 1e6:.1f} MB")

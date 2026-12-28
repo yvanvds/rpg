@@ -311,11 +311,11 @@ The Slate River comes out of the Ironback, so two families meet there: slate alo
 |---|---|---|
 | Fallen trunks and branches, stumps | woods; dead wood also in the desert | **made** for the Elderwood (#400): oak, beech and birch, and for the Northfirs (#411, draft): fir trunks, uprooted or still hanging on their stump, snags, sawn stumps, poles and stacks of trunks, by `tools/generate_fallen.gd`; for the Gloamwood (#412, draft) a giant to walk on, logs and boughs of giants, and fallen duskleaves and alders; the desert's planned (#415) |
 | Exposed roots | woods | **made** for old oaks and beeches (#400) |
-| Mushrooms, from small to the size of a tree | woods | one small cluster **made** (approved), `mushroom_cluster` of the batch `test3d_02`; the others planned (#419) |
+| Mushrooms, from small to the size of a tree | woods, the Moss Fens | **made** (#419), in code: eight troops of small ones (redcap, bolete, chanterelle, bonnet, violet cap, and the glowcap, which glows), some in rings in the glades; three brackets on trunks, of which one glows; and three as large as a tree, of 7 to 10 m, with young ones: a russet, a bell that glows, and one in tiers. In the Elderwood and the Fens; ready for the other forests (#410 to #413). The cluster `mushroom_cluster` of the batch `test3d_02` (approved) is another |
 | Hanging moss and vines | Gloamwood | **made** (#412, draft): they hang from the giants, the old duskleaves, the alders and the old willows, as a part of the tree ([how](trees-and-foliage.md#the-trees-of-the-gloamwood)) |
-| Crystals | caves, mountains, under old woods | planned (#419) |
+| Crystals | caves, mountains, under old woods | **made** (#419), in code, growing out of boulders (scans): ember-crystal in the old woods, the Ironback and the Trial Cave, sun crystal in the Ironback, amethyst in the Western Crags and frost crystal in the Frostspine; mere crystal is ready for the Gloamwood (#412). Only to look at: ember shards do not come from them |
 | Termite mounds and bones | desert | planned (#415) |
-| Ice formations | the high Frostspine | planned (#419) |
+| Ice formations | the high Frostspine | **made** (#419), in code, with the cracks of a scan: frozen falls on a rock of their own, ledges with hanging ice under which one can walk, spires and blue blocks |
 | Landmarks: stone arches, balancing rocks, a needle, a tor, sea stacks | eleven [places chosen by hand](world-building.md#the-landmarks) | **made** and **placed** (#417), and wait for the owner (draft) |
 | Hollow trees, to hide in | woods | **made** for the Elderwood (#426), in five shapes, and **placed** there by `build_trees.py`; the four new ones wait for the owner (draft) |
 
