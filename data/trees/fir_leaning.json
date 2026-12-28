@@ -1,0 +1,40 @@
+{
+	"_comment": "A fir that the wind half pushed over, some 17 m: it leans and grows on.",
+	"name": "FirLeaning",
+	"seed": 306,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.62,
+	"trunk": {
+		"height": 16.0,
+		"radius_bottom": 0.24,
+		"radius_top": 0.02,
+		"lean": 7.5,
+		"wobble": 0.2,
+		"quality": 3,
+		"flare": 0.8,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 50, "terminal": true, "start": 0.2, "end": 0.99, "angle": 90.0, "length": 0.17, "length_curve": [[0.2, 0.6], [0.35, 1], [0.6, 0.6], [1, 0.12]], "radius": 0.17, "segments": 3, "gnarl": 0.2, "up_force": -0.2, "broken_chance": 0.15}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 5,
+		"leaf_size": 1.4,
+		"leaf_start": 0.14,
+		"leaf_angle": 38.0,
+		"leaf_gravity": 0.06,
+		"leaf_length_influence": 0.8
+	}
+}

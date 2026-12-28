@@ -48,7 +48,7 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": []}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": []}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
@@ -61,6 +61,8 @@ EDGE = (0.93, 0.5)  # the share of it that is wood: where the edge begins, and w
 OVER_GLADE = 0.5  # how much of the way from its trunk to the end of its crown can reach over the edge of a glade
 RAGGED = 0.16  # how much noise moves the borders of thin places and groups, over so many metres each
 HIGHER = 0.09  # how much higher or lower than it is wide a tree can be, against its kind
+HEIGHT_RAGGED = (70.0, 170.0, 3)  # metres by which noise moves the heights between which a forest grows, how long that is, and its octaves
+MOST_KINDS = 128  # as many as scenes/world/tree_far.gdshader has room for
 OUT_OF_ROW = 0.22  # how much of a step what is planted in rows can stand out of them
 ROUNDS = 24  # in so many it is settled which of the trees that are too near each other stay
 
@@ -78,10 +80,12 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
     unknown = set(settings["grounds"]) - set(grounds)
     if unknown:
         raise SettingsError(f"forests.json: there is no ground {', '.join(sorted(unknown))}")
+    if len(settings["kinds"]) > MOST_KINDS:
+        raise SettingsError(f"forests.json: {len(settings['kinds'])} kinds are more than the {MOST_KINDS} that scenes/world/tree_far.gdshader can draw")
     known = {*causes.NAMES, *OF_TREES}
 
     def filled(what, found, keys):
-        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows")} - set(found)
+        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows", "heights")} - set(found)
         if missing or set(found) - set(keys):
             raise SettingsError(f"forests.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
         return {**keys, **found}
@@ -105,6 +109,8 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             raise SettingsError(f"forests.json: there is no forest {name} in the layout, and it has no \"area\" of its own" if name not in forests else
                                 f"forests.json: {name} is in the layout, so it can't have an \"area\"")
         forest = settings["forests"][name] = filled(f"the forest {name}", forest, FOREST)
+        if forest["heights"] is not None and (len(forest["heights"]) != 4 or sorted(forest["heights"]) != forest["heights"]):
+            raise SettingsError(f"forests.json: the heights of {name} have to be four, each higher than the one before")
         for i, layer in enumerate(forest["layers"]):
             layer = forest["layers"][i] = filled(f"a layer of {name}", layer, LAYER)
             check_causes(f"the layer {layer['id']} of {name}", layer["more"])
@@ -159,6 +165,13 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
     hollows.check(settings, filled, species)
     rarities.check(settings, filled)
     return settings
+
+
+def by_height(height, limits, x, z, seed):
+    """How much of a forest there is at each [height], 0 to 1: none below the first of the [limits], all of it from the second to the third, and none above the last, which
+    is the tree line. Noise makes both borders ragged, so that single trees go farther."""
+    ragged = height + HEIGHT_RAGGED[0] * fractal(x, z, seed, "heights", *HEIGHT_RAGGED[1:])
+    return smoothstep((ragged - limits[0]) / max(limits[1] - limits[0], 1e-6)) * (1.0 - smoothstep((ragged - limits[2]) / max(limits[3] - limits[2], 1e-6)))
 
 
 class Land:

@@ -1,0 +1,48 @@
+{
+	"_comment": "A very old fir, some 28 m, whose thick trunk is hollow at its foot: one can go into it.",
+	"name": "FirHollow",
+	"seed": 307,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 400,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 3.6,
+	"leaves_lie": 0.58,
+	"hollow": {
+		"height": 2.7,
+		"width": 1.3,
+		"wall": 0.18,
+		"facing": 0.0,
+		"arch": 0.9,
+		"material": "res://assets/trees/fir_hollow.tres"
+	},
+	"trunk": {
+		"height": 27.0,
+		"radius_bottom": 1.02,
+		"radius_top": 0.05,
+		"lean": 0.4,
+		"wobble": 0.25,
+		"quality": 2,
+		"flare": 0.6,
+		"flare_height": 0.08,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 84, "terminal": true, "start": 0.2, "end": 0.99, "angle": 92.0, "length": 0.19, "length_curve": [[0.2, 0.8], [0.33, 1], [0.65, 0.62], [1, 0.12]], "radius": 0.1, "segments": 4, "gnarl": 0.16, "up_force": -0.32}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 7,
+		"leaf_size": 1.75,
+		"leaf_start": 0.12,
+		"leaf_angle": 38.0,
+		"leaf_gravity": 0.1,
+		"leaf_length_influence": 0.8
+	}
+}

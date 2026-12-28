@@ -1,0 +1,44 @@
+{
+	"_comment": "A Winter Mother with two tops, some 42 m.",
+	"name": "WintermotherTwin",
+	"seed": 343,
+	"bark_material": "res://assets/trees/winter_bark.tres",
+	"leaf_material": "res://assets/trees/winter_leaves.tres",
+	"texel_density": 300,
+	"bark_brightness": [0.9, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 3.0,
+	"leaves_lie": 0.6,
+	"trunk": {
+		"height": 40.0,
+		"radius_bottom": 1.2,
+		"radius_top": 0.05,
+		"lean": 2.2,
+		"wobble": 0.3,
+		"quality": 2,
+		"flare": 0.9,
+		"flare_height": 0.05,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.6,
+		"roots": {"count": 9, "start": 0.0, "end": 0.03, "angle": 86.0, "length": 0.13, "radius": 0.4, "segments": 5, "gnarl": 0.7, "up_force": -0.6},
+		"amount": 2,
+		"spread": 0.9
+	},
+	"branch_levels": [
+		{"count": 64, "terminal": true, "start": 0.035, "end": 0.99, "angle": 92.0, "length": 0.24, "length_curve": [[0, 0.8], [0.1, 1], [0.4, 0.72], [0.75, 0.42], [1, 0.12]], "radius": 0.16, "segments": 6, "gnarl": 0.16, "up_force": -0.3},
+		{"count": 6, "terminal": true, "start": 0.22, "end": 0.96, "angle": 46.0, "length": 0.34, "length_curve": [[0, 1], [1, 0.55]], "radius": 0.5, "segments": 2, "gnarl": 0.15, "up_force": -0.12}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 2.6,
+		"leaf_start": 0.2,
+		"leaf_angle": 36.0,
+		"leaf_gravity": 0.16,
+		"leaf_length_influence": 0.8
+	}
+}

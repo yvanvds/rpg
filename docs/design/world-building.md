@@ -1387,7 +1387,7 @@ Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense eno
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: 65 to 100 s for the Elderwood (2026-12-27, with other work going on)
+tools/worldgen/build_trees.py    # after build_ground.py: 3.5 to 5 minutes for all forests (2026-12-28, with other work going on)
 tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
@@ -1419,7 +1419,12 @@ outline there says which land is its own.
 - **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
 - **`hollow`**: what can become [a hollow tree](#hollow-trees), and how far two are apart.
 - **`rare`** and **`named`**: [the rare trees](#rare-trees), and those that have a name.
-- **`area`**: the outline of a small wood that is not in the layout, such as the coppice round Hazelwick (#410). It keeps clear of the forests, for which nothing changes.
+- **`area`**: the outline of a wood that is not in the layout, such as the coppice round Hazelwick (#410) and the firs of the mountains (#411). It keeps clear of the forests, for which nothing changes.
+- **`heights`**: between which heights it grows (#411): four numbers in metres, where it begins, from and up to where all of it is there, and the tree line. Noise moves them by up to some 70 m, so the wood
+  thins out into single trees. Scree and rock bear few trees or none besides, so the mountain firs need no parts of their own.
+- **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): only the Northfirs have one, the Winter Mothers.
+
+**There can be 128 kinds** in all forests together (`MOST_KINDS`; 66 are taken), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1469,7 +1474,8 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
     -s tools/render_forest.gd -- --out DIR --view deep --hour 14 --hour 20 --settings owner --seconds 10
 ```
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it.
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it. It sees that a wood ends at its tree line and grows in no settlement but a grove (#411).
+The `test_worldgen_trees_*.gd` beside it, for the parts and glades, the dead wood, the hollow and rare trees and the settings, use the same ground; they were one script of 265 s, and run side by side since #411.
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
 
 ### The parts of a forest
@@ -1479,7 +1485,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 
 ![The parts of the Elderwood](../images/elderwood_parts.jpg)
 
-**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410). All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 30 are taken. Of each part:
+**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410), and the Northfirs the next (#411). All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 42 are taken. Of each part:
 
 | Setting | What it says |
 | - | - |
@@ -1535,7 +1541,7 @@ parts fewer young trees. Over the whole forest the crowns cover 59 % of the grou
 fern oakwood and birch heights. Each at its best: beech halls `-2600,-2328` (`--look 90`), fern oakwood `-2868,-3072` (60), bluebell wood `548,-3036` (200), hazel thicket `-3120,-2792` (45), birch heights `-1324,-1428` (30),
 wet hollows `-460,-2188` (0), bramble wilderness `-1816,-1624` (0) and the ancient heart `-2304,-1900` (200).
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
+[`tests/assets/test_worldgen_trees_parts.gd`](../../tests/assets/test_worldgen_trees_parts.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) does the same for the small plants, [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks between brambles, and
 [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which part is where.
 
@@ -1583,7 +1589,7 @@ another project's tests on the CPU):
 
 So it is no dearer than before, within what two runs differ, and cheaper at the look-out.
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes glades on its small ground: no tree of any layer stands in them, the same seed gives the same, the ground in them is grass, and the wood far from them is
+[`tests/assets/test_worldgen_trees_parts.gd`](../../tests/assets/test_worldgen_trees_parts.gd) makes glades on its small ground: no tree of any layer stands in them, the same seed gives the same, the ground in them is grass, and the wood far from them is
 as it is without them. [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) looks for flowers in the middle of one, and [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which one is where.
 
 ### The undergrowth
@@ -1655,6 +1661,9 @@ Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods 
 | `roots` | roots over the ground, at the foot of an old tree | the ancient heart, the beech halls |
 | `sawn` | stumps with a flat cut, and here and there a log (#410) | the felled ground of the Brookwood |
 | `stacks` | cordwood between two stakes (#410) | the felled ground, the coppices |
+| `fir_uprooted`, `fir_hung`, `fir_snapped` | a fir with its root plate, one that broke and hangs on its stump, a snag with a length of trunk (#411) | the windfall of the Northfirs; the gaps that a storm made |
+| `fir_logs`, `fir_boughs` | old lengths of trunk with moss; branches | the windfall, the dark firs |
+| `fir_sawn`, `log_stacks` | stumps with a flat cut; a pile of trunks, with a pole or two beside it | the felled ground round Larchwick, the yards of the woodcutters |
 
 Of each set the file says:
 
@@ -1668,11 +1677,11 @@ Of each set the file says:
 | `last` | it is laid when [the hollow trees](#hollow-trees) are settled, and keeps clear of the way to their openings: so for the huge boulders nothing else moved, and only two saplings gave way |
 | `pieces` | one after another: the `kinds` with how common each is, `kin` (of the family of the old trees there, where it can be), how many (`count`), how far from the first (`at`), and the `size` |
 
-And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, and how `high` it is against its size.
+And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, how uneven the ground under it may be (`even`, 0.24 m unless it says otherwise), and how `high` it is against its size.
 
 - **There is always a way past** ([`fallen.py`](../../tools/worldgen/fallen.py)): between a solid piece and a trunk or another set there is over a metre, or no gap at all. A set is tried in ten ways, and left out where it has no room. So in dense wood
   there are fewer than the number asks for: in the hazel thicket only one stump in six finds a place.
-- **It lies on the ground**: a trunk leans as the land under it does, and doesn't lie where that is uneven by more than 24 cm, or steeper than 27°. None lies where no tree may stand: water, roads, settlements, caves.
+- **It lies on the ground**: a trunk leans as the land under it does, and doesn't lie where that is uneven by more than 24 cm, or steeper than 27°. A fallen fir, 15 m long, may lie over 50 cm. None lies where no tree may stand: water, roads, settlements, caves.
 - **The trees stay as they are**, but brambles and saplings right where a piece lies give way: 5,600 of 314,400 in the Elderwood. The small plants leave the place under it free (`GrassMap.gathers`).
 - **The same seed lays the same**, and a new set at the end of the file leaves the sets before it where they are.
 
@@ -1695,7 +1704,7 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: a snag with its trunk, and an uprooted oak behind it, in the bramble wilderness `60,-1655` (`--look 345`), two great trunks there
 `-2514,-1640` (240), a fallen oak in the ancient heart `-1166,-1166` (225), a beech in the halls `-799,-2742` (255), and a boulder in a wet hollow `163,-1614` (315). A huge boulder stands in the ancient heart `-1326,-965` (6), and one in a meadow `-2693,-3061` (0).
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
+[`tests/assets/test_worldgen_trees_fallen.gd`](../../tests/assets/test_worldgen_trees_fallen.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
 [`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them, and
 [`tests/test_fallen_solid.gd`](../../tests/test_fallen_solid.gd) has the player stand on every solid kind, as small and as large as it is laid, and run at the huge ones and away again.
 
@@ -1740,7 +1749,7 @@ opening, not through the wood; the next day it has grown back, as [everywhere](i
 **What they cost**: nothing that can be told, for there are as many trees as before: 6.1 → 5.9 ms of the GPU for a frame in the ancient heart (`-2354,-2098`), on Medium at 1920 × 1080 (one run each, 2026-12-28). On the
 owner's settings it is not measured.
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
+[`tests/assets/test_worldgen_trees_rare.gd`](../../tests/assets/test_worldgen_trees_rare.gd) makes some on its small ground: all are in the list with room in them, the same data gives the same, and the rest of the wood stays as it was.
 [`tests/test_hollow_trees.gd`](../../tests/test_hollow_trees.gd) walks into each shape and out again with the player and their camera, and gathers what lies there.
 
 ### Rare trees
@@ -1764,7 +1773,7 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 - **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. **Palewoods** stand near the diggings: round Kilncote, below Tarnhold,
   at the edge by Mossbrook, and where the veins end. Both take the place of an old tree. In the Elderwood there are 43 groups of the one and 53 of the other.
 - **Rowans** are added at the edges, by glades, crags and boulders and on the heights: 307 in the Elderwood and 53 in the Brookwood, never in a glade, in a way into one, or before the opening of a hollow tree.
-- **`named`**: a tree with a name is put by hand: its `id`, `name`, `why`, `kind`, `size` and the place `at` which it stands, or as near to it as it can. `trees.json` has them in its list `named`, and
+- **`named`**: a tree with a name is put by hand: its `id`, `name`, `why`, `kind`, `size` and the place `at` which it stands, or as near to it as it can. It takes the place of an old tree near by, but with `"here": true` it is added right there, as the Winter Mothers in their glade. `trees.json` has them in its list `named`, and
   [the walk's list of places](#a-walk-on-the-continent) too, so `--at forge_mother` puts one before it.
 
 | Tree | | Where |
@@ -1774,6 +1783,9 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | The Red Lady (`red_lady`) | a rowan as old as the oaks | the middle of the Elderwood |
 | The Old Shepherd (`old_shepherd`) | the widest oak of the pasture; a flock fits under it | the east of the Brookwood |
 | The Grey Mother (`grey_mother`) | the beech from which the slopes were sown | the north of the Brookwood |
+| The nine Winter Mothers (`winter_mother_eldest`, `_hush`, `_rime`, `_twain`, `_lantern`, `_skirts`, `_lean`, `_barrow`, `_youngest`) | huge, blue-white firs, each with a story of its own | their grove, at the edge of the Northfirs |
+| The King's Mast (`larch_mast`) | the straightest larch of the north | the middle of the Northfirs |
+| Old Crookback (`old_crookback`) | a pine that points the way to the mountains | by a dark pool, in the east of the Northfirs |
 
 **How often one meets one** within 40 m in the Elderwood, worked out over 4,000 straight ways: 1.6 times a rowan on ten minutes of walking (1.6 m/s). In half an hour at 3 m/s on average 2.4 groups of emberroots and
 1.8 of palewoods; without going to look for them, one half hour in twelve passes no emberroot, and one in five no palewood.
@@ -1802,8 +1814,36 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 So the Brookwood costs no more than [the Elderwood](#what-the-trees-cost). Two turns differ by some milliseconds with the owner's settings, so the 22.9 ms says nothing by itself. By the emberroots a frame is the dearest of these, about
 as dear as the densest places of the Elderwood; how much of that is their four lights was not measured.
 
-[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) puts some in its small wood, where all the rest stays as it was, and plants a coppice beside it;
+[`tests/assets/test_worldgen_trees_rare.gd`](../../tests/assets/test_worldgen_trees_rare.gd) puts some in its small wood, where all the rest stays as it was, and
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) plants a coppice beside it;
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) sees that the nearest emberroots give light.
+
+#### To look at the Northfirs, and what they cost
+
+[The Northfirs](nature.md#the-parts-of-the-northfirs) (#411) have 186,000 trees and bushes, 70,000 of them heather and 29,000 fir saplings, and 19,000 pieces of dead wood. Each of these places was looked at in the running game, with
+`godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
+
+| | Where |
+| - | - |
+| A walk through six parts | `4929,-4709` (`--look 325`), and 790 m straight on: windfall, the Winter Mothers, birch bog, dark firs, pine heath, felled ground |
+| The Winter Mothers | in the grove `4800,-4975` (`0`), also at dusk; from afar, over the birches `5080,-4980` (`274`); each by its name, as `winter_mother_eldest` |
+| The parts | dark firs `4468,-4592` (`225`), larch slopes `3716,-4320` (`315`) and `5090,-3704` (`210`), pine heath `4416,-5020` (`200`), windfall `4836,-4780` (`90`), birch bog `4844,-4268` (`180`), felled ground `4408,-5484` (`270`), high firs `3584,-4876` (`0`) |
+| Trees | hollow firs `4054,-4983` (`270`) and, broken, `4310,-5245` (`300`); old, crooked pines `4506,-4890` (`150`); junipers `4502,-4908` (`300`); dead pines `4998,-4360` (`320`); `larch_mast` and `old_crookback` |
+| Fallen firs | one that hangs on its stump `4924,-4715` (`325`), one with its roots `4485,-4849` (`90`), a stack of trunks `4552,-5464` (`90`) |
+| The firs of the mountains | `-4640,-3300` (`60`) and `5150,-600` (`120`) |
+
+**What they cost**: GPU time of a frame without → with all the trees, the middle one of three turns with the GPU at work all the time, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but tests of other work on the CPU):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| the most trees within 70 m, in the birch bog (`4844,-4268`) | 7.5 → 6.1 ms | 22.7 → 21.9 ms |
+| the dark firs (`4468,-4592`) | 6.4 → 11.7 ms | 20.4 → 24.8 ms |
+| the windfall (`4929,-4709`) | 5.3 → 6.5 ms | 17.9 → 20.8 ms |
+| before the Winter Mothers (`4800,-4975`) | 4.3 → 5.9 ms | 15.3 → 18.8 ms |
+| over the larch slopes (`3716,-4320`) | 8.8 → 7.1 ms | 28.6 → 25.2 ms |
+
+**The dark firs are the dearest wood on the map**: one looks between the trunks over the whole forest, and 106,000 pictures of trees are drawn. An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 21 ms there on Medium: more
+than the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware), but within the 33 ms that it allows in the heaviest places. On Medium the GPU rested for a part of the time in the bog and over the larch slopes, so those two are rough.
 
 ### Tracks in snow and sand
 

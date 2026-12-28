@@ -32,13 +32,13 @@ from noise import fractal, smoothstep
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "fallen.json")
 ASSETS = os.path.join(HERE, "..", "..", "assets", "fallen")
-KIND = {"long": [0.0, 0.0], "wide": None, "foot": 0.0, "loose": False, "stands": False, "high": [0.9, 1.12]}
+EVEN = 0.24  # metres that the ground under a long piece can be higher or lower than the piece lies, unless its kind says otherwise
+KIND = {"long": [0.0, 0.0], "wide": None, "foot": 0.0, "loose": False, "stands": False, "even": EVEN, "high": [0.9, 1.12]}
 SET = {"by": "land", "at": [0.0, 0.0], "moves": 3.0, "likes": {}, "patches": None, "lies": "any", "moss": [0.0, 0.5], "fits": {}, "last": False, "pieces": None}
 PIECE = {"kinds": None, "kin": False, "count": [1, 1], "at": [0.0, 0.0], "points": "any", "size": [0.9, 1.1]}
 BY, LIES, POINTS = ("land", "old_trees"), ("any", "storm", "across"), ("any", "out")
 NUMBERS = 12  # of each piece in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss, damp
 ROOM = 0.55  # metres that a solid piece leaves free all round it, of the way past it: the trees do the same
-EVEN = 0.24  # metres that the ground under a long piece can be higher or lower than the piece lies
 OLD = 5.0  # how wide the crown of an old tree is at least, metres from its middle
 TRIES = 10
 TOUCHES = 0.8  # two stones of a set that touch lie so near, against how wide they are together
@@ -297,7 +297,7 @@ def _propose(middle, how, kinds, settings, land, trees, old, old_places, tree_na
             radii[0] = max(wide, kinds[kind]["foot"] * grown)
             found.append({"kind": kind, "x": at_x, "z": at_z, "way": points, "size": grown, "circles": circles, "wide": radii, "along": along,
                           "high": chance.uniform(*kinds[kind]["high"]), "light": chance.uniform(0.72, 1.05), "moss": float(np.clip(moss + chance.uniform(-0.12, 0.12), 0.0, 1.0)),
-                          "stands": kinds[kind]["stands"]})
+                          "stands": kinds[kind]["stands"], "even": kinds[kind]["even"]})
     return found
 
 
@@ -322,7 +322,7 @@ def _rest(pieces, land, how, steepest):
         if len(piece["along"]) > 1:
             rises, y = np.polyfit(piece["along"], under[i], 1)
             off = under[i] - (y + rises * piece["along"])
-            if np.abs(off).max() > EVEN:
+            if np.abs(off).max() > piece["even"]:
                 continue
             # On what is highest under it, but for the little that it sinks in there.
             y += 0.4 * off.max()

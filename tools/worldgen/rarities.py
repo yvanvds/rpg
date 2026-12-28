@@ -8,7 +8,8 @@ are, in how many groups, and where they belong: near lines and places on the map
 
 Not in a glade, nor where the way into a hollow tree would be closed. What grows at the foot of a rare tree ("with") comes with it.
 
-Those with a name, under "named", are each put at a place by hand: there, or as near to it as one can stand. Everything follows from the places and the seed.
+Those with a name, under "named", are each put at a place by hand: there, or as near to it as one can stand. In a wood each takes the place of an old tree near by, but
+where it says "here" none is looked for, as in a glade. Everything follows from the places and the seed.
 """
 
 
@@ -22,7 +23,7 @@ import stands
 RARE = {"kinds": None, "groups": None, "apart": None, "count": [1, 1], "within": 0.0, "near": [], "parts": {}, "likes": {}, "beside": {}, "becomes": [], "with": {}}
 NEAR = {"line": None, "within": None}
 WITH = {"kind": None, "count": None, "within": None}
-NAMED = {"id": None, "name": None, "why": None, "kind": None, "at": None, "size": 1.0}
+NAMED = {"id": None, "name": None, "why": None, "kind": None, "at": None, "size": 1.0, "here": False}
 # What one that is added can go by, beside the causes: how light it is there, how near to the edge of the wood or of a glade.
 OF_PLACE = ("edge", "light", "by_glade")
 PITCH = 5.0  # metres from place to place that is looked at for those that are added
@@ -73,6 +74,8 @@ class _Making:
         self.forest, self.kinds, self.names, self.land, self.may_stand = forest, kinds, list(kinds), land, may_stand
         self.free, self.crown = (np.array([kinds[name][key] for name in self.names], np.float64) for key in ("free", "crown"))
         self.trees = trees
+        # Of the kinds that are here: one of another forest changes nothing.
+        self.widest = self.free[np.unique(trees.kind)].max(initial=0.0)
         self.clear = hollows.clear_of(trees, kinds)
         self.round = hollows._Round(trees, self.free[trees.kind] * trees.size, fallen.lines(kind, numbers, pieces))
         self.standing = cKDTree(trees.places())
@@ -127,7 +130,7 @@ class _Making:
         if self.added:
             others = np.array(self.added)
             away = np.hypot(places[:, None, 0] - others[:, 0], places[:, None, 1] - others[:, 1]) if len(places) * len(others) < 2e7 else cKDTree(others[:, :2]).query(places)[0][:, None]
-            good &= (away > free + self.free.max()).all(axis=1)
+            good &= (away > free + self.widest).all(axis=1)
         for i in np.flatnonzero(good):
             lying = self.round.lying.query_ball_point(places[i], free + 5.0 + self.round.longest) if self.round.lying is not None else []
             if lying:
@@ -142,7 +145,7 @@ class _Making:
         """Puts one with a name where it is to stand."""
         x, z = one["at"]
         needs = self.kinds[one["kind"]]["free"] * one["size"]
-        old = self._old([name for name in self.names if self.kinds[name]["crown"] >= ROOF])
+        old = self._old([name for name in self.names if self.kinds[name]["crown"] >= ROOF]) if not one["here"] else np.zeros(0, int)
         away = np.hypot(self.trees.x[old] - x, self.trees.z[old] - z)
         for i in np.argsort(away):
             if away[i] > MOVES:

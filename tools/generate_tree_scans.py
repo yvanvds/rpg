@@ -11,6 +11,7 @@
   <kind>_leaf_map.png, with a grey for each leaf. Every leaf is one of the scanned ones,
   eaten and torn as they are, that this bends, folds, turns and lights: no two are alike.
   A card of the generator shows one of the clusters. Those of a bush have its berries on them.
+  A conifer has scanned sprays of needles instead of leaves, or, as the larch, tufts of needles that this draws (#411): a grey for each spray.
   The leaf map of a kind with glowing buds (#410) has three channels: the grey, and in the green how much a place glows.
 - <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile. In the alpha of the ember's: where it glows.
 
@@ -66,6 +67,14 @@ SCANS = {
     "rough_wood_diff_2k.jpg": "0bd2b3195db9b54d55aa0f842801220ec5e1d389f5fc1e670b378bdaca3f8e7b",
     "rough_wood_disp_2k.png": "11e031984e27ff58fa07b404e33ac9882b95f69b4686b7c8d352ff6f4bd4da2b",
     "rough_wood_nor_gl_2k.jpg": "b75cb1e989407e442c3255f3e05ea8c40162c0e5dc2efc9ef2515fce61319194",
+    "Bark014": "2ae21b265b55512521b0c1f161ebaa5bbc9867d8e47327974027d38fb711d7eb",
+    "pine_bark_diff_2k.jpg": "741f333ab9f8a0996d8a53905b5ac792fab77d7ccb8cac5fbaed8c99b9f6abd5",
+    "pine_bark_disp_2k.png": "3cab0dd9efa1972168d6ad7245a5b561f7a700a039f9c1313d882b638d5d0925",
+    "pine_bark_nor_gl_2k.jpg": "e91d024441a698523472ef2001be2eade2f73005d798466c7acd3ec5d585667f",
+    "fir_tree_01_twig_diff_2k.jpg": "5504646d484a08649a9cd14402860063e69fd10072238f5afe72214e6bf478be",
+    "fir_tree_01_twig_alpha_2k.png": "6eecd1cf1e059488be2a41d15bb3c8cb3d844765ed11be8087e6e02acd58b181",
+    "pine_tree_01_twig_diff_2k.jpg": "288f8752514dfcfb78e5d6bc927b585605a13b050a1a79de78044f7c0574c0fc",
+    "pine_tree_01_twig_alpha_2k.png": "1e5a1fe741f4cb731a3f537589db62a1cbcd380775e44d13f1b88b9e717df56b",
 }
 
 # Where the single leaves are in a scan, stems down: the lines between them, down and across.
@@ -83,6 +92,13 @@ SHEETS = {
     "LeafSet002": ([0.33, 0.67], [0.517]),
 }
 SKIP = {"LeafSet015": [3, 4, 5], "LeafSet013": [0]}  # Several leaves in one, or what is left of one.
+# The twigs of Poly Haven's scanned conifers (#411): the box round each spray of needles, as shares of the picture (left, top, right, bottom),
+# and how many quarters against the clock it has to be turned, for its stem to be below.
+SPRAYS = {
+    "fir_tree_01": [(0.19, 0.04, 0.43, 0.315, 0), (0.535, 0.09, 0.59, 0.23, 0), (0.65, 0.037, 0.937, 0.375, 0), (0.493, 0.255, 0.63, 0.402, 0),
+                    (0.305, 0.40, 0.638, 0.78, 0), (0.638, 0.45, 0.955, 0.833, 0)],
+    "pine_tree_01": [(0.03, 0.04, 0.217, 0.443, 0), (0.654, 0.335, 0.936, 0.522, 1)],
+}
 SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 
 # "wide" is a leaf's width times that of its scan. "metres": how much a card shows, and
@@ -131,18 +147,32 @@ LEAVES = {
     "heather": dict(scans=["LeafSet002"], seed=23, metres=0.55, long=(0.05, 0.09), wide=0.8, shoots=16, angle=(12, 34),
                     apart=0.018, bunch=3, droop=(-15, 25), fold=(0, 40), color=["#2e3a22", "#4d5530", "#6f6a3e"], twig=[0.19, 0.12, 0.09],
                     berries=dict(bunches=150, each=(9, 16), radius=0.0036, spread=0.021, colors=["#8d4a8a", "#a765a0", "#6f3570"])),
+    # The conifers (#411). A "leaf" of theirs is a whole spray of needles; "thicker" makes its needles so many pixels of the scan wider to each
+    # side, for thinner ones are not there from some distance. Those of the larch are tufts that this draws.
+    "fir": dict(scans=["fir_tree_01"], seed=24, whole=True, metres=1.5, long=(0.2, 0.36), wide=1.0, thicker=2, shoots=13, angle=(46, 64),
+                apart=0.085, bunch=1, droop=(-8, 30), fold=(0, 14), tilt=0.45, color=["#1d3322", "#33522f", "#5c7a45"], twig=[0.17, 0.125, 0.09]),
+    "pine": dict(scans=["pine_tree_01"], seed=25, whole=True, metres=1.2, long=(0.19, 0.3), wide=1.0, thicker=2, shoots=7, angle=(28, 56),
+                 apart=0.075, bunch=5, droop=(-25, 20), fold=(0, 25), tilt=0.8, color=["#26381f", "#475f33", "#76874d"], twig=[0.19, 0.13, 0.09]),
+    "larch": dict(scans=["tufts"], seed=26, metres=1.0, long=(0.05, 0.082), wide=1.0, shoots=17, angle=(30, 62),
+                  apart=0.02, bunch=2, droop=(-20, 30), fold=(0, 30), tilt=0.9, color=["#7a5a1c", "#bd8f30", "#dcb75a"], twig=[0.20, 0.15, 0.10]),
+    "juniper": dict(scans=["fir_tree_01"], seed=27, whole=True, metres=0.8, long=(0.075, 0.14), wide=1.05, thicker=3, shoots=13, angle=(18, 42),
+                    apart=0.03, bunch=3, droop=(-15, 20), fold=(0, 40), tilt=0.9, color=["#26392c", "#46604a", "#7b9276"], twig=[0.17, 0.115, 0.08],
+                    berries=dict(bunches=26, each=(3, 7), radius=0.0052, spread=0.026, colors=["#26314f", "#39496f", "#1b2238"])),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
 
 # Each bark, and the scan that it is made of.
-BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood"}
+BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood", "fir": "Bark014", "pine": "pine_bark"}
 
 
 # -- Scans ---------------------------------------------------------------------
 
 def scan_file(scan, kind):
     """The picture of [kind] ("Color", ...) of an ambientCG scan, or the file [scan] of Poly Haven."""
+    if scan.split("_twig_")[0] in SPRAYS:
+        url = f"https://dl.polyhaven.org/file/ph-assets/Models/{scan.rsplit('.')[-1]}/2k/{scan.split('_twig_')[0]}/{scan}"
+        return grounds.download(url, scan, SCANS[scan])
     if "." in scan:
         name = next(name for name in BARKS.values() if scan.startswith(name + "_"))
         url = f"https://dl.polyhaven.org/file/ph-assets/Textures/{scan.rsplit('.')[-1]}/2k/{name}/{scan}"
@@ -179,6 +209,59 @@ def scanned_leaves(scan):
             light = np.where(solid, light / light[solid].mean(), 1.0)
             out.append(np.dstack([light, solid.astype(np.float32)]))
     return [leaf for i, leaf in enumerate(out) if i not in SKIP.get(scan, [])]
+
+
+def _whole(solid):
+    """What of [solid] hangs together with what is nearest to its middle: not the corner of what lies beside it in the scan."""
+    rows, columns = np.nonzero(solid)
+    nearest = np.argmin(np.hypot(rows - solid.shape[0] / 2, columns - solid.shape[1] / 2))
+    found, count = np.zeros_like(solid), 0
+    found[rows[nearest], columns[nearest]] = True
+    while found.sum() > count:
+        count = found.sum()
+        for _ in range(8):
+            for move, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+                found |= np.roll(found, move, axis) & solid
+    return found
+
+
+def needle_sprays(scan, thicker):
+    """As scanned_leaves(), the sprays of needles of a scanned conifer, their needles [thicker] pixels wider to each side."""
+    color, alpha = picture(f"{scan}_twig_diff_2k.jpg") ** 2.2, picture(f"{scan}_twig_alpha_2k.png")[..., 0] > 0.5
+    side = alpha.shape[0]
+    out = []
+    for x0, y0, x1, y1, turns in SPRAYS[scan]:
+        box = np.s_[int(y0 * side):int(y1 * side), int(x0 * side):int(x1 * side)]
+        solid = np.pad(_whole(alpha[box]), thicker)
+        light = np.pad(color[box] @ GREY.astype(np.float32), thicker)
+        light = np.where(solid, light / light[solid].mean(), 0)
+        for _ in range(thicker):
+            # What has none takes that of the lightest of its neighbours.
+            wider = np.max([np.roll(light, move, axis) for move, axis in ((0, 0), (1, 0), (-1, 0), (1, 1), (-1, 1))], axis=0)
+            light = np.where(light > 0, light, wider)
+        rows, columns = (np.flatnonzero((light > 0).sum(axis=k) > 3) for k in (1, 0))
+        light = np.rot90(light[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1], turns)
+        out.append(np.dstack([np.where(light > 0, light, 1.0), (light > 0).astype(np.float32)]))
+    return out
+
+
+def tufts():
+    """As scanned_leaves(): the short, soft needles of a larch, some thirty from one bud, spread out from below the middle of the picture."""
+    rng, side = np.random.default_rng(8), 200
+    out = []
+    for _ in range(6):
+        light = np.zeros((side, side), np.float32)
+        for angle in rng.permutation(np.linspace(-1.9, 1.9, 30)) + rng.normal(0, 0.06, 30):
+            long, bend, own = side * rng.uniform(0.42, 0.62) * (1 - 0.13 * abs(angle)), rng.normal(0, 0.25), rng.uniform(0.7, 1.35)
+            t = np.linspace(0.06, 1, 200)
+            x, y = side / 2 + long * t * np.sin(angle + bend * t), side * 0.66 - long * t * np.cos(angle + bend * t)
+            for across in np.arange(-3.0, 3.1, 0.7):
+                here = np.abs(across) <= 3.0 * np.sqrt(1.02 - t)
+                column = np.clip(x + across * np.cos(angle), 0, side - 1).astype(int)[here]
+                row = np.clip(y + across * np.sin(angle), 0, side - 1).astype(int)[here]
+                light[row, column] = (own * (0.62 + 0.5 * t) * (1.12 - 0.1 * abs(across)))[here]
+        out.append(np.dstack([np.where(light > 0, light, 1.0), (light > 0).astype(np.float32)]))
+    return out
 
 
 # -- Leaves --------------------------------------------------------------------
@@ -442,7 +525,9 @@ def filled(values, known):
 
 def make_leaves(kind):
     look = LEAVES[kind]
-    leaves = [leaf for scan in look["scans"] for leaf in scanned_leaves(scan)]
+    leaves = []
+    for scan in look["scans"]:
+        leaves += needle_sprays(scan, look["thicker"]) if scan in SPRAYS else tufts() if scan == "tufts" else scanned_leaves(scan)
     sheet = np.zeros((2 * CELL, 2 * CELL, 4), np.float32)
     leaf_map, glows = np.zeros((CELL, CELL), np.float32), np.zeros((CELL, CELL), np.float32)
     for cell in range(4):
@@ -552,6 +637,15 @@ def make_bark(kind):
         painted = ramp(hexes("#a39a89", "#cfc7b6", "#e6e0d2", "#f4f0e6"), np.clip(0.60 + 0.30 * (cloud - 0.5) + 2.0 * fine, 0, 1))
         painted = painted * (1 - split) + np.array([0.16, 0.135, 0.11]) * split
         strength = 1.1
+    elif kind in ("fir", "pine"):
+        # Scales with the scan's own colours, duller on the fir, and dark between them.
+        own = color[..., :3] - light[..., None]
+        fine = light - blurred(light, 20)
+        cloud = spread_out(blurred(light, 20) - blurred(light, 220))
+        ramped = hexes("#2b2520", "#5a4d43", "#83766a", "#a59a8d") if kind == "fir" else hexes("#2a1f19", "#5f4636", "#8d6c56", "#b0937c")
+        painted = ramp(ramped, np.clip(0.5 + 0.25 * (cloud - 0.5) + 2.0 * fine, 0, 1)) + own * (0.35 if kind == "fir" else 0.75)
+        painted *= 1 - 0.35 * np.clip((0.42 - spread_out(height)) / 0.42, 0, 1)[..., None]
+        strength = 1.2
     else:
         fine = light - blurred(light, 30)
         cloud = spread_out(blurred(light, 30) - blurred(light, 220))
@@ -605,8 +699,10 @@ def main():
         kind, what = name.rsplit("_", 1)
         make_leaves(kind) if what == "leaves" else make_bark(kind)
         scans = LEAVES[kind]["scans"] if what == "leaves" else [BARKS[kind]]
+        # The larch's needles are drawn here, so they have no source.
+        scans = [scan for scan in scans if scan != "tufts"]
         site = {True: "https://ambientcg.com/a/", False: "https://polyhaven.com/a/"}
-        details = {"source": ", ".join(site[scan[0].isupper()] + scan for scan in scans), "licence": "CC0"}
+        details = {"source": ", ".join(site[scan[0].isupper()] + scan for scan in scans), "licence": "CC0"} if scans else {}
         manifest.record(owned[name], asset_manifest.tool_path(__file__), details)
         print(f"{PROG}: made {name}", flush=True)
 

@@ -39,6 +39,14 @@ const KINDS := {
 	"beech_sawn": ["_sawn", {"bark": "beech_bark", "high": 0.34, "thick": Vector2(0.36, 0.3)}],
 	"sawn_log": ["_log", {"bark": "beech_bark", "long": 4.4, "thick": Vector2(0.27, 0.23), "crooked": 0.03, "stubs": 0, "ends": SAWN}],
 	"cordwood": ["_cordwood", {"bark": "beech_bark", "long": 2.3, "high": 1.15, "deep": 1.05, "thick": Vector2(0.06, 0.115)}],
+	"fir_trunk": ["_uprooted", {"bark": "fir_bark", "long": 11.5, "thick": Vector2(0.31, 0.13), "plate": 1.75, "neck": 0.19, "crooked": 0.06, "stubs": 26, "limbs": 1}],
+	"fir_hung": ["_hung", {"bark": "fir_bark", "long": 10.5, "high": 2.2, "thick": Vector2(0.27, 0.12), "crooked": 0.05, "stubs": 22, "limbs": 1}],
+	"fir_log": ["_log", {"bark": "fir_bark", "long": 5.6, "thick": Vector2(0.27, 0.23), "crooked": 0.04, "stubs": 5}],
+	"fir_snag": ["_snag", {"bark": "fir_bark", "high": 3.6, "thick": Vector2(0.3, 0.24)}],
+	"fir_branch": ["_branch", {"bark": "fir_bark", "long": 2.7, "thick": 0.045, "crooked": 0.08, "twigs": 12}],
+	"fir_sawn": ["_sawn", {"bark": "fir_bark", "high": 0.32, "thick": Vector2(0.32, 0.27)}],
+	"fir_pole": ["_log", {"bark": "fir_bark", "long": 7.5, "thick": Vector2(0.24, 0.17), "crooked": 0.03, "stubs": 0, "ends": SAWN}],
+	"log_stack": ["_stack", {"bark": "fir_bark", "long": 6.0, "thick": Vector2(0.19, 0.25), "wide": 5}],
 	"stump_a": ["_stump", {"scan": "tree_stump_01", "material": "stump_a"}],
 	"stump_b": ["_stump", {"scan": "tree_stump_02", "material": "stump_b"}],
 	"old_log": ["_scanned_log", {"scan": "dead_tree_trunk", "material": "log", "down": 0.04}],
@@ -58,7 +66,7 @@ const KINDS := {
 ## How far the splinters of what was sawn stand out, against its radius.
 const SAWN := Vector2(0.03, 0.03)
 ## Metres that one turn of a bark's texture covers, as on the trees; and of the wood and the earth.
-const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "wood": 0.8, "earth": 1.6}
+const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "fir_bark": 1.7, "wood": 0.8, "earth": 1.6}
 ## The most triangles of the meshes of a scan, and of one that is as large as a house.
 const SCAN_TRIANGLES: Array[int] = [2600, 700, 180]
 const CRAG_TRIANGLES: Array[int] = [9000, 3500, 1100]
@@ -119,6 +127,8 @@ static func make(id: String) -> Node3D:
 				"_snag": _snag(wood, how[1])
 				"_sawn": _sawn(wood, how[1])
 				"_cordwood": _cordwood(wood, how[1])
+				"_hung": _hung(wood, how[1])
+				"_stack": _stack(wood, how[1])
 				"_branch": _branch(wood, how[1])
 				"_roots": _roots(wood, how[1])
 			mesh = ArrayMesh.new()
@@ -161,7 +171,7 @@ static func _uprooted(wood: Wood, how: Dictionary) -> void:
 	# The trunk begins at the height at which the plate stands half in the ground.
 	var from := Vector3(0.0, 0.5 * plate, 0.0)
 	_trunk(wood, how, from, 1.5, 0.0)
-	wood.plate(from + Vector3(0.12, 0, 0), plate)
+	wood.plate(from + Vector3(0.12, 0, 0), plate, how.get("neck", 0.28))
 	var hull := PackedVector3Array()
 	for i in 10:
 		var way := Vector3(0, cos(TAU * i / 10.0), sin(TAU * i / 10.0)) * plate * 0.88
@@ -323,6 +333,32 @@ static func _cordwood(wood: Wood, how: Dictionary) -> void:
 	for corner in 8:
 		hull.append(Vector3(how.long * (0.5 if corner & 1 else -0.5), y - 0.04 if corner & 2 else -0.1, how.deep * (0.5 if corner & 4 else -0.5)))
 	wood.hulls.append(hull)
+
+
+## A tree that broke above one's head and still hangs on its stump, its top on the ground.
+static func _hung(wood: Wood, how: Dictionary) -> void:
+	_snag(wood, {"bark": how.bark, "high": how.high, "thick": Vector2(how.thick.x * 1.12, how.thick.x)})
+	_trunk(wood, how, Vector3(-0.1, how.high + 0.25 * how.thick.x, 0.0), 1.0, 1.6)
+
+
+## Trunks that wait to be fetched, in a pile that is [code]wide[/code] at the foot, along x, between two stakes on each side.
+static func _stack(wood: Wood, how: Dictionary) -> void:
+	var rng := wood.rng
+	var step: float = how.thick.x + how.thick.y
+	for row in int(how.wide) - 1:
+		for i in int(how.wide) - row:
+			var thick := rng.randf_range(how.thick.x, how.thick.y)
+			var at := Vector3(rng.randf_range(-0.25, 0.25), 0.5 * step * 0.94 + row * step * 0.82, (i - 0.5 * (int(how.wide) - row - 1)) * step + rng.randf_range(-0.02, 0.02))
+			var half := Vector3(0.5 * how.long * rng.randf_range(0.93, 1.03), 0.0, rng.randf_range(-0.03, 0.03))
+			var ends: Array[float] = [thick, thick * rng.randf_range(0.78, 0.92)]
+			if rng.randf() < 0.5:
+				ends.reverse()
+			wood.limb(PackedVector3Array([at - half, at, at + half]), PackedFloat32Array([ends[0], 0.5 * (ends[0] + ends[1]), ends[1]]), how.bark, 10, SAWN.x, SAWN.y)
+			wood.solid(at - half, at + half, ends[0], ends[1])
+	for x: float in [-0.3, 0.3]:
+		for side: float in [-1.0, 1.0]:
+			var foot := Vector3(x * how.long, -0.3, side * (0.5 * int(how.wide) * step + 0.07))
+			wood.limb(PackedVector3Array([foot, foot + Vector3(0.02, 1.35, side * 0.12)]), PackedFloat32Array([0.05, 0.04]), how.bark, 6, 0.0, SAWN.y)
 
 
 ## A branch that came down, with its twigs.
@@ -491,11 +527,11 @@ class Wood:
 		var turned: Vector3 = (part.v[from + 1] - middle).cross(part.v[from] - middle)
 		_rows(wood, first, rings.size(), round_, turned.dot(ahead) > 0.0)
 
-	## The disc of earth and roots of a tree that fell, round [param middle], across x.
-	func plate(middle: Vector3, radius: float) -> void:
+	## The disc of earth and roots of a tree that fell, round [param middle], across x. It closes round the trunk at [param neck] of its radius.
+	func plate(middle: Vector3, radius: float, neck: float) -> void:
 		var part := _part("earth")
 		var first: int = part.v.size()
-		var profile: Array[Vector2] = [Vector2(0, -0.28), Vector2(0.45, -0.34), Vector2(0.8, -0.22), Vector2(1.0, 0.0), Vector2(0.78, 0.26), Vector2(0.28, 0.5)]
+		var profile: Array[Vector2] = [Vector2(0, -0.28), Vector2(0.45, -0.34), Vector2(0.8, -0.22), Vector2(1.0, 0.0), Vector2(0.78, 0.26), Vector2(neck, 0.5)]
 		if level == 2:
 			profile.remove_at(1)
 		var round_: int = [22, 13, 8][level]

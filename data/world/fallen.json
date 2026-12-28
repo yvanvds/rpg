@@ -2,7 +2,7 @@
 	"_comment": "The dead wood and the boulders of the woods (#400): what there is, and in which sets it lies. How many of each set there are is up to the parts and the glades of a forest, in forests.json (\"fallen\"). What each setting means: docs/design/world-building.md, \"Dead wood and boulders\". tools/worldgen/build_trees.py places them, with the trees.",
 	"storm": [65, 30],
 	"steep": 27,
-	"gives_way": ["bramble", "bramble_large", "oak_sapling", "beech_sapling", "birch_sapling"],
+	"gives_way": ["bramble", "bramble_large", "oak_sapling", "beech_sapling", "birch_sapling", "fir_sapling", "fir_young"],
 	"kinds": {
 		"oak_trunk": {"long": [0.0, 11.2], "wide": 0.55, "foot": 1.6},
 		"beech_trunk": {"long": [0.0, 14.8], "wide": 0.5, "foot": 1.5},
@@ -36,7 +36,15 @@
 		"oak_sawn": {"wide": 0.5},
 		"beech_sawn": {"wide": 0.42},
 		"sawn_log": {"long": [-2.2, 2.2], "wide": 0.28},
-		"cordwood": {"long": [-0.75, 0.75], "wide": 0.62}
+		"cordwood": {"long": [-0.75, 0.75], "wide": 0.62},
+		"fir_trunk": {"long": [0.0, 15.0], "wide": 0.4, "foot": 1.75, "even": 0.5},
+		"fir_hung": {"long": [0.0, 13.5], "wide": 0.4, "even": 0.5},
+		"fir_log": {"long": [-3.0, 3.0], "wide": 0.3},
+		"fir_snag": {"wide": 0.5, "stands": true},
+		"fir_branch": {"long": [-1.4, 1.4], "wide": 0.1, "loose": true},
+		"fir_sawn": {"wide": 0.4},
+		"fir_pole": {"long": [-3.75, 3.75], "wide": 0.25},
+		"log_stack": {"long": [-1.9, 1.9], "wide": 1.35}
 	},
 	"sets": {
 		"uprooted": {
@@ -105,6 +113,50 @@
 			"pieces": [
 				{"kinds": {"cordwood": 1.0}, "size": [0.95, 1.15]},
 				{"kinds": {"cordwood": 1.0, "sawn_log": 1.0}, "count": [0, 2], "at": [2.6, 5.0], "size": [0.9, 1.1]}
+			]
+		},
+		"fir_uprooted": {
+			"lies": "storm", "moss": [0.05, 0.6],
+			"pieces": [
+				{"kinds": {"fir_trunk": 1.0}, "size": [0.8, 1.2]},
+				{"kinds": {"fir_branch": 1.0}, "count": [0, 3], "at": [3.0, 12.0], "size": [0.7, 1.2]}
+			]
+		},
+		"fir_hung": {
+			"lies": "storm", "moss": [0.0, 0.4],
+			"pieces": [
+				{"kinds": {"fir_hung": 1.0}, "size": [0.85, 1.2]},
+				{"kinds": {"fir_branch": 1.0}, "count": [1, 3], "at": [2.0, 9.0], "size": [0.7, 1.2]}
+			]
+		},
+		"fir_snapped": {
+			"lies": "storm", "moss": [0.05, 0.6],
+			"pieces": [
+				{"kinds": {"fir_snag": 1.0}, "size": [0.75, 1.25]},
+				{"kinds": {"fir_log": 1.0}, "points": "out", "size": [0.9, 1.5]},
+				{"kinds": {"fir_branch": 1.0}, "count": [0, 3], "at": [2.0, 8.0], "size": [0.7, 1.1]}
+			]
+		},
+		"fir_logs": {
+			"likes": {"wet": 0.4}, "lies": "across", "patches": [60, 0.4, 0.3], "moss": [0.35, 0.95],
+			"pieces": [
+				{"kinds": {"fir_log": 1.0, "old_log": 0.5, "old_limb": 0.4}, "size": [0.95, 1.6]},
+				{"kinds": {"fir_branch": 1.0}, "count": [0, 2], "at": [1.5, 4.0], "size": [0.7, 1.1]}
+			]
+		},
+		"fir_boughs": {
+			"patches": [40, 0.45, 0.3], "moss": [0.0, 0.4],
+			"pieces": [{"kinds": {"fir_branch": 1.0}, "count": [1, 3], "at": [0.0, 2.5], "size": [0.6, 1.2]}]
+		},
+		"fir_sawn": {
+			"patches": [60, 0.6, 0.25], "moss": [0.0, 0.35],
+			"pieces": [{"kinds": {"fir_sawn": 1.0}, "size": [0.75, 1.5]}]
+		},
+		"log_stacks": {
+			"moss": [0.0, 0.1],
+			"pieces": [
+				{"kinds": {"log_stack": 1.0}, "size": [0.9, 1.15]},
+				{"kinds": {"fir_pole": 1.0}, "count": [0, 2], "at": [3.6, 7.0], "size": [0.85, 1.1]}
 			]
 		}
 	}

@@ -1,0 +1,41 @@
+{
+	"_comment": "A fir of the close wood, some 27 m: a bare trunk with dead twigs up to where there is light.",
+	"name": "FirTall",
+	"seed": 304,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 480,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.6,
+	"trunk": {
+		"height": 26.5,
+		"radius_bottom": 0.33,
+		"radius_top": 0.02,
+		"lean": 0.5,
+		"wobble": 0.3,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3,
+		"roots": {"count": 26, "start": 0.05, "end": 0.42, "angle": 92.0, "length": 0.075, "radius": 0.09, "segments": 2, "gnarl": 0.35, "up_force": -0.35, "broken_chance": 0.35}
+	},
+	"branch_levels": [
+		{"count": 74, "terminal": true, "start": 0.42, "end": 0.99, "angle": 90.0, "length": 0.125, "length_curve": [[0.42, 0.7], [0.55, 1], [0.75, 0.68], [1, 0.12]], "radius": 0.14, "segments": 3, "gnarl": 0.14, "up_force": -0.22}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 5,
+		"leaf_size": 1.6,
+		"leaf_start": 0.12,
+		"leaf_angle": 38.0,
+		"leaf_gravity": 0.06,
+		"leaf_length_influence": 0.8
+	}
+}

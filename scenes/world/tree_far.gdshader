@@ -23,11 +23,11 @@ const float TILT = 25.0;
 uniform sampler2DArray looks : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray faces : filter_linear_mipmap, repeat_disable, hint_normal;
 // Of each kind, in metres: how wide a picture is, and how high its middle (TreeField.picture_of()).
-uniform vec2 sizes[64];
+uniform vec2 sizes[128];
 // The colour of the leaves of each kind, for a tree without one of a palette.
-uniform vec3 own_leaves[64];
+uniform vec3 own_leaves[128];
 // The colour in which the bark of each kind glows (#410), or black. The bark of such a kind has in G how much it does.
-uniform vec3 glows[64];
+uniform vec3 glows[128];
 uniform bool for_shadow = false;
 uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
 uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;

@@ -1,0 +1,35 @@
+{
+	"_comment": "What is left of a very old fir that broke off, some 7 m: a dead, hollow trunk that one can go into, open to the sky.",
+	"name": "FirHollowBroken",
+	"seed": 308,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 480,
+	"bark_brightness": [0.7, 1.0],
+	"collision_max_height": 7.6,
+	"hollow": {
+		"height": 2.7,
+		"width": 1.3,
+		"wall": 0.18,
+		"facing": 0.0,
+		"arch": 0.6,
+		"broken": 0.8,
+		"material": "res://assets/trees/fir_hollow.tres"
+	},
+	"trunk": {
+		"height": 7.0,
+		"radius_bottom": 1.0,
+		"radius_top": 0.72,
+		"lean": 0.2,
+		"wobble": 0.15,
+		"quality": 2,
+		"flare": 0.6,
+		"flare_height": 0.25,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 12, "start": 0.45, "end": 0.8, "angle": 88.0, "length": 0.2, "radius": 0.12, "segments": 3, "gnarl": 0.5, "up_force": -0.1, "broken_chance": 0.5}
+	],
+	"foliage": {"type": "none"}
+}

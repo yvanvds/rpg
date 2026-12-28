@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/painterly_foliage.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/fir_leaves.webp" id="2_albedo_texture"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/fir_leaf_map.png" id="3_leaf_map"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/leaf_map = ExtResource("3_leaf_map")
+shader_parameter/clumps = 2
+shader_parameter/edge_on = 0.4
+shader_parameter/leaf_light = 0.086
+shader_parameter/ripe_by_branch = 0.35
+shader_parameter/ripe_by_card = 0.25
+shader_parameter/ripe_by_leaf = 0.35
+shader_parameter/unripe_turn = 12.0
+shader_parameter/ripe_turn = 12.0
+shader_parameter/backlight_strength = 0.25

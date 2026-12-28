@@ -79,8 +79,9 @@ Since 2026-12-27 (#406) the trees of a forest have the colours of its **palette*
 the rules behind them, are in [The nature of the continent](nature.md#the-forests).
 
 - **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, and
-  `northfirs.larch` for a kind with colours of its own in that forest. A palette has its main colours with their weights, its less natural ones and
-  the share of trees that have those, and how wide its drifts are. Only the Elderwood's has been looked at; the others are a first guess, for the
+  `northfirs.larch` for a kind with colours of its own in that forest: a palette `<forest>.<family>` is for the kinds of that family (#411), so there larches are golden, birches pale
+  yellow, pines lighter than firs, and the Winter Mothers blue-white. A palette has its main colours with their weights, its less natural ones and
+  the share of trees that have those, and how wide its drifts are. Those of the Elderwood, the Brookwood and the Northfirs are tuned by eye; the others are a first guess, for the
   issues that make those forests.
 - **A tree's colour follows from its place** (x and z) and the palette's `seed`, worked out by `LeafPalette`
   ([`scripts/world/leaf_palette.gd`](../../scripts/world/leaf_palette.gd)), so it is the same after every load and in every LOD:
@@ -145,6 +146,7 @@ meet the same tree again. Where they stand and what is in them is in [Hollow tre
 | `oak_hollow_low` | 0.95 m, 1.05 m | a broad oak with a hole at its foot, for something small |
 | `oak_hollow_split` | 3.7 m, 1.5 m, and one behind of 3.1 m, 1.4 m | one walks right through it |
 | `oak_hollow_broken` | 2.7 m, 1.5 m | dead, without bark or leaves; broken off at some 6 m in splinters, and open to the sky |
+| `fir_hollow`, `fir_hollow_broken` | 2.7 m, 1.3 m | a very old fir, and what is left of one (#411) |
 
 The keys of `"hollow"`, in metres and degrees: `height` and `width` of the opening, the `wall`, which way it is `facing`, and the `material` of the inside. Beside those can be given: `through`, a second opening with its `height`,
 `width` and how far it is turned from the first (`turn`); `arch`, how pointed the opening is; and `broken`, from 0 to 1, how deep the splinters go of a trunk that is open at its top.
@@ -186,6 +188,27 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ![The four kinds of the Elderwood beside a person](../images/trees_kinds.jpg)
 
+## The trees of the Northfirs
+
+Made in #411: conifers, and the first with a tall, straight trunk and branches in whorls down it.
+
+| Kind | Species (`data/trees/`) | What tells it from the others |
+|---|---|---|
+| Fir | `fir_sapling` 1.5 m, `fir_young` 6 m, `fir` 17 m, `fir_tall` 27 m, `fir_old` 31 m, `fir_leaning` 17 m | dark, pointed, its boughs hanging in layers; in the closed wood a bare trunk with dead twigs |
+| Larch | `larch_young` 6 m, `larch` 21 m, `larch_old` 26 m | airy and golden, one sees the sky through it |
+| Pine | `pine_young` 5 m, `pine` 20 m, `pine_old` 18 m; `pine_dead` 9 m, `pine_dead_low` 5 m | a red trunk, and a flat crown of a few thick branches high up |
+| Juniper | `juniper` 2.8 m, `juniper_low` 1.6 m | a dark, blue-green bush with blue berries |
+| Wintermother | `wintermother` 47 m, `wintermother_broad` 39 m high and 30 m wide, `wintermother_twin` 42 m | blue-white, twice as high as the wood round it, with branches down to the ground |
+
+**The generator or the scans?** Poly Haven has whole firs and pines (`fir_tree_01`, `pine_tree_01`), of 0.4 to 17 million triangles, needle by needle. Taking that down to some thousands leaves neither
+the needles nor the shape. The generator makes good conifers with its `length_curve` (long branches low, short ones at the top) and many short ones along a thin trunk, so only
+the *twigs* of those scans are used, as the pictures on its cards. A full-grown fir has 5,000 triangles, a Winter Mother 36,000 to 55,000, of which there are nine.
+
+### Needles
+
+`tools/generate_tree_scans.py` cuts whole sprays of needles out of the scans' twig textures (`SPRAYS`), makes the thin needles a little thicker, or they vanish at some distance, and
+puts four different clusters of them on a card, as with leaves. The larch's tufts are drawn in code, for there is no scan of one. The leaf map has a grey for each spray.
+
 ## The undergrowth
 
 Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
@@ -221,13 +244,15 @@ A new plant needs a function there, and a list in the shader (`SHAPES` in `grass
 
 ## Dead wood and boulders
 
-Made in #400. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 33 kinds into `assets/fallen/`, each a scene with three levels of detail
+Made in #400, and for the Northfirs in #411. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 41 kinds into `assets/fallen/`, each a scene with three levels of detail
 and its solid shapes:
 
 - **Made in code, in the barks of our own trees**: the uprooted oak, beech and birch, with a root plate that has earth and roots on it, their logs, snags and branches, and the roots of oak and beech. So a fallen beech is a beech.
 - **From CC0 scans of Poly Haven**: eight mossy boulders (`rock_moss_set_01` and `02`), two old stumps, an old log and an old limb. [`tools/generate_fallen_scans.py`](../../tools/generate_fallen_scans.py) downloads them and makes their
   textures softer and calmer, as [the leaves and the barks](#leaves-and-bark-from-scans) were. The red `boulder_01` and the root clusters, which stand in red earth, were left out.
 - **What people sawed** (#410, for the Brookwood): `oak_sawn` and `beech_sawn`, stumps with a flat, light cut; `sawn_log`; and `cordwood`, short pieces stacked between two stakes. Made in code too, in the same barks.
+- **Of firs** (#411): `fir_trunk`, long and straight; `fir_hung`, which broke at the height of a man and still hangs on its stump,; logs, snags and branches; and for the woodcutters `fir_sawn`, `fir_pole` and
+  `log_stack`, a pile of trunks 6.6 m long.
 - **Three huge boulders** (`crag_a` to `crag_c`), as large as a small house, which the owner asked for: other proportions of three of the scans, with four times the triangles, and a coarser structure of rock over the texture (`crags.tres`), which would be
   blurred at that size.
 - **What is solid** of a scan is its nearest mesh itself, so that one stands on what one sees; of what is made here, convex shapes along the trunk and the thicker branches.
@@ -286,7 +311,8 @@ their holes, tears and brown edges, and [`tools/generate_tree_scans.py`](../../t
   species' `leaf_size` makes them larger or smaller.
 - **The leaf map** comes out of the same drawing.
 - **Compound leaves and berries** (#409): the bramble's and the elder's leaves are put together from single ones, and berries lie over them.
-- **Barks**, as an albedo and a normal map: beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind. The emberroot's has in its alpha
+- **[Needles](#needles)** (#411): sprays of the scanned twigs of a fir and a pine.
+- **Barks**, as an albedo and a normal map: fir, pine, beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind. The emberroot's has in its alpha
   where it glows, and the palewood's is bare wood (#410).
 - **Only how light a leaf is comes from the scan.** Its colour is that of the kind (`color`), which shows when a tree has no palette.
 

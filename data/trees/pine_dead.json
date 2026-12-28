@@ -1,0 +1,28 @@
+{
+	"_comment": "A pine that the bog drowned, some 9 m: a grey pole with broken branches.",
+	"name": "PineDead",
+	"seed": 324,
+	"bark_material": "res://assets/trees/dead_bark.tres",
+	"leaf_material": "res://assets/trees/pine_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.85, 1.05],
+	"collision_max_height": 2.0,
+	"snapped": 1.4,
+	"trunk": {
+		"height": 8.5,
+		"radius_bottom": 0.17,
+		"radius_top": 0.045,
+		"lean": 0.8,
+		"wobble": 0.2,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 16, "start": 0.3, "end": 0.97, "angle": 80.0, "length": 0.17, "length_curve": [[0.3, 1], [1, 0.5]], "radius": 0.3, "segments": 4, "gnarl": 0.5, "up_force": 0.05, "broken_chance": 0.45},
+		{"count": 2, "start": 0.4, "end": 0.85, "angle": 50.0, "length": 0.4, "radius": 0.6, "segments": 2, "gnarl": 0.5, "up_force": 0.1}
+	],
+	"foliage": {"type": "none"}
+}

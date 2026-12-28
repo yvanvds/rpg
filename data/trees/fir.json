@@ -1,0 +1,40 @@
+{
+	"_comment": "A fir, some 17 m, with branches down to about a man's height, which sag under their own weight.",
+	"name": "Fir",
+	"seed": 303,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.62,
+	"trunk": {
+		"height": 16.5,
+		"radius_bottom": 0.24,
+		"radius_top": 0.018,
+		"lean": 0.3,
+		"wobble": 0.2,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 78, "terminal": true, "start": 0.1, "end": 0.99, "angle": 90.0, "length": 0.205, "length_curve": [[0.1, 0.85], [0.24, 1], [0.6, 0.6], [1, 0.12]], "radius": 0.17, "segments": 3, "gnarl": 0.14, "up_force": -0.28}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 5,
+		"leaf_size": 1.45,
+		"leaf_start": 0.14,
+		"leaf_angle": 38.0,
+		"leaf_gravity": 0.06,
+		"leaf_length_influence": 0.8
+	}
+}

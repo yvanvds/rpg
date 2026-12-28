@@ -83,6 +83,10 @@ class Builder:
         self.woods = forest_parts.Woods(world, self.layout, self.tiles.size)
         self.settings = stands.read_settings(paint.GROUNDS, self.woods.outlines, forests)
         self.woods.add({name: forest["area"] for name, forest in self.settings["forests"].items() if forest["area"]})
+        for name, forest in self.settings["forests"].items():
+            unknown = set(forest["grows_in"]) - {place["id"] for place in self.layout.get("settlements", [])}
+            if unknown:
+                raise stands.SettingsError(f"forests.json: {name} grows in {', '.join(sorted(unknown))}, which is no settlement of the layout")
         self.fallen = fallen.read_settings(what_fell)
         fallen.check(self.settings["forests"], self.fallen)
         self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
@@ -112,8 +116,8 @@ class Builder:
                 bears = bears + (share - grounds.get(name, 0.0)) * weights[paint.NUMBER[name]] * there.get(self.parts.cause(number), 0.0)
         return bears.astype(np.float32), {name: there[name].astype(np.float32) for name in causes.NAMES}
 
-    def may_stand(self, land, x, z, free):
-        """Where a tree can stand that needs [free] metres round its middle."""
+    def may_stand(self, land, x, z, free, grows_in=()):
+        """Where a tree can stand that needs [free] metres round its middle. Of the settlements only those it [grows_in] are not in its way: groves."""
         height = land.at(land.height, x, z)
         lake = self.painter._coarse_at(self.painter.lake_level, x, z, 0)
         good = (height > lake + OVER_LAKE) & (height > self.painter.sea_level + OVER_SEA)
@@ -121,7 +125,7 @@ class Builder:
         good &= self.roads.beside(x, z, NEAR_LINE) > free + BY_ROAD
         ragged = RAGGED * smoothstep(0.5 + 2.0 * fractal(x, z, self.painter.seed, "round_settlements", 14.0, 2))
         for place in self.layout.get("settlements", []):
-            if place.get("underground"):
+            if place.get("underground") or place["id"] in grows_in:
                 continue
             x0, z0, x1, z1 = settlements.bounds(place)
             more = free + ragged
@@ -162,15 +166,19 @@ class Builder:
         # Not on what is another forest's.
         bears *= self.woods.on(mine, whole)
 
+        height = np.nan_to_num(self.tiles.read(whole), nan=-1000.0)
+        if forest["heights"] is not None:
+            bears *= stands.by_height(height, forest["heights"], *whole.places(), forest["seed"]).astype(np.float32)
+
         def part(x, z):
             if name not in self.parts.maps:
                 return np.zeros(len(x), int)
             return np.maximum(self.parts.at(name, x, z).astype(int) + 1 - self.parts.number(name, next(iter(forest["parts"]))), 0)
 
-        land = stands.Land(whole, np.nan_to_num(self.tiles.read(whole), nan=-1000.0), bears, there, self.settings["steep"], part, self.glades, name, forest["glades"].get("ways_in", (0, 0.0)))
+        land = stands.Land(whole, height, bears, there, self.settings["steep"], part, self.glades, name, forest["glades"].get("ways_in", (0, 0.0)))
 
         def may_stand(x, z, free):
-            return self.may_stand(land, x, z, free)
+            return self.may_stand(land, x, z, free, forest["grows_in"])
 
         trees = stands.grow(forest, self.settings["kinds"], land, may_stand)
         lying = fallen.Lying()
@@ -263,6 +271,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     with open(os.path.join(raw, "trees.raw"), "wb") as f:
         f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
     facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names,
+             "families": [kind["family"] or name.split("_")[0] for name, kind in _builder.settings["kinds"].items()],
              "forests": [{"id": name, "palette": palette} for name, palette, *_ in sets],
              "fallen": {"count": len(lying), "squares": len(lying_table), "kinds": list(_builder.fallen["kinds"])},
              "parts": [{"forest": forest, "id": part} for forest, part in _builder.parts.names],

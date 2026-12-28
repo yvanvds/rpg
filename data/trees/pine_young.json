@@ -1,0 +1,40 @@
+{
+	"_comment": "A young pine, some 4.5 m, as broad as it is bushy.",
+	"name": "PineYoung",
+	"seed": 321,
+	"bark_material": "res://assets/trees/pine_bark.tres",
+	"leaf_material": "res://assets/trees/pine_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.3,
+	"trunk": {
+		"height": 4.0,
+		"radius_bottom": 0.08,
+		"radius_top": 0.015,
+		"lean": 0.3,
+		"wobble": 0.2,
+		"quality": 2,
+		"flare": 0.3,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 22, "terminal": true, "start": 0.12, "end": 0.96, "angle": 66.0, "length": 0.36, "length_curve": [[0.1, 1], [0.55, 0.72], [1, 0.35]], "radius": 0.35, "segments": 3, "gnarl": 0.3, "up_force": 0.35}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 3,
+		"leaf_size": 1.0,
+		"leaf_start": 0.35,
+		"leaf_angle": 42.0,
+		"leaf_gravity": 0.0,
+		"leaf_length_influence": 0.8
+	}
+}

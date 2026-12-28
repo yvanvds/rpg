@@ -1,0 +1,40 @@
+{
+	"_comment": "A young fir, some 6 m, with branches down to the ground.",
+	"name": "FirYoung",
+	"seed": 302,
+	"bark_material": "res://assets/trees/fir_bark.tres",
+	"leaf_material": "res://assets/trees/fir_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"leaves_lie": 0.65,
+	"trunk": {
+		"height": 5.6,
+		"radius_bottom": 0.085,
+		"radius_top": 0.012,
+		"lean": 0.15,
+		"wobble": 0.1,
+		"quality": 2,
+		"flare": 0.3,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.3
+	},
+	"branch_levels": [
+		{"count": 52, "terminal": true, "start": 0.05, "end": 0.985, "angle": 86.0, "length": 0.31, "length_curve": [[0, 0.95], [0.12, 1], [0.55, 0.56], [1, 0.1]], "radius": 0.24, "segments": 3, "gnarl": 0.14, "up_force": -0.1}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.4,
+		"leaf_count": 4,
+		"leaf_size": 1.0,
+		"leaf_start": 0.12,
+		"leaf_angle": 40.0,
+		"leaf_gravity": 0.0,
+		"leaf_length_influence": 0.8
+	}
+}

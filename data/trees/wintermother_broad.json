@@ -1,0 +1,42 @@
+{
+	"_comment": "A Winter Mother, some 38 m, broader than the others, whose boughs lie on the ground and rise again.",
+	"name": "WintermotherBroad",
+	"seed": 342,
+	"bark_material": "res://assets/trees/winter_bark.tres",
+	"leaf_material": "res://assets/trees/winter_leaves.tres",
+	"texel_density": 300,
+	"bark_brightness": [0.9, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 3.0,
+	"leaves_lie": 0.6,
+	"trunk": {
+		"height": 37.0,
+		"radius_bottom": 1.6,
+		"radius_top": 0.05,
+		"lean": 0.9,
+		"wobble": 0.3,
+		"quality": 2,
+		"flare": 0.9,
+		"flare_height": 0.05,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.6,
+		"roots": {"count": 9, "start": 0.0, "end": 0.03, "angle": 86.0, "length": 0.13, "radius": 0.4, "segments": 5, "gnarl": 0.7, "up_force": -0.6}
+	},
+	"branch_levels": [
+		{"count": 84, "terminal": true, "start": 0.035, "end": 0.99, "angle": 92.0, "length": 0.32, "length_curve": [[0, 0.9], [0.1, 1], [0.4, 0.74], [0.75, 0.42], [1, 0.07]], "radius": 0.16, "segments": 6, "gnarl": 0.16, "up_force": -0.26},
+		{"count": 6, "terminal": true, "start": 0.22, "end": 0.96, "angle": 46.0, "length": 0.33, "length_curve": [[0, 1], [1, 0.55]], "radius": 0.5, "segments": 2, "gnarl": 0.15, "up_force": -0.12}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.22,
+		"leaf_canopy_normals": 0.75,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 2.7,
+		"leaf_start": 0.2,
+		"leaf_angle": 36.0,
+		"leaf_gravity": 0.16,
+		"leaf_length_influence": 0.8
+	}
+}

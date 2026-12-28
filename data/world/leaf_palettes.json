@@ -39,14 +39,34 @@
 			"main": [
 				{"name": "dark fir green", "color": "#2f5233", "weight": 1}
 			],
-			"uncommon": {"share": 0.1, "drift_m": 12, "colors": [
-				{"name": "ice blue", "color": "#7fa3b5", "weight": 1}
+			"uncommon": {"share": 0.04, "drift_m": 12, "colors": [
+				{"name": "ice blue", "color": "#7b9eab", "weight": 1}
 			]}
 		},
 		"northfirs.larch": {
 			"seed": 5, "drift_m": 40, "odd": 0.1, "differs": 0.5,
 			"main": [
 				{"name": "gold", "color": "#bd8f30", "weight": 1}
+			]
+		},
+		"northfirs.pine": {
+			"seed": 7, "drift_m": 40, "odd": 0.1, "differs": 0.4,
+			"main": [
+				{"name": "pine green", "color": "#486b48", "weight": 1}
+			]
+		},
+		"northfirs.birch": {
+			"seed": 8, "drift_m": 25, "odd": 0.2, "differs": 0.5,
+			"main": [
+				{"name": "pale yellow", "color": "#cdb04a", "weight": 2},
+				{"name": "pale green", "color": "#93994a", "weight": 1}
+			]
+		},
+		"northfirs.wintermother": {
+			"seed": 9, "drift_m": 20, "odd": 0.5, "differs": 0.25,
+			"main": [
+				{"name": "ice blue", "color": "#9cc3d6", "weight": 1},
+				{"name": "frost white", "color": "#c2dae2", "weight": 1}
 			]
 		},
 		"southwood": {
