@@ -1005,6 +1005,7 @@ many metres deep. There, and only there, the ground is as `bare` as it says. The
 | ------- | ------------ |
 | `cool`, `warm` | the colours, times its own, into which it goes over |
 | `tone` | how much lighter and darker it gets, in each of the five sizes, the finest first |
+| `by_region` | how much it takes the colour that [the rocks](#the-rocks) of its region have (0, the default, to 1) |
 | `bands`, `band_metres` | how much its colours lie in level bands, as in rock, and how thick those are |
 | `damp` | how dark it gets in damp hollows |
 | `shore` | how wet it gets by the sea; 1 unless it says otherwise |
@@ -1708,6 +1709,83 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 [`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them, and
 [`tests/test_fallen_solid.gd`](../../tests/test_fallen_solid.gd) has the player stand on every solid kind, as small and as large as it is laid, and run at the huge ones and away again.
 
+### The rocks
+
+Rocks lie outside the forests that have trees (#417), some 917,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
+
+```sh
+tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
+tools/worldgen/check_rocks.py    # looks at every one of them, and counts them by region
+```
+
+**They go by region, and each region has parts of its own character**, some hundreds of metres wide, so that a region is not the same everywhere. [`rocks.json`](../../data/world/rocks.json) has them all:
+
+| Region | Its rock | Its parts |
+| - | - | - |
+| Frostspine | grey granite, with snow on it where that lies | fields of blocks, falls below the cliffs, tors on the rises, spires, and lone boulders |
+| Western Crags | the same, mossier | blocks that split as in a quarry, tors, slopes of boulders, and pasture with a few |
+| Tarnhold and the Slate River | dark slate, whose plates and ribs all point one way | scree of plates, a "graveyard" of standing plates, ribs with now and then a needle, and hardly any |
+| Ironback | rusty ironstone in level beds | red falls, ledges with bands, knobs, buttes, and hardly any |
+| Ochre Waste | striped sandstone, with sand against its foot | gardens of hoodoos, yardangs along the wind, low domes, and much open sand |
+| Rocky coasts (where the ground is rock by the sea, mostly in the north-west) | black, wet, with weed below the tide | stacks in the sea, beaches of round boulders, tilted ledges, and quiet stretches |
+| Gloamwood, Southwood, Brookwood, Northfirs | the mossy boulders of the Elderwood; granite among them in the north | crags, groups, or a few stones |
+
+- **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again.
+- **They lie in sets, so that each place has a reason**: a large block with what broke off it, plates that lean one way, a tower among its own rubble. Of what fell, the pieces lie down the slope from the first, the small ones farthest. A set says how it `lies`
+  (`any`, `down` the slope, or the `way` of its region), by which [causes](#the-land-decides) there is more (`likes`), its `patches`, and its `pieces`, as for the dead wood; the number of a set in a part is how many to a hectare.
+- **Each sits in the ground**: it is let down until no side of its foot is above it, and leans partly as the ground does. Where that takes half of it, or the ground is steeper than 47°, none lies.
+- **There is a way past**: between two solid ones there is room for a player, or they touch.
+- **None lies** on a road, in water (but for those of the coast), in a settlement or before a cave. What `check_rocks.py` finds of that on the whole continent is an error.
+- **The same seed lays the same.** The continent is laid in pieces of 1 km at once, and where two meet, a set of the one gives way to a set of the other.
+
+**In the game** [`RockField`](../../scripts/world/rock_field.gd), a kind of `FallenField`, draws them, on the GPU, in three levels of detail. A rock of a metre is gone after some 100 m on Medium, shrinking away, a block as large as a house after 600 m, and an arch after 2.8 km.
+What is lower than 16 cm is not solid: one steps over it. The others are solid as they are seen, on any setting; the small ones within 7 m.
+
+**What they cost**: GPU time of a frame without → with them, by turns in one run, where the most lie, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| a slope of the Western Crags (`-4320,-800`) | 6.8 → 6.8 ms | 24.1 → 24.2 ms |
+| a red fall in the Ironback (`5216,-224`) | 9.6 → 9.6 ms | 28.2 → 28.5 ms |
+| the foot of the Frostspine, over a valley full of them (`352,-3808`) | 6.0 → 7.4 ms | 20.2 → 21.2 ms |
+
+Some 400 of them are drawn at a time. They take 0.4 s when the game starts, and 46 MB on disk.
+
+#### The landmarks
+
+Eleven rocks are put down by hand (`"landmarks"` in `rocks.json`), where they show from afar; nothing else lies within 40 m of them, or 8 m on the coast. In [the walk](#a-walk-on-the-continent) each is a place, in the list and by its id: `--at sun_gate`.
+
+| Landmark | Where |
+| - | - |
+| The Sun Gate, `sun_gate` | an arch in the Ochre Waste |
+| The Idle Stone, `idle_stone` | a boulder on a thin neck, farther east in the desert |
+| The Rust Gate, `rust_gate` | an arch on the ridge where the Ironback ends in sand |
+| The Giant's Door, `giants_door` | a granite arch before the woods, not far from the road at Mossgill |
+| The Nodding Stone, `nodding_stone` | a balancing boulder in the pastures below the Western Crags |
+| The King's Cairn, `kings_cairn` | a tor of 12 m on a hill by the road, south of the Frostspine |
+| The Slate Finger, `slate_finger` | a needle at Tarnhold |
+| The Slate Sail, `slate_sail` | another on the edge above the Slate River |
+| The Fell Arch, `fell_arch` | in the surf of the north coast |
+| The Old Sailor and the Sailor's Wife, `old_sailor`, `sailors_wife` | two stacks before the west coast |
+
+#### To look at the rocks and to test them
+
+With `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, or `--at` and a landmark:
+
+| Rocks | At |
+| - | - |
+| granite | tors by the Elderwood `1231,-3249` (260); spires `1803,-3197` (20); a fall `-4166,-5340` (240); the Western Crags `-5537,-209` (180) |
+| slate | Tarnhold `-2088,-3977` (80); standing plates by the Slate River `6373,-1844` (140) |
+| ironstone | ledges and a fall `4617,2319` (200); buttes `5404,-1410` (60) |
+| sandstone | hoodoos `4725,4072` (200); yardangs `3358,5217` (0) |
+| coast | ledges and stacks `-5868,-4656` (40) |
+| mossy | the Gloamwood `-4273,-2263` (215); the Northfirs, among granite `4337,-5530` (180) |
+
+`tools/render_forest.gd` films and measures them (`--view X,Z,DEGREES`, `--time 1 --rocks 0`).
+
+[`tests/test_rocks_solid.gd`](../../tests/test_rocks_solid.gd) has the real player stand on every kind, as small and as large as it is laid, and walk against the large ones; [`tests/test_rock_field.gd`](../../tests/test_rock_field.gd) the rest of the game's side;
+and [`tests/assets/test_worldgen_rocks.gd`](../../tests/assets/test_worldgen_rocks.gd) lays them on a small ground.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
@@ -2327,11 +2405,12 @@ godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
 godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
+godot --path . scenes/debug/world_walk.tscn -- --no-rocks                # without the rocks outside the forests
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
-and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, and feet leave
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, [rocks](#the-rocks) lie there, and feet leave
 [tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
 - **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest

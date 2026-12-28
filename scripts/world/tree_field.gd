@@ -294,7 +294,7 @@ func _enter_tree() -> void:
 func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
 		RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
-		var numbers := _numbers()
+		var numbers := seen_by(_camera, _sun, quality)
 		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
 		if fallen != null:
 			fallen.fill(numbers)
@@ -446,21 +446,25 @@ func _pictures_material() -> ShaderMaterial:
 	return material
 
 
-## How far away the sun throws shadows, or 0 where it throws none.
 func _shadows_reach() -> float:
-	return _sun.directional_shadow_max_distance if is_instance_valid(_sun) and _sun.is_visible_in_tree() and _sun.shadow_enabled else 0.0
+	return shadows_reach(_sun)
 
 
-## The numbers of the Field in trees.glsl.
-func _numbers() -> PackedByteArray:
+## How far away [param sun] throws shadows, or 0 where it throws none.
+static func shadows_reach(sun: DirectionalLight3D) -> float:
+	return sun.directional_shadow_max_distance if is_instance_valid(sun) and sun.is_visible_in_tree() and sun.shadow_enabled else 0.0
+
+
+## The numbers of the Field in trees.glsl, for what [param camera] sees, with that [param sun] and a key of [constant QUALITY].
+static func seen_by(camera: Camera3D, sun: DirectionalLight3D, how_well: String) -> PackedByteArray:
 	var numbers := PackedVector4Array()
 	# Left, top, right and bottom.
-	for plane: Plane in _camera.get_frustum().slice(2, 6):
+	for plane: Plane in camera.get_frustum().slice(2, 6):
 		numbers.append(Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.d))
-	var eye := _camera.global_position
-	var shadows := _shadows_reach()
-	var to_sun := _sun.global_basis.z.normalized() if shadows > 0.0 else Vector3.UP
-	var how: Dictionary = QUALITY[quality]
+	var eye := camera.global_position
+	var shadows := shadows_reach(sun)
+	var to_sun := sun.global_basis.z.normalized() if shadows > 0.0 else Vector3.UP
+	var how: Dictionary = QUALITY[how_well]
 	numbers.append_array([Vector4(eye.x, eye.y, eye.z, 0.0), Vector4(to_sun.x, to_sun.y, to_sun.z, shadows), how.ends, Vector4(how.thin.x, how.thin.y, 0.0, 0.0)])
 	return numbers.to_byte_array()
 

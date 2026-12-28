@@ -267,16 +267,18 @@ None of them is special.
 
 ## Rocks
 
-In families by region, each from a pebble to the size of a house.
+In families by region, each from a stone of a hand to the size of a house (#417). How they are made is in [Trees and foliage](trees-and-foliage.md#rocks), and how they are placed in
+[The rocks](world-building.md#the-rocks). "Scan" is a CC0 scan of Poly Haven; "code" is a shape of [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py), which wears the skin of its family's scan. All of #417 wait for the owner (draft), and are **placed**
+by `build_rocks.py`.
 
 | Family | Where | State |
 |---|---|---|
-| Grey granite | Frostspine; also the Western Crags (#417) | planned (#417) |
-| Dark slate | Tarnhold, the Slate River | planned (#417) |
-| Rusty ironstone | Ironback | planned (#417) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; the rocks of the mountains and the coast planned (#417) |
-| Wind-carved sandstone | Ochre Waste | planned (#417) |
-| Sea stacks | coast | planned (#417) |
+| Grey granite | Frostspine; also the Western Crags and the Northfirs | **made** (#417): five boulders (scans); tors, a split block, a block as large as a house, spires, a balancing rock and an arch (code) |
+| Dark slate, in plates | Tarnhold, the Slate River | **made** (#417, code): lying plates, a flat stone, standing plates, ribs that come out of the ground, a needle |
+| Rusty ironstone, in beds | Ironback | **made** (#417): four boulders (scans); blocks, ledges, buttes and an arch (code) |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; those of #400 also lie in the Gloamwood, the Southwood, the Brookwood and the Northfirs (#417), until those have trees and name their own |
+| Wind-carved sandstone | Ochre Waste | **made** (#417): a boulder (scan); plates, two hoodoos, a mushroom rock, yardangs, domes, a balancing rock and an arch (code) |
+| Sea stacks and coast rocks | the rocky coasts, which are mostly in the north-west | **made** (#417): a boulder (scan); round boulders, tilted ledges, two stacks and an arch (code) |
 
 The Slate River comes out of the Ironback, so two families meet there: slate along the river, ironstone round it.
 
@@ -291,7 +293,7 @@ The Slate River comes out of the Ironback, so two families meet there: slate alo
 | Crystals | caves, mountains, under old woods | planned (#419) |
 | Termite mounds and bones | desert | planned (#415) |
 | Ice formations | the high Frostspine | planned (#419) |
-| Landmarks: stone arches | places chosen by hand | planned (#417) |
+| Landmarks: stone arches, balancing rocks, a needle, a tor, sea stacks | eleven [places chosen by hand](world-building.md#the-landmarks) | **made** and **placed** (#417), and wait for the owner (draft) |
 | Hollow trees, to hide in | woods | **made** for the Elderwood (#426), in five shapes, and **placed** there by `build_trees.py`; the four new ones wait for the owner (draft) |
 
 ## The places on the map

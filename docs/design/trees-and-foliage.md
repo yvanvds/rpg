@@ -265,6 +265,29 @@ godot --headless -s tools/generate_fallen.gd -- --only oak_trunk
 
 A new kind needs an entry in `KINDS` there, and its extent in `fallen.json`.
 
+## Rocks
+
+Made in #417. Where they lie is in [The rocks](world-building.md#the-rocks), and what there is of each family in [Nature](nature.md#rocks). There are 42 kinds in `assets/rocks/`, each a scene with three levels of detail; the mossy ones are those
+[of the woods](#dead-wood-and-boulders).
+
+- **The small and middle ones are CC0 scans of Poly Haven**, eight boulders and rocks, in the colour of their family: [`tools/generate_rock_scans.py`](../../tools/generate_rock_scans.py) downloads them, makes their textures softer and calmer, as those
+  [of the leaves](#leaves-and-bark-from-scans), and moves their colours most of the way to that of the family (`FAMILIES`).
+- **The large ones are shapes made by code**: a scan that is made as large as a house has no detail of that size. [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py) builds each as a solid out of blocks, beds, joints and hollows, worn
+  by noise, and takes its surface with how much sky each place sees and where its edges are. They wear a tile of a scan of their family, from three sides, so that it is as fine as on the small ones.
+- **What is solid** is the nearest mesh itself, so that one stands on what one sees.
+- **One look for both** ([`rock.gdshaderinc`](../../scenes/world/rock.gdshaderinc)): moss on what faces up, snow or sand that lies on it and is blown against its foot, earth at its foot as the ground slopes there, on the coast the dark of the water with weed
+  below it, and rain.
+- **The ground's own rock has their colour** (#417): each region gives a tone (`"tone"` in `rocks.json`), by which [`ground.gdshader`](../../scenes/world/ground.gdshader) multiplies the colour of the ground's rock, scree and blocks, as much as `"by_region"`
+  in [`ground_mix.json`](../../data/world/ground_mix.json) says. The ground's textures are the same everywhere.
+
+```sh
+tools/generate_rock_scans.py --only granite && godot --headless --import     # textures; it downloads the scans once, and checks them
+tools/generate_rock_shapes.py --only granite_tor                             # a shape, in ~/.cache/rpg-worldgen/shapes/; about 1 minute for a large one
+godot --headless -s tools/generate_rocks.gd -- --only granite_tor            # the scene, and its size in assets/rocks/sizes.json
+```
+
+A new kind needs an entry in `KINDS` of `generate_rocks.gd`, and one in `"kinds"` and a set of `rocks.json`.
+
 ## The water plants
 
 Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in

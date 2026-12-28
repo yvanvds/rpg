@@ -180,6 +180,14 @@ canopy_shades_from={
 "type": "float",
 "value": 0.0
 }
+rock_tones={
+"type": "sampler2D",
+"value": ""
+}
+rock_tones_lie={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cloud_map={
 "type": "sampler2D",
 "value": ""

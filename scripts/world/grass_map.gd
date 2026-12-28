@@ -67,6 +67,8 @@ var kept_free_round: Array[Vector3] = []
 var parts: ForestParts
 ## The dead wood and the boulders there (#400), or null.
 var fallen: FallenField
+## The rocks outside the forests (#417), or null.
+var rocks: RockField
 ## What kind of shore is where (#418), or null for no water plants: set before the first block is worked out.
 var shores: Shores
 ## Which blocks are to be worked out still.
@@ -253,7 +255,7 @@ class _Begun:
 	## What of [member GrassMap.kept_free] and [member GrassMap.kept_free_round] reaches in here.
 	var outlines: Array[PackedVector2Array] = []
 	var circles: Array[Vector3] = []
-	## And what of [member GrassMap.fallen] lies there, as [method FallenField.lying_in] has it.
+	## And what of [member GrassMap.fallen] and [member GrassMap.rocks] lies there, as [method FallenField.lying_in] has it.
 	var lying: Array[PackedVector2Array] = []
 	## The rows that are done.
 	var wet_rows := 0
@@ -296,6 +298,8 @@ func _begin(block: Vector2i) -> _Begun:
 			begun.circles.append(circle)
 	if fallen != null:
 		begun.lying = fallen.lying_in(area)
+	if rocks != null:
+		begun.lying.append_array(rocks.lying_in(area))
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK

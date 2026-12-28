@@ -202,12 +202,12 @@ TOOLS = {
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
                   "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_trees.gd",
-                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_settings.gd"],
+                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_settings.gd", "test_worldgen_rocks.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
                   # What finish_trees.gd writes for, and by.
-                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd"],
+                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -235,7 +235,7 @@ TOOLS = {
                   "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
                   "scripts/world/water_plant_field.gd", "scripts/world/shores.gd", "scripts/world/shore_map.gd", "scenes/world/water_plant.gdshader",
                   "assets/plants/water_plants.tres", "data/world/water_plants.json",
-                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/rock_field.gd", "scenes/world/rock*.gdshader*", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
@@ -258,6 +258,9 @@ WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_fallen.gd",
     "tools/generate_fallen_scans.py",
+    "tools/generate_rocks.gd",
+    "tools/generate_rock_scans.py",
+    "tools/generate_rock_shapes.py",
     "tools/generate_grounds.py",
     "tools/generate_plant_textures.py",
     "tools/generate_plants.gd",
@@ -312,6 +315,8 @@ SECONDS = {
     "tests/test_conversation.gd": 28,
     "tests/test_fallen_field.gd": 18,
     "tests/test_fallen_solid.gd": 18,
+    "tests/test_rock_field.gd": 8,
+    "tests/test_rocks_solid.gd": 30,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
     "tests/test_dryads.gd": 7,
@@ -377,6 +382,7 @@ SECONDS = {
     "tests/assets/test_worldgen_trees_fallen.gd": 70,
     "tests/assets/test_worldgen_trees_rare.gd": 110,
     "tests/assets/test_worldgen_trees_settings.gd": 30,
+    "tests/assets/test_worldgen_rocks.gd": 30,
     "tests/assets/test_world_walk.gd": 161,
 }
 

@@ -93,13 +93,7 @@ class Builder:
         # Not by the glades: how many trees stand round one is not up to its grass.
         self.painter.go_by(self.parts)
         self.shares = {forest: ", ".join(f"{100 * share:.0f} % {part}" for part, share in some.items()) for forest, some in shares.items()}
-        with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
-            water = json.load(f)
-        x, z, bank = (water["river_columns"].index(name) for name in ("x", "z", "bank"))
-        rivers = [np.array(river["points"], np.float64)[:, [x, z, bank]] * (1, 1, 2) for river in water["rivers"]]
-        brooks = [line[:, [streams.X, streams.Z, streams.WIDTH]] for _, _, line in ribbons.read(os.path.join(world, "ground"), water)]
-        self.water = stands.Lines(rivers + brooks)
-        self.roads = stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for _, line in roads.read(os.path.join(world, "ground"))])
+        self.water, self.roads = lines_of(world)
 
     def piece(self, grid):
         """Of a piece of a forest: how much of it bears trees by what is painted there, and the causes."""
@@ -198,6 +192,16 @@ class Builder:
         return trees, land, (kind, numbers), named
 
 
+def lines_of(world):
+    """The rivers and the brooks of a built [world], and its roads, as stands.Lines."""
+    with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
+        water = json.load(f)
+    x, z, bank = (water["river_columns"].index(name) for name in ("x", "z", "bank"))
+    rivers = [np.array(river["points"], np.float64)[:, [x, z, bank]] * (1, 1, 2) for river in water["rivers"]]
+    brooks = [line[:, [streams.X, streams.Z, streams.WIDTH]] for _, _, line in ribbons.read(os.path.join(world, "ground"), water)]
+    return stands.Lines(rivers + brooks), stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for _, line in roads.read(os.path.join(world, "ground"))])
+
+
 def _piece(grid):
     return _builder.piece(grid)
 
@@ -214,10 +218,10 @@ def numbers_of(trees, land, seed):
     return np.column_stack([x, land.at(land.height, x, z), z, turn, trees.size, high, slope, chance[2]])
 
 
-def squares_of(kind, numbers, forest):
+def squares_of(kind, numbers, forest, cell=CELL):
     """Puts what stands or lies somewhere in the order of the files: kind by kind, and in each the squares one after another. Returns the numbers of all, and for each
     square its column and row, the kind, its forest, its first one and how many it has."""
-    squares = np.floor(numbers[:, [0, 2]] / CELL).astype(np.int64)
+    squares = np.floor(numbers[:, [0, 2]] / cell).astype(np.int64)
     order = np.lexsort((numbers[:, 0], numbers[:, 2], squares[:, 0], squares[:, 1], kind))
     keys = np.column_stack([kind, squares, forest])[order]
     first = np.flatnonzero(np.any(np.diff(keys, axis=0, prepend=keys[:1] - 1), axis=1)) if len(keys) else np.zeros(0, np.int64)

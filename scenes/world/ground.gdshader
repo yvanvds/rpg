@@ -46,6 +46,10 @@ group_uniforms;
 #include "res://scenes/shaders/canopy.gdshaderinc"
 #include "res://scenes/shaders/dust.gdshaderinc"
 uniform float sea_level = 0.0;
+// What the colour of rock is multiplied with in each region (#417), half of it, so that the ground is of the rock that lies on it; and where that map begins (x, z), and
+// 1 / metres across along x and z: 0 without one. RockField sets both.
+global uniform sampler2D rock_tones : repeat_disable, filter_linear;
+global uniform vec4 rock_tones_lie;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
 group_uniforms mix;
@@ -71,7 +75,7 @@ uniform vec4 family_layers[MAX_FAMILIES];
 uniform vec4 family_cool[MAX_FAMILIES];
 uniform vec4 family_warm[MAX_FAMILIES];
 // How much lighter and darker it gets in patches of each of the four sizes (NOISE_SIZE), and
-// in x of the other of the finest (FINEST).
+// in x of the other of the finest (FINEST). In y of that: how far its colour goes by the rock of the region.
 uniform vec4 family_tone[MAX_FAMILIES];
 uniform vec4 family_finest[MAX_FAMILIES];
 // Of each layer: the number of its texture, how often that repeats in a metre against its
@@ -649,6 +653,10 @@ void fragment() {
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
 
 	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0, 0.0);
+	vec3 rock_here = vec3(1.0);
+	if (rock_tones_lie.z > 0.0) {
+		rock_here = 2.0 * textureLod(rock_tones, (v_vertex.xz - rock_tones_lie.xy) * rock_tones_lie.zw, 0.0).rgb;
+	}
 	float total = 0.0;
 	// How much of the rain it soaks up: snow none.
 	float soaks = 0.0;
@@ -741,7 +749,7 @@ void fragment() {
 			light *= 1.0 + 0.13 * layers.z * band.y;
 		}
 		vec3 varied = colour_of(turn, family_cool[f].rgb, family_warm[f].rgb);
-		ground.albedo *= shade * max(light, 0.3) * varied;
+		ground.albedo *= shade * max(light, 0.3) * varied * mix(vec3(1.0), rock_here, family_finest[f].y);
 		// Damp where the land is, and in hollows here and there, and wet by the sea.
 		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.9 * moist + 1.2 * (0.5 - ground.height), 0.45);
 		damp = max(max(damp, water_edge) * family_warm[f].w, shore * family_cool[f].w);

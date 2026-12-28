@@ -190,7 +190,7 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false, with_trees := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
@@ -198,6 +198,7 @@ func _open(at := "", world := "world", with_grass := false, with_trees := false)
 	_walk.start = at
 	_walk.with_grass = with_grass
 	_walk.with_trees = with_trees
+	_walk.with_rocks = with_rocks
 	add_child_autofree(_walk)
 
 
@@ -770,6 +771,34 @@ func test_there_are_trees_unless_one_wants_none() -> void:
 	assert_eq(_walk.problem, "")
 	_walk._read_arguments(PackedStringArray(["--at", "village"]))
 	assert_true(_walk.with_trees)
+
+
+func test_there_are_rocks_and_landmarks_unless_one_wants_none() -> void:
+	var lies := Transform3D(Basis.IDENTITY, Vector3(-60, _ground(-60, 30), 30))
+	SmallRocks.write(_scratch("world"), {"granite_house": [lies]}, "small",
+			[{"id": "big_one", "name": "The Big One", "kind": "granite_house", "from": [-60, 44], "look": 0.0}])
+	_open("big_one", "world", false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_almost_eq(_walk.player.global_position.x, -60.0, 1.0, "one arrives where it is seen from")
+	assert_almost_eq(_walk.player.global_position.z, 44.0, 1.0)
+	assert_eq(_walk.rocks.walker, _walk.player)
+	assert_eq(_walk.rocks.find_children("*", "StaticBody3D", true, false).size(), 1, "it is solid from the start")
+	_hurry()
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(400)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	assert_gt(_walk.player.global_position.z, 30.0, "one can't walk through it")
+	_walk.free()
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/rocks")]))
+	_open("-60,40", "world", false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.rocks)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-rocks"]))
+	assert_false(_walk.with_rocks)
 
 
 ## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.
