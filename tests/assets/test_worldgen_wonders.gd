@@ -209,6 +209,84 @@ func _check_the_brackets(field: WonderField) -> void:
 	assert_eq(off, 0, "all are on the bark")
 
 
+## At the foot of the giants, between their roots, by the pools and on a giant that lies there; but none in a pool, and none in a root (the Gloamwood, #412).
+func test_they_grow_at_the_foot_of_giants_and_by_pools() -> void:
+	if not _has_world():
+		return
+	var plain := FileAccess.get_file_as_string(_scratch("forests.json"))
+	var forests: Dictionary = JSON.parse_string(plain)
+	forests.forests.wood.seed = 5  # A whole number, which JSON made a fraction.
+	forests.kinds["giant"] = {"crown": 16.0, "free": 6.0, "size": [0.9, 1.1]}
+	forests.forests.wood.layers.push_front({"id": "giants", "pitch": 40.0, "share": 0.8, "apart": 0.9, "kinds": {"giant": 1.0}})
+	forests.forests.wood.layers[1].share = 0.2
+	forests.forests.wood["glades"] = {"apart": 60, "kinds": {"pool": {"size": [12, 15], "ground": {"stones": -1.6}},
+			"gap": {"size": [20, 22], "long": 1.6, "fallen": {"fallen_giant": 1}}}}
+	for part: String in forests.forests.wood.parts:
+		forests.forests.wood.parts[part]["glades"] = {"pool": 7, "gap": 4}
+		forests.forests.wood.parts[part]["layers"] = {"giants": {}, "old": {}}
+	_write("forests.json", forests)
+	var built := _run(TREES, ["--jobs", "2", "--godot", OS.get_executable_path()])
+	assert_eq(built[0], 0, built[1])
+	var wonders := _wonders()
+	wonders.places = []
+	wonders.regions.erase("west")
+	wonders.regions.wood.area = {"line": [[0, -600], [0, 600]], "within": 700}
+	wonders.regions.wood["feet"] = ["giant"]
+	wonders.regions.wood.parts = {"foot": {"sets": {"troops": 120}}, "by_pool": {"sets": {"troops": 60}}, "glade_pool": {"sets": {"troops": 60}}, "*": {}}
+	wonders.brackets.wood = [
+		{"trees": ["giant"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [3, 5], "size": [1.0, 2.0], "high": [0.6, 5.0], "from": 11.0, "parts": {"*": [1.0, 0.5]}},
+		{"fallen": ["giant_trunk"], "kinds": {"redcap_a": 1}, "glowing": {"redcap_a": 1}, "count": [12, 16], "size": [1.0, 1.5], "high": [0.4, 0.8], "from": 4.5, "top": true, "parts": {"*": [1.0, 0.0]}},
+	]
+	built = _build(wonders)
+	assert_eq(built[0], 0, built[1])
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json"), "--godot", OS.get_executable_path()])
+	assert_eq(checked[0], 0, checked[1])
+	_check_the_foot_and_the_pools()
+	_write("forests.json", JSON.parse_string(plain))
+	DirAccess.remove_absolute(_scratch("world/trees/trees.json"))
+
+
+func _check_the_foot_and_the_pools() -> void:
+	var field: WonderField = autofree(WonderField.open(_scratch("world")))
+	var trees: TreeField = autofree(TreeField.open(_scratch("world")))
+	var woods := {}
+	var found := {"root": 0, "pool": 0, "top": 0, "bracket": 0}
+	var wrong: Array[String] = []
+	for one in field.count():
+		var place := field.transform_of(one).origin
+		if field.kind_of(one).begins_with("bracket"):
+			found.bracket += 1
+			continue
+		if Array(trees.fallen.near(place, 40.0)).any(func(piece: int) -> bool: return trees.fallen.kind_of(piece) == "giant_trunk" and _is_on(trees.fallen.transform_of(piece), place)):
+			found.top += 1
+			continue
+		var giants := Array(trees.near(place, 11.0)).filter(func(tree: int) -> bool: return trees.kind_of(tree) == "giant")
+		for tree: int in giants:
+			if not woods.has("giant"):
+				woods.giant = preload("res://tools/worldgen/place_on_wood.gd")._wood(TreeField.TREES % "giant", false)
+			var lies := trees.transform_of(tree)
+			var back := lies.affine_inverse()
+			# From beside it to the middle there is bark, and from outside to it none.
+			var out := ((place - lies.origin) * Vector3(1, 0, 1)).normalized()
+			if not (woods.giant as TriangleMesh).intersect_segment(back * (place + out * 14.0 + Vector3.UP * 0.4), back * (place + Vector3.UP * 0.4)).is_empty():
+				wrong.append("in a root at %s" % place)
+			found.root += 1
+		for glade in trees.parts.glades:
+			if glade.kind == "pool" and Vector2(glade.x, glade.z).distance_to(_flat(field, one)) < glade.size + 9.0:
+				found.pool += 1
+				if Vector2(glade.x, glade.z).distance_to(_flat(field, one)) < 0.5 * glade.size:
+					wrong.append("in a pool at %s" % place)
+	assert_eq(wrong, [] as Array[String])
+	for where: String in found:
+		assert_gt(found[where], 10, "some at a %s: %s" % [where, found])
+
+
+## Whether [param place] is on top of the giant that [param lies] there, 34 m long.
+static func _is_on(lies: Transform3D, place: Vector3) -> bool:
+	var at := lies.affine_inverse() * place
+	return at.x > 0.0 and at.x < 34.0 and at.z > -2.0 and at.z < 4.5 and at.y > 0.8
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return

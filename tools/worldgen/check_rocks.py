@@ -119,7 +119,7 @@ class Pieces:
         self.none(self.any_of(height < builder.painter.sea_level) & ~of_sea, "lie in the sea")
         in_town = np.zeros(len(wide), bool)
         for place in builder.layout.get("settlements", []):
-            if place.get("underground"):
+            if place.get("underground") or place["id"] in getattr(builder, "grows_in", ()):
                 continue
             if "outline" in place:
                 in_town |= rocks.inside_outline(*circles.T, place["outline"]) > -wide

@@ -1816,16 +1816,22 @@ tools/worldgen/check_wonders.py    # looks at every one of them, and counts them
 water, settlements and caves. What is different:
 
 - **They stand between what is there** and move none of it: a small one up to a trunk or a stone, a large one with room round it, and none before a hollow tree.
-- **A region can be a `"forest"`**: then its parts are [those that the forest has](#the-parts-of-a-forest), `"glade_<kind>"` or `"glade_*"` are its glades, and `"*"` is every other part. **While a forest has no trees there is nothing of it**, and what is in
-  the file for the Gloamwood and the Southwood is there once they do: run `build_wonders.py` again after `build_trees.py`. The walk says so when they are of other trees.
+- **A region can be a `"forest"`**: then its parts are [those that the forest has](#the-parts-of-a-forest), `"glade_<kind>"` or `"glade_*"` are its glades, `"by_<kind>"` is the edge of such a glade, 7 m wide, and `"*"` is every other part. **While a forest has no trees there is nothing of it**, and what is in
+  the file for the Southwood is there once it does: run `build_wonders.py` again after `build_trees.py`. The walk says so when they are of other trees.
+- **At the foot of giants** (`"foot"`): up to 3.4 m from the roots of the trees that the region names under `"feet"`. Their roots reach 2 to 11 m, each way another distance, so Godot measures them on the mesh; the same for the trunk of a fallen giant, which is not straight.
+- **Nothing stands in a black pool**: those are drawn on the ground, so for all else they are ground.
+- **A grove that counts as a settlement** keeps them out, unless the region names it under `"grows_in"`, as the Gloamwood does the Rainmother.
 - **A set can lie in a `"ring"`**, with nothing in the middle, or be one that `"faces"` down the slope, as a frozen fall does.
-- **`"brackets"`** says in each part of a forest on which share of the old trees there are some, on 1.6 times as many of the fallen trunks and stumps, and how many of them glow. Only the mesh of a tree says where its bark is, so Godot looks for that (`place_on_wood.gd`).
+- **`"brackets"`** says in each part of a forest on which share of the old trees there are some, on 1.6 times as many of the fallen trunks and stumps, and how many of them glow. Only the mesh of a tree says where its bark is, so Godot looks for that (`place_on_wood.gd`). A forest can have several of these, and
+  one with `"top"` grows on top of what fell: rows of glowcaps along the fallen giants.
+- **The highest number of a set in any part sets how close its places lie everywhere.** So a forest that needs more of a set than any other has gets one of its own, at the end of the list; then nothing moves elsewhere.
 - **`"places"`** are put there by hand, and in the walk's list.
 
 | Where | What |
 | - | - |
 | Elderwood | each part has its own: chanterelles and boletes in the beech halls, violet caps among the bluebells, redcaps under the birches, glowcaps in the wet hollows and in the ancient heart, which has ember-crystal too; rings mostly in the glades |
 | Brookwood | redcaps, boletes, violet caps and chanterelles everywhere, with now and then a young russet; rings of redcaps in the glades |
+| Gloamwood | the most that glows: bells and mushrooms in tiers, glowcaps and bonnets at the foot of the giants; the same round the black pools and the Rainmother's grove; rows of glowcaps on the fallen giants; brackets on giants, duskleaves, alders and willows, most of which glow; some mere crystal, most in the swamp and by the pools; rings in the glades |
 | Northfirs | redcaps, boletes and bonnets, brackets on the firs, larches and pines, a few glowcaps, and hardly any frost crystal |
 | Moss Fens | glowcaps, and bells that glow |
 | Frostspine, where snow lies | blue ice, spires, hanging ice or frost crystals, each in parts of its own, and hardly any in between |

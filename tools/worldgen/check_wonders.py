@@ -4,7 +4,7 @@
     tools/worldgen/check_wonders.py [--world DIR]
 
 It reads the files as the game does, and goes over every one: none may hang above the ground or be under it, reach over a road, into water, a settlement or the mouth of a cave, stand in a
-tree, a fallen trunk or a rock, and ice lies only where there is snow. A bracket has to be at a trunk. It says how many there are in each region, and exits 1 when
+tree, a fallen trunk or a rock, or in the black water of a glade, and ice lies only where there is snow. A bracket has to be at a trunk. It says how many there are in each region, and exits 1 when
 something is wrong.
 """
 
@@ -28,23 +28,26 @@ import fallen  # noqa: E402
 import stands  # noqa: E402
 import wonders  # noqa: E402
 
-AT_TRUNK = 1.6  # metres from the middle of a trunk to its bark, at the most
+AT_TRUNK = 1.6  # metres from the middle of a trunk to its bark, at the most, but for a tree with roots like walls
+BENT = 2.7  # and from the straight line along a giant that lies there (2.4 m where it bends most, and some are larger), beside how thick that is
+ON_TOP = 0.5  # metres over the ground from which on a mushroom grows on a trunk that lies there
 
 
-def check(world, layout, caves, forests, what, what_fell):
+def check(world, layout, caves, forests, what, what_fell, godot):
     settings = wonders.read_settings(what)
     facts, kind, numbers = check_rocks.read(world, "wonders")
-    builder = build_wonders.Builder(world, layout, caves, forests, settings, what_fell, forests)
+    builder = build_wonders.Builder(world, layout, caves, forests, settings, what_fell, forests, godot)
     if facts["ground"] != builder.ground["input"] or facts["trees"] != build_wonders.signature(world):
         return ["they are of an earlier ground, or of other trees: run build_wonders.py"]
     names = facts["kinds"]
     on_wood = np.array([name.startswith("bracket_") for name in names])[kind]
+    top = {name for some in settings["brackets"].values() for one in some if one["top"] for name in (*one["kinds"], *one["glowing"])}
+    on_wood |= np.isin(np.array(names)[kind], list(top)) & (numbers[:, 1] - check_rocks.Heights(builder.tiles).at(numbers[:, 0], numbers[:, 2]) > ON_TOP)
     pieces = check_rocks.Pieces(builder, names, kind[~on_wood], numbers[~on_wood])
     pieces.check_height()
     pieces.check_place(np.zeros(len(pieces.x), bool))
-    away, which = builder.taken.query(pieces.circles, k=min(build_wonders.NEXT, builder.taken.n)) if builder.taken is not None else (np.full((len(pieces.circles), 1), np.inf), np.zeros((len(pieces.circles), 1), int))
-    wide = pieces.wide[:, None]
-    pieces.none(pieces.any_of((away < np.where(wide < build_wonders.SMALL, builder.nearly[which], builder.wholly[which]) + wide - 0.02).any(axis=1)), "stand in a tree, a trunk or a rock")
+    pieces.none(pieces.any_of(~builder.is_between(*pieces.circles.T, pieces.wide, but=0.02)), "stand in a tree, a trunk or a rock")
+    pieces.none(pieces.any_of(builder.in_pool(*pieces.circles.T, pieces.wide - 0.02)), "stand in black water")
     snowy = np.zeros(len(pieces.x))
     ice = np.flatnonzero(np.array([name.startswith("ice_") for name in names])[pieces.kind])
     for i in ice:
@@ -55,11 +58,22 @@ def check(world, layout, caves, forests, what, what_fell):
     problems = pieces.problems
     if on_wood.any():
         trees, lying = builder.wood[:2]
-        starts, ends, _, _ = fallen.lines(lying[1], lying[2], {name: builder.fallen_settings["kinds"][name] for name in lying[0]})
+        starts, ends, wide, _ = fallen.lines(lying[1], lying[2], {name: builder.fallen_settings["kinds"][name] for name in lying[0]})
         trunks = np.concatenate([trees[2][:, [0, 2]], *(starts + share * (ends - starts) for share in np.linspace(0.0, 1.0, 9))])
         off = cKDTree(trunks).query(numbers[on_wood][:, [0, 2]])[0]
-        if (off > AT_TRUNK).any():
-            problems.append(f"{int((off > AT_TRUNK).sum())} brackets are at no trunk")
+        lost = off > AT_TRUNK
+        if builder.regions.roots is not None:
+            lost &= builder.regions.roots.away(*numbers[on_wood][:, [0, 2]].T) > 0.3
+        # And what lies there and is as thick as one is high, which is never quite straight.
+        thick = np.flatnonzero((wide > 1.0) & (np.hypot(*(ends - starts).T) > 1.0))
+        for start, end, reach in zip(starts[thick], ends[thick], wide[thick]):
+            way = end - start
+            at = numbers[on_wood][lost][:, [0, 2]] - start
+            along = np.clip(at @ way / (way @ way), 0.0, 1.0)
+            lost[np.flatnonzero(lost)[np.hypot(*(at - along[:, None] * way).T) < reach + BENT]] = False
+        if lost.any():
+            x, y, z = numbers[on_wood][lost][0, :3]
+            problems.append(f"{int(lost.sum())} brackets are at no trunk, as at {x:.1f}, {y:.1f}, {z:.1f}")
     x, z = numbers[:, 0], numbers[:, 2]
     region = builder.regions.at(x, z)
     print(f"{len(x)} mushrooms, crystals and pieces of ice")
@@ -90,9 +104,10 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS)
     parser.add_argument("--fallen", default=fallen.SETTINGS)
     parser.add_argument("--wonders", default=wonders.SETTINGS)
+    parser.add_argument("--godot", default="godot")
     args = parser.parse_args()
     try:
-        problems = check(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.wonders, args.fallen)
+        problems = check(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.wonders, args.fallen, args.godot)
     except (OSError, KeyError, ValueError) as error:
         print(f"{PROG}: they are not whole in {args.world} (run build_wonders.py first): {error!r}", file=sys.stderr)
         return 2
