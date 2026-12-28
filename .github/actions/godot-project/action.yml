@@ -1,0 +1,81 @@
+name: Godot and the imported project
+description: >-
+  Puts Godot (the workflow's GODOT_VERSION) on PATH and imports the checkout's
+  assets, starting from those that a run before it kept. Every job of
+  .github/workflows/ci.yml that needs Godot starts with this.
+
+outputs:
+  key:
+    description: The key to save the imported assets under
+    value: ${{ steps.imported.outputs.key }}
+  exact:
+    description: "'true' when the cache already has exactly these assets"
+    value: ${{ steps.restored.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot
+      id: cache-godot
+      uses: actions/cache@v6
+      with:
+        path: ~/godot
+        key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
+
+    - name: Download Godot
+      if: steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+        name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+        mkdir -p ~/godot
+        cd ~/godot
+        curl -fsSL -o "$name.zip" "$base/$name.zip"
+        curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+        grep " $name.zip\$" SHA512-SUMS.txt | sha512sum -c -
+        unzip -q "$name.zip"
+        mv "$name" godot
+        rm "$name.zip" SHA512-SUMS.txt
+
+    - name: Put Godot on PATH
+      shell: bash
+      run: |
+        echo "$HOME/godot" >> "$GITHUB_PATH"
+
+    - name: Godot version
+      shell: bash
+      run: godot --version
+
+    # What Godot made of the assets, from the run before, so that only the
+    # assets that changed are imported (#343; CLAUDE.md "CI"). Without a cache
+    # of exactly these assets, the latest one of others is the start.
+    - name: Key of the imported assets
+      id: imported
+      shell: bash
+      run: |
+        tools/ci_import_cache.py key | tee -a "$GITHUB_OUTPUT"
+
+    - name: Restore the imported assets
+      id: restored
+      uses: actions/cache/restore@v6
+      with:
+        path: .godot/imported
+        key: ${{ steps.imported.outputs.key }}
+        restore-keys: ${{ steps.imported.outputs.prefix }}
+
+    # Before anything uses it: a cache must never hide a failure.
+    - name: Drop what is not this checkout's
+      shell: bash
+      run: |
+        tools/ci_import_cache.py keep
+
+    # One asset at a time: the import and the compression of its textures share
+    # Godot's threads, one per core, and on the 4 cores here an import of many
+    # assets at once leaves one thread for the compression, which is nearly
+    # all of the work. What it makes is the same.
+    - name: Import what changed
+      shell: bash
+      run: |
+        printf '\n[editor]\n\nimport/use_multiple_threads=false\n' >> project.godot
+        godot --headless --import
+        git restore project.godot

@@ -7,6 +7,7 @@ few Godot processes (shards) at the same time (#181).
     tools/run_tests.py --only-tools    # without the game tests, while working on a tool
     tools/run_tests.py --shards 1      # in one process at a time, one script after another
     tools/run_tests.py --list          # print which shard runs which script
+    tools/run_tests.py --part 2/3      # the second of three parts of the game tests, as one of CI's jobs
 
 - **The game tests** are every tests/test_*.gd: they run every time, as one
   unsharded GUT run does (-gdir=res://tests).
@@ -23,6 +24,9 @@ few Godot processes (shards) at the same time (#181).
   there is nothing to compare with, every tool's tests run. What a tool stands on
   outside the repo is no change either: after an upgrade of Blender or Godot, run
   them with --tools all.
+- **CI's jobs** each run one part of the game tests (--part, #452), dealt out by
+  SECONDS as the shards are. Every job deals out all the scripts and takes its
+  own part, so together the parts have each script once.
 - A test script anywhere else under tests/, or in tests/assets/ but in no tool,
   would never run: the run refuses to start.
 
@@ -44,7 +48,8 @@ both, and exits 0) and a shard that crashes or runs nothing all fail the gate.
   import it) or under /tmp (the `claude` CLI loads no CLAUDE.md there, so the
   live isolation test would pass vacuously). Each process's output (<shard>.log),
   JUnit results (<shard>.xml) and script times (<shard>.times) are kept beside
-  them until the next run.
+  them until the next run. --verbose prints the output too, as it comes: CI's
+  files are gone when a job ends, also when it is stopped because a test hangs.
 - **Shards**: by default one per GAME_CORES_PER_SHARD cores for the game tests,
   at most GAME_MAX_SHARDS; then, once they are done, one per
   TOOL_CORES_PER_SHARD cores for the tool tests, at most TOOL_MAX_SHARDS, as
@@ -308,61 +313,69 @@ WITHOUT_TESTS = [
 DEFAULT_SECONDS = 1
 SECONDS = {
     # The game tests.
-    "tests/test_base_body.gd": 7,
-    "tests/test_base_body_village.gd": 7,
+    "tests/test_base_body.gd": 10,
+    "tests/test_base_body_village.gd": 8,
     "tests/test_cave_shape.gd": 2,
-    "tests/test_caves.gd": 23,
-    "tests/test_character_creator.gd": 17,
-    "tests/test_character_creator_village.gd": 21,
-    "tests/test_character_face.gd": 4,
-    "tests/test_character_gear.gd": 7,
-    "tests/test_check_scripts_py.gd": 26,
-    "tests/test_continent.gd": 82,
+    "tests/test_caves.gd": 29,
+    "tests/test_character_creator.gd": 23,
+    "tests/test_character_creator_village.gd": 33,
+    "tests/test_character_face.gd": 5,
+    "tests/test_character_gear.gd": 19,
+    "tests/test_character_races.gd": 3,
+    "tests/test_check_scripts_py.gd": 29,
+    "tests/test_continent.gd": 90,
     "tests/test_ci_import_cache_py.gd": 16,
-    "tests/test_conversation.gd": 28,
-    "tests/test_fallen_field.gd": 18,
-    "tests/test_fallen_solid.gd": 18,
+    "tests/test_conversation.gd": 33,
+    "tests/test_fallen_field.gd": 16,
+    "tests/test_fallen_solid.gd": 17,
     "tests/test_rock_field.gd": 8,
-    "tests/test_rocks_solid.gd": 30,
-    "tests/test_wonder_field.gd": 8,
-    "tests/test_wonders_solid.gd": 20,
+    "tests/test_rocks_solid.gd": 36,
+    "tests/test_wonder_field.gd": 24,
+    "tests/test_wonders_solid.gd": 67,
     "tests/test_conversation_dialogue.gd": 8,
-    "tests/test_crafting_village.gd": 4,
-    "tests/test_dryads.gd": 7,
-    "tests/test_even_motion.gd": 13,
+    "tests/test_crafting_village.gd": 5,
+    "tests/test_dryads.gd": 6,
+    "tests/test_equipment_village.gd": 4,
+    "tests/test_even_motion.gd": 15,
     "tests/test_face_life_village.gd": 14,
-    "tests/test_gaze_village.gd": 20,
-    "tests/test_foot_ground.gd": 15,
-    "tests/test_ground_tracks.gd": 19,
-    "tests/test_giants.gd": 10,
-    "tests/test_hearing_village.gd": 27,
+    "tests/test_gaze_village.gd": 22,
+    "tests/test_foot_ground.gd": 14,
+    "tests/test_ground_tracks.gd": 25,
+    "tests/test_game_settings.gd": 4,
+    "tests/test_giants.gd": 17,
+    "tests/test_hearing_village.gd": 37,
+    "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
-    "tests/test_hollow_trees.gd": 36,
-    "tests/test_items_village.gd": 14,
-    "tests/test_journal_village.gd": 3,
-    "tests/test_lantern_oaks.gd": 15,
-    "tests/test_law_village.gd": 5,
+    "tests/test_hollow_trees.gd": 41,
+    "tests/test_items_village.gd": 16,
+    "tests/test_journal_village.gd": 4,
+    "tests/test_lantern_oaks.gd": 22,
+    "tests/test_law_village.gd": 6,
+    "tests/test_loose_ground.gd": 11,
     "tests/test_npc_bodies_village.gd": 11,
-    "tests/test_penance_village.gd": 4,
-    "tests/test_player_controller.gd": 20,
-    "tests/test_player_swimming.gd": 41,
-    "tests/test_quests_village.gd": 11,
-    "tests/test_run_tests_py.gd": 15,
-    "tests/test_save_game.gd": 10,
+    "tests/test_penance_village.gd": 5,
+    "tests/test_player_controller.gd": 22,
+    "tests/test_player_swimming.gd": 44,
+    "tests/test_quests_village.gd": 15,
+    "tests/test_run_tests_py.gd": 18,
+    "tests/test_save_game.gd": 13,
+    "tests/test_settings_village.gd": 3,
     "tests/test_talk_camera_even_village.gd": 16,
     "tests/test_talk_camera_places_village.gd": 29,
-    "tests/test_talk_camera_village.gd": 27,
-    "tests/test_talk_step.gd": 18,
-    "tests/test_talk_step_village.gd": 22,
-    "tests/test_theft_village.gd": 6,
+    "tests/test_talk_camera_village.gd": 24,
+    "tests/test_talk_step.gd": 19,
+    "tests/test_talk_step_village.gd": 29,
+    "tests/test_theft_village.gd": 7,
     "tests/test_tree_field.gd": 32,
+    "tests/test_tree_shapes.gd": 13,
     "tests/test_village.gd": 5,
-    "tests/test_village_npc_day.gd": 24,
-    "tests/test_village_npcs.gd": 21,
+    "tests/test_village_npc_day.gd": 25,
+    "tests/test_village_npcs.gd": 23,
     "tests/test_village_walk.gd": 23,
-    "tests/test_village_walk_from_workshop.gd": 20,
-    "tests/test_workbench_village.gd": 4,
-    "tests/test_world_events_village.gd": 3,
+    "tests/test_village_walk_from_workshop.gd": 18,
+    "tests/test_weather.gd": 8,
+    "tests/test_workbench_village.gd": 5,
+    "tests/test_world_events_village.gd": 5,
     # The tool tests.
     "tests/assets/test_asset_pipeline.gd": 5,
     "tests/assets/test_asset_queue.gd": 5,
@@ -548,14 +561,25 @@ def deal(scripts, count):
     return [shard for shard in shards if shard]
 
 
-def plan(count, tool_tests, with_game=True):
+def part_of(scripts, part):
+    """The scripts of [part], (I, N): the I-th of the N parts that all of [scripts]
+    are dealt out in, the same way whoever asks."""
+    number, count = part
+    parts = deal(scripts, count)
+    if number > len(parts):
+        fail(f"part {number}/{count} of the {len(scripts)} game test scripts has none")
+    return parts[number - 1]
+
+
+def plan(count, tool_tests, with_game=True, part=(1, 1)):
     """({shard: its scripts} for the game tests, the same for [tool_tests], which
     run after them, the scripts of the live process, which runs last). [count] is
-    the most shards at a time, or None for the default."""
+    the most shards at a time, or None for the default; [part] the part of the
+    game tests to run, as (I, N)."""
     game, tool, neither = test_scripts()
     if neither:
         fail(f"no tests/test_*.gd, and in no tool's tests (TOOLS in tools/{PROG}), so never run: " + ", ".join(neither))
-    game = game if with_game else []
+    game = part_of(game, part) if with_game else []
     live = [script for script in game if is_llm_test(script)] if llm_tests_run() else []
     game_shards = deal([script for script in game if script not in live], count or default_shards())
     tool_shards = deal([script for script in tool if script in tool_tests], count or default_shards(True))
@@ -587,6 +611,7 @@ class Run:
         self.xml = os.path.join(data, name + ".xml")
         self.times_file = os.path.join(data, name + ".times")
         self.seconds = None
+        self.printed = 0
         self.started = time.monotonic()
         env = dict(os.environ, **{TIMES_ENV: self.times_file})
         if own_user_data:
@@ -606,6 +631,16 @@ class Run:
         if self.seconds is None and self.process.poll() is not None:
             self.seconds = time.monotonic() - self.started
         return self.seconds is not None
+
+    def print_new(self):
+        """Prints what the process has written since the last time."""
+        with open(self.log, "rb") as log:
+            log.seek(self.printed)
+            new = log.read()
+        self.printed += len(new)
+        sys.stdout.flush()
+        sys.stdout.buffer.write(new)
+        sys.stdout.buffer.flush()
 
     def stop(self):
         if self.process.poll() is None:
@@ -671,12 +706,16 @@ class Run:
         return problems
 
 
-def wait(runs, may_skip):
-    """Waits for [runs], printing each one's results as it ends; returns
-    whether all passed."""
+def wait(runs, may_skip, verbose):
+    """Waits for [runs], printing each one's results as it ends, and with
+    [verbose] its output as it comes; returns whether all passed."""
     passed, left = True, list(runs)
     while left:
-        for run in [run for run in left if run.done()]:
+        ended = [run for run in left if run.done()]
+        if verbose:
+            for run in left:
+                run.print_new()
+        for run in ended:
             left.remove(run)
             problems = run.check(may_skip)
             passed = passed and not problems
@@ -688,6 +727,14 @@ def wait(runs, may_skip):
     return passed
 
 
+def part_argument(text):
+    """--part's I/N, as (I, N)."""
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"{text} is not I/N, with I from 1 to N")
+    return int(match[1]), int(match[2])
+
+
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
     parser.add_argument("--shards", type=int,
@@ -697,15 +744,20 @@ def main():
                         help="whose tests to run: changed (the default: the asset tools this branch changes), all, "
                              "none, or names with commas between them: " + ", ".join(TOOLS))
     parser.add_argument("--only-tools", action="store_true", help="leave the game tests out")
+    parser.add_argument("--part", type=part_argument, metavar="I/N",
+                        help="only the I-th of N parts of the game tests, as each of CI's jobs runs one")
     parser.add_argument("--base", metavar="REF",
                         help="the commit that says what changed (default: where this branch left origin/main)")
     parser.add_argument("--list", action="store_true", help="print each shard's scripts, and run nothing")
+    parser.add_argument("--verbose", action="store_true", help="print each process's output too, as it comes")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
     if args.shards is not None and args.shards < 1:
         parser.error("--shards must be at least 1")
+    if args.part and args.only_tools:
+        parser.error("--part is of the game tests, which --only-tools leaves out")
     tool_tests, reasons = choose_tools(args.tools, args.base)
-    shards, tools, live = plan(args.shards, tool_tests, not args.only_tools)
+    shards, tools, live = plan(args.shards, tool_tests, not args.only_tools, args.part or (1, 1))
     # Beside --list's output, which CI reads.
     for reason in reasons:
         print(f"{PROG}: {reason}", file=sys.stderr if args.list else sys.stdout, flush=True)
@@ -747,10 +799,10 @@ def main():
         for some in (shards, tools):
             for name, scripts in some.items():
                 runs.append(Run(name, scripts, args.godot, data, lock))
-            passed = wait([run for run in runs if run.name in some], may_skip) and passed
+            passed = wait([run for run in runs if run.name in some], may_skip, args.verbose) and passed
         if live:
             runs.append(Run(LIVE, live, args.godot, data, lock, own_user_data=False))
-            passed = wait(runs[-1:], may_skip) and passed
+            passed = wait(runs[-1:], may_skip, args.verbose) and passed
     finally:
         for run in runs:
             run.stop()

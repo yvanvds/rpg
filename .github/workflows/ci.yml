@@ -25,139 +25,32 @@ defaults:
   run:
     shell: bash
 
+# CLAUDE.md "## Workflow" > Gates and CI. The jobs run side by side; each that
+# needs Godot starts with .github/actions/godot-project, which imports the
+# assets. Nothing runs after a step that failed.
 jobs:
-  # Gate 1 and the game tests on every run; beside them the tests of the asset
-  # tools the change touches (tests/assets/, #269), which tools/run_tests.py
-  # chooses, as it does locally. CLAUDE.md "## Workflow" > Gates and CI.
-  gates:
-    name: ${{ matrix.name }}
+  # Gate 1. The one job that keeps its import for the next runs.
+  scripts:
+    name: Import and script check
     runs-on: ubuntu-latest
     # Enough for a run that imports everything; most take less than half (#343).
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Import and GUT tests
-            set: game
-          - name: Asset tool tests
-            set: tools
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The commit before this one too: it says which tools changed.
-          fetch-depth: 2
 
-      # The scripts to run, as GUT's options. tests/test_run_tests_py.gd runs
-      # this step as it is, on a scratch checkout.
-      - name: Which tests run
-        id: tests
-        env:
-          SET: ${{ matrix.set }}
-          ASKED: ${{ inputs.tool_tests }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          options=-gdir=res://tests
-          if [ "$SET" = tools ]; then
-            # A pull request is tested as its merge commit, whose first parent
-            # is the base branch; a push against the commit the branch was at
-            # before it. Without that commit, every tool's tests run.
-            which=(--tools changed --base HEAD^1)
-            case "$GITHUB_EVENT_NAME" in
-              workflow_dispatch)
-                which=(--tools none)
-                if [ "$ASKED" = true ]; then which=(--tools all); fi ;;
-              push)
-                which=(--tools all)
-                if [ -n "$BEFORE" ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
-                  which=(--tools changed --base "$BEFORE")
-                fi ;;
-            esac
-            scripts=$(tools/run_tests.py --list --only-tools --shards 1 "${which[@]}")
-            echo "The tool tests that run:"
-            echo "${scripts:-(none)}"
-            options=$(echo "$scripts" | sed -n 's/^[^ ]* //p' | paste -sd, -)
-            options=${options:+-gtest=$options}
-          fi
-          echo "options=$options" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/godot-project
+        id: project
 
-      - name: Cache Godot
-        if: steps.tests.outputs.options != ''
-        id: cache-godot
-        uses: actions/cache@v6
-        with:
-          path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
-
-      - name: Download Godot
-        if: steps.tests.outputs.options != '' && steps.cache-godot.outputs.cache-hit != 'true'
-        run: |
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          mkdir -p ~/godot
-          cd ~/godot
-          curl -fsSL -o "$name.zip" "$base/$name.zip"
-          curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
-          grep " $name.zip\$" SHA512-SUMS.txt | sha512sum -c -
-          unzip -q "$name.zip"
-          mv "$name" godot
-          rm "$name.zip" SHA512-SUMS.txt
-
-      - name: Put Godot on PATH
-        if: steps.tests.outputs.options != ''
-        run: |
-          echo "$HOME/godot" >> "$GITHUB_PATH"
-
-      - name: Godot version
-        if: steps.tests.outputs.options != ''
-        run: godot --version
-
-      # What Godot made of the assets, from the run before, so that only the
-      # assets that changed are imported (#343; CLAUDE.md "CI"). Without a cache
-      # of exactly these assets, the latest one of others is the start.
-      - name: Key of the imported assets
-        if: steps.tests.outputs.options != ''
-        id: imported
-        run: |
-          tools/ci_import_cache.py key | tee -a "$GITHUB_OUTPUT"
-
-      - name: Restore the imported assets
-        if: steps.tests.outputs.options != ''
-        id: restored
-        uses: actions/cache/restore@v6
-        with:
-          path: .godot/imported
-          key: ${{ steps.imported.outputs.key }}
-          restore-keys: ${{ steps.imported.outputs.prefix }}
-
-      # Before anything uses it: a cache must never hide a failure.
-      - name: Drop what is not this checkout's
-        if: steps.tests.outputs.options != ''
-        run: |
-          tools/ci_import_cache.py keep
-
-      # One asset at a time: the import and the compression of its textures share
-      # Godot's threads, one per core, and on the 4 cores here an import of many
-      # assets at once leaves one thread for the compression, which is nearly
-      # all of the work. What it makes is the same.
-      - name: Import what changed
-        if: steps.tests.outputs.options != ''
-        run: |
-          printf '\n[editor]\n\nimport/use_multiple_threads=false\n' >> project.godot
-          godot --headless --import
-          git restore project.godot
-
-      # Gate 1 is the command in CLAUDE.md "## Workflow" > Gates. It imports what
-      # is left, which is nothing, and fails when an asset isn't imported.
+      # It imports what is left, which is nothing, and fails when an asset isn't
+      # imported.
       - name: "Gate 1: import and script check"
-        if: matrix.set == 'game'
         run: |
           tools/check_scripts.py
 
-      # Only the game job saves, and only what passed gate 1. A pull request's
-      # cache is its own; the one that a run on main saves is there for all.
+      # Only what passed gate 1 is kept. A pull request's cache is its own; the
+      # one that a run on main saves is there for all.
       - name: Is the import worth keeping
-        if: matrix.set == 'game' && steps.restored.outputs.cache-hit != 'true'
+        if: steps.project.outputs.exact != 'true'
         id: stamp
         run: |
           tools/ci_import_cache.py stamp | tee -a "$GITHUB_OUTPUT"
@@ -167,29 +60,77 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .godot/imported
-          key: ${{ steps.imported.outputs.key }}
+          key: ${{ steps.project.outputs.key }}
 
-      # Gate 2 runs the same tests as tools/run_tests.py, but each set in one
-      # process: that script would use one shard on a runner this small anyway.
-      - name: "Gate 2: ${{ matrix.set }} tests (GUT)"
+  # The game tests, all of them on every run, shared out over the jobs (#452).
+  # For one job more, add a number to `part`: tools/run_tests.py deals the
+  # scripts out over as many parts as there are jobs, so none can be left out.
+  game:
+    name: Game tests ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/godot-project
+
+      # One process at a time: some tests check timing, and a runner has 4 cores.
+      - name: "Gate 2: game tests (GUT)"
+        env:
+          INDEX: ${{ strategy.job-index }}
+          JOBS: ${{ strategy.job-total }}
+        run: |
+          tools/run_tests.py --tools none --part "$((INDEX + 1))/$JOBS" --shards 1 --verbose
+
+  # The tests of the asset tools the change touches (tests/assets/, #269), which
+  # tools/run_tests.py chooses, as it does locally.
+  tools:
+    name: Asset tool tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit before this one too: it says which tools changed.
+          fetch-depth: 2
+
+      # The options that choose the tests, or none when there is nothing to run.
+      # tests/test_run_tests_py.gd runs this step as it is, on a scratch checkout.
+      - name: Which tests run
+        id: tests
+        env:
+          ASKED: ${{ inputs.tool_tests }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A pull request is tested as its merge commit, whose first parent
+          # is the base branch; a push against the commit the branch was at
+          # before it. Without that commit, every tool's tests run.
+          options="--tools changed --base HEAD^1"
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              options="--tools none"
+              if [ "$ASKED" = true ]; then options="--tools all"; fi ;;
+            push)
+              options="--tools all"
+              if [ -n "$BEFORE" ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+                options="--tools changed --base $BEFORE"
+              fi ;;
+          esac
+          scripts=$(tools/run_tests.py --list --only-tools --shards 1 $options)
+          echo "The tool tests that run:"
+          echo "${scripts:-(none)}"
+          if [ -n "$scripts" ]; then echo "options=$options" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: ./.github/actions/godot-project
+        if: steps.tests.outputs.options != ''
+
+      - name: "Gate 2: tool tests (GUT)"
         if: steps.tests.outputs.options != ''
         env:
           OPTIONS: ${{ steps.tests.outputs.options }}
         run: |
-          report="$RUNNER_TEMP/gut.xml"
-          # tools/gut_script_times.gd writes each script's whole time
-          # (before_all() and after_all() included) here (#233).
-          export RPG_GATE2_TIMES="$RUNNER_TEMP/gut.times"
-          godot --headless -s addons/gut/gut_cmdln.gd "$OPTIONS" -gexit -gjunit_xml_file="$report" \
-            -gpre_run_script=res://tools/gut_script_times.gd
-          echo "The slowest scripts, whole:"
-          awk -F'\t' '{ t[$2] += $1 } END { for (s in t) printf "%7.1f s  %s\n", t[s], s }' "$RPG_GATE2_TIMES" \
-            | sort -rn | head -15
-          # GUT exits 0 when it runs no tests at all (e.g. a missing import
-          # cache), so a zero-test run must fail here.
-          tests=$(grep -oP '<testsuites [^>]*\btests="\K[0-9]+' "$report" || echo 0)
-          echo "GUT ran $tests test(s)."
-          if [ "$tests" -eq 0 ]; then
-            echo "::error::GUT ran no tests."
-            exit 1
-          fi
+          tools/run_tests.py --only-tools $OPTIONS --shards 1 --verbose

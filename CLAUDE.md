@@ -164,8 +164,8 @@ cores, at most 4, because a Blender shard keeps about 4 busy, and start when
 the game tests are done.
 The live-LLM tests run after the shards, in one
 process with the caller's `user://`; in #181 they added about 235 s. In one
-process (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`,
-as CI runs them), the game tests took 677 s on CI on 2026-12-26. Give a
+process (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`),
+the game tests took 1313 s on CI on 2026-12-28. Give a
 command that runs gate 2 at least twice these times before cutting it off.
 
 The longest tool tests are the ones that run Blender
@@ -186,10 +186,16 @@ There is no formatter or linter gate yet.
 ### CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
-request and on every push to `main`, on `ubuntu-latest`, as two jobs side by
-side, each running gate 2 in one process instead of shards:
+request and on every push to `main`, on `ubuntu-latest`, as five jobs side by
+side (#452). CI is red when any of them is:
 
-- **Import and GUT tests**: gate 1 and the game tests (`-gdir=res://tests`).
+- **Import and script check**: gate 1.
+- **Game tests 1, 2 and 3**: every game test, each in one of the three jobs.
+  `tools/run_tests.py --part 1/3` deals them out by its `SECONDS`, as it does the
+  shards, and fails, as it does locally, when a test fails or one of the job's
+  scripts didn't run or ran no tests. When these jobs get long, first
+  update `SECONDS`; then add a number to `part` in the workflow: the number of
+  parts is the number of jobs, so no script can be left out.
 - **Asset tool tests**: the tests of the tools the change touches, which
   `tools/run_tests.py --list --only-tools` names, against the base branch (a
   pull request) or the commit before (a push). When it names none, the job says
@@ -198,8 +204,12 @@ side, each running gate 2 in one process instead of shards:
   `tool_tests`). CI has no Blender, so the tests that need it skip there: a
   change to such a tool runs them locally.
 
+A job runs its tests in one process (`--shards 1`), one script after another.
+What the jobs share, Godot and the import, is in
+[`.github/actions/godot-project`](.github/actions/godot-project/action.yml).
+
 **CI keeps the imported assets** between runs (#343), because importing all of
-them takes 1.5 to 5 minutes there, and what changed 12 to 20 s:
+them takes 5 to 8 minutes there (2026-12-28), and what changed about 20 s:
 
 - **What is kept** is only `.godot/imported/`, in a GitHub cache.
   [`tools/ci_import_cache.py`](tools/ci_import_cache.py) makes the key, from the
@@ -212,20 +222,23 @@ them takes 1.5 to 5 minutes there, and what changed 12 to 20 s:
   asset that reads other files (a `.gltf`, a `.glb` with its textures beside it)
   is imported in every run. Then Godot imports what is missing, and gate 1 and
   the tests run as they do without a cache.
-- **Who saves**: only the job "Import and GUT tests", when gate 1 passed. A pull
+- **Who saves**: only the job "Import and script check", when gate 1 passed. A pull
   request's cache is its own; the one of a run on `main` is there for every pull
   request, so the run on `main` after a merge imports new assets once more.
 - **One asset at a time** (`editor/import/use_multiple_threads=false`, only in
   CI's own import step): with Godot's default, on a runner's 4 cores, the
   compression of the `high_quality` textures gets one thread. The textures it
   makes are the same, in about half the time.
-- **Size**: 390 to 525 MB each, of the 10 GB that GitHub keeps; it drops the
+- **Size**: 700 to 900 MB each (2026-12-28), of the 10 GB that GitHub keeps; it drops the
   ones not used for longest. To import everything anew, delete them:
   `gh cache list --key imported-`, then `gh cache delete ID`.
 
-A job is stopped after 30 minutes. One that imports everything took 12 to 16.
+A job is stopped after 30 minutes. On 2026-12-28 the longest of them, one of the
+game tests', took 8.5 minutes, and 15.5 when it had to import everything; gate 1
+took 3 and 11.
 
-Each job prints its slowest scripts and fails when GUT ran zero tests. The
+Each job with tests prints its slowest scripts, and those far off from `SECONDS`:
+update it from the game tests' jobs, not from tool tests that skip there. The
 Godot version CI uses is pinned in that file's `GODOT_VERSION`; when the
 project moves to a new Godot version, change it there and in
 [`docs/design/tech.md`](docs/design/tech.md) together.
