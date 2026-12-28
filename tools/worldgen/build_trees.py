@@ -256,6 +256,9 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     sets, lies, with_name = [], [], []
     with multiprocessing.get_context("fork").Pool(jobs) as pool:
         for name, forest in _builder.settings["forests"].items():
+            if not forest["layers"]:
+                # Open land that only has parts, such as a desert (#415): what stands in those is of wonders.json.
+                continue
             found = _builder.trees_of(name, pool)
             if found is None:
                 say(f"{name} is not in this world")

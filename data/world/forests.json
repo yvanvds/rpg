@@ -1,5 +1,5 @@
 {
-	"_comment": "Which trees each forest has, how many and where (docs/design/world-building.md, \"The trees\"): tools/worldgen/build_trees.py places them, after build_ground.py. A forest has the id that it has in the layout. The kinds are species of data/trees/. The parts of a forest are pieces with a character of their own (\"The parts of a forest\"): what a part does not name of the layers and the plants does not grow there.",
+	"_comment": "Which trees each forest has, how many and where (docs/design/world-building.md, \"The trees\"): tools/worldgen/build_trees.py places them, after build_ground.py. A forest has the id that it has in the layout. The kinds are species of data/trees/. The parts of a forest are pieces with a character of their own (\"The parts of a forest\"): what a part does not name of the layers and the plants does not grow there. With no \"layers\" it is open land that only has parts and glades, as the desert: what stands there is of wonders.json.",
 	"grounds": {"leaf_wood": 1.0, "fir_wood": 1.0, "earth": 0.55, "heath": 0.15, "marsh": 0.3, "grassland": 0.05, "scree": 0.06},
 	"steep": [30, 41],
 	"kinds": {
@@ -1196,6 +1196,24 @@
 					"ground": {"loose": -1.8, "damp": 1.8, "favours": {"leaf_wood": 1.6, "earth": -3.0, "grassland": 0.6}},
 					"bears": {"grassland": 1.0, "earth": 1.0}
 				}
+			}
+		},
+		"ochre_waste": {
+			"seed": 415,
+			"area": [[2400, 3100], [3900, 2700], [5500, 3000], [5900, 4200], [5000, 5200], [3600, 5400], [2500, 4700]],
+			"layers": [],
+			"glades": {"apart": 220, "kinds": {
+				"wadi_garden": {"size": [36, 40], "at": [[4150, 3000, 42]], "ground": {"favours": {"grassland": 36.0}, "damp": 0.9, "stones": -0.25}},
+				"seep": {"size": [17, 27], "long": 1.4, "likes": {"hollow": 3.0, "level": 2.0}, "ground": {"favours": {"grassland": 32.5}, "damp": 0.5}}
+			}},
+			"parts": {
+				"open_dunes": {"share": 0.36, "likes": {"level": -0.4, "ridge": 0.6}, "glades": {"seep": 1.6}, "ground": {"favours": {"desert_pan": -4.0}, "stones": -0.25}},
+				"cactus_garden": {"share": 0.17, "likes": {"level": 0.6}, "ground": {"favours": {"desert_pan": -0.6}, "stones": 0.15}},
+				"stony_flats": {"share": 0.18, "likes": {"level": 1.2, "fallen_stones": 0.8}, "glades": {"seep": 1.0}, "ground": {"favours": {"desert_pan": 1.4}, "stones": 0.7}},
+				"glassthorn_groves": {"share": 0.09, "likes": {"level": 0.5}, "ground": {"favours": {"desert_pan": -1.0}}},
+				"bone_plain": {"share": 0.11, "likes": {"level": 1.8, "hollow": 0.6}, "ground": {"favours": {"desert_pan": 5.0}, "loose": -0.4}},
+				"thorn_scrub": {"share": 0.09, "at": [[5330, 3430, 230]], "likes": {"level": 0.6}, "ground": {"favours": {"plains": 22.5}, "stones": 0.1}},
+				"green_banks": {"at": [[4110, 3850, 430], [3990, 3330, 100], [4020, 3160, 110], [4060, 3000, 130], [4040, 2820, 90]], "ground": {"favours": {"grassland": 31.5}, "damp": 0.5}}
 			}
 		}
 	}

@@ -76,7 +76,7 @@ class Builder:
         self.settings = settings
         with open(forests, encoding="utf-8") as f:
             with_trees = json.load(f)["forests"]
-        self.forests = [feature["outline"] for feature in self.layout["features"] if feature["id"] in with_trees]
+        self.forests = [feature["outline"] for feature in self.layout["features"] if with_trees.get(feature["id"], {}).get("layers")]
         self.trees = trees_of(world, self.ground["input"])
         biome = np.load(os.path.join(world, "biome.npy")) == self.painter.biomes.index("sea")
         pixel = self.painter.pixel
@@ -156,7 +156,7 @@ def _lay(corner):
         return []
     # Is there any region at all?
     x, z = (some.ravel() for some in grids.Grid(*corner, side / 32, 33).places())
-    if (_builder.regions.at(x, z) < 0).all():
+    if all((_builder.regions.at(x, z, over) < 0).all() for over in (False, True)):
         return []
     land = _builder.land(grid)
     lying = fallen.Lying()
@@ -180,27 +180,36 @@ def everything(builder, jobs, say):
     side = PIECE * builder.tiles.pixel
     half = builder.tiles.size / 2
     corners = [(column * side - half, row * side - half) for row in range(round(2 * half / side)) for column in range(round(2 * half / side))]
-    names = list(builder.settings["kinds"])
-    kinds, numbers, dropped = [], [], 0
+    names, over = list(builder.settings["kinds"]), [one["over"] for one in builder.settings["sets"].values()]
+    kinds, numbers, dropped, later = [], [], 0, []
     lying = fallen.Lying()
     for _, _, some in builder.landmarks:
         for rock in some:
             kinds.append(names.index(rock["kind"]))
             numbers.append(rock["numbers"])
+
+    def keep(at, at_border, set_of, some):
+        """Whether that set stays: two that lie across the border between two pieces have not seen each other."""
+        if at_border and not all(lying.clear(circles, wide, loose, (at, *set_of)) for _, _, circles, wide, loose in some):
+            return False
+        for i, (kind, one, circles, wide, loose) in enumerate(some):
+            if at_border:
+                lying.add(circles, wide, loose, (at, *set_of), i)
+            kinds.append(names.index(kind))
+            numbers.append(one)
+        return True
+
     with multiprocessing.get_context("fork").Pool(jobs) as pool:
         for at, sets in enumerate(pool.imap(_lay, corners)):
             if at % 32 == 31:
                 say(f"{at + 1} of {len(corners)} pieces of the continent, {len(numbers)} {builder.what}")
-            for at_border, set_of, some in sets:
-                # Two that lie across the border between two pieces have not seen each other.
-                if at_border and not all(lying.clear(circles, wide, loose, (at, *set_of)) for _, _, circles, wide, loose in some):
-                    dropped += 1
-                    continue
-                for i, (kind, one, circles, wide, loose) in enumerate(some):
-                    if at_border:
-                        lying.add(circles, wide, loose, (at, *set_of), i)
-                    kinds.append(names.index(kind))
-                    numbers.append(one)
+            for one in sets:
+                # Those of a region that lies over others give way to theirs.
+                if over[one[1][0]]:
+                    later.append((at, *one))
+                else:
+                    dropped += not keep(at, *one)
+    dropped += sum(not keep(*one) for one in later)
     kinds, numbers = np.array(kinds, np.int64), np.array(numbers, np.float64).reshape(-1, rocks.NUMBERS)
     say(f"{len(numbers)} {builder.what}; {dropped} sets left out where two pieces of the continent meet")
     print("          " + ", ".join(f"{count} {name}" for name, count in zip(names, np.bincount(kinds, minlength=len(names))) if count))

@@ -85,7 +85,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
     known = {*causes.NAMES, *OF_TREES}
 
     def filled(what, found, keys):
-        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows", "heights")} - set(found)
+        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows", "heights", *(("palette",) if found.get("layers") == [] else ()))} - set(found)
         if missing or set(found) - set(keys):
             raise SettingsError(f"forests.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
         return {**keys, **found}

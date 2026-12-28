@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/cactus.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="2_noise_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/noise_texture = ExtResource("2_noise_texture")
+shader_parameter/skin = Color(0.541, 0.416, 0.227, 1)
+shader_parameter/skin_other = Color(0.541, 0.416, 0.227, 1)
+shader_parameter/skin_top = Color(0.627, 0.486, 0.251, 1)
+shader_parameter/cork = Color(0.486, 0.439, 0.376, 1)
+shader_parameter/cork_up_to = 0.5
+shader_parameter/ribbed = 0.6
+shader_parameter/step_along = 0.15
+shader_parameter/step_across = 0.11
+shader_parameter/cushion = 0.011
+shader_parameter/fruit = Color(0.769, 0.412, 0.11, 1)

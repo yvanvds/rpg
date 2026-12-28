@@ -1,5 +1,5 @@
 {
-	"_comment": "The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, \"Mushrooms, crystals and ice\"), for tools/worldgen/build_wonders.py. As rocks.json, whose _comment says what each setting means. Also: \"soft\": it stands close to others, and one walks through it; \"lies\": \"ring\" or \"faces\", its front down the slope; \"forest\": the parts are those of that forest and \"glade_<kind>\" or \"glade_*\" those of its glades, and nothing is there while it has no trees; \"places\": put there by hand, from where one sees them, and what stands \"round\" them; \"brackets\": in each part of a forest the share of the old trees (and 1.6 times that of what fell) that have some, and the share of those on which they glow; a forest can have several of these, \"from\" is how far from its middle one is outside such a trunk, and \"top\" grows on top of what fell; \"by_<kind>\": round the edge of such a glade; \"grows_in\": groves that are settlements in the layout; \"feet\": the trees whose \"foot\" is a part of its own. The number of a set in any part sets how close its places lie everywhere, so a set that a forest needs more of than any other has is a new one, at the end of the list.",
+	"_comment": "The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, \"Mushrooms, crystals and ice\"), for tools/worldgen/build_wonders.py. As rocks.json, whose _comment says what each setting means. Also: \"soft\": it stands close to others, and one walks through it; \"lies\": \"ring\" or \"faces\", its front down the slope; \"forest\": the parts are those of that forest and \"glade_<kind>\" or \"glade_*\" those of its glades, and nothing is there while it has no trees; \"places\": put there by hand, from where one sees them, and what stands \"round\" them; \"brackets\": in each part of a forest the share of the old trees (and 1.6 times that of what fell) that have some, and the share of those on which they glow; a forest can have several of these, \"from\" is how far from its middle one is outside such a trunk, and \"top\" grows on top of what fell; \"by_<kind>\": round the edge of such a glade; \"grows_in\": groves that are settlements in the layout; \"over\": a region with sets of its own, that lie beside those of the regions that it lies over; \"needs\" of a set: on which land alone it lies, as those of a region; \"seed\": the draws of a set or a place, or they go by its place in the list; \"feet\": the trees whose \"foot\" is a part of its own. The number of a set in any part sets how close its places lie everywhere, so a set that a forest needs more of than any other has is a new one, at the end of the list.",
 	"seed": 419,
 	"kinds": {
 		"redcap_a": {"soft": true, "tilt": 0.9, "sink": [0, 0.04], "steep": 30, "high": [0.88, 1.12]},
@@ -31,7 +31,41 @@
 		"ice_block_a": {"tilt": 0.7, "sink": [0.05, 0.25], "steep": 45},
 		"ice_block_b": {"tilt": 0.8, "sink": [0.05, 0.3], "steep": 46},
 		"ember_d": {"tilt": 0.8, "sink": [0.0, 0.1], "steep": 40},
-		"ember_e": {"tilt": 0.8, "sink": [0.0, 0.1], "steep": 40}
+		"ember_e": {"tilt": 0.8, "sink": [0.0, 0.1], "steep": 40},
+		"column_a": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"column_b": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"column_c": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"organ_a": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"organ_b": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"barrel_a": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"barrel_b": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"paddle_a": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"paddle_b": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"coil_a": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"coil_b": {"tilt": 0.25, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"cushion_a": {"tilt": 0.9, "sink": [0, 0.03], "steep": 32, "high": [0.8, 1.2]},
+		"cushion_b": {"tilt": 0.9, "sink": [0, 0.03], "steep": 32, "high": [0.8, 1.2]},
+		"date_palm_a": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"date_palm_b": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"date_palm_c": {"tilt": 0.05, "sink": [0, 0.03], "steep": 24, "high": [0.86, 1.14]},
+		"thorn_tree_a": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"thorn_tree_b": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"glassthorn_a": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"glassthorn_b": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"glassthorn_c": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"dead_tree_a": {"tilt": 0.1, "sink": [0, 0.03], "steep": 26, "high": [0.86, 1.14]},
+		"thorn_bush_a": {"soft": true, "tilt": 0.3, "sink": [0, 0.03], "steep": 30, "high": [0.8, 1.2]},
+		"dead_trunk_a": {"tilt": 0.95, "sink": [0, 0.12], "steep": 28, "high": [0.95, 1.05]},
+		"scrub_a": {"soft": true, "tilt": 0.85, "sink": [0, 0.03], "steep": 30, "high": [0.85, 1.15]},
+		"scrub_b": {"soft": true, "tilt": 0.85, "sink": [0, 0.03], "steep": 30, "high": [0.85, 1.15]},
+		"gazania_a": {"soft": true, "tilt": 0.85, "sink": [0, 0.03], "steep": 30, "high": [0.85, 1.15]},
+		"dry_grass_a": {"soft": true, "tilt": 0.85, "sink": [0, 0.03], "steep": 30, "high": [0.85, 1.15]},
+		"sunthread_a": {"soft": true, "tilt": 0.85, "sink": [0, 0.03], "steep": 30, "high": [0.85, 1.15]},
+		"mound_a": {"tilt": 0.12, "sink": [0, 0.05], "steep": 18, "high": [0.85, 1.15]},
+		"mound_b": {"tilt": 0.12, "sink": [0, 0.05], "steep": 18, "high": [0.85, 1.15]},
+		"mound_c": {"tilt": 0.12, "sink": [0, 0.05], "steep": 18, "high": [0.85, 1.15]},
+		"bone_skull": {"tilt": 0.9, "sink": [0.02, 0.12], "steep": 26, "high": [1.0, 1.0]},
+		"bone_ribs": {"tilt": 0.7, "sink": [0.0, 0.2], "steep": 14, "high": [1.0, 1.0]}
 	},
 	"sets": {
 		"ice_falls": {"lies": "faces", "likes": {"steep": 1.0}, "pieces": [{"kinds": {"ice_fall": 1}, "count": [1, 1], "at": [0, 0], "size": [0.75, 1.25], "small": 1.4, "touches": 0.0}, {"kinds": {"ice_block_b": 1}, "count": [1, 4], "at": [7, 12], "size": [0.5, 1.2], "small": 1.4, "touches": 0.3}]},
@@ -62,7 +96,30 @@
 		"tall_bells": {"pieces": [{"kinds": {"giant_bell": 1}, "count": [1, 1], "at": [0, 0], "size": [0.5, 1.15], "small": 1.0, "touches": 0.0}, {"kinds": {"giant_bell": 1}, "count": [1, 3], "at": [1.8, 4.5], "size": [0.12, 0.4], "small": 1.4, "touches": 0.0}, {"kinds": {"glowcap_a": 2, "glowcap_b": 1}, "count": [3, 7], "at": [1.2, 4], "size": [0.9, 1.8], "small": 1.4, "touches": 0.0}]},
 		"tall_tiers": {"pieces": [{"kinds": {"giant_tiers": 1}, "count": [1, 1], "at": [0, 0], "size": [0.45, 1.05], "small": 1.0, "touches": 0.0}, {"kinds": {"giant_tiers": 1}, "count": [1, 2], "at": [1.8, 4.5], "size": [0.12, 0.35], "small": 1.4, "touches": 0.0}, {"kinds": {"bonnet_a": 1}, "count": [3, 7], "at": [1.0, 3.5], "size": [0.9, 1.7], "small": 1.4, "touches": 0.0}]},
 		"foot_glowcaps": {"pieces": [{"kinds": {"glowcap_a": 2, "glowcap_b": 1}, "count": [1, 1], "at": [0, 0], "size": [1.1, 2.0], "small": 1.2, "touches": 0.0}, {"kinds": {"glowcap_a": 2, "glowcap_b": 1}, "count": [3, 9], "at": [0.35, 2.0], "size": [0.7, 1.7], "small": 1.4, "touches": 0.0}]},
-		"foot_bonnets": {"pieces": [{"kinds": {"bonnet_a": 1, "violet_cap_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.8], "small": 1.4, "touches": 0.0}, {"kinds": {"bonnet_a": 2, "violet_cap_a": 1}, "count": [3, 8], "at": [0.35, 1.8], "size": [0.8, 1.6], "small": 1.4, "touches": 0.0}]}
+		"foot_bonnets": {"pieces": [{"kinds": {"bonnet_a": 1, "violet_cap_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.8], "small": 1.4, "touches": 0.0}, {"kinds": {"bonnet_a": 2, "violet_cap_a": 1}, "count": [3, 8], "at": [0.35, 1.8], "size": [0.8, 1.6], "small": 1.4, "touches": 0.0}]},
+		"columns": {"seed": 41501, "needs": {"sandy": [0.3, 0.6]}, "patches": [95, 0.55, 0.3], "pieces": [{"kinds": {"column_a": 3, "column_b": 2}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.12], "small": 1.2, "touches": 0.0}, {"kinds": {"column_a": 2, "column_c": 3}, "count": [0, 3], "at": [5, 17], "size": [0.6, 1.05], "small": 1.2, "touches": 0.0}, {"kinds": {"barrel_b": 1, "barrel_a": 1}, "count": [0, 2], "at": [2, 8], "size": [0.6, 1.1], "small": 1.2, "touches": 0.0}, {"kinds": {"scrub_a": 1, "dry_grass_a": 2}, "count": [1, 4], "at": [1, 7], "size": [0.8, 1.3], "small": 1.2, "touches": 0.0}]},
+		"organs": {"seed": 41502, "needs": {"sandy": [0.3, 0.6]}, "patches": [80, 0.45, 0.2], "pieces": [{"kinds": {"organ_a": 3, "organ_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.75, 1.15], "small": 1.2, "touches": 0.0}, {"kinds": {"organ_b": 1}, "count": [0, 2], "at": [2, 7], "size": [0.6, 1.1], "small": 1.2, "touches": 0.0}]},
+		"paddles": {"seed": 41503, "needs": {"sandy": [0.3, 0.6]}, "patches": [70, 0.5, 0.25], "pieces": [{"kinds": {"paddle_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.2], "small": 1.2, "touches": 0.0}, {"kinds": {"paddle_b": 3, "paddle_a": 1}, "count": [1, 4], "at": [1.8, 7], "size": [0.7, 1.15], "small": 1.2, "touches": 0.0}]},
+		"barrels": {"seed": 41504, "needs": {"sandy": [0.3, 0.6]}, "patches": [60, 0.5, 0.2], "pieces": [{"kinds": {"barrel_a": 1, "barrel_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.7, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"barrel_a": 1, "barrel_b": 2}, "count": [0, 4], "at": [1.2, 7], "size": [0.45, 1.0], "small": 1.2, "touches": 0.0}]},
+		"cushions": {"seed": 41505, "needs": {"sandy": [0.3, 0.6]}, "patches": [55, 0.45, 0.15], "pieces": [{"kinds": {"cushion_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.5], "small": 1.2, "touches": 0.0}, {"kinds": {"cushion_a": 1, "cushion_b": 2}, "count": [1, 6], "at": [1, 6], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"coils": {"seed": 41506, "needs": {"sandy": [0.3, 0.6]}, "patches": [90, 0.35, 0.12], "pieces": [{"kinds": {"coil_a": 1, "coil_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"coil_a": 1, "coil_b": 2}, "count": [0, 3], "at": [2, 8], "size": [0.5, 0.95], "small": 1.2, "touches": 0.0}]},
+		"lone_columns": {"seed": 41507, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"column_b": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.25], "small": 1.2, "touches": 0.0}]},
+		"palms": {"seed": 41508, "patches": [90, 0.42, 0.12], "likes": {"wet": 0.9}, "pieces": [{"kinds": {"date_palm_a": 3, "date_palm_b": 2}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.15], "small": 1.2, "touches": 0.0}, {"kinds": {"date_palm_a": 2, "date_palm_b": 2, "date_palm_c": 2}, "count": [1, 5], "at": [2.5, 10], "size": [0.7, 1.1], "small": 1.2, "touches": 0.0}]},
+		"thorn_trees": {"seed": 41509, "patches": [120, 0.55, 0.3], "pieces": [{"kinds": {"thorn_tree_a": 2, "thorn_tree_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.2], "small": 1.2, "touches": 0.0}, {"kinds": {"thorn_tree_b": 2, "thorn_tree_a": 1}, "count": [0, 2], "at": [7, 19], "size": [0.7, 1.05], "small": 1.2, "touches": 0.0}, {"kinds": {"dry_grass_a": 3, "thorn_bush_a": 1}, "count": [2, 6], "at": [1, 7], "size": [0.8, 1.3], "small": 1.2, "touches": 0.0}]},
+		"thorn_bushes": {"seed": 41510, "patches": [60, 0.5, 0.2], "pieces": [{"kinds": {"thorn_bush_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"thorn_bush_a": 2, "scrub_a": 2, "dry_grass_a": 3}, "count": [2, 7], "at": [1.2, 8], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"glassthorns": {"seed": 41511, "needs": {"sandy": [0.3, 0.6]}, "patches": [75, 0.5, 0.15], "pieces": [{"kinds": {"glassthorn_a": 2, "glassthorn_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"glassthorn_a": 1, "glassthorn_b": 2, "glassthorn_c": 2}, "count": [1, 4], "at": [3.5, 12], "size": [0.7, 1.1], "small": 1.2, "touches": 0.0}]},
+		"scrubs": {"seed": 41512, "needs": {"sandy": [0.3, 0.6]}, "patches": [65, 0.5, 0.25], "pieces": [{"kinds": {"scrub_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.5], "small": 1.2, "touches": 0.0}, {"kinds": {"scrub_a": 1, "scrub_b": 1}, "count": [1, 5], "at": [1, 8], "size": [0.7, 1.4], "small": 1.2, "touches": 0.0}]},
+		"grasses": {"seed": 41513, "patches": [60, 0.45, 0.2], "pieces": [{"kinds": {"dry_grass_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"dry_grass_a": 1}, "count": [3, 9], "at": [0.9, 6], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"sunthreads": {"seed": 41514, "patches": [50, 0.4, 0.15], "pieces": [{"kinds": {"sunthread_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.9, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"sunthread_a": 1}, "count": [4, 12], "at": [0.7, 5], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"desert_flowers": {"seed": 41515, "patches": [45, 0.45, 0.15], "likes": {"wet": 0.6}, "pieces": [{"kinds": {"gazania_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.5], "small": 1.2, "touches": 0.0}, {"kinds": {"gazania_a": 1}, "count": [6, 14], "at": [0.9, 5], "size": [0.9, 1.5], "small": 1.2, "touches": 0.0}]},
+		"mounds": {"seed": 41516, "needs": {"sandy": [0.3, 0.6]}, "patches": [110, 0.45, 0.2], "pieces": [{"kinds": {"mound_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"mound_b": 2, "mound_a": 1}, "count": [0, 4], "at": [5, 16], "size": [0.6, 1.05], "small": 1.2, "touches": 0.0}]},
+		"mound_towers": {"seed": 41517, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"mound_c": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.1], "small": 1.2, "touches": 0.0}, {"kinds": {"mound_a": 1, "mound_b": 2}, "count": [1, 4], "at": [7, 18], "size": [0.6, 1.1], "small": 1.2, "touches": 0.0}]},
+		"skeletons": {"seed": 41518, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"bone_ribs": 1}, "count": [1, 1], "at": [0, 0], "size": [0.3, 0.5], "small": 1.2, "touches": 0.0}, {"kinds": {"bone_skull": 1}, "count": [1, 1], "at": [3.2, 4.2], "size": [0.9, 1.4], "small": 1.2, "touches": 0.0}]},
+		"skulls": {"seed": 41519, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"bone_skull": 1}, "count": [1, 1], "at": [0, 0], "size": [0.55, 1.0], "small": 1.2, "touches": 0.0}]},
+		"dead_trees": {"seed": 41520, "pieces": [{"kinds": {"dead_tree_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"dead_trunk_a": 2, "dead_tree_a": 1}, "count": [0, 2], "at": [3, 11], "size": [0.7, 1.1], "small": 1.2, "touches": 0.0}]},
+		"dead_trunks": {"seed": 41521, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"dead_trunk_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"garden_palms": {"seed": 41522, "pieces": [{"kinds": {"date_palm_a": 3, "date_palm_b": 2}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.1], "small": 1.2, "touches": 0.0}, {"kinds": {"date_palm_c": 1, "date_palm_a": 1}, "count": [0, 2], "at": [3, 8], "size": [0.7, 1.0], "small": 1.2, "touches": 0.0}]},
+		"garden_flowers": {"seed": 41523, "pieces": [{"kinds": {"gazania_a": 3, "sunthread_a": 2, "cushion_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"gazania_a": 5, "sunthread_a": 2, "cushion_b": 1}, "count": [30, 44], "at": [0.8, 9], "size": [0.85, 1.35], "small": 1.2, "touches": 0.0}]}
 	},
 	"regions": {
 		"ironback": {"seed": 41902, "area": {"feature": "ironback", "within": 1420}, "way": [96, 10], "cover": "snowy", "parts_metres": 460, "parts": {
@@ -122,6 +179,18 @@
 		"moss_fens": {"seed": 41909, "area": {"feature": "moss_fens"}, "way": [0, 180], "parts_metres": 320, "parts": {
 			"glowing": {"likes": {"wet": 0.5}, "moss": [0.3, 0.8], "sets": {"glowcaps": 0.7, "glow_rings": 0.09, "young_bells": 0.1}},
 			"quiet": {"strength": 0.2, "moss": [0.3, 0.8], "sets": {"bonnets": 0.3, "glowcaps": 0.06}}
+		}},
+		"ochre_waste": {"seed": 41510, "area": {"feature": "ochre_waste"}, "way": [0, 180], "cover": "sandy", "forest": "ochre_waste", "over": true, "grows_in": ["wadi_garden"], "parts": {
+			"open_dunes": {"moss": [0, 0], "sets": {"scrubs": 0.06, "skulls": 0.012, "dead_trunks": 0.008}},
+			"cactus_garden": {"moss": [0, 0], "sets": {"columns": 4.6, "organs": 1.2, "paddles": 1.7, "barrels": 1.8, "cushions": 0.8, "coils": 0.25, "scrubs": 3.0, "grasses": 3.0, "sunthreads": 1.0, "thorn_bushes": 0.5, "dead_trunks": 0.1}},
+			"stony_flats": {"moss": [0, 0], "sets": {"barrels": 3.4, "cushions": 5.0, "coils": 1.1, "sunthreads": 2.6, "scrubs": 2.6, "grasses": 1.2, "lone_columns": 0.05, "thorn_trees": 0.05}},
+			"glassthorn_groves": {"moss": [0, 0], "sets": {"glassthorns": 5.5, "grasses": 4.0, "scrubs": 1.5, "sunthreads": 1.6, "dead_trees": 0.08}},
+			"bone_plain": {"moss": [0, 0], "sets": {"mounds": 0.95, "mound_towers": 0.14, "skeletons": 0.35, "skulls": 0.6, "dead_trees": 0.5, "dead_trunks": 0.6, "scrubs": 0.7, "grasses": 1.0}},
+			"thorn_scrub": {"moss": [0, 0], "sets": {"thorn_trees": 3.0, "thorn_bushes": 4.0, "grasses": 9.0, "scrubs": 2.0, "sunthreads": 0.6}},
+			"green_banks": {"moss": [0, 0], "sets": {"palms": 3.4, "desert_flowers": 6.0, "sunthreads": 3.0, "grasses": 3.0, "thorn_trees": 0.2, "thorn_bushes": 0.8}},
+			"glade_seep": {"moss": [0, 0], "sets": {"palms": 26, "desert_flowers": 30, "sunthreads": 12, "grasses": 20}},
+			"glade_wadi_garden": {"moss": [0, 0], "sets": {"garden_palms": 16, "garden_flowers": 160}},
+			"*": {"moss": [0, 0], "sets": {}}
 		}}
 	},
 	"brackets": {
@@ -145,7 +214,12 @@
 		{"id": "ember_hearth", "name": "The Ember Hearth", "from": [-2243.4, -2151], "clear": 5, "pieces": [{"kind": "ember_a", "at": [-2238, -2162], "way": 30, "size": 1.7}, {"kind": "ember_b", "at": [-2233.5, -2164.5], "way": 200, "size": 1.35}, {"kind": "ember_c", "at": [-2242.5, -2160], "way": 100, "size": 1.1}], "round": [{"kinds": {"ember_c": 1}, "count": [2, 4], "at": [3.5, 8], "size": [0.5, 0.9]}]},
 		{"id": "cave_embers", "name": "The Embers by the Trial Cave", "from": [-866, 338], "clear": 5, "pieces": [{"kind": "ember_b", "at": [-855, 331], "way": 60, "size": 0.95}], "round": [{"kinds": {"ember_c": 1}, "count": [1, 2], "at": [2.5, 5], "size": [0.5, 0.8]}]},
 		{"id": "winter_porch", "name": "The Winter Porch", "from": [-1296, -4719], "clear": 5, "pieces": [{"kind": "ice_ledge", "at": [-1296, -4737], "way": 0, "size": 1.2}], "round": [{"kinds": {"ice_block_b": 1}, "count": [2, 4], "at": [10, 14], "size": [0.5, 1.1]}]},
-		{"id": "frost_crown", "name": "The Frost Crown", "from": [-1370, -4744], "clear": 5, "pieces": [{"kind": "frost_crystal_a", "at": [-1370, -4760], "way": 0, "size": 1.9}, {"kind": "frost_crystal_a", "at": [-1373.2, -4762], "way": 140, "size": 1.1}, {"kind": "frost_crystal_b", "at": [-1366.8, -4758.5], "way": 60, "size": 1.2}], "round": [{"kinds": {"frost_crystal_b": 1}, "count": [2, 4], "at": [3.5, 8], "size": [0.6, 1.0]}]}
+		{"id": "frost_crown", "name": "The Frost Crown", "from": [-1370, -4744], "clear": 5, "pieces": [{"kind": "frost_crystal_a", "at": [-1370, -4760], "way": 0, "size": 1.9}, {"kind": "frost_crystal_a", "at": [-1373.2, -4762], "way": 140, "size": 1.1}, {"kind": "frost_crystal_b", "at": [-1366.8, -4758.5], "way": 60, "size": 1.2}], "round": [{"kinds": {"frost_crystal_b": 1}, "count": [2, 4], "at": [3.5, 8], "size": [0.6, 1.0]}]},
+		{"id": "long_rest", "name": "The Long Rest", "from": [5010, 3764], "clear": 7, "seed": 41531, "cover": "sandy", "pieces": [{"kind": "bone_ribs", "at": [4990, 3730], "way": 20, "size": 1.7}, {"kind": "bone_skull", "at": [5006.5, 3736], "way": 10, "size": 3.4}], "round": [{"kinds": {"scrub_a": 1, "dry_grass_a": 2}, "count": [5, 8], "at": [6, 20], "size": [0.8, 1.3]}]},
+		{"id": "old_sentinel", "name": "The Old Sentinel", "from": [3250, 3508], "clear": 8, "seed": 41532, "cover": "sandy", "pieces": [{"kind": "column_b", "at": [3250, 3456], "way": 40, "size": 1.45}], "round": [{"kinds": {"column_c": 1}, "count": [2, 3], "at": [4, 9], "size": [0.35, 0.6]}, {"kinds": {"dry_grass_a": 1}, "count": [4, 7], "at": [1.5, 7], "size": [0.8, 1.2]}]},
+		{"id": "amber_queen", "name": "The Amber Queen", "from": [4128, 4950], "clear": 6, "seed": 41533, "cover": "sandy", "pieces": [{"kind": "glassthorn_a", "at": [4128, 4918], "way": 200, "size": 1.75}], "round": [{"kinds": {"glassthorn_c": 2, "glassthorn_b": 1}, "count": [4, 6], "at": [6, 13], "size": [0.6, 1.0]}, {"kinds": {"sunthread_a": 1, "dry_grass_a": 1}, "count": [8, 12], "at": [2, 11], "size": [0.8, 1.3]}]},
+		{"id": "nine_towers", "name": "The Nine Towers", "from": [5128, 4768], "clear": 6, "seed": 41534, "cover": "sandy", "pieces": [{"kind": "mound_c", "at": [5140, 4826], "way": 20, "size": 1.5}, {"kind": "mound_c", "at": [5126, 4834], "way": 130, "size": 1.05}, {"kind": "mound_c", "at": [5154, 4818], "way": 250, "size": 0.9}, {"kind": "mound_a", "at": [5131, 4818], "way": 80, "size": 1.15}, {"kind": "mound_a", "at": [5148, 4836], "way": 300, "size": 1.2}, {"kind": "mound_a", "at": [5160, 4830], "way": 10, "size": 0.9}, {"kind": "mound_b", "at": [5120, 4824], "way": 60, "size": 1.2}, {"kind": "mound_b", "at": [5144, 4811], "way": 170, "size": 1.25}, {"kind": "mound_b", "at": [5136, 4846], "way": 220, "size": 1.1}], "round": []},
+		{"id": "sleeping_coil", "name": "The Sleeping Coil", "from": [4436, 4496], "clear": 5, "seed": 41535, "cover": "sandy", "pieces": [{"kind": "coil_a", "at": [4442, 4468], "way": 0, "size": 2.3}, {"kind": "coil_b", "at": [4448.5, 4472], "way": 120, "size": 1.5}], "round": [{"kinds": {"coil_a": 1, "coil_b": 2}, "count": [3, 5], "at": [3.5, 9], "size": [0.35, 0.8]}, {"kinds": {"cushion_a": 1, "cushion_b": 1}, "count": [7, 10], "at": [2.5, 10], "size": [0.8, 1.3]}]}
 	],
 	"landmarks": []
 }

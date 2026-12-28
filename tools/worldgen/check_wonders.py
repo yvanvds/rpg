@@ -75,10 +75,10 @@ def check(world, layout, caves, forests, what, what_fell, godot):
             x, y, z = numbers[on_wood][lost][0, :3]
             problems.append(f"{int(lost.sum())} brackets are at no trunk, as at {x:.1f}, {y:.1f}, {z:.1f}")
     x, z = numbers[:, 0], numbers[:, 2]
-    region = builder.regions.at(x, z)
     print(f"{len(x)} mushrooms, crystals and pieces of ice")
-    for number, name in enumerate(settings["regions"]):
-        some = region == number
+    for number, (name, one) in enumerate(settings["regions"].items()):
+        its_own = {kind for part in one["parts"].values() for a_set in part["sets"] for piece in settings["sets"][a_set]["pieces"] for kind in piece["kinds"]}
+        some = (builder.regions.at(x, z, one["over"]) == number) & np.isin(np.array(names)[kind], list(its_own))
         if some.any():
             print(f"  {name}: {int(some.sum())}; " + ", ".join(f"{count} {names[one]}" for one, count in enumerate(np.bincount(kind[some], minlength=len(names))) if count))
     if len(facts["landmarks"]) != len(settings["places"]):

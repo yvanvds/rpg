@@ -1,5 +1,5 @@
 extends GutTest
-## Every large mushroom, crystal and piece of ice is solid as one sees it (WonderField, #419; docs/design/world-building.md, "Mushrooms, crystals and ice"): the real player
+## Every large mushroom, crystal and piece of ice, and every cactus, trunk, mound and bone of the desert (#415), is solid as one sees it (WonderField, #419; docs/design/world-building.md, "Mushrooms, crystals and ice"): the real player
 ## stands on each kind that data/world/wonders.json has, as small and as large as it is there, without sinking into it or hovering over it, and walks through no side of any.
 
 const PLAYER := preload("res://scenes/player/player.tscn")
@@ -10,6 +10,7 @@ const APART := 40.0
 const SINKS := 0.04
 const HOVERS := 0.04
 const FASTER := 3
+const THROUGH: Array[String] = ["desert_leaf.gdshader", "glassthorn.gdshader"]
 
 var _ticks := Engine.physics_ticks_per_second
 ## Of each: its kind, and where it stands.
@@ -68,12 +69,27 @@ func after_each() -> void:
 		Input.action_release(action)
 
 
-## What one sees near by of that [param kind].
+## What one sees near by of that [param kind], without what one walks through: leaves and thorns, and the spines, flowers and fruit of a cactus, which are the parts above 0 in its shader (#415).
 static func _mesh_of(kind: String) -> ArrayMesh:
 	var scene: Node3D = (load(WonderField.WONDERS % kind) as PackedScene).instantiate()
 	var mesh: ArrayMesh = TreeField.meshes_of(scene)[0]
 	scene.free()
-	return mesh
+	var hard := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var shader := (mesh.surface_get_material(surface) as ShaderMaterial).shader.resource_path.get_file()
+		if shader in THROUGH:
+			continue
+		var arrays := mesh.surface_get_arrays(surface)
+		if shader == "cactus.gdshader":
+			var faces := PackedInt32Array()
+			for corner: int in arrays[Mesh.ARRAY_INDEX]:
+				if arrays[Mesh.ARRAY_TEX_UV2][corner].x < 0.5:
+					faces.append(corner)
+			if faces.is_empty():
+				continue
+			arrays[Mesh.ARRAY_INDEX] = faces
+		hard.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return hard
 
 
 func test_the_player_stands_on_what_one_sees_of_every_kind() -> void:

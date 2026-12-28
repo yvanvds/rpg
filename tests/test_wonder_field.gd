@@ -9,6 +9,8 @@ const WORLD := "user://test_wonder_field"
 const TROOP := Vector3(0, 0, -8)
 const GIANT := Vector3(30, 0, -8)
 const RING := Vector3(200, 0, 0)
+const THREADS := Vector3(-30, 0, -8)
+const CACTUS := Vector3(-45, 0, -8)
 
 var _field: WonderField
 var _player: Player
@@ -25,6 +27,8 @@ func before_all() -> void:
 		# Many that glow, 9 m from each other; and two that are so near that they share a light.
 		"glowcap_a": range(12).map(func(i: int) -> Transform3D: return _at(RING + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0) * 18.0)),
 		"ember_c": [_at(Vector3(-200, 0, 0)), _at(Vector3(-202, 0, 0))],
+		"sunthread_a": [_at(THREADS)],
+		"column_c": [_at(CACTUS)],
 	}, "small", [{"id": "court", "name": "The Court", "kind": "giant_russet", "at": [GIANT.x, GIANT.z], "from": [30, 20], "look": 0.0}], "wonders")
 
 
@@ -74,7 +78,7 @@ func _lit_at(place: Vector3) -> int:
 func test_there_are_none_where_none_are_built() -> void:
 	assert_null(WonderField.open("user://test_wonder_field_none"))
 	assert_eq(WonderField.trees_of("user://test_wonder_field_none"), "")
-	assert_eq(_field.count(), 16)
+	assert_eq(_field.count(), 18)
 	assert_eq(_field.landmarks[0].name, "The Court")
 	assert_true(_field.is_in_group(RockField.GROUP), "the graphics settings reach them")
 
@@ -84,6 +88,18 @@ func test_one_walks_through_a_small_mushroom_and_not_through_a_large_one() -> vo
 	assert_lt(came.z, TROOP.z - 1.5, "through a troop")
 	came = await _run_north(GIANT + Vector3(0, 0.1, 5), 90)
 	assert_gt(came.z, GIANT.z, "not through the stem of a giant: %s" % came)
+
+
+func test_one_walks_through_a_desert_flower_and_not_through_a_cactus() -> void:
+	var came := await _run_north(THREADS + Vector3(0, 0.1, 4), 90)
+	assert_lt(came.z, THREADS.z - 1.5, "through a tuft")
+	came = await _run_north(CACTUS + Vector3(0, 0.1, 5), 90)
+	assert_gt(came.z, CACTUS.z, "not through a cactus: %s" % came)
+
+
+func test_a_cactus_is_seen_from_farther_than_a_stone_of_its_size() -> void:
+	var kind := Array(_field._kinds).find("column_c")
+	assert_almost_eq(_field._gone(kind), WonderField.SEEN_FARTHER.column * RockField.ROCK_GONE * _field._reaches[kind], 0.5)
 
 
 func test_no_grass_hides_them() -> void:

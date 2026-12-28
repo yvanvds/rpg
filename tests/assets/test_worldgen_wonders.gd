@@ -14,11 +14,16 @@ const WOOD := Rect2(250, -500, 150, 1000)
 const COURT := Vector2(-440, 430)
 
 static var _is_made := false
+var _world := "world"
 
 
 func before_all() -> void:
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
 	DirAccess.make_dir_recursive_absolute(_scratch(""))
+
+
+func after_each() -> void:
+	_world = "world"
 
 
 func after_all() -> void:
@@ -35,7 +40,7 @@ func _python() -> String:
 
 
 func _write(name: String, facts: Dictionary) -> void:
-	FileAccess.open(_scratch(name), FileAccess.WRITE).store_string(JSON.stringify(facts))
+	FileAccess.open(_scratch(name), FileAccess.WRITE).store_string(JSON.stringify(facts, "", false))
 
 
 ## Rings and troops in the wood, crystals in the west.
@@ -62,7 +67,7 @@ func _wonders() -> Dictionary:
 
 func _run(tool: String, more: Array[String]) -> Array:
 	var output := []
-	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(tool), "--world", _scratch("world"), "--layout", _scratch("layout.json"),
+	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(tool), "--world", _scratch(_world), "--layout", _scratch("layout.json"),
 			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json")] + more), output, true)
 	return [code, "".join(output)]
 
@@ -70,6 +75,24 @@ func _run(tool: String, more: Array[String]) -> Array:
 func _build(wonders: Dictionary, jobs := 2) -> Array:
 	_write("wonders.json", wonders)
 	return _run(BUILD, ["--wonders", _scratch("wonders.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()])
+
+
+## Makes such ground in the folder [param name], with wood up to [param wood_x].
+func _make_ground(name: String, wood_x: float) -> bool:
+	_write("places.json", {"lake": [World.LAKE.x, World.LAKE.y, World.LAKE.z], "lake_level": World.LAKE_LEVEL, "wall": [World.WALL.x, World.WALL.y],
+			"wood_x": wood_x, "river_z": World.RIVER_Z, "river_banks": World.RIVER_BANKS, "brook_z": World.BROOK_Z, "brook_wide": World.BROOK_WIDE,
+			"road_z": World.ROAD_Z, "road_wide": World.ROAD_WIDE})
+	var output := []
+	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", World.MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch(name), _scratch("places.json")]), output, true)
+	assert_eq(code, 0, "".join(output))
+	return code == 0
+
+
+## Of a small wood, whose parts are dark and light.
+func _forests() -> Dictionary:
+	return {"grounds": {"leaf_wood": 1.0, "earth": 0.6, "grassland": 0.6}, "steep": [30, 41], "kinds": {"oak_tall": {"crown": 6.0, "free": 1.6, "size": [0.9, 1.1]}},
+			"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [{"id": "old", "pitch": 6.0, "share": 0.8, "apart": 0.7, "kinds": {"oak_tall": 1.0}}],
+				"parts": {"dark": {"share": 0.5}, "light": {"share": 0.5}}}}}
 
 
 ## Makes the world and its trees, once for all tests. Without the environment the test is pending.
@@ -81,21 +104,15 @@ func _has_world() -> bool:
 		pending("there is no virtual environment with Landlab: " + _python())
 		return false
 	output.clear()
-	_write("places.json", {"lake": [World.LAKE.x, World.LAKE.y, World.LAKE.z], "lake_level": World.LAKE_LEVEL, "wall": [World.WALL.x, World.WALL.y],
-			"wood_x": World.WOOD_X, "river_z": World.RIVER_Z, "river_banks": World.RIVER_BANKS, "brook_z": World.BROOK_Z, "brook_wide": World.BROOK_WIDE,
-			"road_z": World.ROAD_Z, "road_wide": World.ROAD_WIDE})
-	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", World.MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world"), _scratch("places.json")]), output, true)
-	assert_eq(code, 0, "".join(output))
+	var made := _make_ground("world", World.WOOD_X)
 	_write("layout.json", {
 		"features": [{"id": "wood", "type": "forest", "outline": [[250, -500], [400, -500], [400, 500], [250, 500]]}],
 		"settlements": [{"id": "hamlet", "at": [World.HAMLET.x, World.HAMLET.y], "radius": World.HAMLET.z},
 				{"id": "town", "at": [60, 190], "outline": World.TOWN.map(func(corner: Vector2) -> Array: return [corner.x, corner.y])}],
 	})
 	_write("caves.json", {"caves": [{"id": "cave", "mouth": [World.MOUTH.x, World.MOUTH.y]}]})
-	_write("forests.json", {"grounds": {"leaf_wood": 1.0, "earth": 0.6, "grassland": 0.6}, "steep": [30, 41], "kinds": {"oak_tall": {"crown": 6.0, "free": 1.6, "size": [0.9, 1.1]}},
-			"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [{"id": "old", "pitch": 6.0, "share": 0.8, "apart": 0.7, "kinds": {"oak_tall": 1.0}}],
-				"parts": {"dark": {"share": 0.5}, "light": {"share": 0.5}}}}})
-	_is_made = code == 0
+	_write("forests.json", _forests())
+	_is_made = made
 	return _is_made
 
 
@@ -287,6 +304,66 @@ static func _is_on(lies: Transform3D, place: Vector3) -> bool:
 	return at.x > 0.0 and at.x < 34.0 and at.z > -2.0 and at.z < 4.5 and at.y > 0.8
 
 
+## Open land with parts and no trees, as the desert is (#415): what grows there lies over what another region has there, which stays as it is, and in a settlement only when the region names it.
+func test_a_region_over_others_moves_nothing_of_theirs() -> void:
+	if not _has_world() or not _make_ground("open", -600.0):
+		return
+	_world = "open"
+	var forests := _forests()
+	forests.forests = {"waste": {"seed": 9, "layers": [], "area": [[-480, -480], [100, -480], [100, 480], [-480, 480]], "parts": {"dunes": {"share": 0.5}, "garden": {"share": 0.5}}}}
+	_write("waste.json", forests)
+	var waste: Array[String] = ["--jobs", "2", "--godot", OS.get_executable_path(), "--forests", _scratch("waste.json")]
+	var made := _run(TREES, waste)
+	assert_eq(made[0], 0, made[1])
+	var laid: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("open/trees/trees.json")))
+	assert_eq(int(laid.count), 0, "it has parts, and no trees")
+	var parts := ForestParts.of(laid, FileAccess.get_file_as_bytes(_scratch("open/trees/parts.bin")), FileAccess.get_file_as_bytes(_scratch("open/trees/glades.bin")))
+	var wonders := _wonders()
+	_write("wonders.json", wonders)
+	waste.append_array(["--wonders", _scratch("wonders.json")])
+	assert_eq(_run(BUILD, waste)[0], 0)
+	var hamlet := Vector2(World.HAMLET.x, World.HAMLET.y)
+	var first: WonderField = autofree(WonderField.open(_scratch("open")))
+	var before := _standing(first)
+	assert_eq(range(first.count()).filter(func(one: int) -> bool: return _flat(first, one).distance_to(hamlet) < World.HAMLET.z), [], "none is in the settlement while no region names it")
+	wonders.kinds["column_c"] = {"tilt": 0.1}
+	wonders.kinds["barrel_a"] = {"tilt": 0.1}
+	wonders.sets["columns"] = {"seed": 71, "needs": {"level": [0.2, 0.5]}, "pieces": [{"kinds": {"column_c": 1}, "size": [0.8, 1.2]}]}
+	wonders.sets["lost"] = {"seed": 73, "needs": {"snowy": [0.2, 0.5]}, "pieces": [{"kinds": {"column_c": 1}, "size": [3.0, 3.1]}]}
+	wonders.sets["barrels"] = {"seed": 72, "pieces": [{"kinds": {"barrel_a": 1}, "size": [0.8, 1.2]}]}
+	wonders.regions["waste"] = {"seed": 6, "area": {"line": [[-200, -480], [-200, 480]], "within": 270}, "forest": "waste", "over": true, "grows_in": ["hamlet"],
+			"parts": {"garden": {"sets": {"columns": 14, "barrels": 6, "lost": 14}}, "*": {"sets": {"barrels": 14}}}}
+	_write("wonders.json", wonders)
+	var built := _run(BUILD, waste)
+	assert_eq(built[0], 0, built[1])
+	var field: WonderField = autofree(WonderField.open(_scratch("open")))
+	var after := _standing(field)
+	assert_gt(before.size(), 200)
+	assert_eq(before.filter(func(one: String) -> bool: return one not in after), [], "all that was there is still there, in the same place")
+	var count := {"column_c": 0, "barrel_a": 0}
+	var in_hamlet := 0
+	var elsewhere := 0
+	var snowed := 0
+	for one in field.count():
+		var kind := field.kind_of(one)
+		if kind in count:
+			count[kind] += 1
+			snowed += int(field.transform_of(one).basis.get_scale().x > 2.5)
+			in_hamlet += int(_flat(field, one).distance_to(hamlet) < World.HAMLET.z)
+			elsewhere += int(kind == "column_c" and parts.at(field.transform_of(one).origin) != "garden")
+	assert_gt(count.column_c, 60)
+	assert_gt(count.barrel_a, 60)
+	assert_lt(elsewhere, 5, "each in its own part, but for the edge")
+	assert_eq(snowed, 0, "a set that needs snow does not lie where there is none")
+	assert_gt(in_hamlet, 0, "they grow in the settlement that their region names")
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json"), "--forests", _scratch("waste.json")])
+	assert_eq(checked[0], 0, checked[1])
+
+
+static func _standing(field: WonderField) -> Array:
+	return range(field.count()).map(func(one: int) -> String: return "%s %s" % [field.kind_of(one), field.transform_of(one)])
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -297,6 +374,10 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		[func(wonders: Dictionary) -> void: wonders.places[0].pieces[0].kind = "oak", "unknown oak"],
 		[func(wonders: Dictionary) -> void: wonders.places[0].pieces[0].at = [0, World.ROAD_Z], "of court can't stand"],
 		[func(wonders: Dictionary) -> void: wonders.brackets.wood.erase("parts"), "the brackets of wood needs parts"],
+		[func(wonders: Dictionary) -> void:
+			wonders.regions["over"] = wonders.regions.west.duplicate(true)
+			wonders.regions.over["over"] = true, "embers can't be in a region that lies over others"],
+		[func(wonders: Dictionary) -> void: wonders.places[0]["cover"] = "jam", "unknown jam"],
 	]:
 		var wonders := _wonders()
 		wrong[0].call(wonders)

@@ -1490,7 +1490,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 
 ![The parts of the Elderwood](../images/elderwood_parts.jpg)
 
-**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410), and the Northfirs (#411) and the Gloamwood (#412) came after it. All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 52 are taken. Of each part:
+**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest needs only that; the Brookwood was the first (#410), and the Northfirs (#411) the Gloamwood (#412) and [the desert](#the-ochre-waste) (#415) came after it. All forests together can have 95 parts and kinds of glades (`PlantField.MAX_PARTS`), of which 61 are taken. Of each part:
 
 | Setting | What it says |
 | - | - |
@@ -1745,7 +1745,7 @@ tools/worldgen/check_rocks.py    # looks at every one of them, and counts them b
 | Rocky coasts (where the ground is rock by the sea, mostly in the north-west) | black, wet, with weed below the tide | stacks in the sea, beaches of round boulders, tilted ledges, and quiet stretches |
 | Southwood | the mossy boulders of the Elderwood | crags, groups, or a few stones |
 
-- **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again. Leave its region in
+- **Open land that only has parts**, as [the Ochre Waste](#the-ochre-waste), keeps its rocks. **A forest with trees has its own**, from `"fallen"` in `forests.json` ([Dead wood and boulders](#dead-wood-and-boulders)): `build_rocks.py` leaves it out. So when a wood gets its trees, give it `"fallen"` there, and run `build_rocks.py` again. Leave its region in
   `rocks.json`, as that of the Brookwood, the Northfirs and the Gloamwood is: the highest number of a set in any region sets how close its places lie everywhere, so without it the rocks of other regions would move.
 - **They lie in sets, so that each place has a reason**: a large block with what broke off it, plates that lean one way, a tower among its own rubble. Of what fell, the pieces lie down the slope from the first, the small ones farthest. A set says how it `lies`
   (`any`, `down` the slope, or the `way` of its region), by which [causes](#the-land-decides) there is more (`likes`), its `patches`, and its `pieces`, as for the dead wood; the number of a set in a part is how many to a hectare.
@@ -1874,6 +1874,70 @@ With `godot --path . scenes/debug/world_walk.tscn -- --at PLACE` for those that 
 
 [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every large kind, as small and as large as it is there, and walk against it; [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) the rest of the game's side;
 and [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) places them on a small ground with a wood.
+
+### The Ochre Waste
+
+What grows and stands in the desert (#415): cacti, date palms, thorn trees, glassthorns, bushes, flowers, termite mounds, bones and dead wood. What they are is in [Trees and foliage](trees-and-foliage.md#cacti-and-other-plants-of-the-desert), and what each part is like in
+[The nature of the continent](nature.md#the-parts-of-the-ochre-waste). Nothing new places them:
+
+- **The desert is a forest without trees** in [`forests.json`](../../data/world/forests.json), `ochre_waste`: `"layers": []`, an `area`, and [parts](#the-parts-of-a-forest) and [glades](#the-glades), which paint the ground and say where what lies.
+  `build_trees.py` makes its parts and places no tree in it, and [the rocks](#the-rocks) lie there as before.
+- **All that stands there is of [`wonders.json`](../../data/world/wonders.json)**, in sets for each part, the palms and the thorn trees too: they are far between, and with the wonders each has its own place and size, and is as solid as it is seen.
+  They are seen from up to 1.7 times as far as a stone of their size (`SEEN_FARTHER` in [`WonderField`](../../scripts/world/wonder_field.gd)), because a cactus that stands alone is what one walks to.
+
+What this needed of the settings:
+
+| Setting | What it says |
+| - | - |
+| `"over": true`, of a region | it lies over the other regions, with sets of its own only. The crystals of the Ironback go on into the desert, and none of them moved. What it lays keeps away from theirs |
+| `"seed"`, of a set or a place | its draws hang on this number and not on how many there are before it, so sets can be added in any order. Give each new one its own |
+| `"needs"`, of a set | on which land alone it lies, as a region has it: the cacti only on sand, `{"sandy": [0.3, 0.6]}`, since the desert goes over into grass at its edge |
+| `"cover"`, of a place | what lies against the foot of its pieces: `"snowy"` when it isn't said |
+
+The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushrooms-crystals-and-ice) does its grove. A part or a glade of it has `"stones"` of -0.25 at the least: from -0.3 on, black water stands there.
+
+**What was there stays**: no rock, no tree and none of the other wonders moved when the desert got its plants (compared one by one, 2026-12-28).
+
+**It stays a desert**: from any place on it (looked at every 60 m) there is something higher than a man to walk to, half of the time within some 20 to 40 m, and a cactus of 8 m shows from some 700 m; but on the open dunes there is hardly a bush, and the rocks are nearly all that one meets.
+
+**Five places are put there by hand**, by name in [the walk](#a-walk-on-the-continent):
+
+| Place | What |
+| - | - |
+| `long_rest`, The Long Rest | the ribs and the skull of something 24 m long, on the bone plain east of Sandglass |
+| `old_sentinel`, The Old Sentinel | a cactus of 12 m, at the edge of the dunes south-east of Hare Wells |
+| `amber_queen`, The Amber Queen | a glassthorn of 8 m, among small ones; best in the evening |
+| `nine_towers`, The Nine Towers | termite mounds of up to 9 m, west of Green Shelf |
+| `sleeping_coil`, The Sleeping Coil | a coil cactus of 6 m, with young ones, on the stony flats |
+
+**What it costs**: GPU time of a frame without → with all wonders, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| the Wadi Garden, where the most stands (`4130,3010`) | 6.6 → 7.3 ms | 20.9 → 21.9 ms |
+| a cactus garden (`3000,3330`) | 6.6 → 7.3 ms | 19.1 → 19.9 ms |
+| the glassthorn grove of the Amber Queen (`4128,4950`) | 6.0 → 6.7 ms | 17.4 → 18.6 ms |
+| thorn scrub (`4960,5040`) | 5.0 → 5.8 ms | 15.4 → 16.3 ms |
+
+#### To look at the Ochre Waste and to test it
+
+`godot --path . scenes/debug/world_walk.tscn -- --at 4000,3300 --look 260`, and then straight on for 1.5 km, goes through all seven parts: the green banks of the Wadi, a stony flat (after 120 m), a bone plain (210), open dunes (360), a cactus garden (780), a glassthorn grove
+(1,020) and thorn scrub (1,070). Each at its best:
+
+| Part | At |
+| - | - |
+| open dunes | `5000,4300` (`--look 40`) |
+| cactus garden | `3000,3330` (350) |
+| stony flats | `4596,4905` (240) |
+| green banks | the Glasswater `4354,3735` (300) |
+| bone plain | `5128,4768` (168) |
+| thorn scrub | `5330,3460` (300) |
+| glassthorn grove | `4128,4950` (340); against the sun with `--at 4152,4922 --look 262 --hour 17.5` |
+| the Wadi Garden | `4130,3010` (60) |
+| a seep | `4947,5030` (0) |
+
+[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
+[`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.
 
 ### Hollow trees
 

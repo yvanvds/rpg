@@ -258,6 +258,8 @@ TOOLS = {
 # trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
+    "tools/desert_shapes.gd",
+    "tools/generate_desert_textures.py",
     "tools/generate_fallen.gd",
     "tools/generate_fallen_scans.py",
     "tools/generate_rocks.gd",

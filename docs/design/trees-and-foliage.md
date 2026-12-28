@@ -326,6 +326,39 @@ ice. Glow, shape and size mark what is magic about them, and not their colour.
 - **Ice**: shapes of [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py), as the towers of [the rocks](#rocks), with their rock apart, so that each has its own look. `ice.gdshader`: blue where it is thick, white where it is thin, and snow on top.
 - **What glows** has a last surface with `halo.gdshader`, a shine that turns to the camera and is there only at night.
 
+## Cacti and other plants of the desert
+
+What grows and stands in the Ochre Waste (#415), and still `draft`. The same tool builds it into `assets/wonders/`, with the shapes of [`tools/desert_shapes.gd`](../../tools/desert_shapes.gd); where it stands is in
+[World building](world-building.md#the-ochre-waste). Each is made anew for each level of detail, from the same trunk and arms with fewer sides and fewer leaves, and there are two or three of most, so that one does not meet the same one again.
+
+| Kinds | What they are |
+|---|---|
+| `column_a`, `_b`, `_c` | columns of 3.4 to 8.3 m with up to five arms, ribs that are really there, spines near by, and white flowers on their ends |
+| `organ_a`, `_b` | invented: 8 to 15 blue-grey pipes close together, up to 4.7 m |
+| `barrel_a`, `_b`, `paddle_a`, `_b`, `cushion_a`, `_b` | barrels with a ring of orange flowers, pads with red fruit, and low domes of small globes under pink flowers |
+| `coil_a`, `_b` | invented: one that winds up round nothing, 2.6 m high, and one that rolls itself up at its end as a young fern |
+| `date_palm_a`, `_b`, `_c` | 11 m, one of 8.5 m that leans, and a young clump: fronds of two halves that stand up as a V, the old ones dry, and bunches of dates |
+| `thorn_tree_a`, `_b`, `thorn_bush_a` | a trunk that forks until its branches lie level, under a flat, thin crown |
+| `glassthorn_a`, `_b`, `_c` | invented: black, crooked branches with bunches of amber thorns |
+| `dead_tree_a`, `dead_trunk_a` | bare grey wood |
+| `scrub_a`, `_b`, `dry_grass_a`, `sunthread_a`, `gazania_a` | a dry bush, tufts of grass and of golden threads, and orange flowers. One walks through them, and through the thorn bush |
+| `mound_a`, `_b`, `_c` | termite mounds of 1.4 to 6.3 m |
+| `bone_skull`, `bone_ribs` | a skull with horns, and the back and the ribs of something long; large ones are of the same shapes |
+
+- **The cacti are made in code**, with [`cactus.gdshader`](../../scenes/world/cactus.gdshader): a waxy skin, darker between the ribs and corky at the foot, with a cushion of spines at each step along a rib. From afar the cushions go over into their mean colour, so that nothing flickers.
+- **Leaves** are cut out of `desert_leaves.webp`, which [`tools/generate_desert_textures.py`](../../tools/generate_desert_textures.py) makes: half a frond, grass and sunthread are drawn, and the twigs of the thorn tree have the scanned leaflets of
+  LeafSet013 with pale thorns between them. [`desert_leaf.gdshader`](../../scenes/world/desert_leaf.gdshader) moves them in the wind and lets the sun through.
+- **The glassthorn lights up against the sun** ([`glassthorn.gdshader`](../../scenes/world/glassthorn.gdshader)): the light comes through its thorns, most when one looks towards the sun. It does not glow, and at night it is dark.
+- **From scans** (Poly Haven, CC0): the dry bush (Wild Rooibos Bush), the leaves and the flower of the gazania (Flower Gazania), the fallen trunk and the wood of the dead tree (Dead Quiver Trunk) and the bark of the palm (Palm Tree Bark). Scans of cacti, palms
+  or thorn trees were not found there on 2026-12-28.
+- **Mounds and bones** are shapes of [`tools/generate_rock_shapes.py`](../../tools/generate_rock_shapes.py), as the towers of [the rocks](#rocks).
+- **Solid** is the wood, the body of a cactus, a mound or a bone, exactly as it is drawn; not the leaves, the thorns, the spines and the flowers.
+
+```sh
+tools/generate_desert_textures.py && godot --headless --import
+godot --headless -s tools/generate_wonders.gd -- --only coil_a
+```
+
 ## The water plants
 
 Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in

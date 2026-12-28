@@ -6,7 +6,7 @@ character: one is all fallen blocks, another has a tor on every rise, and in som
 stones round it that came down with it, plates that lean one way, a tower among what fell off it. For each set, in the order of the file, so that the
 large ones have their place first:
 
-- it lies by the part that it is in and by the causes that decide on the ground too (causes.py), and in patches;
+- it lies by the part that it is in and by the causes that decide on the ground too (causes.py), in patches, and only on the land that it "needs";
 - what fell lies down the slope from the first of it, and the plates and the ribs of one region all point the same way;
 - it is tried a few times, turned and moved, until each of its rocks has a place: not on a road, by the water, in a settlement or at the mouth of
   a cave, and with room to walk past what is there already, or touching it so that there is no gap;
@@ -34,9 +34,9 @@ SIZES = os.path.join(HERE, "..", "..", "assets", "rocks", "sizes.json")
 # Beside the causes of the ground: how much of a place is bare rock or scree, snow, sand, and the rock of a coast; and how steep and how level it is.
 LAYERS = (*causes.NAMES, "rocky", "snowy", "sandy", "sea_rock", "steep", "level")
 KIND = {"tilt": 0.75, "sink": [0.0, 0.15], "steep": 47.0, "high": [0.9, 1.12], "turns": True, "soft": False}
-SET = {"likes": {}, "patches": None, "lies": "any", "in_sea": False, "above_sea": None, "pieces": None}
+SET = {"likes": {}, "needs": {}, "patches": None, "lies": "any", "in_sea": False, "above_sea": None, "seed": 0, "pieces": None}
 PIECE = {"kinds": None, "count": [1, 1], "at": [0.0, 0.0], "size": None, "small": 1.6, "touches": 0.5}
-REGION = {"seed": None, "area": None, "needs": {}, "way": [0.0, 180.0], "cover": None, "tone": [1.0, 1.0, 1.0], "parts_metres": 420.0, "forest": None, "feet": [], "grows_in": [], "parts": None}
+REGION = {"seed": None, "area": None, "needs": {}, "way": [0.0, 180.0], "cover": None, "tone": [1.0, 1.0, 1.0], "parts_metres": 420.0, "forest": None, "feet": [], "grows_in": [], "over": False, "parts": None}
 PART = {"strength": 0.0, "likes": {}, "moss": [0.0, 0.2], "sets": {}}
 LANDMARK = {"id": None, "name": None, "kind": None, "at": None, "way": 0.0, "size": 1.0, "from": None, "clear": 40.0, "in_sea": False}
 LIES = ("any", "down", "way", "faces", "ring")
@@ -77,7 +77,7 @@ def read_settings(path=SETTINGS, sizes=SIZES, more=()):
         settings["kinds"][name]["covers"] = _circles(measured[name]["foot"])
     for name, one in settings["sets"].items():
         one = settings["sets"][name] = filled(f"the set {name}", one, SET, ("patches", "above_sea"))
-        known(f"the set {name}", one["likes"], LAYERS)
+        known(f"the set {name}", {**one["likes"], **one["needs"]}, LAYERS)
         known(f"the set {name}, in \"lies\",", [one["lies"]], LIES)
         for i, piece in enumerate(one["pieces"]):
             piece = one["pieces"][i] = filled(f"a piece of {name}", piece, PIECE)
@@ -89,6 +89,12 @@ def read_settings(path=SETTINGS, sizes=SIZES, more=()):
             one = region["parts"][part] = filled(f"{part} of {name}", one, PART)
             known(f"{part} of {name}", one["likes"], LAYERS)
             known(f"{part} of {name}", one["sets"], settings["sets"])
+    laid_over = {name for region in settings["regions"].values() if region["over"] for part in region["parts"].values() for name in part["sets"]}
+    twice = laid_over & {name for region in settings["regions"].values() if not region["over"] for part in region["parts"].values() for name in part["sets"]}
+    if twice:
+        raise stands.SettingsError(f"{file}: {', '.join(sorted(twice))} can't be in a region that lies over others and in one that does not")
+    for name, one in settings["sets"].items():
+        one["over"] = name in laid_over
     for i, landmark in enumerate(settings["landmarks"]):
         landmark = settings["landmarks"][i] = filled(f"the landmark {landmark.get('id')}", landmark, LANDMARK)
         known(f"the landmark {landmark['id']}", [landmark["kind"]], settings["kinds"])
@@ -140,12 +146,12 @@ class Regions:
         line = [point[:2] for point in feature.get("course") or feature["line"]]
         return area.get("within", feature.get("width", 0.0) / 2) - off_line(x, z, line)
 
-    def at(self, x, z):
-        """The number of the region of each place, or -1."""
+    def at(self, x, z, over=False):
+        """The number of the region of each place, or -1: of those that lie [over] the others, or of the others."""
         found = np.full(np.shape(x), -1)
         for number, region in enumerate(self.regions.values()):
             free = found < 0
-            if free.any():
+            if free.any() and region["over"] == over:
                 ragged = RAGGED * fractal(x[free], z[free], region["seed"], "rocks_edge", 260.0, 3)
                 found[free] = np.where(self._depth(region["area"], x[free], z[free]) + (ragged if not _is_coast(region) else 0.0) > 0.0, number, -1)
         return found
@@ -177,7 +183,7 @@ def lay(settings, regions, land, box, may_stand, lying):
         each = np.array([part["sets"].get(name, 0.0) for part in all_parts])
         if each.max(initial=0.0) <= 0.0:
             continue
-        seed = [settings.get("seed", 417), number]
+        seed = [settings.get("seed", 417), how["seed"] or number]
         middles = _middles(settings, regions, name, how, each, firsts, land, box, seed)
         for attempt in range(TRIES):
             if not middles:
@@ -223,7 +229,7 @@ def _middles(settings, regions, name, how, each, firsts, land, box, seed):
     here = (x >= box[0]) & (x < box[2]) & (z >= box[1]) & (z < box[3])
     x, z, own = x[here], z[here], own[here]
     chance = _chances(own, [*seed, 3])
-    region = regions.at(x, z)
+    region = regions.at(x, z, how["over"])
     part = np.full(len(x), -1)
     for one in np.unique(region[region >= 0]):
         some = region == one
@@ -235,6 +241,8 @@ def _middles(settings, regions, name, how, each, firsts, land, box, seed):
     for one, some in enumerate(settings["regions"].values()):
         for layer, limits in some["needs"].items():
             share = np.where(region == one, share * causes.between(land.at(land.broad[layer], x, z), limits), share)
+    for layer, limits in how["needs"].items():
+        share = share * causes.between(land.at(land.broad[layer], x, z), limits)
     if how["above_sea"]:
         height = land.at(land.height, x, z)
         share = share * ((height > how["above_sea"][0]) & (height < how["above_sea"][1]))

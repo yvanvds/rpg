@@ -6,6 +6,8 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
   one. While that forest has no trees, there is nothing of it there. "by_<kind>" is what lies round the edge of such a glade, and "foot" what lies at the foot of the
   trees that the region names as its "feet", between their roots too;
 - a set can lie in a "ring", round a middle in which there is nothing, or be one that "faces" down the slope, as a frozen fall does;
+- a region that lies "over" the others has only sets of its own, which lie there beside those of the others: so the plants of the desert grow where the crystals of a
+  mountain lie too;
 - "places": what is put down by hand, a few pieces together, with what stands "round" it;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
@@ -24,7 +26,7 @@ import stands
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
-PLACE = {"id": None, "name": None, "from": None, "clear": 6.0, "pieces": None, "round": []}
+PLACE = {"id": None, "name": None, "from": None, "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
 OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}
@@ -53,6 +55,8 @@ def read_settings(path=SETTINGS, sizes=SIZES):
         place = settings["places"][i] = filled(f"the place {place.get('id')}", place, PLACE)
         place["pieces"] = [filled(f"a piece of {place['id']}", piece, OF_PLACE) for piece in place["pieces"]]
         place["round"] = [filled(f"what is round {place['id']}", piece, ROUND) for piece in place["round"]]
+        if place["cover"] not in rocks.LAYERS:
+            raise stands.SettingsError(f"{file}: the place {place['id']} is covered by an unknown {place['cover']}")
         known(f"the place {place['id']}", [piece["kind"] for piece in place["pieces"]] + [kind for piece in place["round"] for kind in piece["kinds"]])
     for forest, some in settings["brackets"].items():
         settings["brackets"][forest] = [filled(f"the brackets of {forest}", one, BRACKETS) for one in (some if isinstance(some, list) else [some])]
@@ -69,8 +73,8 @@ class Regions(rocks.Regions):
         self.of_forest, self.glades = parts, glades
         self.roots = None  # those of the trees that are "feet", when build_wonders.py has measured them
 
-    def at(self, x, z):
-        found = super().at(x, z)
+    def at(self, x, z, over=False):
+        found = super().at(x, z, over)
         for number, region in enumerate(self.regions.values()):
             if region["forest"] is not None and region["forest"] not in self.of_forest.maps:
                 found[found == number] = -1
@@ -152,12 +156,12 @@ def places(settings, land_at, may_stand):
     for number, place in enumerate(settings["places"]):
         x, z = place["pieces"][0]["at"]
         land = land_at(x, z)
-        chance = np.random.default_rng([settings["seed"], 2000, number])
+        chance = np.random.default_rng([settings["seed"], 2000, place["seed"] or number])
         some, lying = [], fallen.Lying()
 
         def put(kind, at, way, size, high):
             about = settings["kinds"][kind]
-            piece = rocks._rock(kind, about, at[0], at[1], way, size, chance, chance.uniform(0.94, 1.04), 0.15, "snowy")
+            piece = rocks._rock(kind, about, at[0], at[1], way, size, chance, chance.uniform(0.94, 1.04), 0.15 if place["cover"] == "snowy" else 0.0, place["cover"])
             if high is not None:
                 piece["high"], piece["sink"] = high, 0.0
             rocks.rest([piece], land)
