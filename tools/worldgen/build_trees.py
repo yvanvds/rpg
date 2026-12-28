@@ -4,16 +4,17 @@
     tools/worldgen/build_ground.py       # first: the detailed ground, with its water and roads
     tools/worldgen/build_trees.py        # then this: world_build/trees/ and world_build/parts/
     tools/worldgen/build_regions.py      # and then this, when the parts are new: it paints by them
-    tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE
+    tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE --fallen FILE
     tools/worldgen/build_trees.py --only-parts   # the parts, the glades and the map of them, without trees
 
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
-a road, in a settlement, at the mouth of a cave or on a steep wall. Godot, without a display or a GPU, then works out
+a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
+- fallen.bin: in the same way the dead wood and the boulders, by fallen.py;
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts;
@@ -43,6 +44,7 @@ if __name__ == "__main__":
 import numpy as np  # noqa: E402
 
 import causes  # noqa: E402
+import fallen  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import paint  # noqa: E402
@@ -69,7 +71,7 @@ _builder = None  # What the workers get from this process.
 
 
 class Builder:
-    def __init__(self, world, layout, caves, forests):
+    def __init__(self, world, layout, caves, forests, what_fell=fallen.SETTINGS):
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(world, "ground"))
         self.painter = paint.Painter(world)
         with open(layout, encoding="utf-8") as f:
@@ -78,6 +80,8 @@ class Builder:
             self.caves = json.load(f)["caves"]
         self.woods = forest_parts.Woods(world, self.layout, self.tiles.size)
         self.settings = stands.read_settings(paint.GROUNDS, self.woods.outlines, forests)
+        self.fallen = fallen.read_settings(what_fell)
+        fallen.check(self.settings["forests"], self.fallen)
         self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
         # Not by the glades: how many trees stand round one is not up to its grass.
         self.painter.go_by(self.parts)
@@ -131,6 +135,7 @@ class Builder:
         return good
 
     def trees_of(self, name, pool):
+        """The Trees of a forest, their Land, and what lies between them: the kinds and the numbers of the dead wood and the boulders. None if it is not in this world."""
         forest = self.settings["forests"][name]
         found = self.woods.land_of(name, self.tiles.pixel)
         if found is None:
@@ -160,10 +165,18 @@ class Builder:
             return np.maximum(self.parts.at(name, x, z).astype(int) + 1 - self.parts.number(name, next(iter(forest["parts"]))), 0)
 
         land = stands.Land(whole, np.nan_to_num(self.tiles.read(whole), nan=-1000.0), bears, there, self.settings["steep"], part, self.glades, name, forest["glades"].get("ways_in", (0, 0.0)))
-        trees = stands.grow(forest, self.settings["kinds"], land, lambda x, z, free: self.may_stand(land, x, z, free))
+
+        def may_stand(x, z, free):
+            return self.may_stand(land, x, z, free)
+
+        trees = stands.grow(forest, self.settings["kinds"], land, may_stand)
+        kind, numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, may_stand)
+        trees = trees.only(~gone)
         if forest["only"] is not None:
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
-        return trees, land
+            here = settlements.inside((numbers[:, 0], numbers[:, 2]), forest["only"])
+            kind, numbers = kind[here], numbers[here]
+        return trees, land, (kind, numbers)
 
 
 def _piece(grid):
@@ -181,14 +194,24 @@ def numbers_of(trees, land, seed):
     return np.column_stack([x, land.at(land.height, x, z), z, chance[0] * 2.0 * np.pi, trees.size, high, slope, chance[2]])
 
 
-def build(world, layout, caves, forests, jobs, godot, only_parts=False):
+def squares_of(kind, numbers, forest):
+    """Puts what stands or lies somewhere in the order of the files: kind by kind, and in each the squares one after another. Returns the numbers of all, and for each
+    square its column and row, the kind, its forest, its first one and how many it has."""
+    squares = np.floor(numbers[:, [0, 2]] / CELL).astype(np.int64)
+    order = np.lexsort((numbers[:, 0], numbers[:, 2], squares[:, 0], squares[:, 1], kind))
+    keys = np.column_stack([kind, squares, forest])[order]
+    first = np.flatnonzero(np.any(np.diff(keys, axis=0, prepend=keys[:1] - 1), axis=1)) if len(keys) else np.zeros(0, np.int64)
+    return numbers[order], np.column_stack([keys[first][:, [1, 2, 0, 3]], first, np.diff(np.append(first, len(keys)))])
+
+
+def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fell=fallen.SETTINGS):
     global _builder
     start = time.perf_counter()
 
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
-    _builder = Builder(world, layout, caves, forests)
+    _builder = Builder(world, layout, caves, forests, what_fell)
     for name, shares in _builder.shares.items():
         say(f"the parts of {name}: {shares}")
     kinds = [(glade["forest"], glade["kind"]) for glade in _builder.glades.list]
@@ -201,34 +224,34 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False):
     raw = os.path.join(out, "raw")
     os.makedirs(raw)
     names = list(_builder.settings["kinds"])
-    sets = []
+    sets, lies = [], []
     with multiprocessing.get_context("fork").Pool(jobs) as pool:
         for name, forest in _builder.settings["forests"].items():
             found = _builder.trees_of(name, pool)
             if found is None:
                 say(f"{name} is not in this world")
                 continue
-            trees, land = found
+            trees, land, (kind, lying) = found
             numbers = numbers_of(trees, land, forest["seed"])
             counts = np.bincount(trees.kind, minlength=len(names))
             say(f"{name}: {len(trees)} trees" + (", in the part that \"only\" gives" if forest["only"] is not None else ""))
             print("          " + ", ".join(f"{count} {kind}" for kind, count in zip(names, counts) if count))
             sets.append((name, forest["palette"], trees.kind, numbers))
-    # Kind by kind, and in each the squares one after another.
-    kind = np.concatenate([np.zeros(0, np.int64)] + [some for _, _, some, _ in sets])
-    numbers = np.concatenate([np.zeros((0, NUMBERS))] + [some for *_, some in sets])
-    forest = np.concatenate([np.zeros(0, np.int64)] + [np.full(len(some), i) for i, (*_, some) in enumerate(sets)])
-    squares = np.floor(numbers[:, [0, 2]] / CELL).astype(np.int64)
-    order = np.lexsort((numbers[:, 0], numbers[:, 2], squares[:, 0], squares[:, 1], kind))
-    kind, numbers, forest, squares = kind[order], numbers[order], forest[order], squares[order]
-    keys = np.column_stack([kind, squares, forest])
-    first = np.flatnonzero(np.any(np.diff(keys, axis=0, prepend=keys[:1] - 1), axis=1)) if len(keys) else np.zeros(0, np.int64)
-    # Of each square: its column and row, the kind, its forest, its first tree and how many it has.
-    table = np.column_stack([squares[first], kind[first], forest[first], first, np.diff(np.append(first, len(keys)))])
+            say(f"{name}: {len(kind)} pieces of dead wood and boulders")
+            pieces = list(_builder.fallen["kinds"])
+            print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
+            lies.append((kind, lying, np.full(len(kind), len(sets) - 1)))
+    nothing = (np.zeros(0, np.int64), np.zeros((0, NUMBERS)), np.zeros(0, np.int64))
+    numbers, table = squares_of(*(np.concatenate(some) for some in zip(nothing, *((kind, some, np.full(len(some), i)) for i, (*_, kind, some) in enumerate(sets)))))
+    nothing = (np.zeros(0, np.int64), np.zeros((0, fallen.NUMBERS)), np.zeros(0, np.int64))
+    lying, lying_table = squares_of(*(np.concatenate(some) for some in zip(nothing, *lies)))
+    with open(os.path.join(out, "fallen.bin"), "wb") as f:
+        f.write(lying_table.astype("<i4").tobytes() + lying.astype("<f4").tobytes())
     with open(os.path.join(raw, "trees.raw"), "wb") as f:
         f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
-    facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(keys), "squares": len(table), "kinds": names,
+    facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names,
              "forests": [{"id": name, "palette": palette} for name, palette, *_ in sets],
+             "fallen": {"count": len(lying), "squares": len(lying_table), "kinds": list(_builder.fallen["kinds"])},
              "parts": [{"forest": forest, "id": part} for forest, part in _builder.parts.names],
              "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
              "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades.list],
@@ -248,7 +271,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False):
         print(f"{done.stdout}\n{PROG}: Godot could not finish the trees, and exited with {done.returncode}", file=sys.stderr)
         return 1
     shutil.rmtree(raw)
-    say(f"written to {out}: {len(keys)} trees in {len(np.unique(squares, axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB")
+    say(f"written to {out}: {len(numbers)} trees in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB, and {len(lying)} pieces of dead wood and boulders")
     return 0
 
 
@@ -258,6 +281,7 @@ def main():
     parser.add_argument("--layout", default=os.path.join(WORLD_DATA, "layout.json"), help="the layout, with its settlements")
     parser.add_argument("--caves", default=os.path.join(WORLD_DATA, "caves.json"))
     parser.add_argument("--forests", default=stands.SETTINGS, help="what grows where")
+    parser.add_argument("--fallen", default=fallen.SETTINGS, help="the dead wood and the boulders that there are")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of a forest at once (default 8)")
     parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
@@ -268,7 +292,7 @@ def main():
         print(f"{PROG}: `{args.godot}` is not on PATH", file=sys.stderr)
         return 2
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.godot, args.only_parts)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.godot, args.only_parts, args.fallen)
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

@@ -1,0 +1,270 @@
+class_name FallenField
+extends Node3D
+## The dead wood and the boulders of the forests (#400; docs/design/world-building.md, "Dead wood and boulders"): fallen trunks,
+## stumps, branches, exposed roots and mossy stones, which tools/worldgen/build_trees.py laid by data/world/fallen.json.
+##
+## A part of [TreeField], which opens it from the same folder, begins it, and passes on where the camera and the walker are. The GPU lists each
+## frame what is seen ([TreeLists], scenes/world/trees.glsl); from some distance on, by its size, a piece is gone. The pieces near the walker are
+## solid, all of them on any graphics setting: only branches and roots, which one steps over, are fewer on the lower ones.
+
+const PIECES := "res://assets/fallen/%s.scn"
+## Of each piece in the file: x, y, z, size; how it is turned, a quaternion; how high it is against its size, how light, how mossy and how damp.
+const NUMBERS := 12
+## How far away a piece of a metre from its middle to its end is gone, in metres, on Medium; one that is longer goes farther, but never farther than the last.
+const GONE := 62.0
+const GONE_LAST := 190.0
+## The player's graphics setting "lod" -> the share of what is not solid that there is.
+const LOOSE := {"low": 0.5, "medium": 0.8, "high": 1.0, "ultra": 1.0}
+## Metres from the walker up to which a piece is solid, from where it ends: at most so many more in each step, and near by always.
+const SOLID_WITHIN := 16.0
+const SOLID_AT_ONCE := 4.0
+
+## A key of [constant TreeField.QUALITY]; [TreeField] sets it.
+var quality := "medium":
+	set(value):
+		quality = value
+		_set_quality()
+
+var _cell := 32.0
+var _kinds: Array[String] = []
+## Of each kind: its first piece, and how many there are.
+var _ranges: Array[Vector2i] = []
+## The square (column, row) -> [the kind, the first piece and how many] of each of its kinds, one after another.
+var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
+var _pieces := PackedFloat32Array()
+var _lists := TreeLists.new()
+var _constants: Array[PackedByteArray] = []
+## Of each kind: its meshes, from the most to the least detail, its solid shapes, and the middle and the reach of all of it.
+var _levels: Array[Array] = []
+var _shapes: Array[Array] = []
+## The box round those.
+var _boxes: Array[AABB] = []
+var _middles := PackedVector3Array()
+var _reaches := PackedFloat32Array()
+var _farthest := 0.0
+## The number of a piece -> what is solid of it.
+var _solid: Dictionary[int, StaticBody3D] = {}
+var _was_at := Vector2.INF
+var _all_solid := false
+var _begun := false
+
+
+func _init() -> void:
+	name = "Fallen"
+	_lists.shared = 0
+	visibility_changed.connect(_set_quality)
+
+
+## What lies in the forests whose [param facts] are in the trees.json of [param folder], or null if nothing does.
+static func of(facts: Dictionary, folder: String) -> FallenField:
+	var about: Dictionary = facts.get("fallen", {})
+	if about.is_empty() or int(about.count) == 0:
+		return null
+	var bytes := FileAccess.get_file_as_bytes(folder.path_join("fallen.bin"))
+	var table_bytes := 4 * int(about.squares) * TreeField.ROW
+	if bytes.size() != table_bytes + 4 * int(about.count) * NUMBERS:
+		return null
+	var field := FallenField.new()
+	field._cell = facts.cell
+	field._read(about.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())
+	return field
+
+
+func _read(kinds: Array, table: PackedInt32Array, pieces: PackedFloat32Array) -> void:
+	_pieces = pieces
+	for i in range(0, table.size(), TreeField.ROW):
+		var square := Vector2i(table[i], table[i + 1])
+		var id: String = kinds[table[i + 2]]
+		if _kinds.is_empty() or _kinds[-1] != id:
+			_kinds.append(id)
+			_ranges.append(Vector2i(table[i + 4], 0))
+		_ranges[-1].y += table[i + 5]
+		if square not in _squares:
+			_squares[square] = PackedInt32Array()
+		_squares[square].append_array([_kinds.size() - 1, table[i + 4], table[i + 5]])
+
+
+## How many pieces there are.
+func count() -> int:
+	return _pieces.size() / NUMBERS
+
+
+## The numbers of the pieces whose origin is within [param reach] metres of [param place].
+func near(place: Vector3, reach: float) -> PackedInt32Array:
+	var here := Vector2(place.x, place.z)
+	var found := PackedInt32Array()
+	var first := Vector2i(((here - Vector2.ONE * reach) / _cell).floor())
+	var last := Vector2i(((here + Vector2.ONE * reach) / _cell).floor())
+	for row in range(first.y, last.y + 1):
+		for column in range(first.x, last.x + 1):
+			var some: PackedInt32Array = _squares.get(Vector2i(column, row), PackedInt32Array())
+			for i in range(0, some.size(), 3):
+				for piece in range(some[i + 1], some[i + 1] + some[i + 2]):
+					if here.distance_to(Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])) < reach:
+						found.append(piece)
+	return found
+
+
+## Where the piece of that number lies, how it is turned and how large it is.
+func transform_of(piece: int) -> Transform3D:
+	var at := piece * NUMBERS
+	var turned := Quaternion(_pieces[at + 4], _pieces[at + 5], _pieces[at + 6], _pieces[at + 7]).normalized()
+	var size := _pieces[at + 3]
+	return Transform3D(Basis(turned).scaled_local(Vector3(size, size * _pieces[at + 8], size)), Vector3(_pieces[at], _pieces[at + 1], _pieces[at + 2]))
+
+
+## The id of the kind that the piece of that number is.
+func kind_of(piece: int) -> String:
+	return _kinds[_number_of_kind(piece)]
+
+
+## Whether one can bump against the piece of that number, once [method begin] has been.
+func is_solid(piece: int) -> bool:
+	return not _shapes[_number_of_kind(piece)].is_empty()
+
+
+func _number_of_kind(piece: int) -> int:
+	for kind in _ranges.size():
+		if piece < _ranges[kind].x + _ranges[kind].y:
+			return kind
+	return -1
+
+
+## The solid pieces that reach into [param area]: for each a line along it, on the map, and how far it reaches to both sides (x).
+func lying_in(area: Rect2) -> Array[PackedVector2Array]:
+	_load()
+	var found: Array[PackedVector2Array] = []
+	for piece in near(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0 + 1.5 * _farthest):
+		var kind := _number_of_kind(piece)
+		if _shapes[kind].is_empty():
+			continue
+		var lies := transform_of(piece)
+		var box := _boxes[kind]
+		var wide := minf(box.size.x, box.size.z) / 2.0
+		var middle := box.get_center()
+		var along := Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
+		var end := along * (maxf(box.size.x, box.size.z) / 2.0 - wide)
+		var from := lies * (middle - end)
+		var to := lies * (middle + end)
+		found.append(PackedVector2Array([Vector2(from.x, from.z), Vector2(to.x, to.z), Vector2(wide * lies.basis.x.length(), 0.0)]))
+	return found
+
+
+## Loads the pieces; from then on they are drawn and solid.
+func begin() -> void:
+	_load()
+	_begun = true
+	_set_quality()
+
+
+func _load() -> void:
+	if not _levels.is_empty():
+		return
+	for id in _kinds:
+		var piece: Node3D = (load(PIECES % id) as PackedScene).instantiate()
+		_levels.append(TreeField.meshes_of(piece))
+		var box: AABB = _levels[-1][0].get_aabb()
+		_middles.append(box.get_center())
+		_reaches.append(box.size.length() / 2.0)
+		_farthest = maxf(_farthest, box.get_center().length() + _reaches[-1])
+		var shapes: Array[PackedVector3Array] = []
+		for shape: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
+			shapes.append(shape.transform * (shape.shape as ConvexPolygonShape3D).points)
+		_shapes.append(shapes)
+		var solid := AABB()
+		for shape in shapes:
+			for corner in shape:
+				solid = solid.expand(corner) if solid.size != Vector3.ZERO or solid.position != Vector3.ZERO else AABB(corner, Vector3.ONE * 0.001)
+		_boxes.append(solid)
+		piece.free()
+
+
+## Lists anew what the camera sees: [param numbers] are those of the Field in trees.glsl.
+func fill(numbers: PackedByteArray) -> void:
+	if not _lists.is_empty():
+		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+
+
+## How many were drawn in the last frame: [with each level of detail, shadows]. It waits for the GPU: for tools and tests.
+func drawn() -> PackedInt32Array:
+	var found := PackedInt32Array([0, 0, 0, 0])
+	var counts := _lists.count()
+	for i in counts.size():
+		found[i % TreeLists.OF_KIND] += counts[i]
+	return found
+
+
+func _exit_tree() -> void:
+	_lists.free_all()
+
+
+func _enter_tree() -> void:
+	_set_quality.call_deferred()
+
+
+func _set_quality() -> void:
+	_lists.free_all()
+	if not _begun or not is_inside_tree() or not is_visible_in_tree() or RenderingServer.get_rendering_device() == null:
+		return
+	_constants.clear()
+	var scenario := get_world_3d().scenario
+	var farther: float = TreeField.QUALITY[quality].ends.z / TreeField.QUALITY.medium.ends.z
+	for kind in _kinds.size():
+		var room := mini(_ranges[kind].y, 0xffff)
+		var surfaces := 0
+		for level in 3:
+			_lists.add(_levels[kind][level], room, scenario, false)
+			surfaces |= _levels[kind][level].get_surface_count() << (4 * level)
+		_lists.add(_levels[kind][1], room, scenario, true)
+		var middle := _middles[kind]
+		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
+				+ PackedFloat32Array([0.0, _reaches[kind], LOOSE[quality] if _shapes[kind].is_empty() else 1.0]).to_byte_array()
+				+ PackedInt32Array([surfaces, room | room << 16, 0]).to_byte_array()
+				+ PackedFloat32Array([middle.x, middle.y, middle.z, farther * minf(GONE * _reaches[kind], GONE_LAST)]).to_byte_array())
+	_lists.start(_pieces.to_byte_array(), TreeField.FIELD_BYTES, TreeField.COMPUTE.get_spirv(&"fallen"))
+
+
+## Has the pieces round [param place] solid, as [method TreeField.solidify_near] has the trunks.
+func solidify_near(place: Vector3, most := 1 << 30) -> void:
+	var here := Vector2(place.x, place.z)
+	if not _begun or _all_solid and here.distance_to(_was_at) < 1.0:
+		return
+	_was_at = here
+	for piece: int in _solid.keys():
+		if _away(piece, here) > SOLID_WITHIN + 4.0:
+			_solid[piece].queue_free()
+			_solid.erase(piece)
+	var missing := []
+	for piece in near(place, SOLID_WITHIN + 1.2 * _farthest):
+		if piece not in _solid and is_solid(piece):
+			var away := _away(piece, here)
+			if away < SOLID_WITHIN:
+				missing.append([away, piece])
+	missing.sort()
+	_all_solid = true
+	for found: Array in missing:
+		if found[0] > SOLID_AT_ONCE:
+			most -= 1
+			if most < 0:
+				_all_solid = false
+				break
+		_solid[found[1]] = _body(found[1])
+
+
+## How far [param here] is from where that piece can begin.
+func _away(piece: int, here: Vector2) -> float:
+	var kind := _number_of_kind(piece)
+	var middle := transform_of(piece) * _middles[kind]
+	return here.distance_to(Vector2(middle.x, middle.z)) - _reaches[kind] * _pieces[piece * NUMBERS + 3]
+
+
+func _body(piece: int) -> StaticBody3D:
+	var lies := transform_of(piece)
+	var body := StaticBody3D.new()
+	body.position = lies.origin
+	for corners: PackedVector3Array in _shapes[_number_of_kind(piece)]:
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = Transform3D(lies.basis, Vector3.ZERO) * corners
+		body.shape_owner_add_shape(body.create_shape_owner(body), shape)
+	add_child(body)
+	return body

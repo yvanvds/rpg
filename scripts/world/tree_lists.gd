@@ -2,12 +2,15 @@ class_name TreeLists
 extends RefCounted
 ## What of the trees of the forests is drawn, listed by the GPU each frame (#408): scenes/world/trees.glsl goes through all
 ## trees and puts each that is seen in a MultiMesh of its kind and level of detail, straight on the GPU, which is drawn
-## indirectly. For [TreeField], which says what the trees and their meshes are.
+## indirectly. For [TreeField], which says what the trees and their meshes are, and for [FallenField], which has no pictures.
 
 ## Of the lists of a kind: its three levels of detail, and its shadows.
 const OF_KIND := 4
 ## The numbers that a surface has in what one draws with; the second is how many there are.
 const PER_SURFACE := 5
+
+## How many lists there are after those of the kinds, which all kinds share: the pictures, and what throws their shadows.
+var shared := 2
 
 ## They have to stay as long as the lists do.
 var _meshes: Array[Mesh] = []
@@ -85,9 +88,9 @@ func _set_up(trees: PackedByteArray, field_bytes: int, code: RDShaderSPIRV) -> v
 	_trees = device.storage_buffer_create(trees.size(), trees)
 	_sets = [device.uniform_set_create([GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_field]),
 			GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, [_trees])] as Array[RDUniform], _shader, 0)]
-	var shared := _lists.slice(-2)
-	for first in range(0, _lists.size() - 2, OF_KIND):
-		var lists := _lists.slice(first, first + OF_KIND) + shared
+	var of_kinds := _lists.size() - shared
+	for first in range(0, of_kinds, OF_KIND):
+		var lists := _lists.slice(first, first + OF_KIND) + _lists.slice(of_kinds)
 		var made: Array[RDUniform] = []
 		for list: RID in lists:
 			made.append(GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, made.size(), [RenderingServer.multimesh_get_command_buffer_rd_rid(list)]))

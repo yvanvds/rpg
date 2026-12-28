@@ -49,7 +49,7 @@ var grounds := PackedByteArray()
 var lies := PackedFloat32Array()
 ## Four bytes for each, for what lies on the ground ([StrewnField]): 255 where something may, which is not in nor by water nor at
 ## a hole; how many stones the ground has there, halfway where no cause says anything; 255 where the undergrowth of the woods may
-## stand ([PlantField]), which is not in a settlement nor at the mouth of a cave; and the number of the part of a forest,
+## stand ([PlantField]), which is not in a settlement, at the mouth of a cave nor under a fallen trunk or a boulder; and the number of the part of a forest,
 ## or of the kind of glade in it ([method ForestParts.grows_by]), or 0.
 var gathers := PackedByteArray()
 ## The level of the sea, or far below everything.
@@ -61,6 +61,8 @@ var kept_free: Array[PackedVector2Array] = []
 var kept_free_round: Array[Vector3] = []
 ## The parts of the forests (#424), or null.
 var parts: ForestParts
+## The dead wood and the boulders there (#400), or null.
+var fallen: FallenField
 ## Which blocks are to be worked out still.
 var waiting := 0
 
@@ -233,6 +235,8 @@ class _Begun:
 	## What of [member GrassMap.kept_free] and [member GrassMap.kept_free_round] reaches in here.
 	var outlines: Array[PackedVector2Array] = []
 	var circles: Array[Vector3] = []
+	## And what of [member GrassMap.fallen] lies there, as [method FallenField.lying_in] has it.
+	var lying: Array[PackedVector2Array] = []
 	## The rows that are done.
 	var wet_rows := 0
 	var rows := 0
@@ -272,6 +276,8 @@ func _begin(block: Vector2i) -> _Begun:
 	for circle in kept_free_round:
 		if area.grow(circle.z).has_point(Vector2(circle.x, circle.y)):
 			begun.circles.append(circle)
+	if fallen != null:
+		begun.lying = fallen.lying_in(area)
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
@@ -365,7 +371,9 @@ func _grow(begun: _Begun, z: int) -> void:
 		gathers[at + 1] = roundi(127.5 + 127.5 * causes.z)
 		var here_ := Vector2(place.x, place.z)
 		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
-				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) else 255
+				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) \
+				or begun.lying.any(func(piece: PackedVector2Array) -> bool:
+					return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x) else 255
 		if parts != null:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)
 		var above: Vector2 = _above[base if blend < 0.5 else upper]

@@ -205,7 +205,7 @@ TOOLS = {
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
                   # What finish_trees.gd writes for, and by.
-                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
+                  "scripts/world/tree_field.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -227,7 +227,7 @@ TOOLS = {
                   "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
                   "data/world/strewn.json",
                   "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
-                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scripts/world/tree_field.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
@@ -248,6 +248,8 @@ TOOLS = {
 # trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
+    "tools/generate_fallen.gd",
+    "tools/generate_fallen_scans.py",
     "tools/generate_grounds.py",
     "tools/generate_plant_textures.py",
     "tools/generate_plants.gd",
@@ -298,6 +300,7 @@ SECONDS = {
     "tests/test_continent.gd": 71,
     "tests/test_ci_import_cache_py.gd": 16,
     "tests/test_conversation.gd": 28,
+    "tests/test_fallen_field.gd": 18,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
     "tests/test_dryads.gd": 7,
@@ -324,7 +327,7 @@ SECONDS = {
     "tests/test_talk_step.gd": 18,
     "tests/test_talk_step_village.gd": 22,
     "tests/test_theft_village.gd": 6,
-    "tests/test_tree_field.gd": 11,
+    "tests/test_tree_field.gd": 32,
     "tests/test_village.gd": 5,
     "tests/test_village_npc_day.gd": 24,
     "tests/test_village_npcs.gd": 21,
@@ -357,7 +360,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
-    "tests/assets/test_worldgen_trees.gd": 84,
+    "tests/assets/test_worldgen_trees.gd": 115,
     "tests/assets/test_world_walk.gd": 161,
 }
 

@@ -5,12 +5,12 @@ extends SceneTree
 ## It needs the built world, with its trees, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--world FOLDER]
+##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--fallen 0] [--world FOLDER]
 ##
 ## It writes one picture for each view and hour, <out>/<view>_<hour>.jpg, and with --seconds instead a film of so many, as frames,
 ## 30 a second, in <out>/<view>_<hour>/, of the player who walks its way. A view is one of [constant VIEWS], or x,z,degrees: a place, and the way
-## that one looks and walks from there, from north over east. --from is where on that way it begins, and --trees 0 hides them. --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
-## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns.
+## that one looks and walks from there, from north over east. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400). --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
+## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const SIZE := Vector2i(1920, 1080)
@@ -38,7 +38,7 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(1)
-	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--world": ""}
+	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--fallen": "1", "--world": ""}
 	var picked := {"--hour": [], "--view": []}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size(), 2):
@@ -68,9 +68,10 @@ func _run() -> void:
 		_walk.world = given["--world"]
 	(_walk.get_node(^"%Player") as Player).capture_mouse = false
 	root.add_child(_walk)
-	if not _walk.problem.is_empty() or _walk.trees == null:
-		return _fail("%s\nIt needs trees." % _walk.problem)
+	if not _walk.problem.is_empty() or _walk.trees == null or _walk.trees.fallen == null:
+		return _fail("%s\nIt needs trees, and what lies between them." % _walk.problem)
 	_walk.trees.visible = given["--trees"] == "1"
+	_walk.trees.fallen.visible = given["--fallen"] == "1"
 	_walk.get_node(^"Ui").hide()
 	_walk.player.hud.hide()
 	_walk.player.hud.toasts.hide()
@@ -97,7 +98,7 @@ func _run() -> void:
 				await process_frame
 			var named := "%s_%s" % [view, hour.replace(".", "-")]
 			if given["--time"] == "1":
-				await _measure("%s, %s, %s" % [named, given["--settings"], root.size])
+				await _measure("%s, %s, %s" % [named, given["--settings"], root.size], _walk.trees if given["--fallen"] == "1" else _walk.trees.fallen)
 				continue
 			var frames := int(given["--seconds"].to_float() * 30.0)
 			if frames > 0:
@@ -109,7 +110,7 @@ func _run() -> void:
 			Input.action_release(&"move_forward")
 			if frames == 0:
 				await _picture(out.path_join(named + ".jpg"))
-			print("render_forest.gd: %s, %s drawn" % [named, _walk.trees.drawn()])
+			print("render_forest.gd: %s, %s drawn, and %s of what lies there" % [named, _walk.trees.drawn(), _walk.trees.fallen.drawn()])
 	quit()
 
 
@@ -134,12 +135,19 @@ func _steer(way: Array[Vector2]) -> void:
 	if at.distance_to(way[0]) < 1.0:
 		return
 	var to := (way[0] - at).normalized()
-	# Round the trunks, as anyone would.
+	# Round the trunks, as anyone would, also of those that lie there.
+	var in_way: Array[Vector2] = []
 	for tree: int in _walk.trees.near(player.global_position, 6.0):
 		if not _walk.trees.is_solid(tree):
 			continue
 		var stands: Vector3 = _walk.trees.transform_of(tree).origin
-		var off := Vector2(stands.x, stands.z) - at
+		in_way.append(Vector2(stands.x, stands.z))
+	for piece: PackedVector2Array in _walk.trees.fallen.lying_in(Rect2(at, Vector2.ZERO).grow(6.0)):
+		in_way.append(Geometry2D.get_closest_point_to_segment(at, piece[0], piece[1]).lerp(at, 0.3))
+	for stands in in_way:
+		var off := stands - at
+		if off.length() > 6.0:
+			continue
 		var ahead := off.dot(to)
 		var beside := off.dot(to.orthogonal())
 		if ahead > -0.5 and absf(beside) < 2.2:
@@ -148,22 +156,23 @@ func _steer(way: Array[Vector2]) -> void:
 	player.camera_yaw = rotate_toward(player.camera_yaw, yaw, TURN / 30.0)
 
 
-func _measure(named: String) -> void:
+## Times it with and without [param what].
+func _measure(named: String, what: Node3D) -> void:
 	const TURNS := 6
 	const SETTLE := 20
 	const TIMED := 60
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	var sums := [0.0, 0.0, 0.0]  # The GPU without the trees and with them, and the CPU with them.
+	var sums := [0.0, 0.0, 0.0]  # The GPU without them and with them, and the CPU with them.
 	for turn in TURNS * 2:
-		_walk.trees.visible = turn % 2 == 1
+		what.visible = turn % 2 == 1
 		for frame in SETTLE + TIMED:
 			await process_frame
 			if frame >= SETTLE:
 				sums[turn % 2] += RenderingServer.viewport_get_measured_render_time_gpu(viewport) / TIMED / TURNS
 				if turn % 2 == 1:
 					sums[2] += (RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu()) / TIMED / TURNS
-	print("%s: gpu %.2f ms without the trees, %.2f with them; cpu %.2f; %s drawn" % ([named] + sums + [_walk.trees.drawn()]))
+	print("%s: gpu %.2f ms without the %s, %.2f with them; cpu %.2f; %s drawn" % [named, sums[0], "trees" if what == _walk.trees else "dead wood and the boulders", sums[1], sums[2], what.drawn()])
 
 
 func _picture(file: String) -> void:

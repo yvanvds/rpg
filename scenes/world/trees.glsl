@@ -1,5 +1,12 @@
+#[versions]
+
+trees = "#define TREES";
+fallen = "#define FALLEN";
+
 #[compute]
 #version 450
+
+#VERSION_DEFINES
 
 // Which trees of the forests are drawn, and how (#408; docs/design/world-building.md, "The trees"): for
 // scripts/world/tree_field.gd, each frame.
@@ -8,6 +15,9 @@
 // of the level of detail that it has at its distance, or, farther away, in that of the pictures of trees
 // (tree_far.gdshader), which all kinds share. Where one goes over into the next, a tree is in both for a while: the
 // next is all there before the one before it goes. What the camera does not see is left out, but for its shadow.
+//
+// The version FALLEN is for the dead wood and the boulders between them (#400; scripts/world/fallen_field.gd), which lie any way round, and which
+// have no pictures: from some distance on, by its size, one is gone.
 layout(local_size_x = 64) in;
 
 // As TreeField._numbers() fills it.
@@ -33,6 +43,16 @@ layout(push_constant, std430) uniform Kind {
 	// Metres: how high it is, and how far it reaches from the middle of its height.
 	float high;
 	float reach;
+#ifdef FALLEN
+	// The share of them that is there.
+	float share;
+	uint surfaces;
+	uint room;
+	uint none;
+	// Its middle, against its size; and metres from the camera from which on it is gone, for one of size 1.
+	vec3 middle;
+	float gone;
+#else
 	// Its layer in the pictures; and how many of its surfaces each level has, four bits for each.
 	uint number;
 	uint surfaces;
@@ -44,6 +64,7 @@ layout(push_constant, std430) uniform Kind {
 	float none_0;
 	float none_1;
 	float none_2;
+#endif
 } kind;
 
 struct Tree {
@@ -53,12 +74,19 @@ struct Tree {
 };
 #define LIST(N, D, M) layout(set = 1, binding = D, std430) restrict buffer Draws##N { uint draws##N[]; }; \
 		layout(set = 1, binding = M, std430) restrict writeonly buffer Trees##N { Tree trees##N[]; };
+#ifdef FALLEN
+LIST(0, 0, 4)
+LIST(1, 1, 5)
+LIST(2, 2, 6)
+LIST(3, 3, 7)
+#else
 LIST(0, 0, 6)
 LIST(1, 1, 7)
 LIST(2, 2, 8)
 LIST(3, 3, 9)
 LIST(4, 4, 10)
 LIST(5, 5, 11)
+#endif
 
 // Of what one draws with, five numbers for each surface, the second says how many there are. Past the room there is, a list takes
 // its count back.
@@ -106,6 +134,54 @@ float shown(float away, float begin, float end) {
 	return min(comes, goes);
 }
 
+#ifdef FALLEN
+// Of each: x, y, z, its size; how it is turned, a quaternion; how high it is against its size, how light, how mossy and how damp.
+void main() {
+	if (gl_GlobalInvocationID.x >= kind.count) {
+		return;
+	}
+	uint i = 3u * (kind.first + gl_GlobalInvocationID.x);
+	vec4 lies = trees[i];
+	vec4 q = trees[i + 1u];
+	vec4 looks = trees[i + 2u];
+	float chance = fract(sin(dot(lies.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	if (chance > kind.share) {
+		return;
+	}
+	mat3 turned = mat3(
+			1.0 - 2.0 * (q.y * q.y + q.z * q.z), 2.0 * (q.x * q.y + q.w * q.z), 2.0 * (q.x * q.z - q.w * q.y),
+			2.0 * (q.x * q.y - q.w * q.z), 1.0 - 2.0 * (q.x * q.x + q.z * q.z), 2.0 * (q.y * q.z + q.w * q.x),
+			2.0 * (q.x * q.z + q.w * q.y), 2.0 * (q.y * q.z - q.w * q.x), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+	float gone = kind.gone * lies.w * mix(0.8, 1.0, chance);
+	vec3 middle = lies.xyz + turned * (kind.middle * lies.w);
+	float away = distance(middle, field.eye.xyz);
+	float stays = 1.0 - smoothstep(0.8 * gone, gone, away);
+	if (stays <= 0.05) {
+		return;
+	}
+	float reach = kind.reach * lies.w;
+	float as_large = away / clamp(2.0 * reach / HIGH, LEAST, 1.0);
+	mat3 sized = mat3(turned[0] * lies.w, turned[1] * (lies.w * looks.x), turned[2] * lies.w);
+	// What gets thinner stays as long as it is.
+	sized = mat3(sized[0] * mix(1.0, stays, 0.3), sized[1] * stays, sized[2] * stays);
+
+	Tree piece;
+	for (int row = 0; row < 3; row++) {
+		piece.rows[row] = vec4(sized[0][row], sized[1][row], sized[2][row], lies[row]);
+	}
+	piece.colour = vec4(1.0);
+	piece.custom = vec4(looks.yzw, chance);
+	uint room = kind.room & 0xffffu;
+	if (!is_hidden(middle, reach)) {
+		if (as_large < field.ends.x * (1.0 + OVER)) { PUT(0, room, (kind.surfaces & 15u), piece) }
+		if (as_large > field.ends.x && as_large < field.ends.y * (1.0 + OVER)) { PUT(1, room, (kind.surfaces >> 4 & 15u), piece) }
+		if (as_large > field.ends.y) { PUT(2, room, (kind.surfaces >> 8 & 15u), piece) }
+	}
+	if (away < field.sun.w && field.sun.y > 0.0 && !is_shadow_hidden(middle, reach, min(2.0 * reach / max(field.sun.y, 0.08), 60.0))) {
+		PUT(3, (kind.room >> 16), (kind.surfaces >> 4 & 15u), piece)
+	}
+}
+#else
 void main() {
 	if (gl_GlobalInvocationID.x >= kind.count) {
 		return;
@@ -183,3 +259,4 @@ void main() {
 		PUT(5, min(kind.room_far, 8192u), 1u, far)
 	}
 }
+#endif

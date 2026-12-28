@@ -7,8 +7,9 @@ const CELL := 32.0
 
 
 ## Writes them in the folder [param world], for that [param ground]. [param trees] is a kind -> where such trees stand, each
-## as large as its kind is and turned like that.
-static func write(world: String, trees: Dictionary, ground := "small") -> void:
+## as large as its kind is and turned like that. [param lying] is the same for the dead wood and the boulders (#400): a kind -> where such pieces lie,
+## each a [Transform3D] with one scale.
+static func write(world: String, trees: Dictionary, ground := "small", lying := {}) -> void:
 	var table := PackedInt32Array()
 	var numbers := PackedFloat32Array()
 	var count := 0
@@ -21,12 +22,22 @@ static func write(world: String, trees: Dictionary, ground := "small") -> void:
 			for place: Vector3 in squares[square]:
 				numbers.append_array([place.x, place.y, place.z, 0.0, 1.0, 1.0, 1.0, 0.5, 0.4, 0.2, 0.05, 0.0])
 				count += 1
+	var lying_table := PackedInt32Array()
+	var pieces := PackedFloat32Array()
+	for kind: int in lying.size():
+		for lies: Transform3D in lying.values()[kind]:
+			var square := Vector2i((Vector2(lies.origin.x, lies.origin.z) / CELL).floor())
+			var turned := lies.basis.get_rotation_quaternion()
+			lying_table.append_array([square.x, square.y, kind, 0, pieces.size() / FallenField.NUMBERS, 1])
+			pieces.append_array([lies.origin.x, lies.origin.y, lies.origin.z, lies.basis.get_scale().x, turned.x, turned.y, turned.z, turned.w, 1.0, 0.9, 0.4, 0.3])
 	var folder := world.path_join("trees")
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("trees.bin"), FileAccess.WRITE).store_buffer(table.to_byte_array() + numbers.to_byte_array())
+	FileAccess.open(folder.path_join("fallen.bin"), FileAccess.WRITE).store_buffer(lying_table.to_byte_array() + pieces.to_byte_array())
 	# No crown takes any light.
 	var roof := PackedByteArray()
 	roof.resize(4 * 4)
 	FileAccess.open(folder.path_join("canopy.bin"), FileAccess.WRITE).store_buffer(roof)
 	FileAccess.open(folder.path_join("trees.json"), FileAccess.WRITE).store_string(JSON.stringify({"ground": ground, "cell": CELL, "count": count,
-			"squares": table.size() / TreeField.ROW, "kinds": trees.keys(), "canopy": {"x": -64.0, "z": -64.0, "cell": 64.0, "columns": 2, "rows": 2}}))
+			"squares": table.size() / TreeField.ROW, "kinds": trees.keys(),
+			"fallen": {"count": pieces.size() / FallenField.NUMBERS, "squares": lying_table.size() / TreeField.ROW, "kinds": lying.keys()}, "canopy": {"x": -64.0, "z": -64.0, "cell": 64.0, "columns": 2, "rows": 2}}))

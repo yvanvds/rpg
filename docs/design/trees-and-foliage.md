@@ -190,6 +190,23 @@ godot --headless -s tools/generate_plants.gd -- --only fern
 
 A new plant needs a function there, and a list in the shader (`SHAPES` in `grass_tufts.glsl`), which has room for eight.
 
+## Dead wood and boulders
+
+Made in #400. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 26 kinds into `assets/fallen/`, each a scene with three levels of detail
+and its solid shapes:
+
+- **Made in code, in the barks of our own trees**: the uprooted oak, beech and birch, with a root plate that has earth and roots on it, their logs, snags and branches, and the roots of oak and beech. So a fallen beech is a beech.
+- **From CC0 scans of Poly Haven**: eight mossy boulders (`rock_moss_set_01` and `02`), two old stumps, an old log and an old limb. [`tools/generate_fallen_scans.py`](../../tools/generate_fallen_scans.py) downloads them and makes their
+  textures softer and calmer, as [the leaves and the barks](#leaves-and-bark-from-scans) were. The red `boulder_01` and the root clusters, which stand in red earth, were left out.
+- **One shader** ([`fallen.gdshader`](../../scenes/world/fallen.gdshader)) makes each belong to its place: the ground's own moss grows on what faces up and hangs down its sides, how much is up to the piece, earth lies at its foot, and rain wets it.
+
+```sh
+tools/generate_fallen_scans.py && godot --headless --import   # the textures; it downloads the scans once, and checks them
+godot --headless -s tools/generate_fallen.gd -- --only oak_trunk
+```
+
+A new kind needs an entry in `KINDS` there, and its extent in `fallen.json`.
+
 ## From afar
 
 Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.

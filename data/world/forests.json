@@ -95,6 +95,7 @@
 						"size": [7.5, 11],
 						"rim": {"young": {"share": 1.4}, "saplings": {"share": 1.6, "groups": [0.6, 0.2]}},
 						"plants": {"foxglove": {"each": 0.5, "cover": 0.45, "strays": 0.1}, "fern_young": {"each": 0.2, "cover": 0.4, "strays": 0.1}, "ladys_lantern": {"cover": 0.2, "strays": 0.02}},
+						"fallen": {"uprooted": 1, "stones": 0.2},
 						"ground": {"loose": -0.5, "favours": {"grassland": 6.0, "leaf_wood": -2.0, "earth": -2.0}}
 					},
 					"lawn": {
@@ -104,6 +105,7 @@
 							"hazel": {"share": 1.3, "groups": [0.45, 0.05]}
 						},
 						"plants": {"primrose": {"cover": 0.45, "strays": 0.1, "larger": 1.25}, "ladys_lantern": {"cover": 0.4, "strays": 0.06, "larger": 1.15}, "bluebell": {"cover": 0.12, "strays": 0.02}},
+						"fallen": {"stumps": 0.6, "old_logs": 0.4},
 						"ground": {"loose": -1.4, "damp": 0.1, "favours": {"grassland": 9.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"oak_lawn": {
@@ -113,12 +115,14 @@
 							"hazel": {"share": 1.2, "groups": [0.4, 0.05]}
 						},
 						"plants": {"bluebell": {"cover": 0.35, "strays": 0.06, "larger": 1.15}, "primrose": {"cover": 0.4, "strays": 0.08, "larger": 1.25}},
+						"fallen": {"stones": 0.3},
 						"ground": {"loose": -1.2, "favours": {"grassland": 9.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"knoll": {
 						"size": [16, 28], "at": [[-1150, -1388, 44]], "likes": {"ridge": 4.0, "south": 1.0, "wet": -2.0},
 						"rim": {"young": {"share": 1.4, "kinds": {"birch": 1.5, "birch_young": 1.5}}, "bushes": {"share": 0.8, "kinds": {"hawthorn": 1.0}}},
 						"plants": {"foxglove": {"cover": 0.4, "strays": 0.05}, "ladys_lantern": {"cover": 0.12}},
+						"fallen": {"rocks": 0.7, "stones": 1.2},
 						"ground": {"loose": -1.6, "damp": -0.35, "stones": 0.3, "favours": {"grassland": 9.0, "plains": 1.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"brookside": {
@@ -129,12 +133,14 @@
 							"bushes": {"share": 1.0, "groups": [0.35, 0.05], "kinds": {"elder": 1.0, "hawthorn": 0.6}}
 						},
 						"plants": {"primrose": {"cover": 0.45, "strays": 0.08}, "fern": {"each": 0.3, "cover": 0.24, "strays": 0.02}, "nettle": {"cover": 0.1}},
+						"fallen": {"rocks": 0.8, "old_logs": 0.5, "stones": 1},
 						"ground": {"loose": -1.2, "damp": 0.4, "favours": {"grassland": 9.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"damp_hollow": {
 						"size": [13, 22], "likes": {"hollow": 3.0, "wet": 3.0},
 						"rim": {"young": {"share": 1.2, "kinds": {"birch": 1.0, "birch_young": 1.4}}, "bushes": {"share": 1.2, "groups": [0.4, 0.05], "kinds": {"elder": 1.0}}},
 						"plants": {"nettle": {"cover": 0.24, "strays": 0.02}, "fern": {"each": 0.4, "cover": 0.3, "strays": 0.03, "larger": 1.3}, "ladys_lantern": {"cover": 0.2, "strays": 0.02}},
+						"fallen": {"old_logs": 1, "rocks": 0.4},
 						"ground": {"loose": -1.2, "damp": 1.0, "favours": {"grassland": 7.0, "marsh": 3.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"meadow": {
@@ -145,12 +151,14 @@
 							"bushes": {"share": 1.2, "groups": [0.4, 0.05], "kinds": {"hawthorn": 1.0, "bramble_large": 0.5}}
 						},
 						"plants": {"ladys_lantern": {"cover": 0.3, "strays": 0.05, "larger": 1.2}, "foxglove": {"cover": 0.2, "strays": 0.03}, "primrose": {"cover": 0.35, "strays": 0.06, "larger": 1.3}, "bluebell": {"cover": 0.16, "strays": 0.02, "larger": 1.15}},
+						"fallen": {"rocks": 0.8, "old_logs": 0.7, "stones": 1},
 						"ground": {"loose": -1.6, "favours": {"grassland": 9.0, "leaf_wood": -3.0, "earth": -3.0}}
 					},
 					"still": {
 						"size": [12, 18], "likes": {"level": 2.0}, "middle": {"oak_hollow": 1.0}, "larger": 1.15,
 						"rim": {},
 						"plants": {"duskbell": {"cover": 0.3, "strays": 0.04, "over": [0.0, 1.0], "wood": [0.0, 1.0]}, "fern": {"each": 0.4, "cover": 0.3, "strays": 0.03}, "ladys_lantern": {"cover": 0.2}},
+						"fallen": {"rocks": 1},
 						"ground": {"loose": -0.8, "damp": 0.9, "favours": {"grassland": 7.0, "leaf_wood": -2.0, "earth": -3.0}}
 					}
 				}
@@ -166,6 +174,7 @@
 					},
 					"ivy": {"share": 0.4, "groups": [0.25, 0.03]},
 					"plants": {"duskbell": {"cover": 0.1, "strays": 0.01}},
+					"fallen": {"uprooted": 0.7, "snapped": 0.7, "old_logs": 1.5, "stones": 0.5, "boughs": 0.08, "roots": 0.35},
 					"ground": {"loose": 0.6, "favours": {"leaf_wood": 0.8, "earth": -1.0}}
 				},
 				"fern_oakwood": {
@@ -182,6 +191,7 @@
 						"fern": {"each": 0.72, "cover": 0.72, "strays": 0.12, "larger": 1.3, "wood": [0.15, 1.0]},
 						"fern_young": {"each": 0.25, "cover": 0.6, "strays": 0.15}
 					},
+					"fallen": {"uprooted": 1.6, "snapped": 2.0, "old_logs": 7, "stumps": 4, "rocks": 1.5, "boughs": 0.2, "roots": 0.2},
 					"ground": {"damp": 0.35, "favours": {"leaf_wood": 0.6}}
 				},
 				"bluebell_wood": {
@@ -194,6 +204,7 @@
 					},
 					"ivy": {"share": 0.3},
 					"plants": {"bluebell": {"cover": 0.86, "strays": 0.25, "wood": [0.2, 1.0]}},
+					"fallen": {"uprooted": 0.8, "snapped": 1.2, "old_logs": 4, "stumps": 5, "boughs": 0.12},
 					"ground": {"favours": {"leaf_wood": 0.6}}
 				},
 				"hazel_thicket": {
@@ -212,6 +223,7 @@
 						"primrose": {"cover": 0.5, "strays": 0.08, "over": [0.0, 1.0], "wood": [0.12, 1.0]},
 						"ladys_lantern": {}
 					},
+					"fallen": {"snapped": 1.0, "old_logs": 6, "stumps": 10, "stones": 2, "boughs": 0.2},
 					"ground": {"favours": {"leaf_wood": 1.0, "grassland": -0.6}}
 				},
 				"birch_heights": {
@@ -227,6 +239,7 @@
 						"foxglove": {"cover": 0.36, "strays": 0.05, "over": [0.0, 1.0], "wood": [0.05, 1.0]},
 						"ladys_lantern": {"cover": 0.08}
 					},
+					"fallen": {"snapped": 5, "old_logs": 3, "rocks": 4.5, "stones": 6, "boughs": 0.2},
 					"ground": {"favours": {"grassland": 4.0, "leaf_wood": -0.5, "plains": 1.0}},
 					"bears": {"grassland": 1.0, "plains": 0.6}
 				},
@@ -243,6 +256,7 @@
 						"nettle": {"cover": 0.36, "strays": 0.04, "wood": [0.05, 1.0]},
 						"fern": {"each": 0.5, "cover": 0.4, "strays": 0.08, "larger": 1.4, "wood": [0.08, 1.0]}
 					},
+					"fallen": {"uprooted": 2.0, "snapped": 2.5, "rocks": 15, "old_logs": 9, "stumps": 2, "stones": 9, "boughs": 0.2},
 					"ground": {"damp": 0.9, "loose": -0.4}
 				},
 				"bramble_wilderness": {
@@ -256,6 +270,7 @@
 						"briars_between": {"groups": [1.0, 1.0]}
 					},
 					"plants": {"nettle": {"cover": 0.45, "strays": 0.12, "wood": [0.05, 1.0]}},
+					"fallen": {"uprooted": 12, "snapped": 10, "old_logs": 18, "stumps": 5, "boughs": 0.4},
 					"ground": {"favours": {"leaf_wood": 1.0, "earth": 1.0, "grassland": -1.5}}
 				},
 				"ancient_heart": {
@@ -270,6 +285,7 @@
 						"fern_young": {"cover": 0.3, "strays": 0.05},
 						"duskbell": {"cover": 0.14}
 					},
+					"fallen": {"uprooted": 3.5, "rocks": 15, "old_logs": 6, "stones": 10, "boughs": 0.25, "roots": 0.75},
 					"ground": {"damp": 0.95, "loose": -0.5, "favours": {"leaf_wood": 1.0, "grassland": -1.0}}
 				}
 			}

@@ -1414,6 +1414,7 @@ outline there says which land is its own.
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
 - **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
 - **`glades`**: its open places: [the glades](#the-glades).
+- **`fallen`**: [the dead wood and the boulders](#dead-wood-and-boulders) where the forest has no parts.
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1485,6 +1486,7 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 | `ground` | what it does to the ground: the same as [a cause](#the-land-decides), so `favours`, `damp`, `loose`, `stones`. The grass follows |
 | `bears` | how many trees a ground bears there, where that is other than `grounds` says |
 | `glades` | which kinds of [glades](#the-glades) it has, and how many of each in a square kilometre |
+| `fallen` | which sets of [dead wood and boulders](#dead-wood-and-boulders) lie there, and how many of each |
 
 **What a part does not name doesn't grow in it**: a layer with `kinds` has only those, and of the small plants only those that it lists. A layer that all parts but one leave at nothing, as `briars`, is that part's own.
 
@@ -1549,6 +1551,7 @@ many ways into each there are and how many metres they go on, and `kinds` has th
 | `rim` | what is other in the forest's layers round it, as a part has it: there birch, hazel and young trees crowd to the light |
 | `plants` | the small plants, as a part has them, but in the open they need no trees round them |
 | `ground` | what it does to the ground, as a part has it, and instead of what the part does |
+| `fallen` | which sets of [dead wood and boulders](#dead-wood-and-boulders) lie in it, and how many of each in one glade |
 
 - **Where they lie** ([`glades.py`](../../tools/worldgen/glades.py), which [`forest_parts.py`](../../tools/worldgen/forest_parts.py) runs): the largest are placed first, each where the land suits it best and the others are far, so that no wide stretch
   has none. Only in closed wood, at least 26 m from its edge, a river, a lake or a settlement, and not on slopes above 19°. The same seed gives the same.
@@ -1623,6 +1626,62 @@ So it is within what two runs differ, up to 0.7 ms: the GPU's clock was not fixe
 measured with the owner's settings. **The extremes** at `deep`, by turns in one run: a closed carpet of bluebells (9,100 drawn) 6.8 → 8.4 ms and 18.9 → 21.0 ms; ferns up to the waist everywhere took no more time than none.
 
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) has a small wood of its own, with a glade, a road, settlements and the sea; where plants stand it sees only with a display (`xvfb-run`, without `--headless`).
+
+### Dead wood and boulders
+
+Fallen trees, stumps, branches, exposed roots and mossy stones lie in the woods (#400): some 39,500 pieces in the Elderwood. They are placed with [the trees](#the-trees), by `tools/worldgen/build_trees.py`, and what they look like is in
+[Trees and foliage](trees-and-foliage.md#dead-wood-and-boulders).
+
+**They lie in sets, so that each place has a reason**: a tree that the storm threw over has its root plate and a branch or two beside it, a tree that broke is its snag with the trunk beside it, and a large boulder has smaller ones round it.
+[`fallen.json`](../../data/world/fallen.json) has the sets. How many there are is up to [the part of the forest](#the-parts-of-a-forest) and [the kind of glade](#the-glades), in `forests.json`, so **the next forest needs only
+`"fallen"` there**: a set with a number, which is how many to a hectare, in a glade how many in one, and for a set that goes by the old trees the share of those that have it. What a part doesn't name doesn't lie in it.
+
+| Set | What it is | Most in |
+| - | - | - |
+| `uprooted` | a whole tree with its root plate | the bramble wilderness; and one in each windfall glade |
+| `snapped` | a snag, the trunk beside it, branches | the bramble wilderness, the birch heights |
+| `old_logs` | lengths of old trunk with moss | the bramble wilderness, the wet hollows |
+| `stumps` | broken off low, long ago | the hazel thicket, the bluebell wood |
+| `rocks`, `stones` | a large boulder with others round it; a few small ones | the wet hollows, the ancient heart, the birch heights, the dry knolls |
+| `boughs` | fresh branches under an old tree | everywhere, few in the beech halls |
+| `roots` | roots over the ground, at the foot of an old tree | the ancient heart, the beech halls |
+
+Of each set the file says:
+
+| Setting | What it says |
+| - | - |
+| `by` | `land` (the default), or `old_trees`: then it lies `at` so many metres from the middle of one. With `fits` it is a part of that tree, and as large as the number for its species says |
+| `likes`, `patches` | by which [causes](#the-land-decides) there is more, and how wide its patches are, on which share of the land, and how many lie outside them |
+| `lies` | `storm`: all over the forest about the same way, which `storm` sets (degrees from east over south, and how much that differs). `across` the slope, as what rolled and stayed. Or `any` |
+| `moss` | the least and the most, 0 to 1. A damp place and a north slope have more |
+| `pieces` | one after another: the `kinds` with how common each is, `kin` (of the family of the old trees there, where it can be), how many (`count`), how far from the first (`at`), and the `size` |
+
+And of each of the `kinds`, which are the assets: how far it reaches along (`long`) and to both sides (`wide`), whether it is `loose` (one steps over it) or `stands`, and how `high` it is against its size.
+
+- **There is always a way past** ([`fallen.py`](../../tools/worldgen/fallen.py)): between a solid piece and a trunk or another set there is over a metre, or no gap at all. A set is tried in ten ways, and left out where it has no room. So in dense wood
+  there are fewer than the number asks for: in the hazel thicket only one stump in six finds a place.
+- **It lies on the ground**: a trunk leans as the land under it does, and doesn't lie where that is uneven by more than 24 cm, or steeper than 27°. None lies where no tree may stand: water, roads, settlements, caves.
+- **The trees stay as they are**, but brambles and saplings right where a piece lies give way: 5,600 of 314,400 in the Elderwood. The small plants leave the place under it free (`GrassMap.gathers`).
+- **The same seed lays the same**, and a new set at the end of the file leaves the sets before it where they are.
+
+**In the game** [`FallenField`](../../scripts/world/fallen_field.gd), a part of `TreeField`, draws them as the trees are, on the GPU, in three levels of detail. A piece shrinks away with its distance: on Medium a stone of a metre is gone after some
+50 m, and a trunk after some 200. "Model detail" sets that, and how many branches and roots there are (half on Low). What is solid is there on any setting, within 16 m of the player.
+
+**What they cost**: GPU time of a frame without → with them, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but a virtual machine of another project):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| the most trees near by (`-1030,-985`, the view `dense`) | 5.3 → 5.5 ms | 15.6 → 15.5 ms |
+| the ancient heart, with the most of these pieces (`-1166,-1166`) | 5.1 → 5.1 ms | 14.7 → 14.6 ms |
+| the bramble wilderness (`-2514,-1640`) | 6.0 → 5.7 ms | 17.5 → 16.3 ms |
+
+So it is nothing that can be told from what two turns differ (see [the trees](#what-the-trees-cost)): some 150 of them are drawn at a time.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`: a snag with its trunk, and an uprooted oak behind it, in the bramble wilderness `60,-1655` (`--look 345`), two great trunks there
+`-2514,-1640` (240), a fallen oak in the ancient heart `-1166,-1166` (225), a beech in the halls `-799,-2742` (255), and a boulder in a wet hollow `163,-1614` (315).
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays them on its small ground: the same seed gives the same, there is room beside each, and they go by the parts and the glades.
+[`tests/test_fallen_field.gd`](../../tests/test_fallen_field.gd) runs into a trunk and a boulder, and between them.
 
 ### Tracks in snow and sand
 

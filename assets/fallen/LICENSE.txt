@@ -1,0 +1,17 @@
+The dead wood and the boulders of the woods: fallen trees, logs, snags,
+branches, roots, stumps and mossy stones, their textures and their materials.
+
+Made for this project by tools/generate_fallen.gd and
+tools/generate_fallen_scans.py, partly in code and partly from CC0 scans of Poly
+Haven (https://polyhaven.com):
+- rock_moss_set_01 and rock_moss_set_02, by Kless Gyzen
+- tree_stump_01, tree_stump_02 and dead_tree_trunk, by Rob Tuytel
+- dead_tree_trunk_02, by Jenelle van Heerden and Rico Cilliers
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these models, textures and materials.

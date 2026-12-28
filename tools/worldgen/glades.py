@@ -31,7 +31,7 @@ EDGE = (11.0, 2, 3.2)  # the noise that makes the outline ragged from near by: m
 SOFT = 4.0  # metres over which its ground begins
 WAY_WIDE = (2.5, 0.12)  # metres from the middle of a way in to its side, and so many more for each metre of the glade's size
 BESIDE_BROOK = 0.45  # how far from its middle a brook runs, against its size
-KIND = {"size": None, "long": 1.0, "likes": {}, "by_brook": False, "at": [], "middle": {}, "larger": 1.0, "rim": {}, "plants": {}, "ground": {}}
+KIND = {"size": None, "long": 1.0, "likes": {}, "by_brook": False, "at": [], "middle": {}, "larger": 1.0, "rim": {}, "plants": {}, "ground": {}, "fallen": {}}
 FOREST = {"apart": APART, "rim": 13.0, "ways_in": [0, 0.0], "kinds": None}
 
 

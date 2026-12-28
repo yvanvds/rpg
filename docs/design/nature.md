@@ -89,7 +89,8 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 middle; the birch heights dry, grassy knolls with foxgloves; the wet hollows damp glades and those along a brook; and the ancient heart a few still ones, each with a hollow
 oak. Here and there lies a meadow of some 100 m. How they work is in [The glades](world-building.md#the-glades).
 
-Dead wood and boulders come in #400, and can go by the part and the glade that a place is in.
+**Its dead wood and boulders** (#400) follow the parts too: many fallen trunks in the bramble wilderness, mossy boulders in the wet hollows and the ancient heart, white birch snags on the heights, stumps in the hazel thicket, roots over the
+ground and hardly anything else in the beech halls, and a fallen tree in each gap that one left. How they work is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders).
 
 ## Trees
 
@@ -205,7 +206,7 @@ In families by region, each from a pebble to the size of a house.
 | Grey granite | Frostspine; also the Western Crags (#417) | planned (#417) |
 | Dark slate | Tarnhold, the Slate River | planned (#417) |
 | Rusty ironstone | Ironback | planned (#417) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; the others planned (#400, #417) |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height; the rocks of the mountains and the coast planned (#417) |
 | Wind-carved sandstone | Ochre Waste | planned (#417) |
 | Sea stacks | coast | planned (#417) |
 
@@ -215,8 +216,8 @@ The Slate River comes out of the Ironback, so two families meet there: slate alo
 
 | Thing | Where | State |
 |---|---|---|
-| Fallen trunks and branches, stumps | woods; dead wood also in the desert | planned (#400, #415) |
-| Exposed roots | woods | planned; no issue names them yet, #400 is the nearest |
+| Fallen trunks and branches, stumps | woods; dead wood also in the desert | **made** for the Elderwood (#400): oak, beech and birch; the desert's planned (#415) |
+| Exposed roots | woods | **made** for old oaks and beeches (#400) |
 | Mushrooms, from small to the size of a tree | woods | one small cluster **made** (approved), `mushroom_cluster` of the batch `test3d_02`; the others planned (#412, #419) |
 | Hanging moss and vines | Gloamwood | planned (#412) |
 | Crystals | caves, mountains, under old woods | planned (#419) |
