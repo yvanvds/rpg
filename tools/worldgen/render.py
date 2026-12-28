@@ -36,9 +36,10 @@ MARK = (176, 32, 28)
 SETTLEMENT_LOOKS = {"city": (MARK, 13), "town": (INK, 8), "camp": ((150, 60, 4), 13), "camp, not in use": ((150, 60, 4), 11),
                     "dryad grove": ((14, 82, 40), 13), "fairy grove": ((124, 34, 122), 14)}
 NAME_SIZES = {"city": 42, "town": 28, "camp": 25, "dryad grove": 25, "fairy grove": 25}
-# A road on the overview, by its importance: its colour, how wide it is in pixels, and whether it is a row of dashes.
-ROAD_LOOKS = {"main": ((122, 38, 22), 7, False), "lesser": ((122, 38, 22), 3, False), "track": ((122, 38, 22), 3, True), "path": ((14, 82, 40), 3, True)}
-ROAD_NAMES = {"main": "road between cities", "lesser": "road between towns", "track": "track to a camp", "path": "path to a grove"}
+# A road on the overview, by its importance, or a way up into the mountains: its colour, how wide it is in pixels, and whether it is a row of dashes.
+ROAD_LOOKS = {"main": ((122, 38, 22), 7, False), "lesser": ((122, 38, 22), 3, False), "track": ((122, 38, 22), 3, True), "path": ((14, 82, 40), 3, True),
+              "climb": ((70, 34, 92), 3, True)}
+ROAD_NAMES = {"main": "road between cities", "lesser": "road between towns", "track": "track to a camp", "path": "path to a grove", "climb": "mountain path"}
 ROAD_DASH = 5  # points of the road in a dash, and as many between two
 # The colour of a feature's name, by its type.
 NAME_COLOURS = {"river": (16, 58, 104), "lake": (16, 58, 104), "coast": (12, 44, 72), "forest": (18, 60, 26),
@@ -305,11 +306,15 @@ def _road(draw, places, look, paper=True):
         draw.line(places[i:i + ROAD_DASH + 1], fill=colour, width=wide)
 
 
+def _look_of_road(road):
+    return "climb" if road["surface"] == "mountain_path" else road["importance"]
+
+
 def _roads(canvas, roads):
     """The roads, the most important ones last."""
     for look in reversed(ROAD_LOOKS):
         for road, line in roads:
-            if road["importance"] == look:
+            if _look_of_road(road) == look:
                 # A point every 8 m, which is a pixel.
                 _road(canvas.draw, [canvas.at(*point[:2]) for point in np.concatenate([line[:-1:4], line[-1:]])], look)
 
@@ -335,7 +340,7 @@ def _settlements(canvas):
         names.keep(at, SETTLEMENT_LOOKS[look][1] + 2)
     count = {look: sum(place[2] == look for place in places) for look in order}
     lines = [(look, f"{look} ({count[look]})") for look in order if count[look]]
-    of_roads = [look for look in ROAD_LOOKS if any(road["importance"] == look for road, _ in canvas.roads)]
+    of_roads = [look for look in ROAD_LOOKS if any(_look_of_road(road) == look for road, _ in canvas.roads)]
     box = (WIDTH - 330, WIDTH - 40 - 44 * len(lines), WIDTH - 40, WIDTH - 24)
     # Above what ships_key() draws: in the other corner it would cover the roads there.
     road_box = (44, WIDTH - 204 - 16 - 44 * len(of_roads), 60 + 2000 * canvas.scale + 60, WIDTH - 204)
@@ -344,6 +349,13 @@ def _settlements(canvas):
         colour, size = SETTLEMENT_LOOKS[look]
         names.put(at, [(name, NAME_SIZES[look.split(",")[0]])], colour, size + 3)
     _feature_names(names, [f for f in world.layout["features"] if f["type"] != "river" or "ships_from" in f], False)
+    # The highest place of each way up into the mountains has its name.
+    tops = {}
+    for road, line in canvas.roads:
+        if "name" in road:
+            tops[road["name"]] = max([tops.get(road["name"], (-math.inf,))] + [(point[2], *point[:2]) for point in line.tolist()])
+    for name, (_, *at) in sorted(tops.items()):
+        names.put(canvas.at(*at), [(name, 22)], NAME_COLOURS["pass"], 8)
     draw.rectangle(box, fill=PAPER, outline=INK)
     for i, (look, text) in enumerate(lines):
         y = box[1] + 30 + 44 * i

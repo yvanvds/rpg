@@ -12,7 +12,8 @@ it by itself. It builds the coarse map too (build_world.py), in world_build/.
 Then it erodes the whole continent at 8 m a pixel, and each tile of 2 x 2 km on
 its own at 2 m (erode.py); joins the tiles; cuts the coast, the lakes and
 the rivers in them (waters.py); and lets the rain run over the whole of it, for the
-brooks, which it cuts too (streams.py); and last of all it lays the roads (roads.py). What was eroded from the same input is used
+brooks, which it cuts too (streams.py); and last of all it lays the roads (roads.py), and the ways up into the
+mountains (climbs.py) that climbs.json beside the layout has. What was eroded from the same input is used
 again, so a build that was stopped goes on where it was. It writes, in
 world_build/ground/:
 
@@ -55,6 +56,7 @@ if __name__ == "__main__":
 import numpy as np  # noqa: E402
 
 import build_world  # noqa: E402
+import climbs  # noqa: E402
 import erode  # noqa: E402
 import grids  # noqa: E402
 import ground_views  # noqa: E402
@@ -70,7 +72,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # What the eroded ground depends on, beside the layout.
 SOURCES = ["layout.py", "noise.py", "terrain.py", "rivers.py", "courses.py", "grids.py", "runoff.py", "waters.py", "erode.py", "tiles.py"]
 # And what the brooks and the roads do, which are laid on that: a change to those erodes nothing again.
-LATER_SOURCES = [os.path.join(HERE, "streams.py"), streams.SETTINGS, os.path.join(HERE, "roads.py"), os.path.join(HERE, "road_plan.py"), roads.SETTINGS, roads.CAVES]
+LATER_SOURCES = [os.path.join(HERE, "streams.py"), streams.SETTINGS, os.path.join(HERE, "roads.py"), os.path.join(HERE, "road_plan.py"), roads.SETTINGS, roads.CAVES,
+                 os.path.join(HERE, "climbs.py"), os.path.join(HERE, "flats.py")]
 PACKAGES = ["numpy", "scipy", "numba", "landlab"]
 # Gigabytes of memory, as measured: what this process keeps, and what each
 # process that erodes a tile of 2 km takes.
@@ -92,9 +95,9 @@ def input_of(layout, side):
     return _short("\n".join(parts))
 
 
-def finished_input(source, layout):
-    """The same for the finished ground, with its brooks and its roads."""
-    parts = [source, json.dumps([layout.get("settlements"), layout.get("roads")], sort_keys=True)]
+def finished_input(source, layout, ways):
+    """The same for the finished ground, with its brooks, its roads and its [ways] up into the mountains."""
+    parts = [source, json.dumps([layout.get("settlements"), layout.get("roads"), climbs.shaping(ways)], sort_keys=True)]
     for path in LATER_SOURCES:
         with open(path, encoding="utf-8") as f:
             parts.append(f.read())
@@ -154,11 +157,14 @@ def lay_streams(world, erosion, tiles, folder):
     return streams.Streams(world, erosion.waters, streams.read_settings(), grid, *whole)
 
 
-def lay_roads(world, erosion, laid):
-    """The roads, on the ground of the Streams [laid], which it changes: (their points, what is known of them). They come last, for they have to know where every brook
-    is: they cross each of those square, and it does not run along them (#382)."""
-    network = roads.Roads(world, erosion.waters, [stream.line for stream in laid.streams], roads.read_settings(), laid.grid, laid.ground)
-    return network.points(), network.describe()
+def lay_roads(world, erosion, laid, ways):
+    """The roads, on the ground of the Streams [laid], which it changes: (their points, what is known of them, and the climbs.Uncut ground if there are ways up). They come last, for they have to know where every brook
+    is: they cross each of those square, and it does not run along them (#382). After them the [ways] up into the mountains (climbs.py), which join them."""
+    brooks = [stream.line for stream in laid.streams]
+    network = roads.Roads(world, erosion.waters, brooks, roads.read_settings(), laid.grid, laid.ground)
+    uncut = climbs.Uncut(laid.ground, laid.drained, network) if ways else None
+    climbs.Climbs(world, erosion.waters, brooks, network, ways, laid.grid, laid.ground, laid.drained)
+    return network.points(), network.describe(), uncut
 
 
 def start_worker(*shared):
@@ -192,7 +198,7 @@ def read_json(path):
         return {}
 
 
-def build(args, layout, world, parser):
+def build(args, layout, world, ways, parser):
     folder = os.path.join(args.out, "ground")
     tiles = tile_files.Tiles(folder, layout["size"], args.tile, erode.PIXEL)
     names = tiles.names()
@@ -210,7 +216,7 @@ def build(args, layout, world, parser):
     build_world.write(world, layout, args.out)
     say("the coarse map is built")
     source = input_of(layout, args.tile)
-    finished = finished_input(source, layout)
+    finished = finished_input(source, layout, ways)
     facts_path = os.path.join(folder, "ground.json")
     same = {"size": layout["size"], "tile": args.tile, "pixel": erode.PIXEL}
     facts = read_json(facts_path)
@@ -262,18 +268,19 @@ def build(args, layout, world, parser):
         # All that are there: a brook of one goes on in the others.
         finish = [name for name in names if name in there]
         wetness, drained = laid.wetness(), laid.drained
-        road_points, network = lay_roads(world, erosion, laid)
+        road_points, network, uncut = lay_roads(world, erosion, laid, ways)
         say(f"{len(network['roads'])} roads are laid, {sum(road['length'] for road in network['roads']) / 1000:.0f} km in all")
         for name in finish:
             tile_files.save(tiles.height_path(name), laid.ground[part_of(tiles, name)])
             for kind, values in (("drained", drained), ("wetness", wetness)):
                 tile_files.save(os.path.join(folder, f"{kind}_{name}.npy"), values[part_of(tiles, name)])
             facts["tiles"][name] = finished
+        climbs.write_uncut(folder, uncut, {name: part_of(tiles, name) for name in finish}, laid.ground, laid.drained)
         lines = [stream.line for stream in laid.streams]
         points, known = laid.points(), laid.describe()
         for problem in laid.lost:
             print(f"careful: no brook is near the place of \"{problem}\" in {os.path.basename(streams.SETTINGS)}")
-        del laid, wetness, drained
+        del laid, wetness, drained, uncut
         run_all(pool, draw_tile, finish, lambda name: None, lines)
     tile_files.save(os.path.join(folder, "streams.npy"), points)
     write_json(os.path.join(folder, "water.json"), erosion.waters.describe() | {"stream_columns": streams.COLUMNS, "streams": known})
@@ -319,9 +326,14 @@ def main():
     except (OSError, ValueError) as error:
         print(f"{PROG}: {roads.SETTINGS}: {error}", file=sys.stderr)
         return 1
+    try:
+        ways = climbs.beside(args.spec)
+    except (OSError, ValueError) as error:
+        print(f"{PROG}: {climbs.NAME}: {error}", file=sys.stderr)
+        return 1
     if args.tile < 256 or args.tile % erode.COARSE or layout["size"] % args.tile:
         parser.error(f"--tile must be at least 256 and a multiple of {erode.COARSE:g}, and divide the world's {layout['size']:g} m")
-    build(args, layout, world, parser)
+    build(args, layout, world, ways, parser)
     return 0
 
 

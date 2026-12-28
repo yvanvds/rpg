@@ -19,7 +19,7 @@ const VARY := Vector2(0.16, 0.22)
 const TURF := "soil_turf"
 ## As in the shader.
 const MAX_PAINTED := 32
-const MAX_FAMILIES := 24
+const MAX_FAMILIES := 25
 const MAX_LAYERS := 128
 const MAX_LAYERS_EACH := 12
 
@@ -30,7 +30,7 @@ const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0,
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
-	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0, "holds": 1.0}
+	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0, "holds": 1.0, "own": 0.0}
 const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
 	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": "", "loose": "", "road": 0.0, "worn": [0.0, 1.0, 0.0]}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
@@ -167,7 +167,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 			arrays.layer_texture[at] = Vector4(names[layer.texture], 1.0 / layer.times, layer.hexagon, layer.turn)
 			arrays.layer_cover[at] = Vector4(above, layer.soft, layer.relief, (1 if layer.sides else 0) + (2 if layer.shades else 0))
 			arrays.layer_sizes[at] = sizes / strength
-			arrays.layer_finest[at] = Vector4(layer.sizes[0] / strength, 0, 0, 0)
+			arrays.layer_finest[at] = Vector4(layer.sizes[0] / strength, layer.own, 0, 0)
 			# On every slope, unless it says otherwise.
 			var ends := cos(deg_to_rad(layer.slope[1])) if layer.slope[1] < 90.0 else -2.0
 			var all := cos(deg_to_rad(layer.slope[0])) if layer.slope[1] < 90.0 else -1.0

@@ -582,6 +582,10 @@ func _read_places() -> void:
 	wonders = WonderField.open(world) if with_wonders else null
 	for place: Dictionary in wonders.landmarks if wonders != null else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": "wonder", "at": place.from, "look": place.look}
+	# The passes, the summits and the fields in the snow (#441): they lie beside the layout that they fit.
+	var climbs := layout.get_base_dir().path_join("climbs.json")
+	for place: Dictionary in BuiltRegions.read_json(climbs).get("places", []) if FileAccess.file_exists(climbs) else []:
+		_layout[place.id] = {"id": place.id, "name": place.name, "type": place.kind, "at": place.at, "look": place.look}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
@@ -615,7 +619,7 @@ func _view_of(id: String) -> Array[Vector2]:
 			return [_point(place.from), middle]
 		"mountains":
 			return [_highest(place), Vector2.ZERO]
-		"pass":
+		"pass" when place.has("line"):
 			return [middle, _point(place.line[-1])]
 		var kind when kind in SETTLEMENTS and (place.has("radius") or place.has("outline")):
 			return [_edge_of(place, middle), middle]
