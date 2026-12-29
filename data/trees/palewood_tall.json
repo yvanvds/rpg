@@ -1,0 +1,31 @@
+{
+	"_comment": "The tallest that is left of a palewood, some 14 m: a white mast that broke off high up, with the stumps of great arms.",
+	"name": "PalewoodTall",
+	"seed": 454,
+	"bark_material": "res://assets/trees/pale_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.92, 1.02],
+	"snapped": 2.6,
+	"collision_max_height": 3.0,
+	"trunk": {
+		"height": 13.2,
+		"radius_bottom": 0.72,
+		"radius_top": 0.34,
+		"lean": 1.5,
+		"wobble": 0.8,
+		"quality": 4,
+		"flare": 0.9,
+		"flare_height": 0.12,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4,
+		"roots": {"count": 7, "start": 0.0, "end": 0.04, "angle": 88.0, "length": 0.2, "segments": 6, "gnarl": 1.1, "up_force": -0.75}
+	},
+	"branch_levels": [
+		{"count": 7, "start": 0.42, "end": 0.94, "angle": 60.0, "length": 0.34, "length_curve": [[0, 1], [1, 0.55]], "radius": 0.52, "segments": 6, "gnarl": 1.2, "up_force": 0.8, "broken_chance": 0.45},
+		{"count": 2, "start": 0.4, "end": 0.9, "angle": 60.0, "length": 0.42, "radius": 0.6, "segments": 3, "gnarl": 1.1, "up_force": 0.7, "broken_chance": 0.55}
+	],
+	"foliage": {
+		"type": "none"
+	}
+}

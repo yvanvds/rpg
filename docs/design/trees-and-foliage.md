@@ -157,13 +157,15 @@ The keys of `"hollow"`, in metres and degrees: `height` and `width` of the openi
 
 ## The rare trees
 
-Made in #410; how common they are is in [The nature of the continent](nature.md#how-common-the-special-trees-are). Each has three shapes.
+Made in #410; how common they are is in [The nature of the continent](nature.md#how-common-the-special-trees-are). Each has three shapes or four.
 
 - **Emberroot** (`emberroot`, `emberroot_twin` with two trunks, `emberroot_low`, wide and leaning; 13 to 15 m): black, cracked bark, and deep in the cracks a dull orange glow that comes and goes slowly, a piece of
   the trunk at a time. [`glowing_bark.gdshader`](../../scenes/world/glowing_bark.gdshader) draws it: the alpha of the bark's albedo says where it glows, most near the ground and hardly in the twigs. The branches begin high, so that the leaves
   don't hide the trunk. [Its pictures from afar](#from-afar) glow too, and [`EmberLights`](../../scripts/world/ember_lights.gd) gives the six nearest a light at their foot, which one sees at dusk and at night.
-- **Palewood** (`palewood` 8 m, `palewood_split` 7 m, `palewood_low` 5 m): bare, bone-white wood without bark, twigs or leaves, broken off in splinters. That sets it apart from a tree that lost its leaves for the
-  winter. `"snapped"` in the data of a species does the splinters: everything that is thicker than a twig ends in them, that many times its radius long. At night it keeps a trace of cold light, less than moonlight.
+- **Palewood** (`palewood` 8 m, `palewood_split` 7 m, `palewood_low` 5 m, and `palewood_tall` 14 m, #454, which shows over the undergrowth from afar; they are placed up to 1.5 times as large): bare, bone-white wood without bark, twigs or leaves, broken off in splinters. That sets it apart from a tree that lost its leaves for the
+  winter. `"snapped"` in the data of a species does the splinters: everything that is thicker than a twig ends in them, that many times its radius long. At night it keeps a trace of cold light, less than moonlight; since #454 half as much again as it was, and still
+  too little to light anything round it. They stand in [dead places of their own](world-building.md#the-forsaken-places), where what fell from them lies about ([dead wood](#dead-wood-and-boulders)).
+- **Withered trees** (`oak_withered` 13 m, `beech_withered` 16 m; #454), which stand round those places: the top bare and broken, and leaves on the lowest boughs only.
 - **Rowan** (`rowan`, `rowan_stems`, `rowan_old`; 7 to 10 m): compound leaves with bunches of red berries.
 - **Emberwort**: knee high, dark, with buds that glow. A leaf map with `glow` in its green says where; the foliage shader has `glow_strength` for it.
 
@@ -331,7 +333,7 @@ A new plant needs a function there. The shader has lists for 16 (`PLANTS` in `gr
 
 ## Dead wood and boulders
 
-Made in #400, for the Northfirs in #411 and for the Gloamwood in #412. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 50 kinds into `assets/fallen/`, each a scene with three levels of detail
+Made in #400, for the Northfirs in #411, for the Gloamwood in #412 and for the palewoods in #454. Where they lie is in [Dead wood and boulders](world-building.md#dead-wood-and-boulders). [`tools/generate_fallen.gd`](../../tools/generate_fallen.gd) builds the 53 kinds into `assets/fallen/`, each a scene with three levels of detail
 and its solid shapes:
 
 - **Made in code, in the barks of our own trees**: the uprooted oak, beech and birch, with a root plate that has earth and roots on it, their logs, snags and branches, and the roots of oak and beech. So a fallen beech is a beech.
@@ -342,6 +344,7 @@ and its solid shapes:
   `log_stack`, a pile of trunks 6.6 m long.
 - **Of the Gloamwood** (#412): `giant_trunk`, 34 m of a fallen giant: its roots stand up higher than a house's door, and its far end has sunk into the ground, so that one steps onto it there and walks up along its back; `giant_log` and
   `giant_bough`; and trunks, logs and branches of duskleaf and alder.
+- **Of palewoods** (#454): `pale_trunk`, `pale_limb` and `pale_splinters`, long white splinters in a heap. Bare wood all through, on which no moss grows.
 - **Three huge boulders** (`crag_a` to `crag_c`), as large as a small house, which the owner asked for: other proportions of three of the scans, with four times the triangles, and a coarser structure of rock over the texture (`crags.tres`), which would be
   blurred at that size.
 - **What is solid** of a scan is its nearest mesh itself, so that one stands on what one sees, and so are the trunk and the logs of a giant (`as_drawn`); of what else is made here, convex shapes along the trunk and the thicker branches.

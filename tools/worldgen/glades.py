@@ -31,14 +31,14 @@ EDGE = (11.0, 2, 3.2)  # the noise that makes the outline ragged from near by: m
 SOFT = 4.0  # metres over which its ground begins
 WAY_WIDE = (2.5, 0.12)  # metres from the middle of a way in to its side, and so many more for each metre of the glade's size
 BESIDE_BROOK = 0.45  # how far from its middle a brook runs, against its size
-KIND = {"size": None, "long": 1.0, "likes": {}, "by_brook": False, "at": [], "middle": {}, "larger": 1.0, "rim": {}, "plants": {}, "ground": {}, "fallen": {}}
+KIND = {"size": None, "long": 1.0, "likes": {}, "by_brook": False, "at": [], "middle": {}, "larger": 1.0, "rim": {}, "plants": {}, "ground": {}, "fallen": {}, "around": 0.0}  # "around": metres of its rim, if not those of the forest
 FOREST = {"apart": APART, "rim": 13.0, "ways_in": [0, 0.0], "kinds": None}
 
 
 class Glades:
     """The glades of all forests: [kinds], of each number from 1 on its (forest, kind), what each does to the ground, and the [list] of them: dictionaries
     with "forest", "kind", "x", "z", "size" (metres from the middle to the edge, about), "long", "turn" and "seed", and
-    "uneven" when its bays are so many times deeper than those of others (#442)."""
+    "uneven" when its bays are so many times deeper than those of others (#442). One with "forsaken" is a place of palewoods (#454; forsaken.py)."""
 
     def __init__(self, kinds, grounds, found):
         self.kinds, self.grounds, self.list = kinds, grounds, found

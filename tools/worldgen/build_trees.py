@@ -57,6 +57,7 @@ import clearings  # noqa: E402
 import climbs  # noqa: E402
 import fallen  # noqa: E402
 import forest_parts  # noqa: E402
+import forsaken  # noqa: E402
 import glades  # noqa: E402
 import grids  # noqa: E402
 import hollows  # noqa: E402
@@ -290,18 +291,25 @@ class Builder:
         soft = None
         if gradual is not None:
             soft, grid, zone, wood = self.borders_of(name, everything, whole, land, gradual, edge)
+            withering = None
+            if forest["forsaken"]:
+                places = forsaken.choose(name, forest, self.settings["kinds"], land, first, grown, named, self.glades_now, soft, self.towns.get(name), self.may_open(may_stand))
+                self.glades_now = forsaken.with_places(self.glades_now, places)
+                withering = forsaken.Withering(places, forest, self.settings["kinds"], grid, forest["seed"])
+                soft.fellings.append(withering)
+                zone |= withering.changed & self.woods.on(everything, grid).astype(bool)
             counts = ndimage.distance_transform_edt(~zone) * grid.pixel <= SEAM if zone.any() else zone
             town = self.towns.get(name)
-            now = land.with_glades(self.glades_now, name, forest["glades"].get("ways_in", (0, 0.0))) if self.clearings else land
+            now = land.with_glades(self.glades_now, name, forest["glades"].get("ways_in", (0, 0.0))) if self.glades_now is not self.glades else land
             now = now.with_borders(soft, wood, soft.over(whole), self.over(grid, counts, whole) > 0.5, (lambda x, z: in_forest(self.around(name, x, z))) if name in self.parts.maps else part)
 
             def may_stand_now(x, z, free):
                 return self.may_stand(land, x, z, free, forest["grows_in"], self.towns)
 
             last = stands.grow(forest, self.settings["kinds"], now, may_stand_now if self.clearings else may_stand)
-            both, kind, numbers = regrown.merge(first, last, grown, zone, grid, self.settings["kinds"], soft.thinning, kind, numbers, self.fallen["kinds"], self.fallen["sets"], named, town)
+            both, kind, numbers = regrown.merge(first, last, grown, zone, grid, self.settings["kinds"], soft.thinning, kind, numbers, self.fallen["kinds"], self.fallen["sets"], named, town, withering)
             if town is not None:
-                both, kind, numbers = self.work(name, town, soft.felling, now, both, kind, numbers, may_stand_now)
+                both, kind, numbers = self.work(name, town, next(one for one in soft.fellings if one is not withering), now, both, kind, numbers, may_stand_now)
             # Those that stood there already keep the shape that they have.
             stood = np.zeros(len(both), bool)
             if len(both) and len(first):
@@ -309,6 +317,8 @@ class Builder:
                 stood = (away < 1e-6) & (both.kind == first.kind[which])
                 both.kind = np.where(stood, trees.kind[which], both.kind)
             stands.with_shapes(both, forest["shapes"], self.settings["kinds"], forest["seed"], named, settled=stood)
+            if withering is not None:
+                both, kind, numbers = withering.furnish(name, now, both.only(withering.shows(both)), kind, numbers, named, self.fallen, may_stand_now if self.clearings else may_stand)
             trees = both
         land.soft = soft
         if forest["only"] is not None:
@@ -375,7 +385,16 @@ class Builder:
             felling = self.towns[name].felling(self.clearings.settings["forests"][name]["takes"], seed)
         if self.clearings:
             zone |= self.clearings.groves_changed(self.glades, self.glades_now, name, grid)
-        return borders.Soft(thinning, forest["edge"], grid, reach, self.painter.seed, felling), grid, zone & own, gradual
+        return borders.Soft(thinning, forest["edge"], grid, reach, self.painter.seed, [felling] if felling is not None else []), grid, zone & own, gradual
+
+    def may_open(self, may_stand):
+        """Where the wood can open for a forsaken place: where a tree can stand, and not by a small lake nor on a way up into the mountains."""
+        def can(x, z, free):
+            good = may_stand(x, z, free)
+            if self.lakes.lakes:
+                good &= lake_shores.clear(self.lakes, self.lake_settings, self.painter.seed, x, z, free)
+            return good & (self.cut[1].beside(x, z, NEAR_LINE) > free) if self.cut else good
+        return can
 
     def around(self, name, x, z):
         """The numbers of the parts by which the trees of a forest go: outside its own land that of the nearest."""
@@ -567,6 +586,10 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
             pieces = list(_builder.fallen["kinds"])
             print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
             lies.append((kind, lying, np.full(len(kind), len(sets) - 1)))
+    places = [glade for glade in _builder.glades_now.list if forsaken.is_one(glade)]
+    if places:
+        say(f"{len(places)} forsaken places")
+        glades.write(world, _builder.glades_now)
     if _builder.lakes.lakes:
         planted, laid = _builder.shores(sets, lies)
         say(f"{len(_builder.lakes.lakes)} small lakes: {planted} trees on their shores, and {laid} trunks in them")
@@ -617,7 +640,7 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="what grows where")
     parser.add_argument("--fallen", default=fallen.SETTINGS, help="the dead wood and the boulders that there are")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of a forest at once (default 8)")
-    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them")
+    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them; the forsaken places, which go by the trees, are not among them then")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
     if args.jobs < 1:

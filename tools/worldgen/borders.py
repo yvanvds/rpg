@@ -200,10 +200,10 @@ def aside(x, z, reach, seed, channel):
 
 class Soft:
     """What stands.py asks when a forest grows with gradual borders: the [thinning] at its edge, or None, with its [settings] of that; the [reach] of the borders of its parts on
-    their [grid], and its [seed]. [felling] is what people take from it (clearings.py), or None."""
+    their [grid], and its [seed]. [fellings] say what else goes from it: what people take (clearings.py), and what withered (forsaken.py)."""
 
-    def __init__(self, thinning, settings, grid, reach, seed, felling=None):
-        self.thinning, self.settings, self.grid, self.reach, self.seed, self.felling = thinning, settings, grid, reach, seed, felling
+    def __init__(self, thinning, settings, grid, reach, seed, fellings=()):
+        self.thinning, self.settings, self.grid, self.reach, self.seed, self.fellings = thinning, settings, grid, reach, seed, list(fellings)
 
     def aside(self, x, z, channel):
         return aside(x, z, value_at(self.grid, self.reach, x, z) if self.reach is not None else np.full(len(x), NARROW), self.seed, channel)

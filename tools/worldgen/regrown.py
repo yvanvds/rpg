@@ -19,10 +19,11 @@ LARGE = 3.5  # metres: the crown of a large tree
 FALLEN_LASTS, FALLEN_CLUMP = (0.0, 0.7), (14.0, 0.97)  # how the dead wood thins out, as borders.Thinning.stays() has it: a trunk goes with its branches
 
 
-def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces, sets, named, town=None):
+def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces, sets, named, town=None, withering=None):
     """The Trees of a forest, and what lies between them. [first] are those of the wood with sharp borders, with the hollow, the rare and the [named] ones, out of those that had [grown]
     before those came; [last] are those of the wood with gradual ones, which count in the [zone] on [grid]. Of the dead wood [kind] and [numbers] are as fallen.lay() has them, of those [pieces] and [sets] of its settings.
-    [town] is what settlements do to the forest, a clearings.Round, or None: where they work it, a tree that stays has no wood round it that does so too."""
+    [town] is what settlements do to the forest, a clearings.Round, or None: where they work it, a tree that stays has no wood round it that does so too, and neither has one in a forsaken
+    place, by the forsaken.Withering [withering], or None."""
     names = list(kinds)
     crown, free = (np.array([kinds[name][key] for name in names], np.float64) for key in ("crown", "free"))
     in_zone = lambda trees: borders.value_at(grid, zone.astype(np.float32), trees.x, trees.z, 0) > 0.5  # noqa: E731
@@ -40,6 +41,8 @@ def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces
     round_them = ROUND_SPECIAL[0] + ROUND_SPECIAL[1] * crown[first.kind] * first.size + ROUND_SPECIAL[2] * (is_hollow | has_name)
     if town is not None:
         round_them = np.where(town.taken_at(first.x, first.z) > clearings.WORKED, ROUND_WORKED, round_them)
+    if withering is not None:
+        round_them = np.where(withering.alone(first.x, first.z) & has_name, ROUND_WORKED, round_them)
 
     def stays(trees):
         """Which of the places are so near to one that stays."""

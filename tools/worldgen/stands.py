@@ -40,6 +40,7 @@ from scipy.spatial import cKDTree
 import borders
 import causes
 import forest_parts
+import forsaken
 import glades
 import hollows
 import rarities
@@ -53,7 +54,7 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}, "forsaken": {}}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"palette": "", "share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}, "sharp": False, "made": False, "grazed": False}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
@@ -180,6 +181,8 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
                 part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
     hollows.check(settings, filled, species)
     rarities.check(settings, filled)
+    for name, forest in settings["forests"].items():
+        forsaken.check(name, forest, settings["kinds"], filled)
     return settings
 
 
@@ -353,8 +356,9 @@ def grow(forest, kinds, land, may_stand):
         if number > 0:
             bears = bears * ~land.in_way(x, z)
         if kinds_of_glades:
-            by_rim = outside < forest["glades"]["rim"] * (0.5 + chances(columns, rows, seed, 7))
-            part = part + np.where(by_rim, land.near_glade(x, z), 0) * (len(forest["parts"]) + 1)
+            near = land.near_glade(x, z)
+            by_rim = outside < np.array([0.0] + [glade["around"] or forest["glades"]["rim"] for glade in kinds_of_glades])[near] * (0.5 + chances(columns, rows, seed, 7))
+            part = part + np.where(by_rim, near, 0) * (len(forest["parts"]) + 1)
         gone = land.soft.gone(x, z) if land.soft is not None else np.zeros(len(x))
         if len(rims) > len(kinds_of_glades):
             by_edge = gone > borders.RIM[0] + (borders.RIM[1] - borders.RIM[0]) * chances(columns, rows, seed, 9)
@@ -414,8 +418,8 @@ def grow(forest, kinds, land, may_stand):
         found = found.only(_apart(found, apart * crown[found.kind] * found.size, free[found.kind] * found.size, first))
         if land.soft is not None:
             found = found.only(land.soft.stays(found.x, found.z, layer["id"]))
-            if land.soft.felling is not None:
-                found = found.only(land.soft.felling.stays(found, layer["id"]))
+            for felling in land.soft.fellings:
+                found = found.only(felling.stays(found, layer["id"]))
         standing = standing.and_also(found)
     if forest.get("ivy") and len(standing):
         _with_ivy(standing, forest["ivy"], forest["parts"], names, land, forest["seed"])

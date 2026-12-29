@@ -1870,6 +1870,7 @@ many ways into each there are and how many metres they go on, and `kinds` has th
 | `likes` | what land it likes, as a part has it |
 | `long`, `by_brook` | how many times longer than wide it is, and whether it lies along a brook |
 | `at` | those placed by hand, whatever the land is like, each `[x, z, size]` |
+| `around` | how wide the edge round it is, in metres, where that is not the forest's `rim` |
 | `middle`, `larger` | the kinds of which one tree stands in it, and how much larger that is |
 | `rim` | what is other in the forest's layers round it, as a part has it: there birch, hazel and young trees crowd to the light |
 | `plants` | the small plants, as a part has them, but in the open they need no trees round them |
@@ -2305,8 +2306,8 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge` and `by_glade`; and the boulders that it likes to stand by |
 | `with` | what grows at its foot: a `kind`, how many, and from how far to how far |
 
-- **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. **Palewoods** stand near the diggings: round Kilncote, below Tarnhold,
-  at the edge by Mossbrook, and where the veins end. Both take the place of an old tree. In the Elderwood there are 43 groups of the one and 53 of the other.
+- **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. Each takes the place of an old tree. In the Elderwood there are 43 groups.
+- **Palewoods** are not placed in this way: they have [forsaken places](#the-forsaken-places) (#454).
 - **Rowans** are added at the edges, by glades, crags and boulders and on the heights: 307 in the Elderwood and 53 in the Brookwood, never in a glade, in a way into one, or before the opening of a hollow tree.
 - **`named`**: a tree with a name is put by hand: its `id`, `name`, `why`, `kind`, `size` and the place `at` which it stands, or as near to it as it can. It takes the place of an old tree near by, but with `"here": true` it is added right there, as the Winter Mothers in their glade. `trees.json` has them in its list `named`, and
   [the walk's list of places](#a-walk-on-the-continent) too, so `--at forge_mother` puts one before it.
@@ -2329,15 +2330,16 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | The Vintner (`vintner`) | an oak from which the rain drips red | the wine wood, in the west of the Southwood |
 | The Old Pilot (`old_pilot`) | a bent pine by which the fishers steer | the shore of the Southwood |
 
-**How often one meets one** within 40 m in the Elderwood, worked out over 4,000 straight ways: 1.6 times a rowan on ten minutes of walking (1.6 m/s). In half an hour at 3 m/s on average 2.4 groups of emberroots and
-1.8 of palewoods; without going to look for them, one half hour in twelve passes no emberroot, and one in five no palewood.
+**How often one meets one** within 40 m in the Elderwood, worked out over 4,000 straight ways: 1.6 times a rowan on ten minutes of walking (1.6 m/s). In half an hour at 3 m/s on average 2.4 groups of emberroots;
+without going to look for them, one half hour in twelve passes none. Of the palewoods there are fewer since #454, but one sees
+them from farther: on ways that turn to stay in the wood, 1.1 of their places in half an hour, and three half hours in ten pass none within 40 m.
 
 **To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`:
 
 | | Where |
 | - | - |
 | Emberroots, best at night | `-2286,-2954` (`--look 180`), `-3190,-1957` (`165`), or `forge_mother` |
-| Palewoods | `-1604,-3069` (`315`), `-779,-963` (`180`), or `last_listener` |
+| Palewoods | [the forsaken places](#the-forsaken-places), or `last_listener` |
 | Rowans | `-2561,766` (`210`) and `-1191,1471` (`180`) in the Brookwood, `604,-1987` (`210`) in the Elderwood, or `red_lady` |
 | The parts of the Brookwood | heather edge `-2596,1408` (`45`), gorse there `-2259,1031` (`210`), oak pasture `-1180,1012` (`300`), beech slopes `-2204,572` (`200`), felled ground `-2616,940` (`90`), coppice just cut `-1600,976` (`114`) and grown `-1655,1496` (`270`), Thimble Dell `-1850,1030` (`0`) |
 | The coppice of Hazelwick | `-2380,-900` (`78`), and grown `-2360,-712` (`330`) |
@@ -2442,6 +2444,45 @@ within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). Why a
 | the beech hollow (`208,5440`) | 4.4 → 6.4 ms | 15.0 → 18.6 ms |
 
 An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need about 14 ms in the dearest of these on Medium, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). At night the lights of the grove come on besides; that was not measured.
+
+### The forsaken places
+
+Where the spirits have left the wood, palewoods are what remains, in **a dead clearing of their own** (#454). Before, they took the place of old trees in the closed wood, 53 groups of them, and between birches nobody saw them.
+Now the Elderwood has 27, and the one of the Last Listener. [`forsaken.py`](../../tools/worldgen/forsaken.py) lays them out.
+
+- **Each is [a glade](#the-glades)** of the kind `forsaken`, 22 to 38 m across and up to twice as long as wide, with deeper bays than others have. The game and the ground have it as they have any glade: `trees.parts.glade_at(place)` says `"forsaken"`.
+- **The wood gives way**: from 36 m outside on there are fewer trees, so that light falls on the white wood, and at the rim stand [withered ones](trees-and-foliage.md#the-rare-trees), low and half dead. **No birch** stands within 27 m, and of all
+  places that would do, those with few birches round them come first.
+- **The ground is dead**: bare earth and dry leaves, hardly any grass and no flowers of its own, with white trunks, limbs and splinters on it. It is no new kind of painted ground, only the ones there are.
+- **Three to six stand in it**, the larger the place the more, and one of them is the tall one.
+- **They keep clear** of the hollow, the rare and the named trees, of the other glades, of roads, water and settlements, and lie near the diggings: round Kilncote, below Tarnhold, at the edge by Mossbrook, and where the veins of ember-crystal end.
+- **Nothing else moves**: a forest grows without them first, and farther than 42 m from each it stays as it was.
+
+`forsaken` of a forest in [`forests.json`](../../data/world/forests.json) has:
+
+| Setting | What it says |
+| - | - |
+| `glade` | the kind of glade that they are, which has their size, what grows at the rim (up to `around` metres from the edge), what lies there and what it does to the ground |
+| `groups`, `apart`, `near`, `parts`, `likes` | how many there are and where, as with the rare trees |
+| `kinds`, `tall`, `count` | the dead trees and how common each is, the one that each place has one of, and how many stand in the smallest and in the largest |
+| `hides` | the families of trees that would hide them, which don't stand near |
+| `takes` | from which layers of the wood trees are taken round it, and between which shares |
+| `named` | the trees with a name that have such a place, its `size`, and the `count` of others that stand there too |
+
+**To look at them**, each about 40 m before the place, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, and then straight on; add `--hour 19.7` for dusk, or `23` for the night:
+
+| | Where |
+| - | - |
+| Six among the nettles and brambles | `234,-2947` (`--look 220`) |
+| Five behind the ferns | `694,-1904` (`60`) |
+| Five over a slope of bluebells | `-1778,-2424` (`300`) |
+| Four in a bluebell wood with many birches | `-3080,-1505` (`270`) |
+
+**What they cost**: nothing, for there are fewer trees. GPU time of a frame before → with them, by turns, on the owner's laptop (RTX 5070 Laptop, 2026-12-29, no other render going on, but its GPU ran at about half its speed all the time, so
+only compare them with each other): in the first of these places (`208,-2916`) 15.7 → 14.2 ms on Medium at 1920 × 1080 and 40.0 → 38.7 ms with the owner's settings at 2560 × 1440; at the second start place 13.0 → 12.2 and 35.1 → 34.0 ms.
+
+[`tests/assets/test_worldgen_trees_forsaken.gd`](../../tests/assets/test_worldgen_trees_forsaken.gd) makes some on its small ground: the wood keeps away and no birch is near, the dead trees and their splinters are in them, the other special trees stay, and
+farther away nothing is another.
 
 ### The water plants
 

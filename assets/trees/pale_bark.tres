@@ -12,5 +12,5 @@ shader_parameter/normal_texture = ExtResource("3_normal_texture")
 shader_parameter/tint = Color(0.88, 0.85, 0.78, 1)
 shader_parameter/glow_color = Color(0.62, 0.8, 1, 1)
 shader_parameter/glow_deep = Color(0.62, 0.8, 1, 1)
-shader_parameter/glow_strength = 0.035
+shader_parameter/glow_strength = 0.055
 shader_parameter/glow_sinks = 0.3

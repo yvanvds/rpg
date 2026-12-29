@@ -32,6 +32,7 @@ ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}
 GLADE, BY, FOOT = "glade_", "by_", "foot"
 BY_GLADE = 7.0  # metres round a glade that are by it
+DEAD_ROUND = 3.0  # metres round a forsaken place where nothing grows either
 ASIDE = 0.75  # bark that faces up or down more than this is on top (place_on_wood.gd)
 AT_FOOT = 3.4  # and from the roots of a tree that are its foot
 OF_WOOD = 10  # numbers of a try to place a bracket: whether on something fallen, the number of that tree or trunk, where to, x, y and z, and from which side, x, y and z, from how far, and a chance
@@ -98,6 +99,10 @@ class Regions(rocks.Regions):
             name = GLADE + glade["kind"]
             if glade["forest"] == forest and (name in names or GLADE + "*" in names):
                 near = np.hypot(x - glade["x"], z - glade["z"]) < 0.62 * glade["size"]
+                if "forsaken" in glade:
+                    # All of it is dead, up to its uneven outline (#454).
+                    around = np.flatnonzero(np.hypot(x - glade["x"], z - glade["z"]) < open_places.furthest(glade) + open_places.EDGE[2] + BY_GLADE)
+                    near = around[open_places.outside_of(glade, x[around], z[around]) < DEAD_ROUND]
                 found[near] = names.index(name if name in names else GLADE + "*")
             if glade["forest"] == forest and BY + glade["kind"] in names:
                 near = np.flatnonzero(np.hypot(x - glade["x"], z - glade["z"]) < open_places.furthest(glade) + open_places.EDGE[2] + BY_GLADE)

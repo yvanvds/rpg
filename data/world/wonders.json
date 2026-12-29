@@ -159,7 +159,8 @@
 			"bramble_wilderness": {"moss": [0.3, 0.8], "sets": {"redcaps": 0.3, "boletes": 0.3, "chanterelles": 0.18, "bonnets": 0.42, "violets": 0.15, "glowcaps": 0.15, "ember_small": 0.02, "embers": 0.015, "young_russets": 0.08}},
 			"ancient_heart": {"moss": [0.3, 0.8], "sets": {"redcaps": 0.3, "boletes": 0.3, "chanterelles": 0.18, "bonnets": 0.3, "violets": 0.15, "glowcaps": 0.9, "ember_small": 0.2, "embers": 0.3, "glow_rings": 0.1, "young_tiers": 0.14, "young_bells": 0.07}},
 			"glade_*": {"moss": [0.3, 0.8], "sets": {"redcap_rings": 0.9, "bonnet_rings": 0.9, "violet_rings": 0.35, "redcaps": 0.3}},
-			"*": {"moss": [0.3, 0.8], "sets": {"redcaps": 0.3, "boletes": 0.3, "chanterelles": 0.18, "bonnets": 0.3, "violets": 0.15, "glowcaps": 0.15, "ember_small": 0.02, "embers": 0.015}}
+			"*": {"moss": [0.3, 0.8], "sets": {"redcaps": 0.3, "boletes": 0.3, "chanterelles": 0.18, "bonnets": 0.3, "violets": 0.15, "glowcaps": 0.15, "ember_small": 0.02, "embers": 0.015}},
+			"glade_forsaken": {"moss": [0.0, 0.0], "sets": {}}
 		}},
 		"brookwood": {"seed": 41905, "area": {"feature": "brookwood", "within": 40}, "way": [0, 180], "forest": "brookwood", "parts": {
 			"glade_*": {"moss": [0.3, 0.8], "sets": {"redcap_rings": 1.0, "violet_rings": 0.6}},
