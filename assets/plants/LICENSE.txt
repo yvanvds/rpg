@@ -12,10 +12,12 @@ partly drawn in code and partly from CC0 scans:
 - Poly Haven, by Rob Tuytel and Rico Cilliers (https://polyhaven.com): fern_02
   and nettle_plant
 
-License:
-CC0 1.0 Universal (CC0 1.0)
-Public Domain Dedication
-https://creativecommons.org/publicdomain/zero/1.0/
+License of what is made for this project (see CREDITS.md for which files):
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The full text is in LICENSES/CC-BY-NC-SA-4.0.txt; see also LICENSING.md.
 
-To the extent possible under law, the authors have waived all copyright and
-related or neighboring rights to these plants, these textures and these materials.
+The textures and models made from the scans above, which CREDITS.md lists as CC0:
+CC0 1.0 Universal (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/

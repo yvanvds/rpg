@@ -35,9 +35,9 @@ func test_every_pack_has_a_credits_row() -> void:
 				row = line
 		assert_ne(row, "", "CREDITS.md has a row for assets/%s/" % pack)
 		var allowed := false
-		for licence in _licences(pack, ["CC0", "CC-BY"]):
+		for licence in _licences(pack, ["CC0", "CC-BY", "CC BY"]):
 			allowed = allowed or row.contains(licence)
-		assert_true(allowed, "assets/%s/ is credited as CC0 or CC-BY (or OFL, for fonts)" % pack)
+		assert_true(allowed, "assets/%s/ is credited as CC0 or CC BY, NC and SA included (or OFL, for fonts)" % pack)
 
 
 func test_every_pack_keeps_a_redistributable_licence_file() -> void:
@@ -51,7 +51,7 @@ func test_every_pack_keeps_a_redistributable_licence_file() -> void:
 		var allowed := false
 		for licence in _licences(pack, ALLOWED_LICENCES):
 			allowed = allowed or text.contains(licence)
-		assert_true(allowed, "assets/%s/ licence file names CC0 or CC-BY (or OFL, for fonts)" % pack)
+		assert_true(allowed, "assets/%s/ licence file names CC0 or CC BY, NC and SA included (or OFL, for fonts)" % pack)
 
 
 func _licences(pack: String, licences: Array[String]) -> Array[String]:

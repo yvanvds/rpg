@@ -102,7 +102,7 @@ material ([The painterly light](art-direction.md#the-painterly-light)).
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../../tools/blender/build_placeholder_gear.py)
-models nine CC0 pieces by script, and prepares and fits each one through
+models nine pieces by script (CC BY-NC-SA 4.0), and prepares and fits each one through
 `fit_gear.py`:
 
 | Piece | Slot | Hides | How it is modelled |
@@ -266,7 +266,7 @@ the zone of the skin under it. The drawers' waistband, with the cord and its bow
 chest piece reaches lower than that.
 
 **The first set** is made by
-[`tools/blender/build_underwear.py`](../../tools/blender/build_underwear.py), all of it from code (CC0):
+[`tools/blender/build_underwear.py`](../../tools/blender/build_underwear.py), all of it from code (CC BY-NC-SA 4.0):
 
 1. A sheet of cloth is cut round the neutral body, with seams where it is sewn. Its panels are laid flat at one
    scale, so the weave has its true size: threads 0.7 mm apart, from one small texture that repeats

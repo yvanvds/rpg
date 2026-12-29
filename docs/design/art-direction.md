@@ -652,8 +652,8 @@ and education only**. So (decided in #42):
   Pixal3D's own BiRefNet loader) and the framing preset's field of view
   (Pixal3D's `--fov` path), and `setup_instance.sh` never fetches them;
 - creatures will be rigged with **UniRig**, not Puppeteer;
-- what the pipeline makes is the project's, and is committed as **CC0**,
-  like the other generated assets, with one `CREDITS.md` row per batch.
+- what the pipeline makes is the project's, and is committed as **CC BY-NC-SA 4.0**
+  (CC0 until #473), like the other generated assets, with one `CREDITS.md` row per batch.
 
 The files:
 
