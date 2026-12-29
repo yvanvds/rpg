@@ -1,7 +1,7 @@
 class_name EmberLights
 extends Node3D
 ## The light that trees with glowing bark throw round their foot (#410; docs/design/trees-and-foliage.md, "The rare trees"), or that glowing moss does
-## (#413; "The trees of the Southwood"): the few nearest to the camera each have a light, in the colour of their glow. By day one doesn't see it; that of moss, which is stronger, goes out.
+## (#413; "The trees of the Southwood"), or drops do (#455): the few nearest to the camera each have a light, in the colour of their glow. By day one doesn't see it; that of moss, which is stronger, and of drops goes out.
 
 ## The player's graphics setting "lod" -> how many lights there are at the most, beside those of [WonderField].
 const LIGHTS := {"low": 2, "medium": 6, "high": 6, "ultra": 6}
@@ -17,6 +17,8 @@ const HIGH := 1.5
 const REACH := 11.0
 const STRENGTH := 1.5
 const OF_MOSS := Vector3(3.4, 19.0, 5.0)
+## And for a small tree with drops that glow.
+const OF_DROPS := Vector3(2.3, 9.0, 1.7)
 ## A kind that gives less than this, as the palewood does, lights nothing.
 const LEAST := 0.1
 
@@ -25,8 +27,9 @@ var camera: Camera3D
 ## Of each kind that lights something, the colour of its light.
 var _kinds: Dictionary[String, Color] = {}
 var _mossy: Array[String] = []
+var _dewy: Array[String] = []
 var _strong := PackedFloat32Array()
-var _of_moss: Array[bool] = []
+var _only_at_night: Array[bool] = []
 var _feet := PackedVector3Array()
 var _lights: Array[OmniLight3D] = []
 var _next := 0.0
@@ -35,9 +38,10 @@ var _up_to := INF
 
 
 ## Gives light to those of [param field] whose kind is a key of [param glows], which has the light of each ([method TreeField.glow_of]).
-## Those in [param mossy] glow with moss.
-func begin(field: TreeField, glows: Dictionary[String, Vector3], from: Camera3D, mossy: Array[String] = []) -> void:
+## Those in [param mossy] glow with moss, and those in [param dewy] with drops.
+func begin(field: TreeField, glows: Dictionary[String, Vector3], from: Camera3D, mossy: Array[String] = [], dewy: Array[String] = []) -> void:
 	_mossy = mossy
+	_dewy = dewy
 	trees = field
 	camera = from
 	for kind in glows:
@@ -55,7 +59,7 @@ func begin(field: TreeField, glows: Dictionary[String, Vector3], from: Camera3D,
 		add_child(light)
 		_lights.append(light)
 		_strong.append(STRENGTH)
-		_of_moss.append(false)
+		_only_at_night.append(false)
 		_feet.append(Vector3.ZERO)
 
 
@@ -72,7 +76,7 @@ func _process(delta: float) -> void:
 			var near := 1.0 - smoothstep(WITHIN - FADES, WITHIN, light.global_position.distance_to(camera.global_position))
 			if is_finite(_up_to):
 				near *= 1.0 - smoothstep((1.0 - DIMS) * _up_to, _up_to, _feet[i].distance_to(camera.global_position))
-			if _of_moss[i]:
+			if _only_at_night[i]:
 				near *= 1.0 - SunCycle.shown_twilight
 			light.light_energy = _strong[i] * near * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.00055 + light.global_position.x))
 
@@ -98,8 +102,8 @@ func _share_out() -> void:
 			var stands: Transform3D = found[i][0]
 			_feet[i] = stands.origin
 			var size := stands.basis.get_scale().y
-			_of_moss[i] = found[i][1] in _mossy
-			var how := OF_MOSS if _of_moss[i] else Vector3(HIGH, REACH, STRENGTH)
+			_only_at_night[i] = found[i][1] in _mossy or found[i][1] in _dewy
+			var how := OF_MOSS if found[i][1] in _mossy else OF_DROPS if found[i][1] in _dewy else Vector3(HIGH, REACH, STRENGTH)
 			_strong[i] = how.z
 			_lights[i].light_color = _kinds[found[i][1]]
 			_lights[i].global_position = stands.origin + Vector3.UP * how.x * size

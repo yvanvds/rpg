@@ -13,7 +13,8 @@ const HALO := preload("res://scenes/world/halo.gdshader")
 const GLOWS_FARTHER := 3.0
 const GLOWS_LEAST := 110.0
 ## How many times farther away than a stone of its size the tall ones of the desert are gone, by how their names begin: they are what one walks towards there (#415).
-const SEEN_FARTHER := {"column": 1.7, "organ": 1.6, "coil": 1.6, "date_palm": 1.5, "thorn_tree": 1.7, "glassthorn": 1.7, "dead_tree": 1.7, "mound": 1.7, "bone_ribs": 1.4}
+const SEEN_FARTHER := {"column": 1.7, "organ": 1.6, "coil": 1.6, "date_palm": 1.5, "thorn_tree": 1.7, "glassthorn": 1.7, "dead_tree": 1.7, "mound": 1.7, "bone_ribs": 1.4,
+		"garden_fig": 1.7, "garden_pomegranate": 1.7, "garden_sweep": 1.5, "garden_beans": 1.4, "garden_spoons": 2.0}
 ## The mushrooms of a hand are gone not nearer than this, in metres, on Medium.
 const SMALL_GONE := 55.0
 ## The player's graphics setting "lod" -> how many lights there are at the most.
@@ -32,6 +33,11 @@ const LIGHT_REACH := Vector2(3.4, 2.0)
 const LIT_BELOW := 0.75
 ## Plants stay so many metres away from the middle of a small mushroom, for its size: or one would not see it.
 const KEEPS_PLANTS_OFF := 1.15
+## Metres round what people keep in the gardens of the desert (#450) in which no grass grows: they walk there. GrassMap knows that every
+## 2 m, so with less it would still stand against the beds. The names of those kinds begin so, but not those of the trees.
+const TRODDEN := 0.9
+const GARDEN := "garden_"
+const GARDEN_TREES: Array[String] = ["garden_fig", "garden_pomegranate"]
 ## Seconds after which one looks anew which are nearest.
 const LOOKS_ANEW := 0.3
 
@@ -215,4 +221,18 @@ func lying_in(area: Rect2) -> Array[PackedVector2Array]:
 		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket"):
 			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
 			found.append(PackedVector2Array([at, at, Vector2(KEEPS_PLANTS_OFF * _reaches[kind] * _pieces[piece * NUMBERS + 3], 0.0)]))
+	return found
+
+
+## Where people walk and no grass grows, in [param area]: round what is kept in a garden. As [method FallenField.lying_in] has it.
+func trodden_in(area: Rect2) -> Array[PackedVector2Array]:
+	_load()
+	var found: Array[PackedVector2Array] = []
+	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
+		var kind := _number_of_kind(piece)
+		if not _kinds[kind].begins_with(GARDEN) or _kinds[kind] in GARDEN_TREES:
+			continue
+		var line := _line_of(piece)
+		line[2].x += TRODDEN
+		found.append(line)
 	return found

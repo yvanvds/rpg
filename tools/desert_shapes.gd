@@ -68,19 +68,21 @@ var _fine := RandomNumberGenerator.new()
 
 ## The surfaces of the kind [param id] in [param mesh], in that level of detail; and the corners of the faces that are solid. Null when it can't be made.
 static func build(mesh: ArrayMesh, id: String, level: int) -> Variant:
-	var made := new()
-	made._level = level
-	made._rng.seed = hash(id)
-	made._fine.seed = hash(id)
-	var how: Array = KINDS[id]
+	return new()._made(mesh, id, KINDS[id], level)
+
+
+func _made(mesh: ArrayMesh, id: String, how: Array, level: int) -> Variant:
+	_level = level
+	_rng.seed = hash(id)
+	_fine.seed = hash(id)
 	if how[0] == "shape":
 		var arrays := Rocks._shape(how[1].shape)
 		if arrays.is_empty():
 			return null
-		made._parts[how[1].material] = {"arrays": Fallen._simplified(arrays, how[1].triangles[level])}
-	elif not made.call("_" + how[0], how[1]):
+		_parts[how[1].material] = {"arrays": Fallen._simplified(arrays, how[1].triangles[level])}
+	elif not call("_" + how[0], how[1]):
 		return null
-	return made._write(mesh)
+	return _write(mesh)
 
 
 func _write(mesh: ArrayMesh) -> PackedVector3Array:
@@ -604,6 +606,19 @@ func _bark(material: String, path: PackedVector3Array, radii: PackedFloat32Array
 ## A trunk that forks and forks again, each time more level, until it is as high as the crown; and leaves or thorns at its ends.
 func _tree(how: Dictionary) -> bool:
 	var ends := []
+	var limbs := _limbs(how, ends)
+	if how.has("leaves"):
+		_leaves(how, ends)
+	elif how.has("thorns"):
+		_thorns(how, limbs, ends)
+	if how.get("soft", false):
+		for material: String in _parts:
+			_parts[material].solid.clear()
+	return true
+
+
+## The trunk and the branches of a tree, and where they end.
+func _limbs(how: Dictionary, ends: Array) -> Array:
 	var limbs := []
 	var lean := Vector3(_rng.randfn(), 0.0, _rng.randfn()) * 0.16
 	_grow(how, Vector3.DOWN * 0.25, (Vector3.UP + lean).normalized(), how.trunk + 0.25, how.thick, 0, limbs, ends)
@@ -617,14 +632,7 @@ func _tree(how: Dictionary) -> bool:
 			radii = PackedFloat32Array([radii[0], radii[radii.size() / 2], radii[-1]])
 		var sides: int = maxi([[11, 8, 6, 4], [7, 5, 4, 3], [5, 4, 3, 3]][_level][limb[2]], 3)
 		_bark(how.bark, path, radii, sides, Vector2(maxf(roundf(TAU * radii[0] / 0.7), 1.0), 0.9))
-	if how.has("leaves"):
-		_leaves(how, ends)
-	elif how.has("thorns"):
-		_thorns(how, limbs, ends)
-	if how.get("soft", false):
-		for material: String in _parts:
-			_parts[material].solid.clear()
-	return true
+	return limbs
 
 
 func _grow(how: Dictionary, from: Vector3, way: Vector3, long: float, thick: float, tier: int, limbs: Array, ends: Array) -> void:

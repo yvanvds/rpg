@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/painterly_glass.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/pane_color = Color(0.66, 0.78, 0.72, 1)
+shader_parameter/hides = 0.13
+shader_parameter/hides_edge = 0.7
+shader_parameter/roughness = 0.08
+shader_parameter/mirror = 0.75

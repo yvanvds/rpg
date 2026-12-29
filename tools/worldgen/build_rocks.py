@@ -78,6 +78,7 @@ class Builder:
             with_trees = json.load(f)["forests"]
         self.forests = [feature["outline"] for feature in self.layout["features"] if with_trees.get(feature["id"], {}).get("layers")]
         self.trees = trees_of(world, self.ground["input"])
+        self.in_the_open = in_the_open(world) if self.trees is not None else np.zeros((0, 2))
         self.coast = coast_of(world, self.painter)
         self.regions = rocks.Regions(settings, self.layout, self.off_coast)
 
@@ -114,6 +115,8 @@ class Builder:
             good &= rocks.inside_outline(x, z, outline) < -(rocks.OFF_FOREST + free)
         if self.trees is not None and len(x):
             good &= self.trees.query(np.column_stack([x, z]))[0] > rocks.OFF_TREES + free
+        for place in self.in_the_open:
+            good &= (free < rocks.LARGE) | (np.hypot(x - place[0], z - place[1]) > rocks.OFF_OPEN + free)
         return good
 
 
@@ -149,6 +152,12 @@ def trees_of(world, ground):
         return None
     numbers = np.fromfile(os.path.join(folder, "trees.bin"), "<f4", offset=4 * 6 * int(facts["squares"])).reshape(-1, TREE_NUMBERS)
     return cKDTree(numbers[:, [0, 2]].astype(np.float64))
+
+
+def in_the_open(world):
+    """Where the trees stand that no large rock may hide."""
+    with open(os.path.join(world, "trees", "trees.json"), encoding="utf-8") as f:
+        return np.array(json.load(f).get("in_the_open", []), np.float64).reshape(-1, 2)
 
 
 def _lay(corner):

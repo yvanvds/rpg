@@ -12,7 +12,7 @@ data/world/forests.json says which forests have trees, of which kinds, how many 
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
 a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Then the forest grows once more with gradual borders
-(borders.py), and regrown.py puts that wood in the first near those (#440). At last some get another shape of their kind (#439), and high up on the mountains they stay low (#472). Round the small lakes of data/world/small_lakes.json the wood
+(borders.py), and regrown.py puts that wood in the first near those (#440). In the wood that is so made magical.py puts the trees that aren't of this earth (#455). At last some get another shape of their kind (#439), and high up on the mountains they stay low (#472). Round the small lakes of data/world/small_lakes.json the wood
 opens, and lake_shores.py plants what likes the water there (#443). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
@@ -62,6 +62,7 @@ import glades  # noqa: E402
 import grids  # noqa: E402
 import hollows  # noqa: E402
 import lake_shores  # noqa: E402
+import magical  # noqa: E402
 import paint  # noqa: E402
 import rarities  # noqa: E402
 import regrown  # noqa: E402
@@ -285,7 +286,7 @@ class Builder:
         more, their_numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, lambda x, z, free: may_stand(x, z, free) & clear(x, z, free), lying, last=True)
         trees = trees.only(~gone)
         kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
-        trees, named = rarities.make(forest, self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
+        trees, named = rarities.make(magical.without(forest), self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
         first, forest = trees.only(np.ones(len(trees), bool)), whole_forest
         stands.with_shapes(trees, forest["shapes"], self.settings["kinds"], forest["seed"], named)
         soft = None
@@ -330,6 +331,13 @@ class Builder:
             trees, (kind, numbers) = self.beside_ways(trees, land, kind, numbers, named)
         if self.lakes.lakes:
             trees, (kind, numbers) = self.by_lakes(trees, kind, numbers, named)
+        if whole_forest["magical"]:
+            there = land.with_glades(self.glades_now, name, whole_forest["glades"].get("ways_in", (0, 0.0)))
+            if soft is not None and name in self.parts.maps:
+                there.part = lambda x, z: in_forest(self.around(name, x, z))
+            free_now = self.may_open(lambda x, z, free: may_stand(x, z, free) & self.may_stand(land, x, z, free, whole_forest["grows_in"], self.towns if self.clearings else None))
+            trees, (kind, numbers), more = magical.make(whole_forest, self.settings["kinds"], there, trees, kind, numbers, self.fallen["kinds"], free_now, self.water.beside, named)
+            named = named + more
         stands.stunt(trees, whole_forest["stunted"], self.settings["kinds"], land.at(land.height, trees.x, trees.z), whole_forest["seed"], named)
         return trees, land, (kind, numbers), named
 

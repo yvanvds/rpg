@@ -1520,7 +1520,7 @@ It writes `world_build/trees/` and [`world_build/parts/`](#the-parts-of-a-forest
 
 #### What grows where
 
-[`data/world/forests.json`](../../data/world/forests.json) says it, and a new kind or forest needs only data there. A forest has the id that it has in the layout, and its
+[`data/world/forests.json`](../../data/world/forests.json) says it, and a new kind or forest needs only data there. **A new kind goes last in `kinds`**: its number there is in the chances of the layers, so one in the middle changes approved trees after it. A forest has the id that it has in the layout, and its
 outline there says which land is its own.
 
 - **`kinds`**: a species of `data/trees/` each, with how wide its crown is (`crown`, metres from the middle), how much ground it keeps free round its trunk (`free`), its
@@ -1553,7 +1553,7 @@ outline there says which land is its own.
   else and moves no tree; those with a name stay as they are. In the Gloamwood no giant stands on the crags in the west, from about 125 to 185 m on: at 55 to 78 m they made mountains of 350 m look like hills.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455 and 154 since #456), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement (but for a few on [the common](#the-land-round-a-settlement) of one in a forest, #442), within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -2203,6 +2203,7 @@ What this needed of the settings:
 | `"seed"`, of a set or a place | its draws hang on this number and not on how many there are before it, so sets can be added in any order. Give each new one its own |
 | `"needs"`, of a set | on which land alone it lies, as a region has it: the cacti only on sand, `{"sandy": [0.3, 0.6]}`, since the desert goes over into grass at its edge |
 | `"cover"`, of a place | what lies against the foot of its pieces: `"snowy"` when it isn't said |
+| `"lies": [x, z, look]`, of a place | then its `"from"` and the `"at"` of its pieces are metres to the right and ahead of there, for who looks that way, and `"way"` turns from that too. So one can lay out a garden and then turn and shift all of it (#450) |
 
 The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushrooms-crystals-and-ice) does its grove. A part or a glade of it has `"stones"` of -0.25 at the least: from -0.3 on, black water stands there.
 
@@ -2229,6 +2230,35 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | the glassthorn grove of the Amber Queen (`4128,4950`) | 6.0 → 6.7 ms | 17.4 → 18.6 ms |
 | thorn scrub (`4960,5040`) | 5.0 → 5.8 ms | 15.4 → 16.3 ms |
 
+#### The gardens by the water
+
+The water is why people live in the desert, and here one sees that they use it (#450): each of the nine settlements that has [its own water](#the-small-lakes) keeps a few beds there. They are places of `wonders.json` that `"lies"` somewhere, all with `"garden"` in their
+id and by name in [the walk](#a-walk-on-the-continent); what they are made of is in [Trees and foliage](trees-and-foliage.md#the-gardens-of-the-desert).
+
+| Place | Settlement | What |
+| - | - | - |
+| `sandglass_garden`, The Glass Beds | Sandglass | the largest: a sweep that fills a ditch, seedlings under glass, greens, onions, a fig |
+| `dustgate_garden`, The Muleteers' Plots | Dustgate | a sweep and a ditch, onions, beans and greens, a pomegranate, and jars for who travels on |
+| `hare_wells_garden`, The Hares' Bed | Hare Wells | melons and herbs, watered from jars: there is little water |
+| `long_shadow_garden`, The Salt Gatherers' Plots | Long Shadow | two fallow beds and a pomegranate, for who comes back |
+| `drumsand_garden`, The Feast Melons | Drumsand | three round beds of melons and a pomegranate |
+| `spoon_bend_garden`, The Spoon Beds | Spoon Bend | a short ditch, beans, greens and herbs, under spoons against the birds |
+| `green_shelf_garden`, The Left Melons | Green Shelf | melons that go on by themselves, a fallow bed, a fig, and the spoons that were left |
+| `cinder_camp_garden`, The Shade Rows | Cinder Camp | two rows of beans on poles by a short ditch, and a large fig |
+| `wadi_garden_beds`, The Fey Beds | the Wadi Garden | small beds in a ring round a pomegranate, of a size for the fey |
+
+- **Within the circle of the `water`**, which houses keep off, on its edge towards them: so the gardens can stay when the houses come. At Dustgate that side is too steep, and at Green Shelf lower than the pool, so there they lie at the end of it.
+- **Water runs along the shore and not up from it**: a ditch lies level, and somebody lifts the water into its head, with a sweep or a jar.
+- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open, for what comes later (the water trees, #459).
+
+**What it costs**: hardly anything. Measured as above (2026-12-29), without → with all wonders, which are the palms and flowers of the oasis too:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| the start of the Glass Beds | 4.5 → 4.3 ms | 15.6 → 16.2 ms |
+| close by its beds (`4497.5,3676.6`, 120) | 6.3 → 6.1 ms | 21.4 → 21.5 ms |
+| the Fey Beds | 7.7 → 8.5 ms | 25.4 → 27.1 ms |
+
 #### To look at the Ochre Waste and to test it
 
 `godot --path . scenes/debug/world_walk.tscn -- --at 4000,3300 --look 260`, and then straight on for 1.5 km, goes through all seven parts: the green banks of the Wadi, a stony flat (after 120 m), a bone plain (210), open dunes (360), a cactus garden (780), a glassthorn grove
@@ -2246,7 +2276,7 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | the Wadi Garden | `4130,3010` (60) |
 | a seep | `4947,5030` (0) |
 
-[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
+[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_gardens_solid.gd`](../../tests/test_gardens_solid.gd) does so with all that is in the gardens, and walks over their beds, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
 [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.
 
 ### Hollow trees
@@ -2298,7 +2328,7 @@ owner's settings it is not measured.
 ### Rare trees
 
 The special trees of a forest (#410): which there are and how often one meets one is in [The nature of the continent](nature.md#how-common-the-special-trees-are), and what they look like in
-[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **last of all, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
+[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **after the others, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
 without them. So the Elderwood, which the owner had approved, stayed as it was.
 
 `rare` of a forest in [`forests.json`](../../data/world/forests.json) has of each:
@@ -2310,7 +2340,7 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | `count`, `within` | how many trees a group has, from the least to the most, and up to how many metres from its first one |
 | `becomes` | the old trees whose place it takes. Without it, it is added where there is room for it |
 | `near` | lines, or single points, and up to how many metres from them it can be. The nearer, the better |
-| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge` and `by_glade`; and the boulders that it likes to stand by |
+| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge`, `by_glade` and `by_water`; and the boulders that it likes to stand by |
 | `with` | what grows at its foot: a `kind`, how many, and from how far to how far |
 
 - **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. Each takes the place of an old tree. In the Elderwood there are 43 groups.
@@ -2324,8 +2354,13 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | The Forge Mother (`forge_mother`) | the oldest emberroot, right over the richest vein | by the Old Grove |
 | The Last Listener (`last_listener`) | a split palewood; the charcoal burners leave it a coin | by Kilncote |
 | The Red Lady (`red_lady`) | a rowan as old as the oaks | the middle of the Elderwood |
+| The Long Strider (`long_strider`) | a striderwood in mid-step; the foresters say that it stood nearer to the brook once | the west of the Elderwood |
+| The Old Way In (`old_way_in`) | a gatetree over a row of stones that nobody laid; something once went through, and left it open | the middle of the Elderwood |
 | The Old Shepherd (`old_shepherd`) | the widest oak of the pasture; a flock fits under it | the east of the Brookwood |
 | The Grey Mother (`grey_mother`) | the beech from which the slopes were sown | the north of the Brookwood |
+| Widdershins (`widdershins`) | the only twistwood that turns against the sun; who walks round it three times the wrong way gets an old wish back | the south of the Brookwood, in a group of its own |
+| The Patient Kettle (`patient_kettle`) | a cogwood over a boiler that a tinkerer left there while he fetched one small part from Gearhaven | the middle of the Brookwood, in an opening |
+| The Foreman (`old_foreman`) | the cogwood that came up through the first mill of the tinkerers, took it off the ground and has not put it down | the Gear Hills, by the road along the gorge of the Moss |
 | The nine Winter Mothers (`winter_mother_eldest`, `_hush`, `_rime`, `_twain`, `_lantern`, `_skirts`, `_lean`, `_barrow`, `_youngest`) | huge, blue-white firs, each with a story of its own | their grove, at the edge of the Northfirs |
 | The King's Mast (`larch_mast`) | the straightest larch of the north | the middle of the Northfirs |
 | Old Crookback (`old_crookback`) | a pine that points the way to the mountains | by a dark pool, in the east of the Northfirs |
@@ -2451,6 +2486,68 @@ within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). Why a
 | the beech hollow (`208,5440`) | 4.4 → 6.4 ms | 15.0 → 18.6 ms |
 
 An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need about 14 ms in the dearest of these on Medium, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). At night the lights of the grove come on besides; that was not measured.
+
+### The magical trees
+
+The striderwoods, the gatetrees and the dewlights of the Elderwood (#455; what they are is in [the invented trees](nature.md#invented-trees), how they are made in [The trees that aren't of this earth](trees-and-foliage.md#the-trees-that-arent-of-this-earth)).
+[`magical.py`](../../tools/worldgen/magical.py) puts them in the finished wood, after its borders, its forsaken places and its small lakes, so that **nothing that the owner approved moves for them**: no tree, no dead wood, no glade, no hollow tree. Only the old trees whose place a striderwood takes are gone.
+
+`magical` of a forest has the settings of [`rare`](#rare-trees), and these:
+
+| Setting | What it says |
+| - | - |
+| `steepest` | the steepest ground that they stand on, in degrees. `rare` has it too |
+| `one_way` | those of a group look the same way, about |
+| `over_ways` | they stand over a way into a glade, so many metres outside it, and are turned across it |
+| `whole` | there is no smaller group than the least of `count`: where there is no room for so many, there is none (`rare` has it too) |
+| `round` | the id of one of the `named` trees: the first group stands round it, though it is of another kind |
+| `stones` | what lies in a row on both sides of that way: its `kinds`, `size`, `step` from one to the next, `off` the middle of the way, how far they `run` into the wood and towards the glade, and which share is `gone` |
+
+- **Striderwoods** take the place of an old tree with 4.6 m of free ground round it, on ground of at most 8 degrees, so that all their feet are in it, and with no water and no road within 5.4 m: 51 in the Elderwood, in 45 places, alone or in twos that go the same way. The ferns between their roots are placed each for itself, on the ground.
+- **Gatetrees** stand over one of the three ways that lead into every glade: 43. Both trunks need room, nearly level ground, and a way that is free of trunks and boulders for 7.5 m before and behind them. None stands at a forsaken place, or at the glade of a settlement.
+- **Dewlights** are added by brooks and in wet hollows: 171 in 56 places, two to five together.
+- **Twistwoods** are added in the lighter places of the Brookwood: 76 in 16 groups of three to seven, one of them round Widdershins, which goes the other way.
+- **Cogwoods** are added there too, alone, about 330 m or more apart: 6 of them. **Those of the Gear Hills** come from `magical` in [`groves.json`](../../data/world/groves.json): [`lone_wonders.py`](../../tools/worldgen/lone_wonders.py) puts them there when
+  all other trees of the open land stand, and again nothing moves for them. 14 stand alone, 210 m or more apart, at 11 to 60 m from a road, with nothing between them and it, no crown and no hill, and they turn the broad side of their machine to it. The nearer to the gorge of the Moss, the more there are (`near`).
+  The first is the one with a name (`named`).
+- **How often one meets one** in the Elderwood: in half an hour, on a way that turns and stays in the wood, one comes within 40 m of 3.2 places with one of these at a walk of 1.6 m/s (0.9 with striderwoods, 1.0 with a gatetree, 1.3 with dewlights; 4 % of such walks pass none), and of 5.9 at 3 m/s. Computed from the placed trees, over 1,000 ways.
+
+**What those of the Elderwood cost** (2026-12-29, the GPU's time for a frame, in the same view with the trees of before and with these, while other work kept the processor busy):
+
+| View | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+| - | - | - |
+| Five dewlights near by at 23:00 | before 8.1 and 8.6 ms, now 9.0 and 8.8 | before 25.5 and 24.3 ms, now 22.4 |
+| Two striderwoods at noon | before 8.2 and 7.1 ms, now 7.0 and 7.4 | before 22.5 ms, now 27.1 |
+
+So less than 1 ms on Medium at the dewlights, and no clear difference at the striderwoods. With the owner's effects the same view differed by several ms from run to run, up and down, which hides what these add.
+
+**What those of the Brookwood and the Gear Hills cost** (2026-12-29, measured in the same way, at 13:00, two runs of each, before → now):
+
+| View | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+| - | - | - |
+| Seven twistwoods near by | 5.7 and 5.6 → 5.3 and 6.3 ms | 19.4 and 19.5 → 20.8 and 20.7 ms |
+| The Patient Kettle, from 12 m | 6.0 and 4.8 → 6.3 and 5.4 ms | 20.5 and 20.5 → 21.6 and 21.6 ms |
+
+So less than 1 ms on Medium, where the runs differ by as much, and 1.1 to 1.3 ms with the owner's effects, right before them.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, and `--hour 23` for the night:
+
+| What | `--at` | `--look` |
+| - | - | - |
+| The Long Strider, at the edge of a large glade | `long_strider` | |
+| Two striderwoods that go the same way | `-1146.1,-2892.9` | 15 |
+| A striderwood among ferns | `-2632.6,-3110.9` | 255 |
+| The Old Way In, a high gatetree | `old_way_in` | |
+| A gatetree with stones; go through it at night | `-1059.4,-2499.1` | 195 |
+| Dewlights by a brook | `-1711.1,-1960.9` | 210 |
+| The Long Strider and a gatetree across the glade, from 90 m | `-1644.7,-1962.1` | 350 |
+| Widdershins and the twistwoods round it (Brookwood) | `widdershins` | |
+| Seven twistwoods, seen from 30 m; go straight on, between them | `-1360,592` | 297 |
+| The Patient Kettle, a cogwood in an opening (Brookwood) | `patient_kettle` | |
+| The Foreman (Gear Hills); go under its frame | `old_foreman` | |
+| The Foreman from across the road, behind the poplars | `85,2697` | 88 |
+| A cogwood with a large wheel, on the slope over the gorge | `15,2937` | 249 |
+| A cogwood with a boiler, along a paved road | `1476,3222` | 322 |
 
 ### The forsaken places
 
@@ -2583,7 +2680,22 @@ the trees has to be built again then. `world_build/groves/` has a map to look at
 | `orchards`, `groups` | how `wide` and `long`, and the `step`; how many trees (`count`) and how many of them are `alike` |
 | `regions` | each with its `palette`, what is `everywhere`, and its `parts`: a `share` and what it `likes`, or a place by hand (`at`); and of `woods`, `groups`, `lone` trees, `fields` and `orchards` how many there are on a square kilometre (`each`), of `roads` and `water` the `share` with a row |
 | `towns`, `near_forests`, `by_hand` | the orchards round the towns; the woods near a forest; and those that are put somewhere |
+| `magical`, `named` | [what is not of this earth](#the-magical-trees) and stands alone where one sees it from a road: its `region`, `kinds` and `count`, how far `apart` and `from_road`, the `steepest` ground, how many metres are `clear` round it, and what it stands `near`; and those with a name |
 | `keeps`, `grounds`, `steep` | how far all of it keeps from what, on which painted ground it grows, and how steep it can be |
+
+#### The windharps on the passes
+
+On every way up of [`climbs.json`](../../data/world/climbs.json), by each of its level places, stand one or two [windharps](trees-and-foliage.md#the-windharp) (#457), put there by hand in `"across_wind"` of
+[`groves.json`](../../data/world/groves.json). `build_groves.py` places them with the other trees outside the forests:
+
+- **The `wind` of a way** is where it comes from there, in degrees from north over east. All windharps on that way stand across it and lean to where it goes. It blows about along the path, so one sees their broad side on the way up.
+- **Where they stand** was worked out from the ground: which places that one can walk to are seen against the sky from the most of the path below, 100 to 500 m before one is there. In the narrow Hoar Cleft that is only from 100 m on.
+- **Their boughs too keep off the path**, the water and the settlements, and the ground is no steeper than 36°. The build stops, and says which it is, when one can't stand where it was put.
+- **No large rock stands within 13 m of one** (`build_rocks.py`), so that they stand free.
+- **They are seen from however far away**, while of other small trees most are left out there.
+- One with an `id`, a `name` and a place `from` which one sees it is in the list of the walk: Old Wintersong, on the Frosthorn.
+
+Places to look at them from, with `--at X,Z --look DEGREES`: `-820,-4806` 87 and closer by `-726,-4814` 70 (Old Wintersong), `-1352,-4864` 0 (the Snow Cup), `-2376,-4754` 8 (the Hoar Cleft), `2442,-4808` 335 (the Long Shoulder), `4362,-728` 47 (the Iron Saddle) and `4300,-362` 167 (the Windhorn).
 
 #### Places to look at the trees of the open land
 

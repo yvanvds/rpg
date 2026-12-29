@@ -8,8 +8,8 @@ const FASTER := 3
 const SIDES := 3
 const FROM := 3.6
 const TICKS := 100
-## Of each way that a trunk can grow one: thick, leaning, winding, forked, and two on one foot.
-const KINDS: Array[String] = ["oak_burly", "oak_leaning", "oak_crooked", "beech_gnarled", "beech_forked", "beech_slender_twin", "beech_slender_bent", "birch_leaning"]
+## Of each way that a trunk can grow one: thick, leaning, winding, forked, and two on one foot; and the flat windharps (#457).
+const KINDS: Array[String] = ["oak_burly", "oak_leaning", "oak_crooked", "beech_gnarled", "beech_forked", "beech_slender_twin", "beech_slender_bent", "birch_leaning", "windharp", "windharp_low", "windharp_twin"]
 
 var _ticks := Engine.physics_ticks_per_second
 
@@ -25,7 +25,8 @@ func test_one_walks_up_to_the_bark_that_one_sees_and_not_into_it() -> void:
 	Engine.time_scale = FASTER
 	var trees := {}
 	for i in KINDS.size():
-		trees[KINDS[i]] = [Vector3(100.0 * i, 0, 0)]
+		# The plane that is the ground ends 1000 m from its middle.
+		trees[KINDS[i]] = [Vector3(50.0 * i, 0, 0)]
 	SmallForest.write(WORLD, trees)
 	var ground := StaticBody3D.new()
 	var plane := CollisionShape3D.new()

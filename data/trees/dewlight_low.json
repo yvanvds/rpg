@@ -1,0 +1,18 @@
+{
+	"_comment": "A low, wide dewlight, some 4 m, that bends over the water.",
+	"name": "DewlightLow",
+	"seed": 573,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/birch_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.55, 0.8],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {"height": 2.6, "radius_bottom": 0.09, "radius_top": 0.025, "lean": 1.1, "wobble": 0.5, "quality": 2, "flare": 0.6, "flare_height": 0.1, "flare_lobes": 0.8, "sink_depth": 0.2},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.35, "end": 0.97, "angle": 64.0, "length": 0.75, "length_curve": [[0, 1], [1, 0.55]], "radius": 0.45, "segments": 5, "gnarl": 0.7, "up_force": 0.35},
+		{"count": 7, "terminal": true, "start": 0.2, "end": 1.0, "angle": 50.0, "length": 0.42, "radius": 0.45, "segments": 3, "gnarl": 0.5, "up_force": 0.1}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.35, "leaf_count": 1, "leaf_size": 0.6, "leaf_start": 0.3, "leaf_angle": 40.0},
+	"drops": {"material": "res://assets/trees/dewdrops.tres", "count": 210, "size": 0.055}
+}

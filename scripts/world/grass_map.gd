@@ -271,6 +271,8 @@ class _Begun:
 	var open_circles: Array[Vector3] = []
 	## And what of [member GrassMap.fallen], [member GrassMap.rocks] and [member GrassMap.wonders] lies there, as [method FallenField.lying_in] has it.
 	var lying: Array[PackedVector2Array] = []
+	## And where people walk round their beds, as [method WonderField.trodden_in] has it: there is no grass either (#450).
+	var trodden: Array[PackedVector2Array] = []
 	## The rows that are done.
 	var wet_rows := 0
 	var rows := 0
@@ -319,6 +321,7 @@ func _begin(block: Vector2i) -> _Begun:
 		begun.lying.append_array(rocks.lying_in(area))
 	if wonders != null:
 		begun.lying.append_array(wonders.lying_in(area))
+		begun.trodden = wonders.trodden_in(area)
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
@@ -421,11 +424,14 @@ func _grow(begun: _Begun, z: int) -> void:
 		if begun.marsh and waters.decode_u32(at) == 0:
 			waters[at + 3] = shores.number_on_land(place.x, place.z, height, sea_level)
 		var here_ := Vector2(place.x, place.z)
+		var is_on := func(piece: PackedVector2Array) -> bool:
+			return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x
 		var in_circle := func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z
 		gathers[at + 2] = 0 if (begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
 				or begun.circles.any(in_circle)) and not begun.open_circles.any(in_circle) \
-				or begun.lying.any(func(piece: PackedVector2Array) -> bool:
-					return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x) else 255
+				or begun.lying.any(is_on) or begun.trodden.any(is_on) else 255
+		if begun.trodden.any(is_on):
+			allowed = 0.0
 		var grazed := false
 		if parts != null:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)

@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/painterly_prop.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/old_metal_albedo.webp" id="2_albedo_texture"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/old_metal_normal.webp" id="3_normal_texture"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/old_metal_surface.webp" id="4_surface_texture"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/normal_texture = ExtResource("3_normal_texture")
+shader_parameter/surface_texture = ExtResource("4_surface_texture")
+shader_parameter/matt = Vector2(0.6, 1)
+shader_parameter/metal_roughness = Vector2(0.28, 0.6)
+shader_parameter/metal_tint = Vector3(1.45, 1.28, 0.9)
+shader_parameter/metal_most = 0.55

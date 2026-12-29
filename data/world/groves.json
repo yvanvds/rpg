@@ -1,5 +1,5 @@
 {
-	"_comment": "The trees outside the forests (#414; docs/design/world-building.md, \"The trees of the open land\"), for tools/worldgen/build_groves.py. The kinds are those of forests.json. \"grounds\": how much stands on each painted ground; \"steep\": from how many degrees on less, and from where on nothing. \"keeps\": metres from a forest (\"forest\") and between small woods (\"woods\"), how steep it can be for a wood or a group (\"steepest\") and for an orchard or a row through a field (\"level\"), and the share of the crossroads and of the bridges with a group. \"seen_afar\": times their chance to be left out of what is seen from afar. \"layers\": as those of a forest; each of the \"woods\" says of which it is made, its \"size\" (metres from its middle), how \"long\" it is for its width, how \"ragged\", which causes it \"likes\", how many have a \"glade\", and what lies there (\"fallen\", on a hectare). \"rows\": \"step\" from tree to tree and \"off\" from the edge of the road or the water, \"run\" the length of one, \"both\" the share that is on both sides, \"gone\" the trees that are missing, \"renewed\" those that are \"young\", and \"loose\", 0 to 1, how far they are out of line. \"groups\": \"count\" trees, of which the share \"alike\" is of one kind. \"regions\": those of meadows.json, but with parts of their own: \"woods\", \"groups\", \"lone\" trees, rows along \"fields\" and \"orchards\", \"each\" on a square kilometre, and the \"share\" of the \"roads\" and of the banks (\"water\") with a row; what is \"everywhere\" is in every part that says nothing else about it. \"near_forests\": a wood so near a forest is of its kinds. \"towns\": the orchards round them, and more trees along the roads there.",
+	"_comment": "The trees outside the forests (#414; docs/design/world-building.md, \"The trees of the open land\"), for tools/worldgen/build_groves.py. The kinds are those of forests.json. \"grounds\": how much stands on each painted ground; \"steep\": from how many degrees on less, and from where on nothing. \"keeps\": metres from a forest (\"forest\") and between small woods (\"woods\"), how steep it can be for a wood or a group (\"steepest\") and for an orchard or a row through a field (\"level\"), and the share of the crossroads and of the bridges with a group. \"seen_afar\": times their chance to be left out of what is seen from afar. \"layers\": as those of a forest; each of the \"woods\" says of which it is made, its \"size\" (metres from its middle), how \"long\" it is for its width, how \"ragged\", which causes it \"likes\", how many have a \"glade\", and what lies there (\"fallen\", on a hectare). \"rows\": \"step\" from tree to tree and \"off\" from the edge of the road or the water, \"run\" the length of one, \"both\" the share that is on both sides, \"gone\" the trees that are missing, \"renewed\" those that are \"young\", and \"loose\", 0 to 1, how far they are out of line. \"groups\": \"count\" trees, of which the share \"alike\" is of one kind. \"regions\": those of meadows.json, but with parts of their own: \"woods\", \"groups\", \"lone\" trees, rows along \"fields\" and \"orchards\", \"each\" on a square kilometre, and the \"share\" of the \"roads\" and of the banks (\"water\") with a row; what is \"everywhere\" is in every part that says nothing else about it. \"across_wind\": the windharps (#457) on each of the ways up of climbs.json, all across the \"wind\" there, which comes from so many degrees, from north over east; one with a name says \"from\" where one sees it. \"near_forests\": a wood so near a forest is of its kinds. \"towns\": the orchards round them, and more trees along the roads there.",
 	"seed": 414,
 	"grounds": {"grassland": 1.0, "plains": 1.0, "heath": 1.0, "earth": 1.0, "leaf_wood": 1.0, "fir_wood": 1.0, "marsh": 0.8, "scree": 0.35, "beach": 0.1, "snow": 0.45, "boulders": 0.4, "leaf_mud": 0.6, "road": 1.0, "track": 1.0, "trail": 1.0, "cobbles": 1.0, "desert_road": 1.0},
 	"steep": [30, 40],
@@ -168,9 +168,58 @@
 		"ironback_north": {"fir_island": 1.0, "pine_clump": 0.7},
 		"gloamwood": {"gloam_holt": 1.0},
 		"southwood": {"dry_oak_wood": 1.0, "umbrella_clump": 0.5}}},
+	"across_wind": {
+		"hoar_cleft": {"wind": 206, "trees": [
+			{"kind": "windharp_twin", "at": [-2404, -4802], "size": 1.05},
+			{"kind": "windharp", "at": [-2360, -4812], "size": 1.0},
+			{"kind": "windharp_low", "at": [-2324, -4836], "size": 1.05}
+		]},
+		"snow_cup_pass": {"wind": 347, "trees": [
+			{"kind": "windharp_twin", "at": [-1308, -4748], "size": 1.0},
+			{"kind": "windharp", "at": [-1372, -4956], "size": 1.1},
+			{"kind": "windharp_low", "at": [-1383, -4946], "size": 1.0},
+			{"kind": "windharp_low", "at": [-1236, -5004], "size": 1.0},
+			{"kind": "windharp", "at": [-1132, -4972], "size": 1.0}
+		]},
+		"frosthorn": {"wind": 290, "trees": [
+			{"kind": "windharp_twin", "at": [-1052, -4684], "size": 1.0},
+			{"kind": "windharp_low", "at": [-1041, -4695], "size": 1.05},
+			{"id": "old_wintersong", "name": "Old Wintersong", "why": "The windharp on the Frosthorn, the highest tree there is. The shepherds of Kilncote say that it sings a day before the snow comes; none of them stayed up there to hear whether that is so.", "kind": "windharp", "at": [-716, -4812], "size": 1.1, "from": [-731, -4811]}
+		]},
+		"long_shoulder": {"wind": 340, "trees": [
+			{"kind": "windharp", "at": [2332, -4920], "size": 1.1},
+			{"kind": "windharp_low", "at": [2350, -4932], "size": 1.0},
+			{"kind": "windharp_twin", "at": [2428, -4824], "size": 1.0},
+			{"kind": "windharp", "at": [2312, -4672], "size": 1.05},
+			{"kind": "windharp_low", "at": [2304, -4686], "size": 1.0},
+			{"kind": "windharp_twin", "at": [2424, -5136], "size": 1.0},
+			{"kind": "windharp_low", "at": [2436, -5128], "size": 1.0},
+			{"kind": "windharp", "at": [2516, -5272], "size": 1.0},
+			{"kind": "windharp_low", "at": [2484, -5348], "size": 1.1}
+		]},
+		"iron_saddle": {"wind": 245, "trees": [
+			{"kind": "windharp", "at": [4452, -812], "size": 1.0},
+			{"kind": "windharp_low", "at": [4452, -840], "size": 1.0},
+			{"kind": "windharp_twin", "at": [4484, -784], "size": 1.0}
+		]},
+		"windhorn": {"wind": 10, "trees": [
+			{"kind": "windharp", "at": [4378, -426], "size": 1.0},
+			{"kind": "windharp_low", "at": [4332, -448], "size": 1.0},
+			{"kind": "windharp_twin", "at": [4296, -220], "size": 1.05},
+			{"kind": "windharp_low", "at": [4282, -228], "size": 1.0},
+			{"kind": "windharp", "at": [4384, -216], "size": 1.0}
+		]}
+	},
 	"by_hand": [
 		{"wood": "tinkle_copse", "at": [2800, 500], "size": 62, "in": ["tinkle_copse"]},
 		{"wood": "skerry_birches", "at": [1500, -5900], "size": 58, "in": ["skerry_lights"]}
+	],
+	"magical": {
+		"cogwoods": {"region": "gear_hills", "kinds": {"cogwood": 1.0, "cogwood_boiler": 1.0, "cogwood_frame": 1.0}, "count": 14, "apart": 210, "from_road": [11, 60], "steepest": 14, "clear": 4.0,
+			"near": [{"line": [[500, 2200], [100, 2900], [200, 3500], [0, 4100]], "within": 1100}]}
+	},
+	"named": [
+		{"id": "old_foreman", "name": "The Foreman", "why": "The first mill of the tinkerers stood here, long before there was ember-crystal. The tree came up through it, took it off the ground and has not put it down.", "kind": "cogwood_frame", "at": [140, 2700], "size": 1.08}
 	],
 	"regions": {
 		"goldmead": {"seed": 41411, "palette": "farmland", "everywhere": {"roads": {"share": 0.28, "kinds": {"poplar_avenue": 1.0, "oak_avenue": 0.3}}, "water": {"share": 0.3, "kinds": {"pollard_bank": 1.0, "alder_bank": 0.7}}, "lone": {"each": 0.8, "kinds": {"oak_broad": 1.0, "oak_burly": 0.5}}}, "parts": {

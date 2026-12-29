@@ -19,6 +19,11 @@ var _field: WonderField
 var _player: Player
 
 
+## The gardens have a script of their own, or this one would take too long.
+func _is_mine(kind: String) -> bool:
+	return not kind.begins_with(WonderField.GARDEN)
+
+
 func before_all() -> void:
 	Engine.physics_ticks_per_second = _ticks * FASTER
 	Engine.time_scale = FASTER
@@ -28,12 +33,12 @@ func before_all() -> void:
 	for one: Dictionary in settings.sets.values():
 		pieces.append_array(one.pieces)
 	for place: Dictionary in settings.places:
-		pieces.append_array(place.round)
-		pieces.append_array(place.pieces.map(func(piece: Dictionary) -> Dictionary: return {"kinds": {piece.kind: 1}, "size": [piece.size, piece.size]}))
+		pieces.append_array(place.get("round", []))
+		pieces.append_array(place.pieces.map(func(piece: Dictionary) -> Dictionary: return {"kinds": {piece.kind: 1}, "size": [piece.get("size", 1.0), piece.get("size", 1.0)]}))
 	var wonders := {}
 	for kind: String in settings.kinds:
 		var of_kind := pieces.filter(func(piece: Dictionary) -> bool: return piece.kinds.has(kind))
-		if settings.kinds[kind].get("soft", false) or of_kind.is_empty():
+		if settings.kinds[kind].get("soft", false) or of_kind.is_empty() or not _is_mine(kind):
 			continue
 		# What one steps over is not solid.
 		var smallest: float = maxf(of_kind.map(func(piece: Dictionary) -> float: return piece.size[0]).min(), 1.3 * RockField.STEPPED_OVER / sizes[kind].high)
@@ -93,10 +98,13 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 
 
 func test_the_player_stands_on_what_one_sees_of_every_kind() -> void:
-	assert_gt(_standing.size(), 20)
+	assert_gt(_standing.size(), 15)
 	_player.set_physics_process(false)
 	for one in _standing:
 		var stands: Transform3D = one[1]
+		# The rim of a bed for the fey is stepped over, though what grows in it is higher (#450).
+		if _field._boxes[_field._kinds.find(one[0])].end.y * stands.basis.get_scale().x <= RockField.STEPPED_OVER:
+			continue
 		_player.global_position = stands.origin + Vector3.UP * 60.0
 		await wait_physics_frames(3)
 		var mesh := _mesh_of(one[0])

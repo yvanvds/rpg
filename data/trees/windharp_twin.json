@@ -1,0 +1,23 @@
+{
+	"_comment": "A windharp (#457) of nearly 7 m, on two trunks whose boughs grew into each other.",
+	"name": "WindharpTwin",
+	"seed": 4573,
+	"bark_material": "res://assets/trees/windharp_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.85, 1.0],
+	"solid_as_drawn": true,
+	"fan": {
+		"trunks": [[-0.3, -11.0, 1.7, 0.24], [0.34, 9.0, 2.1, 0.27]],
+		"boughs": 5,
+		"spread": 104.0,
+		"long": [2.9, 4.2],
+		"wide": 0.29,
+		"thick": 0.21,
+		"lean": 1.2,
+		"cup": 0.7
+	},
+	"trunk": {},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

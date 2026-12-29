@@ -1,0 +1,24 @@
+{
+	"_comment": "A fern, up to one's knee, as they grow in a ring between the roots of a striderwood.",
+	"name": "StriderFern",
+	"seed": 556,
+	"bark_material": "res://assets/trees/fern_bark.tres",
+	"leaf_material": "res://assets/trees/strider_fern_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.75, 1.05],
+	"fronds": {"count": 11, "long": 1.05, "wide": 0.27, "rise": 58.0, "droop": 112.0},
+	"trunk": {
+		"height": 0.08,
+		"radius_bottom": 0.05,
+		"radius_top": 0.04,
+		"lean": 0.05,
+		"wobble": 0.05,
+		"quality": 1,
+		"flare": 0.3,
+		"flare_height": 0.2,
+		"flare_lobes": 0.6,
+		"sink_depth": 0.15
+	},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

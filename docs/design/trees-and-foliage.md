@@ -169,6 +169,33 @@ Made in #410; how common they are is in [The nature of the continent](nature.md#
 - **Rowan** (`rowan`, `rowan_stems`, `rowan_old`; 7 to 10 m): compound leaves with bunches of red berries.
 - **Emberwort**: knee high, dark, with buds that glow. A leaf map with `glow` in its green says where; the foliage shader has `glow_strength` for it.
 
+## The trees that aren't of this earth
+
+The magical trees of the Elderwood (#455), and those of the Brookwood and the Gear Hills (#456). Their shape, their size and what glows on them mark the magic, never the colour of their leaves, which is that of the wood. What an ordinary species can't have is made by
+[`tree_wonders.gd`](../../tools/tree_wonders.gd), a helper of `generate_trees.gd`, from settings of their own in [`data/trees/`](../../data/trees):
+
+- **`legs`**, for a tree that stands high on its roots. The generator's tree is raised to `lift`, and each leg is a tube along a curve: out of the trunk, over a knee, down, and into the ground, with thinner roots grown along it
+  and toes that spread from its foot. One is set by hand, by which way it goes, how far, how thick and how it bends, because the pose is what makes the tree look as if it walks: one foot far ahead, one far behind. The feet go some 1.3 m deep,
+  so that none floats on a slope. The legs are solid as they are drawn; the toes are not, or one would trip over them.
+  - The **striderwood** (`striderwood` 15 m, `striderwood_long` 17 m, `striderwood_low` 13 m on six legs) has four to six, and at least 2.4 m of room below. **`strider_fern`**, knee high, grows in a ring between them.
+  - The **gatetree** (`gatetree` 14 m, `gatetree_high` 17 m, a pointed arch, `gatetree_low` 12 m) has two, which are its two trunks. It is made to face along z, so that it can be turned across a way.
+- **`shimmer`**: a sheet in the arch between two legs, on which [`gate_shimmer.gdshader`](../../scenes/world/gate_shimmer.gdshader) draws broken threads of light along the wood and sparks that drift up between them, never so much that one sees the sheet. Only at night, all of it from 9 m, nothing of it from 20 m, and
+  gone before one's eyes while one walks through.
+- **`drops`**: points of light that hang from the thinnest twigs, on the **dewlight** (`dewlight` 5 m, `dewlight_twin` 6 m, `dewlight_low` 4 m). [`drops.gdshader`](../../scenes/world/drops.gdshader) turns each to the camera and never lets it become smaller than a pixel. By
+  day they are clear, and flash now and then as one moves past; after dark they glow. [`EmberLights`](../../scripts/world/ember_lights.gd) gives the nearest trees a weak light, at night only.
+
+- **`coil`**: a trunk that winds up like a corkscrew to `lift`, where the generator's crown sits on it. `depth` is how far it swings out, `each` the height of one turn, `way` 1 or -1 which way it goes, and `cords` how many strands it is twisted of. That is the **twistwood** (`twistwood` 9 m,
+  `twistwood_tall` 11 m, `twistwood_low` 8 m, and `twistwood_contrary`, which goes the other way). It is solid as it is drawn.
+- **`machine`**: metal in a trunk, made by [`tree_machines.gd`](../../tools/tree_machines.gd). Its `parts` are a `wheel`, a `shaft`, a `pipe`, a `boiler` or a `frame`, each set by hand: which way it is, how high and how far out. Its `lips` are the rings of bark that closed round the metal, from which verdigris `runs`
+  down the bark, as [`mossy_bark.gdshader`](../../scenes/world/mossy_bark.gdshader) draws it. The metal is one material, `old_metal.tres`, whose texture (brass, copper gone green, rusty iron) `tools/generate_machine_textures.py` draws from noise. Its brass is mostly bare and not very metallic:
+  with more verdigris on it, or as dark as real metal is under a crown, one could not tell it from the hills behind it at 20 m. That is the **cogwood** (`cogwood`, `cogwood_boiler`, `cogwood_frame`). What one can walk into is solid; what is higher than 3.4 m isn't. The broad side of its machine lies along x, so it is turned with its z to
+  who should see it.
+
+[`tests/test_wound_and_machine_trees.gd`](../../tests/test_wound_and_machine_trees.gd) has the player run at each of these from six sides, and away again.
+
+[The pictures from afar](#from-afar) have the drops too, larger, or they would be lost, and they glow there after dark; the shimmer isn't in them.
+[`tests/test_magical_trees.gd`](../../tests/test_magical_trees.gd) walks under each striderwood between any two of its roots, and through each gatetree from both sides, with the camera behaving.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
@@ -293,6 +320,18 @@ Made in #414, for rows, orchards, water, the coast and the hills. All the others
   not made quite as flat as its layer, or nobody would see it from the side.
 - **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side.
 - **They have a colour of their own**, but for the poplars, the pollards and the bent birches, which take the palette of [their region](world-building.md#the-trees-of-the-open-land).
+
+### The windharp
+
+Made in #457, for the passes and the summits: `windharp` (5.4 m high), `windharp_low` (4.2 m high and 6 m wide) and `windharp_twin` (6.4 m, on two trunks). The generator makes round branches, and this is a flat fan with holes in it,
+so `"fan"` in the data of a species has [`tools/windharp_shape.gd`](../../tools/windharp_shape.gd) make it instead:
+
+- **It is drawn flat first**: broad boughs that end in tines, as an antler does, and run into each other where they meet; out of those come the holes, in rows along each bough, and slits. That becomes a skin on both sides, round towards every edge.
+  The keys (`trunks`, `boughs`, `spread`, `long`, `wide`, `thick`, `lean`, `cup`) are explained in the tool.
+- **It leans and curves downwind**, along its own z, so who places it turns it across the wind. Six roots hold it.
+- **The wood** is that of the palewood in grey (`windharp_bark.tres`), without its light at night, and its grain runs along each bough.
+- **It is solid as it is drawn** (`solid_as_drawn`), up to 2.6 m; no hole is wide enough to get stuck in.
+- 9,000 to 14,000 triangles near by, 2,300 to 3,400 in the last level of detail. The holes are large enough to show in [its pictures from afar](#from-afar) too.
 
 ## The undergrowth
 
@@ -423,6 +462,25 @@ What grows and stands in the Ochre Waste (#415), and still `draft`. The same too
 tools/generate_desert_textures.py && godot --headless --import
 godot --headless -s tools/generate_wonders.gd -- --only coil_a
 ```
+
+## The gardens of the desert
+
+What people keep by the water of the desert's settlements (#450), and still `draft`; which settlement has what is in [World building](world-building.md#the-gardens-by-the-water). All of it is made and drawn in code, by the same tool with the shapes of
+[`tools/garden_shapes.gd`](../../tools/garden_shapes.gd):
+
+| Kinds | What they are |
+|---|---|
+| `garden_greens`, `garden_onions`, `garden_beans`, `garden_glass`, `garden_fallow` | beds of 3 by 1.4 m with a low wall of mud, uneven as hands make it: chard and lettuce in rows, onions, beans on tents of poles, seedlings under bells of blown glass, and one that lies fallow, with dry stubble |
+| `garden_melons`, `garden_herbs` | round beds with a rim of stones: melons among their leaves, and lavender, sage and dill |
+| `garden_ditch`, `garden_ditch_head`, `garden_ditch_end` | a ditch with mud banks and water in it, 2 m at a time, the basin into which the water is poured, and its end. They go into each other |
+| `garden_sweep` | a well sweep: a beam on two pillars of mud, with a weight behind and a scoop in front |
+| `garden_jar`, `garden_jars` | water jars of clay, one with a scoop on its lid |
+| `garden_spoons` | copper spoons that hang from a pole and turn birds away |
+| `garden_fig`, `garden_pomegranate` | small trees with their fruit, 3 and 2.4 m high |
+
+- **The leaves** are of `garden_leaves.webp`, drawn by [`tools/generate_desert_textures.py`](../../tools/generate_desert_textures.py), under the shader of the desert's other leaves.
+- **One walks over a bed and a ditch**: a rim is 20 cm high, which is a step. The plants are walked through; a jar, a pillar and a trunk are solid.
+- **No grass grows round them**, within 0.9 m (`TRODDEN` in [`WonderField`](../../scripts/world/wonder_field.gd)): people walk there, and in the high grass of an oasis nobody would see a bed. Under the trees it does grow.
 
 ## The water plants
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Builds the mushrooms, the crystals and the ice (#419; docs/design/trees-and-foliage.md, "Mushrooms, crystals and ice"), and what grows and stands in the desert (#415, by
-## tools/desert_shapes.gd), which WonderField draws: of each of [constant KINDS] and [constant Desert.KINDS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
+## tools/desert_shapes.gd) and in the gardens there (#450, by tools/garden_shapes.gd), which WonderField draws: of each of [constant KINDS], [constant Desert.KINDS] and [constant Garden.GARDENS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
 ## first of them as the shape in which it is solid.
 ##
 ## A mushroom is a stem that bends, a cap that is turned round it, uneven, and gills: every level of detail is made anew, with fewer sides. The crystals grow out of a
@@ -19,6 +19,7 @@ const AssetManifest := preload("res://tools/asset_manifest.gd")
 const Rocks := preload("res://tools/generate_rocks.gd")
 const Fallen := preload("res://tools/generate_fallen.gd")
 const Desert := preload("res://tools/desert_shapes.gd")
+const Garden := preload("res://tools/garden_shapes.gd")
 const OUT := "res://assets/wonders/%s.scn"
 const MATERIAL := "res://assets/wonders/%s.tres"
 const SIZES := "res://assets/wonders/sizes.json"
@@ -116,7 +117,7 @@ func _init() -> void:
 
 ## All that this makes, and that has a size in [constant SIZES].
 static func _kinds() -> Array:
-	return KINDS.keys() + Desert.KINDS.keys()
+	return KINDS.keys() + Desert.KINDS.keys() + Garden.GARDENS.keys()
 
 
 ## The scene of the kind [param id], or null when it can't be made.
@@ -128,7 +129,7 @@ static func make(id: String) -> Node3D:
 	for level in 3:
 		var mesh := ArrayMesh.new()
 		if how.is_empty():
-			var found: Variant = Desert.build(mesh, id, level)
+			var found: Variant = Garden.build(mesh, id, level) if Garden.GARDENS.has(id) else Desert.build(mesh, id, level)
 			if found == null:
 				return null
 			if level == 0:

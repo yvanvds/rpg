@@ -1,0 +1,23 @@
+{
+	"_comment": "A windharp (#457), some 5.5 m high and as wide: a whole fan on one trunk.",
+	"name": "Windharp",
+	"seed": 4571,
+	"bark_material": "res://assets/trees/windharp_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.85, 1.0],
+	"solid_as_drawn": true,
+	"fan": {
+		"trunks": [[0.0, 2.0, 1.5, 0.3]],
+		"boughs": 7,
+		"spread": 150.0,
+		"long": [2.7, 3.6],
+		"wide": 0.3,
+		"thick": 0.24,
+		"lean": 0.9,
+		"cup": 0.7
+	},
+	"trunk": {},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

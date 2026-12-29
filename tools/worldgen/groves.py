@@ -7,7 +7,9 @@ and in the rest stand
 - rows along the roads, along the water and along the edges of fields: a run of one kind, with its gaps;
 - orchards, in straight rows, and those round the towns;
 - loose groups on the hills, where roads meet and at bridges and fords;
-- single trees.
+- single trees;
+- on the ways up into the mountains the windharps (#457), each put there by hand, all of one way across the same wind;
+- and, after all that, the magical ones (lone_wonders.py).
 
 Near a forest a wood can be of the kinds that the forest has.
 
@@ -27,16 +29,20 @@ from noise import fractal, smoothstep
 from stands import SettingsError, chances
 
 SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "world", "groves.json")
-KEYS = {"seed", "grounds", "steep", "keeps", "seen_afar", "layers", "woods", "rows", "orchards", "groups", "towns", "near_forests", "by_hand", "regions"}
+KEYS = {"seed", "grounds", "steep", "keeps", "seen_afar", "layers", "woods", "rows", "orchards", "groups", "towns", "near_forests", "across_wind", "by_hand", "regions"}
 WOOD = {"size": None, "long": [1.0, 1.7], "ragged": 0.3, "likes": {}, "layers": None, "glade": 0.0, "fallen": {}}
 ROW = {"kinds": None, "young": {}, "renewed": 0.08, "gone": 0.06, "step": None, "off": None, "run": [120, 400], "both": 0.5, "loose": 0.0, "larger": 1.0}
 ORCHARD = {"kinds": None, "wide": [30, 60], "long": [40, 90], "step": 7.5, "gone": 0.07}
 GROUP = {"kinds": None, "count": [3, 9], "apart": 0.85, "alike": 0.7, "larger": 1.0, "likes": {}}
 REGION = {"seed": None, "palette": None, "everywhere": {}, "parts": None}
+# What stands alone in the open land after all else, where one sees it from a road (lone_wonders.py), and those of them with a name.
+MAGICAL = {"region": None, "kinds": None, "count": None, "apart": None, "from_road": None, "steepest": 14, "near": [], "clear": 5.0}
+NAMED = {"id": None, "name": None, "why": None, "kind": None, "at": None, "size": 1.0}
 PART = {"share": 0.0, "likes": {}, "at": [], "ring": 0.0}
 # What stands in a part: how much of it there is, "each" on a square kilometre or the "share" of the lines that have it; and of which "kinds", with how common each is.
 WHAT = {"woods": "each", "groups": "each", "lone": "each", "fields": "each", "orchards": "each", "roads": "share", "water": "share"}
 RECIPES = {"woods": "woods", "groups": "groups", "fields": "rows", "roads": "rows", "water": "rows", "orchards": "orchards"}
+WINDHARP = {"kind": None, "at": None, "size": 1.0, "id": "", "name": "", "why": "", "from": []}
 TRIES = 8  # places in each square of the land that are looked at for what goes there
 # The squares, in metres: no more than one wood, group, tree, row or orchard in each.
 PITCH = {"woods": 200.0, "groups": 150.0, "lone": 90.0, "fields": 210.0, "orchards": 330.0}
@@ -48,8 +54,10 @@ def read_settings(kinds, forests, regions, sets, path=SETTINGS):
     """The settings, with every key filled in. [kinds] are those of the trees, [forests] the names of the forests, [regions] those of the meadows, and [sets] those of what can lie in a wood."""
     with open(path, encoding="utf-8") as f:
         settings = json.load(f)
-    if set(settings) - {"_comment"} != KEYS:
-        raise SettingsError(f"groves.json must have {', '.join(sorted(KEYS))}; look at {', '.join(sorted((set(settings) - {'_comment'}) ^ KEYS))}")
+    of_all = {"magical": {}, "named": []}
+    settings = {**of_all, **settings}
+    if set(settings) - {"_comment", *of_all} != KEYS:
+        raise SettingsError(f"groves.json must have {', '.join(sorted(KEYS))}; look at {', '.join(sorted((set(settings) - {'_comment', *of_all}) ^ KEYS))}")
 
     def filled(what, found, keys):
         missing, unknown = {key for key, value in keys.items() if value is None} - set(found), set(found) - set(keys)
@@ -111,12 +119,28 @@ def read_settings(kinds, forests, regions, sets, path=SETTINGS):
                 raise SettingsError(f"groves.json: {where} needs a share, or a place that it is at")
         if not any(part["share"] for part in region["parts"].values()):
             raise SettingsError(f"groves.json: no part of {name} has a share")
+    for id, one in settings["magical"].items():
+        one = settings["magical"][id] = filled(f"the magical {id}", one, MAGICAL)
+        known(f"the magical {id}", one["kinds"], kinds)
+        known(f"the magical {id}", [one["region"]], settings["regions"])
+        for near in one["near"]:
+            filled(f"a place of the magical {id}", near, {"line": None, "within": None})
+    for i, one in enumerate(settings["named"]):
+        one = settings["named"][i] = filled(f"the tree {one.get('id')}", one, NAMED)
+        known(f"the tree {one['id']}", [one["kind"]], {kind for magical in settings["magical"].values() for kind in magical["kinds"]})
     known("near_forests", settings["near_forests"]["woods"], forests)
     for forest, woods in settings["near_forests"]["woods"].items():
         known(f"near {forest}", woods, settings["woods"])
     known("towns", settings["towns"]["orchards"]["kinds"], settings["orchards"])
     for town, some in settings["towns"]["but"].items():
         known(f"round {town}", some, settings["orchards"])
+    for id, some in settings["across_wind"].items():
+        some = settings["across_wind"][id] = filled(f"across_wind {id}", some, {"wind": None, "trees": None})
+        for i, tree in enumerate(some["trees"]):
+            tree = some["trees"][i] = filled(f"a tree across the wind of {id}", tree, WINDHARP)
+            known(f"across_wind {id}", [tree["kind"]], kinds)
+            if tree["id"] and not (tree["name"] and len(tree["from"]) == 2):
+                raise SettingsError(f"groves.json: the tree {tree['id']} needs a name, and from where one sees it")
     for one in settings["by_hand"]:
         what = f"by hand at {one.get('at')}"
         known(what, one, {"wood", "group", "at", "size", "in"})
@@ -204,6 +228,11 @@ class Shape:
             gx, gz, wide = self.glade
             found = found * smoothstep((np.hypot(x - gx, z - gz) / (wide * (1.0 + 0.9 * fractal(x, z, self.seed, "glade", 1.2 * wide, 2))) - 1.0) / 0.12)
         return found
+
+
+def across(wind):
+    """How a tree is turned that stands across a [wind], which comes from so many degrees, from north over east: it leans to where that goes."""
+    return -np.radians(wind) % (2.0 * np.pi)
 
 
 def way_of_fields(seed, x, z):

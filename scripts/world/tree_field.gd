@@ -23,6 +23,7 @@ const FACES := "res://assets/trees/far/%s_faces.webp"
 const FAR_SHADER := preload("res://scenes/world/tree_far.gdshader")
 const GLOWING_BARK := preload("res://scenes/world/glowing_bark.gdshader")
 const LANTERN_BARK := preload("res://scenes/world/lantern_bark.gdshader")
+const DROPS := preload("res://scenes/world/drops.gdshader")
 const COMPUTE := preload("res://scenes/world/trees.glsl")
 ## In the file: the numbers of a square of trees of one kind (its column and row, the kind, the forest, its first tree and how
 ## many there are), and those of a tree (x, y, z, turn; width, height, bark, a chance; the colour of its leaves, 0).
@@ -103,6 +104,8 @@ var _own_leaves := PackedVector3Array()
 var _glows := PackedVector3Array()
 ## Of each kind, 1 when what glows on it is moss, which one sees by day too (#413).
 var _mossy := PackedFloat32Array()
+## Of each kind, 1 when what glows on it are drops, which do so only after dark (#455).
+var _dewy := PackedFloat32Array()
 ## Of each kind: the corners of its trunk; or, of one that is solid as it is drawn, its faces.
 var _trunks: Array[PackedVector3Array] = []
 var _as_drawn: Array[bool] = []
@@ -243,6 +246,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
 		_glows.append(glow_of(_levels[-1][0]))
 		_mossy.append(float(is_mossy(_levels[-1][0])))
+		_dewy.append(float(has_drops(_levels[-1][0])))
 		var faces := PackedVector3Array()
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
@@ -256,7 +260,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		glows[_kinds[i]] = _glows[i]
 	embers = EmberLights.new()
 	add_child(embers)
-	embers.begin(self, glows, camera, _kinds_that(_mossy))
+	embers.begin(self, glows, camera, _kinds_that(_mossy), _kinds_that(_dewy))
 	_set_quality()
 
 
@@ -275,11 +279,11 @@ static func pictured(id: String) -> String:
 	return species.get("like", id) if species is Dictionary else id
 
 
-## Whether the kind [param id], or the one that it is like, is solid as it is drawn: one that one can go into (#426), or between whose roots one can (#412).
+## Whether the kind [param id], or the one that it is like, is solid as it is drawn: one that one can go into (#426), or between or below whose roots one can (#412, #455).
 static func is_as_drawn(id: String) -> bool:
 	for one: String in [id, pictured(id)]:
 		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % one))
-		if species is Dictionary and (species.has("hollow") or species.has("buttresses") or species.get("solid_as_drawn", false)):
+		if species is Dictionary and (species.has("hollow") or species.has("buttresses") or species.has("legs") or species.get("solid_as_drawn", false)):
 			return true
 	return false
 
@@ -457,10 +461,13 @@ static func own_leaves(mesh: Mesh) -> Vector3:
 	return Vector3.ONE * 0.1
 
 
-## The light, linear, that the bark on [param mesh] gives where it glows (#410), as a mean over time; black for bark that does not.
+## The light, linear, that the bark on [param mesh] gives where it glows (#410), as a mean over time, or its drops (#455); black for a tree that does not.
 static func glow_of(mesh: Mesh) -> Vector3:
 	for surface in mesh.get_surface_count():
 		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		if material != null and material.shader == DROPS:
+			var drops: Color = (material.get_shader_parameter(&"glow_color") as Color).srgb_to_linear() * float(material.get_shader_parameter(&"glow_strength"))
+			return Vector3(drops.r, drops.g, drops.b)
 		if material == null or material.shader not in [GLOWING_BARK, LANTERN_BARK]:
 			continue
 		var numbers := {}
@@ -479,6 +486,13 @@ static func is_mossy(mesh: Mesh) -> bool:
 		return material != null and material.shader == LANTERN_BARK)
 
 
+## Whether drops hang from [param mesh] that glow, as from a dewlight (#455).
+static func has_drops(mesh: Mesh) -> bool:
+	return range(mesh.get_surface_count()).any(func(surface: int) -> bool:
+		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		return material != null and material.shader == DROPS)
+
+
 ## What the pictures are drawn with.
 func _pictures_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -494,6 +508,7 @@ func _pictures_material() -> ShaderMaterial:
 	material.set_shader_parameter(&"own_leaves", _own_leaves)
 	material.set_shader_parameter(&"glows", _glows)
 	material.set_shader_parameter(&"mossy", _mossy)
+	material.set_shader_parameter(&"dewy", _dewy)
 	return material
 
 

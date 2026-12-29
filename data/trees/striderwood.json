@@ -1,0 +1,26 @@
+{
+	"_comment": "A striderwood, some 15 m: an old, heavy tree high on five roots, with one foot before the others, as if it is about to walk off. One walks under it upright.",
+	"name": "Striderwood",
+	"seed": 551,
+	"bark_material": "res://assets/trees/strider_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.7, 0.95],
+	"takes_leaf_palette": true,
+	"collision_max_height": 1.6,
+	"legs": {"lift": 3.3, "depth": 1.3, "under": 0.45, "rises": 0.85, "each": [
+		{"turn": 0, "reach": 4.3, "thick": 0.4, "knee": 0.7, "out": 0.6, "down": 1.02, "bend": 0.35, "toes": 6},
+		{"turn": 68, "reach": 3.3, "thick": 0.33, "knee": 0.9, "out": 0.7, "down": 1.05, "bend": -0.3, "toes": 5},
+		{"turn": 141, "reach": 3.7, "thick": 0.36, "knee": 0.6, "out": 0.6, "down": 0.95, "bend": 0.3, "toes": 5},
+		{"turn": 212, "reach": 3.9, "thick": 0.38, "knee": 0.5, "out": 0.55, "down": 0.9, "bend": -0.35, "toes": 6},
+		{"turn": 289, "reach": 3.2, "thick": 0.32, "knee": 1.0, "out": 0.75, "down": 1.08, "bend": 0.25, "toes": 5}
+	]},
+	"trunk": {"height": 6.2, "radius_bottom": 0.82, "radius_top": 0.36, "lean": 1.0, "wobble": 0.7, "quality": 3, "flare": 0.08, "flare_height": 0.2, "flare_lobes": 1.0, "sink_depth": 0.0},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.35, "end": 0.98, "angle": 62.0, "length": 1.0, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 6, "gnarl": 1.05, "up_force": 0.4},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.58, "segments": 4, "gnarl": 0.9, "up_force": 0.3},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.4, "leaf_start": 0.15, "leaf_angle": 55.0},
+	"hangs": [{"material": "res://assets/trees/hanging_moss.tres", "count": 26, "size": 1.1, "wide": 0.6, "from": 2.9, "to": 7.5, "clear": 2.2}]
+}

@@ -1,0 +1,36 @@
+{
+	"_comment": "A cogwood, some 17 m: high in its trunk is a wheel as tall as two people, which it took up as it grew.",
+	"name": "Cogwood",
+	"seed": 581,
+	"bark_material": "res://assets/trees/cog_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.8, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.4,
+	"solid_as_drawn": true,
+	"trunk": {"height": 8.0, "radius_bottom": 1.0, "radius_top": 0.42, "lean": 0.4, "wobble": 0.4, "quality": 3, "flare": 0.6, "flare_height": 0.22, "flare_lobes": 1.0, "sink_depth": 0.45, "roots": {"count": 9, "start": 0.0, "end": 0.03, "angle": 90.0, "length": 0.28, "segments": 5, "gnarl": 1.0, "up_force": -0.84}},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.6, "end": 0.98, "angle": 64.0, "length": 1.0, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 6, "gnarl": 1.0, "up_force": 0.45},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.58, "segments": 4, "gnarl": 0.85, "up_force": 0.3},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.4, "leaf_start": 0.15, "leaf_angle": 55.0},
+	"machine": {"material": "res://assets/trees/old_metal.tres",
+		"parts": [
+			{"what": "wheel", "turn": 90, "up": 4.0, "out": 1.15, "tilt": 8, "size": 1.65, "teeth": 26, "spokes": 6, "thick": 0.2, "gone": 2},
+			{"what": "wheel", "turn": 250, "up": 2.9, "out": 0.85, "tilt": -6, "yaw": 14, "size": 0.8, "teeth": 15, "spokes": 4, "thick": 0.16, "gone": 1},
+			{"what": "shaft", "turn": 180, "up": 4.0, "out": 0.1, "yaw": 0, "tilt": 0, "size": 0.1, "long": 3.2},
+			{"what": "pipe", "way": [[35, 1.0, 0.6], [35, 1.1, 1.35], [30, 2.5, 1.25], [25, 2.7, 0.5]], "size": 0.09},
+			{"what": "pipe", "way": [[135, 5.6, 0.3], [135, 5.7, 1.35], [135, 6.6, 1.4]], "size": 0.12}
+		],
+		"lips": [
+			{"turn": 90, "up": 4.0, "wide": 0.55, "high": 2.9, "thick": 0.17, "runs": 3.0},
+			{"turn": 250, "up": 2.9, "wide": 0.45, "high": 1.5, "thick": 0.13, "runs": 2.2},
+			{"turn": 0, "up": 4.0, "wide": 0.55, "high": 0.55, "thick": 0.11, "runs": 2.4},
+			{"turn": 180, "up": 4.0, "wide": 0.55, "high": 0.55, "thick": 0.11, "runs": 2.6},
+			{"turn": 35, "up": 1.05, "wide": 0.42, "high": 0.42, "thick": 0.08, "runs": 0.8},
+			{"turn": 27, "up": 2.65, "wide": 0.42, "high": 0.42, "thick": 0.08, "runs": 1.4},
+			{"turn": 135, "up": 5.65, "wide": 0.5, "high": 0.5, "thick": 0.09, "runs": 2.0}
+		]}
+}

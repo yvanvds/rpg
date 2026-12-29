@@ -49,6 +49,8 @@ LEAST_SEEN = 0.05  # metres of it that are above the ground
 STEPPED_OVER = 0.16  # metres: what is lower is not solid (scripts/world/rock_field.gd)
 OFF_FOREST = 25.0  # metres that they stay away from a forest that has trees
 OFF_TREES = 1.4  # and from a tree
+LARGE = 1.0  # metres: what covers more round it stays farther away from a tree that is to be seen against the sky, a windharp (#457)
+OFF_OPEN = 13.0  # by so many metres
 
 
 def read_settings(path=SETTINGS, sizes=SIZES, more=()):

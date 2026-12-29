@@ -13,6 +13,8 @@ tools/generate_wonder_textures.py and tools/generate_desert_textures.py, in code
   dead_quiver_trunk (James Ray Cock, Dario Barresi, Rico Cilliers): dead_trunk_a, and
   the wood of dead_tree_a
   palm_tree_bark (Dimitrios Savva, Rico Cilliers): the bark of the palms
+- the gardens of the desert (garden_*) are made and drawn in code alone; what they are painted
+  with is of ../ground and ../rocks
 - the boulders that the crystals grow out of: see ../rocks/LICENSE.txt and
   ../fallen/LICENSE.txt
 
