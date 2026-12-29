@@ -207,6 +207,19 @@ func test_a_settlement_that_is_a_glade_has_what_grows_in_it() -> void:
 	assert_eq(map.gathers[GrassMap.texel(Vector2i(Vector2(126, 230) / SPACING)) + 2], 0, "but not one beside it")
 
 
+## A settlement in a forest has a common (#442), and nothing shows how far its houses may stand.
+func test_a_settlement_with_a_common_has_no_edge() -> void:
+	var numbers := PackedByteArray()
+	numbers.resize(65 * 65)
+	numbers.fill(2)
+	var of := func(id: String) -> ForestParts:
+		return ForestParts.of({"parts": [{"forest": "elderwood", "id": "beech_halls"}, {"forest": "elderwood", "id": id}], "part_maps": [{"x": 0, "z": 0, "cell": 4, "count": 65}]}, numbers)
+	var place := Vector2(HAMLET.x, HAMLET.y)
+	for id: String in ["common", "wet_hollows"]:
+		var map := _field(place, 1, of.call(id)).map
+		assert_eq(map.gathers[GrassMap.texel(Vector2i(place / SPACING)) + 2], 255 if id == "common" else 0, id)
+
+
 func test_the_graphics_settings_say_how_far_away_they_stand() -> void:
 	assert_eq(PlantField.QUALITY.keys(), SettingsCatalog.choice_values(SettingsCatalog.find("lod")))
 	if _has_no_gpu():

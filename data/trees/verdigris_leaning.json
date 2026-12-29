@@ -1,0 +1,21 @@
+{
+	"_comment": "A verdigris tree that hangs over the water, some 8 m.",
+	"name": "VerdigrisLeaning",
+	"seed": 532,
+	"bark_material": "res://assets/trees/verdigris_bark.tres",
+	"leaf_material": "res://assets/trees/verdigris_leaves.tres",
+	"texel_density": 480,
+	"bark_brightness": [0.8, 1.1],
+	"takes_leaf_palette": false,
+	"leaves_lie": 0.3,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"trunk": {"quality": 3, "flare": 0.8, "flare_height": 0.12, "flare_lobes": 1.0, "sink_depth": 0.35, "height": 6.4, "radius_bottom": 0.34, "radius_top": 0.12, "lean": 2.9, "wobble": 0.4, "roots": {"count": 5, "start": 0.0, "end": 0.03, "angle": 90.0, "length": 0.2, "segments": 5, "gnarl": 1.1, "up_force": -0.84}},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.45, "end": 1.0, "angle": 56.0, "length": 0.72, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 5, "gnarl": 1.1, "up_force": 0.7},
+		{"count": 5, "terminal": true, "start": 0.4, "end": 1.0, "angle": 50.0, "length": 0.36, "radius": 0.55, "segments": 3, "gnarl": 0.7, "up_force": 0.4},
+		{"count": 2, "terminal": true, "start": 0.2, "end": 0.95, "angle": 46.0, "length": 0.5, "segments": 1, "gnarl": 0.4, "up_force": 0.3}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.3, "leaf_start": 0.1, "leaf_angle": 52.0},
+	"winds": {"by": 0.35, "each": 4.5}
+}

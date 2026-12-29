@@ -30,11 +30,20 @@ layout(set = 0, binding = 0, std140) uniform Field {
 	vec4 ends;
 	// From where on there are fewer trees; the fewest, as a share of them.
 	vec4 thin;
+	// The ground as Terrain3D draws it (scenes/world/ground.gdshader): x and z of the middle of its mesh, how many vertices each level has to a side, and
+	// how many metres those of the finest are apart; 0 without a ground.
+	vec4 ground;
 } field;
 
 // Twelve numbers for each: x, y, z, turn; how wide and how high it is, how light its bark is, a chance; the colour of its leaves.
 layout(set = 0, binding = 1, std430) restrict readonly buffer Trees {
 	vec4 trees[];
+};
+
+// The heights of the ground, a layer for each region, and in which layer that is, from 1 on.
+layout(set = 0, binding = 2) uniform sampler2DArray heights;
+layout(set = 0, binding = 3, std430) restrict readonly buffer Regions {
+	int regions[];
 };
 
 layout(push_constant, std430) uniform Kind {
@@ -132,6 +141,70 @@ bool is_shadow_hidden(vec3 middle, float margin, float far) {
 	return false;
 }
 
+// -- The ground as it is drawn --------------------------------------------------
+
+// The regions of the ground along each side of its map.
+const int REGIONS = 32;
+// A ridge is drawn up to so many metres lower or higher than it is.
+const float MOST_OFF = 40.0;
+
+// The height of a vertex of the ground, and whether there is one.
+float height_at(ivec2 vertex, inout bool there) {
+	int size = textureSize(heights, 0).x;
+	ivec2 region = ivec2(floor(vec2(vertex) / float(size)));
+	ivec2 at = region + REGIONS / 2;
+	int layer = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, ivec2(REGIONS))) ? regions[at.y * REGIONS + at.x] - 1 : -1;
+	there = there && layer >= 0;
+	return layer < 0 ? 0.0 : texelFetch(heights, ivec3(vertex - region * size, layer), 0).r;
+}
+
+// How much higher than it is the ground is drawn at [place] (x, z), less than 0 where it is drawn lower (#472). Farther away its mesh is coarser: a vertex every
+// 32 m at 2 km. So a ridge between two of them lies up to 13 m lower there, and up to 28 m at 3 km, and what stands on it has to go down with it.
+//
+// It is worked out as the mesh is (void vertex() of ground.gdshader): each level goes over into the next as every second vertex moves on to its neighbour.
+float raised_at(vec2 place) {
+	float side = field.ground.z;
+	vec2 off = abs(place - field.ground.xy);
+	float away = max(off.x, off.y) / max(field.ground.w, 0.001);
+	if (field.ground.w <= 0.0 || away <= side + 4.0) {
+		return 0.0;
+	}
+	vec2 at = place / field.ground.w;
+	bool there = true;
+	ivec2 vertex = ivec2(floor(at));
+	vec2 part = at - vec2(vertex);
+	float is_at = mix(mix(height_at(vertex, there), height_at(vertex + ivec2(1, 0), there), part.x),
+			mix(height_at(vertex + ivec2(0, 1), there), height_at(vertex + ivec2(1), there), part.x), part.y);
+	// The finest level is close enough to the ground; it goes over into the second one.
+	float finest = smoothstep(0.0, 1.0, (away - side - 4.0) / (side - 4.0));
+	float level = max(ceil(log2(away / (2.0 * side))), 1.0);
+	int every = 1 << int(level);
+	float over = smoothstep(0.0, 1.0, (away / float(every) - side - 4.0) / (side - 4.0));
+	// In a cell of the next level, from that corner of it whose vertices stay, to the one to which the vertices between them move.
+	vec2 fine = at / float(every);
+	ivec2 cell = ivec2(floor(fine / 2.0));
+	ivec2 turned = cell & 1;
+	ivec2 stays = 2 * (cell + turned);
+	ivec2 way = 1 - 2 * turned;
+	vec2 along = (fine - vec2(stays)) * vec2(way);
+	float between = 1.0 + over;
+	ivec2 first = ivec2(greaterThanEqual(along, vec2(between)));
+	vec2 share = mix(along / between, (along - between) / max(1.0 - over, 0.001), vec2(first));
+	float corners[4];
+	for (int i = 0; i < 4; i++) {
+		ivec2 from = first + ivec2(i & 1, i >> 1);
+		ivec2 to = 2 * min(from, ivec2(1));
+		corners[i] = mix(height_at((stays + way * from) * every, there), height_at((stays + way * to) * every, there), over);
+	}
+	// Its two triangles meet along the line from the first corner to the last, and in the cells beside it along the other one.
+	float drawn = ((first.x ^ first.y) == 0)
+			? (share.x > share.y ? corners[0] + share.x * (corners[1] - corners[0]) + share.y * (corners[3] - corners[1])
+					: corners[0] + share.y * (corners[2] - corners[0]) + share.x * (corners[3] - corners[2]))
+			: (share.x + share.y < 1.0 ? corners[0] + share.x * (corners[1] - corners[0]) + share.y * (corners[2] - corners[0])
+					: corners[3] + (1.0 - share.x) * (corners[2] - corners[3]) + (1.0 - share.y) * (corners[1] - corners[3]));
+	return there ? finest * (drawn - is_at) : 0.0;
+}
+
 // How much there is of a level that goes from [begin] to [end], this far away.
 float shown(float away, float begin, float end) {
 	float comes = begin <= 0.0 ? 1.0 : clamp((away - begin * (1.0 - OVER)) / (begin * OVER), 0.0, 1.0);
@@ -159,6 +232,11 @@ void main() {
 			2.0 * (q.x * q.z + q.w * q.y), 2.0 * (q.y * q.z - q.w * q.x), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
 	float gone = kind.gone * lies.w * mix(0.8, 1.0, chance);
 	vec3 middle = lies.xyz + turned * (kind.middle * lies.w);
+	if (!is_hidden(middle, kind.reach * lies.w + MOST_OFF)) {
+		float raised = raised_at(lies.xz);
+		lies.y += raised;
+		middle.y += raised;
+	}
 	float away = distance(middle, field.eye.xyz);
 	float stays = 1.0 - smoothstep(0.8 * gone, gone, away);
 	if (stays <= 0.05) {
@@ -214,6 +292,11 @@ void main() {
 	float high = kind.high * looks.y;
 	float reach = kind.reach * max(looks.x, looks.y);
 	vec3 middle = stands.xyz + vec3(0.0, 0.5 * high, 0.0);
+	if (!is_hidden(middle, reach + MOST_OFF)) {
+		float raised = raised_at(stands.xz);
+		stands.y += raised;
+		middle.y += raised;
+	}
 	float away = distance(middle, field.eye.xyz);
 	// As far away as a tall tree would have to be to look as large.
 	float size = clamp(high / HIGH, LEAST, 1.0) * max(high / TALL, 1.0);
@@ -251,8 +334,8 @@ void main() {
 	far.rows[2] = vec4(0.0, 0.0, looks.x, stands.z);
 	far.custom = tree.custom;
 	if (seen && as_tall > ends.z * (1.0 - OVER)) {
-		// Farther away there are fewer, and those are wider.
-		float share = clamp(field.thin.x / max(away, 1.0), field.thin.y, 1.0);
+		// Farther away there are fewer, and those are wider. But each giant is one that one knows, and there are few of them: they all stay, as wide as they are (#472).
+		float share = high > TALL ? 1.0 : clamp(field.thin.x / max(away, 1.0), field.thin.y, 1.0);
 		float grown = clamp((share - looks.w) / 0.06 + 1.0, 0.0, 1.0);
 		if (grown > 0.0) {
 			float wider = inversesqrt(mix(1.0, share, 0.8));

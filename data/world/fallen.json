@@ -53,7 +53,10 @@
 		"duskleaf_branch": {"long": [-1.5, 1.5], "wide": 0.1, "loose": true},
 		"alder_trunk": {"long": [0.0, 10.4], "wide": 0.25, "even": 0.35},
 		"alder_snag": {"wide": 0.35, "stands": true},
-		"alder_log": {"long": [-1.9, 1.9], "wide": 0.22}
+		"alder_log": {"long": [-1.9, 1.9], "wide": 0.22},
+		"pale_trunk": {"long": [0.0, 9.2], "wide": 0.42, "even": 0.35},
+		"pale_limb": {"long": [-1.8, 1.8], "wide": 0.12, "loose": true},
+		"pale_splinters": {"wide": 1.0, "loose": true}
 	},
 	"sets": {
 		"uprooted": {
@@ -225,6 +228,24 @@
 				{"kinds": {"old_limb": 1.4, "old_log": 0.8}, "size": [0.9, 1.6]},
 				{"kinds": {"old_log": 1.0}, "count": [0, 1], "at": [1.5, 4.0], "size": [0.6, 1.0]}
 			]
+		},
+		"pale_down": {
+			"moss": [0.0, 0.0],
+			"pieces": [
+				{"kinds": {"pale_trunk": 1.0}, "size": [0.75, 1.15]},
+				{"kinds": {"pale_limb": 1.0}, "count": [0, 2], "at": [2.0, 7.0], "size": [0.6, 1.1]}
+			]
+		},
+		"pale_limbs": {
+			"moss": [0.0, 0.0],
+			"pieces": [
+				{"kinds": {"pale_limb": 1.0}, "size": [0.8, 1.4]},
+				{"kinds": {"pale_limb": 1.0, "pale_splinters": 0.6}, "count": [0, 1], "at": [1.0, 3.0], "size": [0.6, 1.0]}
+			]
+		},
+		"pale_splinters": {
+			"moss": [0.0, 0.0],
+			"pieces": [{"kinds": {"pale_splinters": 1.0}, "size": [0.75, 1.35]}]
 		}
 	}
 }

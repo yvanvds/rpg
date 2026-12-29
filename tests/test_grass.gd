@@ -100,6 +100,28 @@ func _places() -> Array[Vector2]:
 	return places
 
 
+## On the common of a settlement (#442), which has the west of the meadow here.
+func test_the_grass_is_short_on_a_common() -> void:
+	var numbers := PackedByteArray()
+	for z in 65:
+		for x in 65:
+			numbers.append(2 if x < 32 else 1)
+	var map := GrassMap.new(_terrain, _water)
+	map.parts = ForestParts.of({"parts": [{"forest": "elderwood", "id": "beech_halls"}, {"forest": "elderwood", "id": "common"}],
+			"part_maps": [{"x": 0, "z": 0, "cell": 4, "count": 65}]}, numbers)
+	map.move_to(Vector3(128, 0, 128))
+	map.work()
+	var tall := {"common": 0, "wood": 0, "before": 0}
+	for x in range(8, 248, 2):
+		for z in range(8, 248, 2):
+			var at := GrassMap.texel(Vector2i(Vector2(x, z) / SPACING)) + 1
+			tall["common" if x < 120 else "wood"] += map.growth[at] if x < 120 or x > 136 else 0
+			tall.before += _map.growth[at] if x < 120 else 0
+	assert_gt(tall.before, 0)
+	assert_eq(tall.common, 0)
+	assert_gt(tall.wood, 0)
+
+
 func test_it_stands_on_the_surface() -> void:
 	var worst := 0.0
 	for place in _places():

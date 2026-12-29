@@ -1,0 +1,52 @@
+{
+	"_comment": "The land round the settlements in and by the forests (docs/design/world-building.md, \"The land round a settlement\"): tools/worldgen/build_trees.py lays it out. \"forests\" says which parts of each forest are used for it, from which layers trees are taken, in which parts nobody fells, and what is stacked. \"settlements\" says how each uses its wood, against PLACE in tools/worldgen/clearings.py: who lives there and from what is in layout.json. \"groves\" are left wild: a glade that is not round.",
+	"forests": {
+		"elderwood": {
+			"parts": {"open": "common", "felled": "felled_ground", "regrown": "young_growth", "coppice": "coppice"},
+			"takes": {"old": [0.0, 1.0], "young": [0.4, 1.7]}, "spares": ["ancient_heart"], "stacks": {"stacks": 5}
+		},
+		"brookwood": {
+			"parts": {"open": "common", "felled": "felled_ground", "regrown": "young_growth", "coppice": "coppice"},
+			"takes": {"old": [0.0, 1.0], "young": [0.4, 1.7]}, "spares": ["coppice", "felled_ground", "thimble_dell"], "stacks": {"stacks": 5}
+		},
+		"hazelwick_coppice": {
+			"parts": {"open": "common"},
+			"takes": {}, "stacks": {"stacks": 5}
+		},
+		"northfirs": {
+			"parts": {"open": "common", "felled": "felled_ground", "regrown": "young_growth"},
+			"takes": {"old": [0.0, 1.0], "young": [0.5, 1.8]}, "spares": ["felled_ground", "winter_mothers"], "stacks": {"log_stacks": 6, "fir_sawn": 22}
+		},
+		"gloamwood": {
+			"parts": {"open": "common", "among_trees": "house_trees", "felled": "felled_ground", "regrown": "young_growth", "coppice": "coppice"},
+			"takes": {"giants": [0.1, 1.9], "roof": [0.0, 1.0], "young": [0.4, 1.7]}, "spares": ["rainmother"], "stacks": {"stacks": 5, "sawn": 22}
+		},
+		"southwood": {
+			"parts": {"open": "common", "coppice": "coppice"},
+			"takes": {"old": [0.0, 1.1]}, "spares": ["lantern_oaks"], "stacks": {"stacks": 4}
+		}
+	},
+	"stumps": {"oak": "oak_sawn", "beech": "beech_sawn", "birch": "beech_sawn", "fir": "fir_sawn", "larch": "fir_sawn", "pine": "fir_sawn", "duskleaf": "oak_sawn", "alder": "beech_sawn", "willow": "beech_sawn"},
+	"settlements": {
+		"evenbough": {"opens": [-95, 60], "by_road": 50, "by_brook": 20, "cuts": 300, "far_by_road": 100, "takes": 0.7, "stumps": 0.35, "fells": 0.42, "ages": {"felled": 0.4, "regrown": 0.8, "coppice": 1.6}, "open": "among_trees", "stacks": 0.8},
+		"fellgate": {"opens": [6, 100], "cuts": 260, "takes": 0.85, "fells": 0.55, "ages": {"felled": 0.8, "regrown": 1.0, "coppice": 1.0}},
+		"gloammouth": {"opens": [6, 95], "cuts": 280, "takes": 0.9, "fells": 0.6, "ages": {"felled": 1.2, "regrown": 1.2, "coppice": 0.5}, "stacks": 1.2},
+		"larchwick": {"opens": [10, 120], "by_road": 80, "cuts": 400, "far_by_road": 160, "takes": 0.95, "stumps": 0.7, "fells": 0.8, "piece": 74, "ages": {"felled": 1.5, "regrown": 1.2}, "stacks": 1.6},
+		"burnmouth": {"opens": [10, 90], "cuts": 300, "takes": 0.85, "fells": 0.55, "ages": {"felled": 1.0, "regrown": 1.2}},
+		"kilncote": {"opens": [4, 80], "cuts": 220, "takes": 0.45, "stumps": 0.12, "fells": 0.42, "ages": {"regrown": 0.5, "coppice": 1.5}, "stacks": 2.6},
+		"tarnhold": {"opens": [6, 85], "cuts": 260, "takes": 0.9, "fells": 0.6, "ages": {"felled": 1.2, "regrown": 1.0, "coppice": 0.4}},
+		"mossgill": {"opens": [10, 90], "cuts": 260, "takes": 0.85, "fells": 0.5},
+		"mossbrook": {"opens": [10, 90], "cuts": 280, "takes": 0.7, "fells": 0.4, "ages": {"felled": 0.4, "regrown": 0.8, "coppice": 1.4}},
+		"heronby": {"opens": [6, 90], "cuts": 220, "takes": 0.8, "fells": 0.4, "ages": {"regrown": 1.0, "coppice": 1.0}},
+		"hazelwick": {"opens": [2, 60], "by_road": 45, "by_brook": 25, "cuts": 60, "takes": 0.0, "fells": 0.0},
+		"brookholt": {"opens": [10, 90], "cuts": 330, "takes": 0.45, "stumps": 0.6, "fells": 0.32, "ages": {"regrown": 0.4, "coppice": 1.6}, "stacks": 1.6},
+		"acornby": {"opens": [6, 110], "cuts": 260, "takes": 0.55, "stumps": 0.5, "fells": 0.38, "ages": {"coppice": 1.0}}
+	},
+	"groves": {
+		"old_grove": {"glade": "oak_lawn", "size": 34, "long": 1.7, "turn": 35, "uneven": 2.2},
+		"hollowheart": {"glade": "oak_lawn", "size": 40, "long": 1.4, "turn": 110, "uneven": 2.3},
+		"elder_cradle": {"glade": "lawn", "size": 24, "long": 1.6, "turn": 70, "uneven": 2.2},
+		"thimble_dell": {"uneven": 2.3},
+		"winter_mothers": {"uneven": 2.0}
+	}
+}

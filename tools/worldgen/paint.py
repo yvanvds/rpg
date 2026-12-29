@@ -30,6 +30,7 @@ from scipy import ndimage
 import beds
 import borders
 import causes
+import clearings
 import courses
 import forest_parts
 import glades
@@ -147,6 +148,9 @@ class Painter:
             self.brooks.append(self._line(line[:, [streams.X, streams.Z, streams.WIDTH, streams.LEVEL]], beds.brook_fall(line), beds.brook_bend(line), spring))
         # Each road: x, z and its width, and which ground it is.
         self.roads = [(line[:, [roads.X, roads.Z, roads.WIDTH]], NUMBER[ROADS[road["surface"]]]) for road, line in roads.read(os.path.join(folder, "ground"))]
+        if with_parts:
+            # And the paths in the settlements, which go on from them (#442).
+            self.roads += [(line, NUMBER[ROADS[surface]]) for surface, line in clearings.read_paths(folder)]
         settings = streams.read_settings()
         self.rill, self.brook = settings["rill"], settings["stream"]
         self.drained = Drained.built(os.path.join(folder, "ground"))[0]

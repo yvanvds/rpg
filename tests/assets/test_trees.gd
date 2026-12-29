@@ -439,6 +439,37 @@ func test_a_trunk_can_wind_with_its_branches_its_leaves_and_what_is_solid_of_it(
 	wound.free()
 
 
+## The parasol tree (#414): its crown is in flat layers with air between them, on the same tree.
+func test_a_crown_can_be_in_storeys() -> void:
+	const FROM := 2.0
+	const EACH := 1.2
+	var data := _sample_data()
+	var before := GenerateTrees.build(_species(data).species)
+	data["storeys"] = {"from": FROM, "each": EACH, "flat": 0.8}
+	var after := GenerateTrees.build(_species(data).species)
+	# How far the leaf cards are from the nearest storey, together.
+	var off_storeys := func(tree: Node3D, lod: int) -> float:
+		var places: PackedVector3Array = _foliage(tree, lod)[Mesh.ARRAY_VERTEX]
+		var off := 0.0
+		for card in range(0, places.size(), 4):
+			var up := ((places[card].y + places[card + 2].y) / 2.0 - FROM) / EACH
+			off += absf(up - roundf(up)) if up > 0.0 else 0.0
+		return off
+	for lod in GenerateTrees.LOD_COUNT:
+		assert_eq(_foliage(after, lod)[Mesh.ARRAY_VERTEX].size(), _foliage(before, lod)[Mesh.ARRAY_VERTEX].size(), "it has the same leaves")
+		assert_lt(off_storeys.call(after, lod), 0.45 * off_storeys.call(before, lod), "but in layers, in LOD %d" % lod)
+	assert_eq(GenerateTrees.bark_tubes(_bark_arrays(after, 0)).size(), GenerateTrees.bark_tubes(_bark_arrays(before, 0)).size(), "and the same branches")
+	var up := PackedVector3Array(range(60).map(func(i: int) -> Vector3: return Vector3(0.0, 0.1 * i, 0.0)))
+	var moved := GenerateTrees._in_storeys(up, data.storeys)
+	for i in range(1, up.size()):
+		assert_gte(moved[i].y, moved[i - 1].y, "nothing passes what was above it")
+	assert_eq(moved[0], up[0], "below the lowest it stays as it is")
+	before.free()
+	after.free()
+	data["storeys"] = {"from": FROM}
+	assert_string_contains("\n".join(_species(data).errors), "storeys: it needs a \"each\"")
+
+
 func test_a_crown_can_die_back_from_its_top() -> void:
 	var data := _sample_data()
 	var whole := GenerateTrees.build(_species(data).species)

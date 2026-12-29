@@ -76,3 +76,53 @@ func test_neighbours_have_other_shapes_and_none_moves() -> void:
 
 	assert_eq(_build(forests, 1)[0], 0)
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/trees/trees.bin")) == bytes, "the same shapes again")
+
+
+## High up a forest can stay low (#472): the giants of the Gloamwood on the crags made a mountain look like a hill.
+func test_high_up_the_trees_stay_low_and_none_moves() -> void:
+	if not _has_world():
+		return
+	var forests := _forests()
+	forests.forests.wood["named"] = [{"id": "tom", "name": "Tom", "why": "He is.", "kind": "oak_tall", "at": [270, -20], "size": 1.0}]
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var field := _trees()
+	var before := {}
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		before[Vector2i(roundi(stands.origin.x * 100.0), roundi(stands.origin.z * 100.0))] = [field.kind_of(tree), stands.basis.get_scale().y]
+	# This wood lies from 100 to 150 m high, and noise moves the heights by up to 70 m: so all of it is far above these.
+	forests.forests.wood["stunted"] = {"heights": [-500, -400], "size": 0.5, "becomes": {"oak_tall": "oak_young"}}
+	assert_eq(_build(forests)[0], 0)
+	field = _trees()
+	assert_eq(field.count(), before.size())
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/trees/trees.json")))
+	var tom := Vector2i(roundi(facts.named[0].x * 100.0), roundi(facts.named[0].z * 100.0))
+	var moved := 0
+	var wrong := 0
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var at := Vector2i(roundi(stands.origin.x * 100.0), roundi(stands.origin.z * 100.0))
+		if not before.has(at):
+			moved += 1
+			continue
+		var was: Array = before[at]
+		if at == tom:
+			assert_eq(field.kind_of(tree), "oak_tall", "one with a name stays as it is")
+			assert_almost_eq(stands.basis.get_scale().y, float(was[1]), 0.001)
+		else:
+			wrong += int(field.kind_of(tree) != ("oak_young" if was[0] == "oak_tall" else was[0]) or absf(stands.basis.get_scale().y / was[1] - 0.5) > 0.01)
+	assert_eq(moved, 0, "each stands where it stood")
+	assert_eq(wrong, 0, "all of them low")
+
+	forests.forests.wood["stunted"].heights = [1000, 1100]
+	assert_eq(_build(forests)[0], 0)
+	field = _trees()
+	var other := 0
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var was: Array = before.get(Vector2i(roundi(stands.origin.x * 100.0), roundi(stands.origin.z * 100.0)), ["", 0.0])
+		other += int(field.kind_of(tree) != was[0] or absf(stands.basis.get_scale().y - was[1]) > 0.001)
+	assert_eq(other, 0, "and far below those heights nothing changes")

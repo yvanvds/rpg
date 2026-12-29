@@ -119,7 +119,7 @@ SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 # leaf that takes no palette, from its darkest to its lightest. "leaflets": a leaf is so many
 # of the scanned ones on one stalk, "in" so many pairs and one at the end; "leaflet": how long each is against
 # the whole. "berries": how many bunches hang on a card, how many "each" has, how large one is ("radius", metres),
-# and its colours. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
+# and its colours; large ones are blackberries, unless they are "smooth", and so many metres "before" the twig they show between the leaves; those that "blush" are apples, red only on one side. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
 # picture, against those of the trees. "pairs_over": the share of its stalk that the pairs of leaflets are along. The "berries"
 # of a kind with "glow" are buds or berries that glow. "blossoms": how many open flowers a card has, how large one is, the colours of its petals and of its heart.
 # What hangs (#412) is drawn with its foot, from which it hangs, below, as any card has it, and is lit from the other side: "strands" are so many shoots
@@ -197,13 +197,29 @@ LEAVES = {
     "moonberry": dict(scans=["LeafSet015"], seed=37, whole=True, metres=0.9, long=(0.06, 0.1), wide=1.1, shoots=9, angle=(30, 62),
                       apart=0.036, bunch=2, droop=(-10, 45), fold=(0, 25), color=["#23424a", "#3f6a6c", "#86a8a0"], twig=[0.17, 0.15, 0.17],
                       berries=dict(bunches=30, each=(4, 8), radius=0.0115, spread=0.036, colors=["#dfe6f2", "#eef2f7", "#c5d3ea"], glow=True)),
+    # The trees outside the forests (#414).
+    "poplar": dict(scans=["LeafSet004"], seed=38, metres=1.2, long=(0.06, 0.1), wide=1.2, shoots=15, angle=(12, 27),
+                   apart=0.027, bunch=2, droop=(-10, 50), fold=(0, 35), color=["#4a5a1e", "#8a8f30", "#cdb648"]),
+    "apple": dict(scans=["LeafSet015"], seed=39, metres=1.0, long=(0.06, 0.1), wide=1.3, shoots=11, angle=(34, 66),
+                  apart=0.032, bunch=3, droop=(-10, 50), fold=(0, 40), color=["#34481f", "#5f7a30", "#a3a349"],
+                  berries=dict(bunches=9, each=(1, 2), radius=0.032, spread=0.03, colors=["#9c1c17", "#ad2f1c", "#a9a03c"], smooth=True, blush=True, before=0.045)),
+    "cherry": dict(scans=["LeafSet015"], seed=40, metres=1.1, long=(0.08, 0.135), wide=1.0, shoots=11, angle=(34, 64),
+                   apart=0.036, bunch=3, droop=(0, 70), fold=(0, 35), color=["#8a3a20", "#c06a2a", "#dba244"], twig=[0.22, 0.13, 0.11],
+                   berries=dict(bunches=24, each=(2, 4), radius=0.0135, spread=0.05, colors=["#8c0f18", "#b01820", "#5a0a14"], smooth=True, before=0.09)),
+    "verdigris": dict(scans=["LeafSet014"], seed=41, metres=1.2, long=(0.07, 0.125), wide=1.15, shoots=10, angle=(32, 64),
+                      apart=0.036, bunch=4, droop=(-15, 45), fold=(0, 40), color=["#2b5a4b", "#528c74", "#a3c6a6"], twig=[0.27, 0.18, 0.10]),
+    "parasol": dict(scans=["LeafSet030"], seed=42, metres=1.3, long=(0.09, 0.15), wide=1.1, shoots=12, angle=(34, 66),
+                    apart=0.032, bunch=4, droop=(-15, 40), fold=(0, 30), color=["#a34a5c", "#d27f8c", "#efb8b4"], twig=[0.17, 0.09, 0.10]),
+    "osier": dict(scans=["LeafSet013"], seed=43, metres=1.4, long=(0.09, 0.145), wide=1.1, shoots=9, angle=(9, 22),
+                  apart=0.026, bunch=2, droop=(-10, 40), fold=(0, 25), color=["#4d6236", "#7d9450", "#b6bf80"], twig=[0.42, 0.27, 0.09]),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
 
 # Each bark, and the scan that it is made of.
 BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood", "fir": "Bark014", "pine": "pine_bark",
-         "giant": "jolcham_oak_bark_01", "willow": "bark_willow_02", "duskleaf": "Bark005", "lantern": "jolcham_oak_bark_01"}
+         "giant": "jolcham_oak_bark_01", "willow": "bark_willow_02", "duskleaf": "Bark005", "lantern": "jolcham_oak_bark_01",
+         "cherry": "sakura_bark", "verdigris": "Bark003"}
 
 
 # -- Scans ---------------------------------------------------------------------
@@ -448,7 +464,9 @@ class Cluster:
         """Its bunches of berries, before the leaves."""
         rng, look = self.rng, self.look["berries"]
         colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["colors"]]
-        theta, phi = np.meshgrid(np.linspace(0.02, np.pi / 2, 22), np.linspace(0, 2 * np.pi, 60))
+        # As many places on one as it has pixels.
+        finer = max(look["radius"] * self.scale / 11.0, 1.0) if look.get("smooth") else 1
+        theta, phi = np.meshgrid(np.linspace(0.02, np.pi / 2, int(22 * finer)), np.linspace(0, 2 * np.pi, int(60 * finer)))
         normal = np.stack([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)], axis=-1).reshape(-1, 3)
         light = 0.35 + 0.95 * np.clip(normal @ self.sun, 0, 1)
         shine = np.clip(normal @ unit(self.sun + [0, 0, 1.0]), 0, 1) ** 40 * 0.5
@@ -462,7 +480,7 @@ class Cluster:
             for _ in range(rng.integers(*look["each"])):
                 away = rng.normal(0, 1, 3)
                 away = away / np.linalg.norm(away) * rng.random() ** 0.4 * look["spread"] * [1.0, 0.6, 0.6]
-                at = middle + away + [0, 0, 0.03]
+                at = middle + away + [0, 0, 0.03 + look.get("before", 0.0)]
                 self.count += 1
                 self.stem(np.array([foot + [0, 0, 0.012], (foot + at) / 2 + [0, 0.1 * look["spread"], 0.01], at]), 0.0011, 0.0008)
                 self.count += 1
@@ -471,7 +489,13 @@ class Cluster:
                 own = colors[min(int(rng.random() ** 2 * len(colors)), len(colors) - 1)] * rng.uniform(0.8, 1.25)
                 r = look["radius"] * rng.uniform(0.8, 1.15)
                 # A blackberry is many small drops.
-                bumps = 1 + (0.13 * np.sin(phi.ravel() * 6) * np.sin(theta.ravel() * 9) if r > 0.008 else 0)
+                bumps = 1 + (0.13 * np.sin(phi.ravel() * 6) * np.sin(theta.ravel() * 9) if r > 0.008 and not look.get("smooth") else 0)
+                if look.get("blush"):
+                    # An apple: red where the sun was, in streaks, and hollow round its stalk.
+                    sunny = unit(rng.normal(0, 0.8, 3) + [0, 0.5, 0.5])
+                    red = np.clip(0.55 + 0.75 * (normal @ sunny) + 0.12 * np.sin(np.arctan2(normal[:, 0], normal[:, 2]) * 23) + rng.normal(0, 0.25), 0, 1)[:, None]
+                    own = (colors[-1] + (own - colors[-1]) * red) * rng.uniform(0.8, 1.05)
+                    bumps = (1 - 0.34 * np.exp(-(1 - normal[:, 1]) / 0.05)) * (1 - 0.05 * np.abs(normal[:, 1]))
                 self.draw(at + normal * (r * np.reshape(bumps, (-1, 1))), own * np.reshape(light * bumps ** 3, (-1, 1)) + shine[:, None])
         self.twig = twig
 
@@ -858,6 +882,23 @@ def make_bark(kind):
         painted *= 1 - 0.45 * deep[..., None]
         glow = np.clip(blurred(deep, 1.2), 0, 1)
         strength = 1.4
+    elif kind == "cherry":
+        # Red-brown with a silver shine, in bands that peel, and rough pale lines across.
+        fine = light - blurred(light, 14)
+        cloud = spread_out(blurred(light, 14) - blurred(light, 200))
+        painted = ramp(hexes("#2b1713", "#5c342b", "#875a4a", "#b39482"), np.clip(0.42 + 0.34 * (cloud - 0.5) + 2.6 * fine, 0, 1))
+        strength = 1.1
+    elif kind == "verdigris":
+        # Copper: brown and dark where the weather does not come, in its cracks, and over the rest the green that copper gets, in runs and clouds.
+        fine = light - blurred(light, 26)
+        rng = np.random.default_rng(14)
+        clouds = spread_out(blurred(rng.normal(0, 1, light.shape).astype(np.float32), 38))
+        high = spread_out(height - 0.6 * blurred(height, 70))
+        green = np.clip((0.75 * clouds + 0.75 * high - 0.56) / 0.3, 0, 1)[..., None]
+        copper = ramp(hexes("#1d100b", "#5a2e1b", "#96532f", "#c98754"), np.clip(0.45 + 2.6 * fine + 0.2 * (high - 0.5), 0, 1))
+        patina = ramp(hexes("#23463b", "#46796a", "#75a591", "#b3d3bd"), np.clip(0.46 + 0.3 * (clouds - 0.5) + 2.8 * fine, 0, 1))
+        painted = copper * (1 - green) + patina * green
+        strength = 1.1
     elif kind == "duskleaf":
         # Smooth, and the grey of slate, with paler clouds.
         fine = light - blurred(light, 24)

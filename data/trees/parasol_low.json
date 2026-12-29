@@ -1,0 +1,20 @@
+{
+	"_comment": "A low parasol tree, some 6 m and wider than that, with two layers.",
+	"name": "ParasolLow",
+	"seed": 542,
+	"bark_material": "res://assets/trees/parasol_bark.tres",
+	"leaf_material": "res://assets/trees/parasol_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": false,
+	"leaves_lie": 0.55,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"trunk": {"quality": 2, "flare": 0.8, "flare_height": 0.07, "flare_lobes": 0.8, "sink_depth": 0.3, "height": 5.8, "radius_bottom": 0.26, "radius_top": 0.08, "lean": 1.0, "wobble": 0.4},
+	"branch_levels": [
+		{"count": 16, "terminal": true, "start": 0.56, "end": 1.0, "angle": 84.0, "length": 0.92, "length_curve": [[0, 1], [0.5, 0.95], [1, 0.9]], "radius": 0.45, "segments": 5, "gnarl": 0.4, "up_force": 0.0},
+		{"count": 7, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.36, "radius": 0.5, "segments": 2, "gnarl": 0.2, "up_force": 0.25}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.8, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.35, "leaf_start": 0.25, "leaf_angle": 50.0},
+	"storeys": {"from": 3.0, "each": 2.7, "flat": 0.8}
+}

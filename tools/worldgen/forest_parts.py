@@ -120,7 +120,21 @@ class Parts:
 
     def __init__(self, names, maps, grounds, apart=(), sharp=(), seed=None):
         self.names, self.maps, self.grounds, self.apart, self.sharp, self.seed = names, maps, grounds, list(apart), list(sharp), seed
-        self._soft, self._reach = None, {}
+        self._soft, self._reach, self.draw = None, {}, {}
+
+    def with_numbers(self, numbers):
+        """The same, with other [numbers] in the maps of some forests: forest -> those on its grid."""
+        maps = {forest: (grid, numbers.get(forest, own)) for forest, (grid, own) in self.maps.items()}
+        found = Parts(self.names, maps, self.grounds, self.apart, self.sharp, self.seed)
+        found.draw = self.draw
+        return found
+
+    def write(self, folder, opened, forests):
+        """Writes the maps of those [forests] in the world in [folder] once more, as they are now, and draws them with the glades [opened]."""
+        for forest in forests:
+            grid, numbers = self.maps[forest]
+            tiles.save(os.path.join(folder, "parts", f"{forest}.npy"), numbers)
+            self.draw[forest](numbers, opened)
 
     def with_borders(self, seed):
         """The same, whose borders are wide and ragged, by borders.py, but for those of the parts that are [sharp]."""
@@ -280,7 +294,7 @@ def _without_crumbs(lies, by_hand, pixel):
 def build(folder, forests, layout, painter, ground, woods):
     """Lays the parts of all [forests] of the settings out in the world in [folder], and the glades in them, writes them there and returns the Parts,
     forest -> part -> its share, and the Glades."""
-    names, grounds, maps, shares = [], [], {}, {}
+    names, grounds, maps, shares, draw = [], [], {}, {}, {}
     kinds = [(forest, kind) for forest, settings in forests.items() if settings["glades"] for kind in settings["glades"]["kinds"]]
     opened = glades.Glades(kinds, [{**forests[forest]["ground"], **forests[forest]["glades"]["kinds"][kind]["ground"]} for forest, kind in kinds], [])
     out = os.path.join(folder, "parts")
@@ -307,8 +321,14 @@ def build(folder, forests, layout, painter, ground, woods):
         lies = np.where(lies > 0, lies + first, 0).astype(np.uint8)
         maps[forest] = (grid, lies)
         tiles.save(os.path.join(out, f"{forest}.npy"), lies)
-        picture(os.path.join(out, f"{forest}.jpg"), grid, lies, first, list(settings["parts"]), shares[forest], grids.Layer(seen_from, height), painter, folder, layout,
-                opened.over(grid, forest)[0] < 0.0, sum(glade["forest"] == forest for glade in opened.list))
+
+        def drawn(lies, opened, forest=forest, grid=grid, first=first, names=list(settings["parts"]), height=grids.Layer(seen_from, height), wood=wood):
+            share = dict(zip(names, np.bincount(np.maximum(lies[wood].astype(int) - first, 0), minlength=len(names) + 1)[1:] / max(wood.sum(), 1)))
+            picture(os.path.join(out, f"{forest}.jpg"), grid, lies, first, names, share, height, painter, folder, layout,
+                    opened.over(grid, forest)[0] < 0.0, sum(glade["forest"] == forest for glade in opened.list))
+
+        draw[forest] = drawn
+        drawn(lies, opened)
     if len(names) + len(kinds) >= MOST:
         raise ValueError(f"forests.json has {len(names)} parts in this world and {len(kinds)} kinds of glades, and there can be {MOST - 1} together")
     apart = [forest for forest in maps if forest in woods.areas]
@@ -319,7 +339,9 @@ def build(folder, forests, layout, painter, ground, woods):
     with open(os.path.join(out, "parts.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
-    return Parts(names, maps, grounds, apart, sharp), shares, opened
+    parts = Parts(names, maps, grounds, apart, sharp)
+    parts.draw = draw
+    return parts, shares, opened
 
 
 def _is_free(grid, height, painter, layout):

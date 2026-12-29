@@ -35,7 +35,7 @@ const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
 		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -536,6 +536,7 @@ func _open_trees(facts: Dictionary) -> void:
 		player.show_message("Trees", "Not built" if trees == null else "Of an earlier ground", "Run tools/worldgen/build_trees.py.", BvToasts.KIND_WARNING)
 	if trees != null:
 		add_child(trees)
+		trees.terrain = terrain
 		trees.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 		if grass != null:
 			grass.grow_under(trees, BuiltRegions.read_json(layout), Caves.read(caves_file))
@@ -546,6 +547,7 @@ func _open_rocks(facts: Dictionary) -> void:
 		player.show_message("Rocks", "Not built" if rocks == null else "Of an earlier ground", "Run tools/worldgen/build_rocks.py.", BvToasts.KIND_WARNING)
 	if rocks != null:
 		add_child(rocks)
+		rocks.terrain = terrain
 		rocks.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 		if grass != null:
 			grass.map.rocks = rocks
@@ -557,6 +559,7 @@ func _open_wonders(facts: Dictionary) -> void:
 				BvToasts.KIND_WARNING)
 	if wonders != null:
 		add_child(wonders)
+		wonders.terrain = terrain
 		wonders.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 		if grass != null:
 			grass.map.wonders = wonders
@@ -574,6 +577,7 @@ func _open_meadows(facts: Dictionary) -> void:
 	if bushes != null:
 		bushes.name = "Bushes"
 		add_child(bushes)
+		bushes.terrain = terrain
 		bushes.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 
 

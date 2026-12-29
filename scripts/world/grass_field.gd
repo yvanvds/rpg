@@ -180,11 +180,15 @@ func bloom(open_land: Meadows, trees: TreeField = null, layout := {}, caves: Arr
 
 ## Has none of the plants in the settlements of [param layout], but for those round its water, nor before the mouths of [param caves].
 ## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade, and so has one that is itself a meadow, as Poppy Ring.
+## One whose middle lies on a common of its own (#442) has what grows there, so that nobody sees how far its houses may stand.
 func keep_free(layout: Dictionary, caves: Array) -> void:
 	map.kept_free.clear()
 	map.kept_free_round.clear()
 	map.kept_open.clear()
+	var forests := ForestParts.read() if map.parts != null else {}
 	for place: Dictionary in layout.get("settlements", []):
+		if map.parts != null and place.has("at") and not place.get("underground", false) and map.parts.is_made(place.at[0], place.at[1], forests):
+			continue
 		if place.has("outline"):
 			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
 		elif not place.get("underground", false) and (map.parts == null or map.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()) \

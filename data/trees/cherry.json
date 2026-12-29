@@ -1,0 +1,18 @@
+{
+	"_comment": "A cherry, some 9 m, round and in the red and the gold of autumn, with the last dark cherries.",
+	"name": "Cherry",
+	"seed": 521,
+	"bark_material": "res://assets/trees/cherry_bark.tres",
+	"leaf_material": "res://assets/trees/cherry_leaves.tres",
+	"texel_density": 1024,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": false,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"trunk": {"height": 5.0, "radius_bottom": 0.17, "radius_top": 0.068, "lean": 0.5, "wobble": 0.35, "quality": 2, "flare": 0.6, "flare_height": 0.08, "flare_lobes": 0.8, "sink_depth": 0.2},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.34, "end": 1.0, "angle": 48.0, "length": 0.62, "length_curve": [[0, 0.9], [0.3, 1], [1, 0.55]], "radius": 0.5, "segments": 4, "gnarl": 0.5, "up_force": 0.35},
+		{"count": 5, "terminal": true, "start": 0.25, "end": 0.98, "angle": 46.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.4, "up_force": 0.15}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.15, "leaf_start": 0.1, "leaf_angle": 50.0}
+}

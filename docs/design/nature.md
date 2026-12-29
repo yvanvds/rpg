@@ -153,7 +153,7 @@ hills elsewhere. **The other forests keep the ground of leaves** where the map w
 ### The parts of the Gloamwood
 
 **Made in #412**, as a proposal that the owner still has to walk through. It is wet and still, and the most fantastic of the forests: trees of 40 to 60 m, whose roots are walls that one walks between, and blue and violet leaves below them.
-Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in it; no tree stands in them.
+Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in it, each in [land that its people cleared](world-building.md#the-land-round-a-settlement) in their own way (#442).
 
 ![The parts of the Gloamwood](../images/gloamwood_parts.jpg)
 
@@ -170,7 +170,9 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 
 **Its trees with a name**: the Rainmother herself (`--at rainmother_eldest`), and round her the Rain's Daughter, the Grey Widow and the Listener; the Chime Mother, the widest bellwillow, by a pool near Evenbough; and the Old Blue Man, a duskleaf.
 
-**Room is left** for Evenbough, whose houses are still to come.
+**On the crags in the west the wood stays low** (#472): from about 125 to 185 m up its giants give way to young ones and duskleaves of 8 to 14 m, a few together. Giants of 55 to 78 m stood up there before, and from the Moss vale they made that mountain look small and near.
+
+**Evenbough has great trees between its houses** (#442), which are still to come; there the wood is light, with grass below it.
 
 **The large and the glowing mushrooms** (#419) stand at the foot of the giants, on the fallen giants, by the black pools and round the Rainmother's glade. Nowhere else does one meet so much that glows ([where and how many](world-building.md#mushrooms-crystals-and-ice)).
 
@@ -227,7 +229,7 @@ The owner found on 2026-12-28 that special trees should be more common than one 
 | How common | Which | How often one meets one |
 |---|---|---|
 | Uncommon | hollow trees, a huge old oak or fir, a rowan full of berries, a duskleaf as wide as an oak | one every few minutes |
-| Rare | emberroot, palewood, bellwillow, lantern oak | in small groups, a few in half an hour of walking, near where they belong |
+| Rare | emberroot, palewood, bellwillow, lantern oak | in small groups, a few in half an hour of walking, near where they belong. Palewoods are fewer, each group in [a dead clearing of its own](world-building.md#the-forsaken-places) that one sees from afar (#454) |
 | Unique | a tree with a name or a story | a handful in a whole forest, put there by hand |
 
 Each kind has two or three shapes, so that one doesn't meet the same tree again. How they get their places is in [Rare trees](world-building.md#rare-trees).
@@ -260,24 +262,54 @@ within a region too, "a meadow blue with one flower, a slope of gorse, a stretch
 
 **Pennybright** grows beside the roads of most regions, whatever the part. **The small flowers of the grass** have the colours of their part too.
 
+### The trees of the open land
+
+The owner said on 2026-12-28 that the land outside the woods has "a few trees, but rarely groups of them. A row of trees next to a road, just a small mini forest, ... it would add more variation." So each region has trees of its own too (#414), in
+[parts](world-building.md#the-trees-of-the-open-land) that lie in other places than those of its flowers. The plains stay open: the first part of each region, about half of it, is nearly bare, and all others are far more open than a forest.
+Most kinds are missing from most parts. What each has is data, in [`groves.json`](../../data/world/groves.json); all of it is **made** and **placed** (draft).
+
+| Region | Nearly bare | Its other parts |
+|---|---|---|
+| The Goldmead | open fields | **poplar fields**: rows of poplars along the roads and the edges of fields; **spinneys** of oak and hazel, with single oaks; **brooks** with pollard willows |
+| The Brook Hills | bare hills | clumps of **beeches on the tops**; **copses** of hazel, oak, birch and cherry; **brooks** lined with alders |
+| The Moss vale | lawns | **copses**; **cherry lanes**: cherries along the roads; a **willow mead** by the water; **birches** on the rises |
+| The Long Acres | most of it, and all round Tinkle Copse | single, wide **oaks**; **wind belts** of poplars; a few **spinneys** in the hollows |
+| The north vale | pasture | **birch land**; **outliers of the Northfirs**, fir and larch; **alders** along the sikes |
+| The Eastern Downs | open down | **thorns on the knolls**; **rings of beeches** high up; **woods in the combes** |
+| The Frostspine | bare slopes | **islands of firs**; **rowans on the ledges** |
+| The north coast | windy grass | **bent birches**; **pines**; **alders** along the sikes |
+| The western crags | poor grass | **rowans on the crags**; **oaks in the dens**; **pines on the tops** |
+| The Gear Hills | open hills | **orchards** on the slopes to the south; **hazel woods**; **beeches on the tops**; **lanes with poplars** |
+| The sedge land | open sedge | **orchards** of apples and cherries; **rows of willows** along water and fields, with beds of osiers; **spinneys** |
+| The dry south | dry grass | **umbrella pines**; **pastures** with wide oaks |
+| The east coast | open coast | **copses**; **bent pines** by the sea; **brooks** with alders and willows; **the banks of the Verdigris**, with its copper-green trees |
+| The Ironback | bare slopes | **pines** and **rowans** on the ledges; **parasol trees** on the southern slopes, where the Ochre Waste begins |
+| The Moss Fens | open fen | **bellwillows**; **alders** |
+| The cold shore | bare | **pines and birches bent by the wind** |
+| The warm shore | bare | **umbrella pines**; **bent pines** |
+
+- **Near a forest** the small woods are of its kinds: firs and larches round the Northfirs, oaks and beeches round the Elderwood, duskleaves round the Gloamwood.
+- **By hand** are Tinkle Copse, slender beeches and birches that are the only trees in the middle of the Long Acres, and the bent birches of Skerry Lights.
+- **Round the towns** are orchards, most at Withyend, and beds of osiers at Withybridge.
+
 ## Trees
 
 ### Ordinary trees
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). Seven [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, approved). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved). `oak_spreading`, wide and low, for the open land of the Southwood (#413, draft) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved). In the Southwood since #413. Nine [more shapes](trees-and-foliage.md#shapes-of-the-same-kind), four dark ones for the Elderwood and five pale ones for the Brookwood (#439, draft) |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** in the three forests, in the Northfirs small ones in the bog, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved). `birch_twin` and `birch_leaning` are [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, approved) |
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). Seven [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, approved). In the open land in spinneys, along roads, in groups and alone on the downs (#414). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved). `oak_spreading`, wide and low, for the open land of the Southwood (#413, draft) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved). In the Southwood since #413. Nine [more shapes](trees-and-foliage.md#shapes-of-the-same-kind), four dark ones for the Elderwood and five pale ones for the Brookwood (#439, draft). In the open land in clumps and rings on the tops (#414) |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** in the three forests, in the Northfirs small ones in the bog, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved). `birch_twin` and `birch_leaning` are [more shapes](trees-and-foliage.md#shapes-of-the-same-kind) (#439, approved). In the open land in groves and rows, and at Skerry Lights and on the north coast `birch_windbent`, bent by the wind (#414, draft) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans. **Cut as coppice**, in rows round Hazelwick and in the Brookwood (#410, draft): `stool_cut`, `stool_young` and `stool_grown`, one, three and seven years after the axe |
-| Alder | the Gloamwood; rivers and the Moss Fens planned (#414) | **made** and **placed** in the swamp of the Gloamwood (#412, draft), with `tools/generate_trees.gd` from `alder_young`, `alder` and `alder_stems`, with several trunks; leaves from the scan LeafSet014, in the willow's bark, darker |
-| Willow | the same; osiers at Withybridge planned (#414) | the same (#412, draft): `willow` and `willow_old`, whose twigs hang down; leaves from LeafSet013, bark from bark_willow_02 |
+| Alder | the Gloamwood; along brooks and rivers, and in the Moss Fens | **made** and **placed** in the swamp of the Gloamwood (#412, draft), with `tools/generate_trees.gd` from `alder_young`, `alder` and `alder_stems`, with several trunks; leaves from the scan LeafSet014, in the willow's bark, darker. In the open land since #414 |
+| Willow | the same; beds of osiers at Withybridge | the same (#412, draft): `willow` and `willow_old`, whose twigs hang down; leaves from LeafSet013, bark from bark_willow_02. For the open land, in the same way, `willow_pollard`, cut at a man's height each few years, in rows along brooks and fields, and `osier`, a bush of long, straight rods (#414, draft) |
 | Fir | Northfirs, mountains | **made** and **placed** there (#411, draft), with `tools/generate_trees.gd` from `fir_sapling`, `fir_young`, `fir` (branches down to the ground), `fir_tall` (a bare trunk, for the closed wood), `fir_old` and `fir_leaning`, which the wind half pushed over; `fir_hollow` and `fir_hollow_broken` are [hollow ones](trees-and-foliage.md#hollow-trees). [Sprays of needles](trees-and-foliage.md#needles) from the twigs of the scan fir_tree_01, bark from Bark014 |
 | Larch, golden | Northfirs, on slopes to the south; a few in the mountains | the same: `larch_young`, `larch`, `larch_old`; the tufts of needles are drawn in code |
-| Pine | Northfirs, on dry ground; in the mountains a few; on the coast of the Southwood. On other coasts planned (#414) | the same: `pine_young`, `pine`, `pine_old`, and `pine_dead` and `pine_dead_low`, bare and grey, for the bog; needles from the twigs of the scan pine_tree_01, bark from pine_bark. For the coast `pine_umbrella` and `pine_windbent`, of the same (#413, draft) |
-| Rowan, with red berries | hills, crags, Elderwood, Brookwood, Northfirs | **made** and **placed** in the three forests (#410, #411, draft), at their edges, by glades and boulders and on the heights, with `tools/generate_trees.gd` from `rowan` (one trunk), `rowan_stems` (several) and `rowan_old`; compound leaves and berries from the scan LeafSet013. In the open land planned (#414) |
-| Poplar | rows along roads and fields | planned (#414) |
-| Apple, cherry | the orchards of Withyend, villages | planned (#414) |
+| Pine | Northfirs, on dry ground; in the mountains a few; on the coast of the Southwood, and on other coasts and hills | the same: `pine_young`, `pine`, `pine_old`, and `pine_dead` and `pine_dead_low`, bare and grey, for the bog; needles from the twigs of the scan pine_tree_01, bark from pine_bark. For the coast `pine_umbrella` and `pine_windbent`, of the same (#413, draft), which stand on the other coasts and in the dry south too (#414) |
+| Rowan, with red berries | hills, crags, Elderwood, Brookwood, Northfirs | **made** and **placed** in the three forests (#410, #411, draft), at their edges, by glades and boulders and on the heights, with `tools/generate_trees.gd` from `rowan` (one trunk), `rowan_stems` (several) and `rowan_old`; compound leaves and berries from the scan LeafSet013. In the open land on crags and ledges, in groups and rows (#414) |
+| Poplar | rows along roads and fields | **made** and **placed** in the Goldmead, the Long Acres, the Gear Hills and the sedge land (#414, draft), with `tools/generate_trees.gd` from `poplar`, `poplar_tall` and `poplar_young`: a column whose branches go up along the trunk; leaves from the scan LeafSet004, in the willow's bark, paler |
+| Apple, cherry | the orchards of Withyend and of other villages; cherry lanes in the Moss vale | **made** and **placed** (#414, draft), in the same way: `apple` and `apple_old`, full of apples, in the oak's bark, and `cherry` and `cherry_low`, in gold and red, with the last cherries; leaves from LeafSet015, the cherry's bark from the scan Sakura Bark |
 | Thorn tree, date palm | Ochre Waste, the Glasswater | **made** and **placed** there (#415, draft), with `tools/generate_wonders.gd` from the shapes of `tools/desert_shapes.gd`: `thorn_tree_a`, `thorn_tree_b` and `thorn_bush_a`, with leaflets of the scan LeafSet013; `date_palm_a`, `date_palm_b` (leaning) and `date_palm_c` (a young clump), with drawn fronds and the bark of the scan Palm Tree Bark. They are placed by [`wonders.json`](../../data/world/wonders.json), not with the trees |
 
 **Placed** means that [`tools/worldgen/build_trees.py`](../../tools/worldgen/build_trees.py) puts them on the continent, by
@@ -291,12 +323,12 @@ within a region too, "a meadow blue with one flower, a slope of gorse, a stretch
 | Duskleaf | smaller, below the giants; blue leaves that turn violet | Gloamwood | **made** and **placed** (#412, draft), in the same way: `duskleaf_sapling`, `duskleaf_young`, `duskleaf`, `duskleaf_forked` and `duskleaf_old`; leaves from the scan LeafSet004, bark from Bark005 |
 | Lantern oak | an old oak with glowing moss in its bark | Lantern Oaks; in the rest of the Southwood rare | **made** and **placed** (#413, draft), 63 in the grove and in nine small groups elsewhere, with `tools/generate_trees.gd` from `lantern_oak`, `lantern_oak_low` and `lantern_oak_hollow`, a [hollow one](world-building.md#hollow-trees): leaves of the oak, bark from the scan jolcham_oak_bark_01, in whose furrows [the moss](trees-and-foliage.md#the-trees-of-the-southwood) glows |
 | Emberroot | black, cracked bark with a dull orange glow deep in it, copper-red leaves; grows above ember-crystal | Elderwood, rare | **made** and **placed** along the veins below the wood (#410, draft), with `tools/generate_trees.gd` from `emberroot`, `emberroot_twin` and `emberroot_low`: bark from the scan Bark001, whose cracks [glow](trees-and-foliage.md#the-rare-trees), and leaves from LeafSet030 |
-| Palewood | bone-white, broken and leafless: what remains where the spirits have left | Elderwood, rare | **made** and **placed** in small groups near the diggings (#410, draft), in the same way: `palewood`, `palewood_split` and `palewood_low`; bare wood from the scan Rough Wood |
+| Palewood | bone-white, broken and leafless: what remains where the spirits have left | Elderwood, rare | **made** and **placed** near the diggings (#410, draft): `palewood`, `palewood_split`, `palewood_low` and `palewood_tall`; bare wood from the scan Rough Wood. Since #454 each group has [a dead clearing of its own](world-building.md#the-forsaken-places), away from the birches |
 | Wintermother | a huge, blue-white fir with branches down to the ground | the Winter Mothers, Northfirs | **made** and **placed** in the grove (#411, draft), nine of them, with `tools/generate_trees.gd` from `wintermother` (47 m), `wintermother_broad` and `wintermother_twin`, with two tops: the needles and the bark of the fir, larger and in colours of their own |
-| Bellwillow | hanging seed pods that chime in the wind | Moss Fens, fairy groves, Gloamwood (rare) | **made** and **placed** in the Gloamwood (#412, draft), some 40 groups of two to four, by pools and damp ground: `bellwillow`, `bellwillow_broad` and `bellwillow_low`; the willow's twigs in silver, with pale blue pods that glow a little. They make no sound yet. Elsewhere planned (#414) |
+| Bellwillow | hanging seed pods that chime in the wind | Moss Fens, Gloamwood (rare); fairy groves planned | **made** and **placed** in the Gloamwood (#412, draft), some 40 groups of two to four, by pools and damp ground: `bellwillow`, `bellwillow_broad` and `bellwillow_low`; the willow's twigs in silver, with pale blue pods that glow a little. They make no sound yet. In the Moss Fens in small woods and along the water (#414) |
 | Glassthorn | a desert tree with translucent, amber thorns that light up against the sun | Ochre Waste | **made** and **placed** in groves of its own (#415, draft), in code, in the same way: `glassthorn_a`, `glassthorn_b` and `glassthorn_c`; bark of the fir |
-| Verdigris tree | copper-green bark and leaves | along the Verdigris | planned (#414) |
-| Parasol tree | flat, stacked layers of rose-coloured leaves | the lee side of the Ironback | planned (#414) |
+| Verdigris tree | copper-green bark and leaves | along the Verdigris | **made** and **placed** on its banks (#414, draft), with `tools/generate_trees.gd` from `verdigris`, `verdigris_leaning` and `verdigris_young`: [bark like old copper](trees-and-foliage.md#the-trees-of-the-open-land) from the scan Bark003, leaves from LeafSet014 |
+| Parasol tree | flat, stacked layers of rose-coloured leaves | the lee side of the Ironback | **made** and **placed** on its southern slopes (#414, draft), in the same way, from `parasol`, `parasol_low` and `parasol_young`: a crown in [storeys](trees-and-foliage.md#the-trees-of-the-open-land); leaves from LeafSet030 |
 
 ## Bushes
 
@@ -412,7 +444,7 @@ one who places things should know:
 
 - **Hazelwick lies by the Elderwood**, some 220 m outside its south-west edge, and not by the Brookwood, which is over a kilometre away. Its hazel
   coppice stands round the springs of the Hazel, in the open.
-- **The Winter Mothers stand at the eastern edge of the Northfirs** and Larchwick at its northern one. The wood reaches round the grove (#411), and stays out of Larchwick.
+- **The Winter Mothers stand at the eastern edge of the Northfirs** and Larchwick at its northern one. The wood reaches round the grove (#411), and gets thinner towards Larchwick (#442).
 - **The lee side of the Ironback is the south**, where the Ochre Waste begins: the layout says that the range keeps the rain from it. The parasol
   tree belongs on those slopes.
 - **The layout promises some things of its own**, in the `why` of a place. Those that touch the lists:

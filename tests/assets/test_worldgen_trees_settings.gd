@@ -41,6 +41,10 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"wood is in the layout, so it can't have an \"area\"": func(forests: Dictionary) -> void: forests.forests.wood["area"] = [[0, 0], [9, 0], [9, 9]],
 		"the shapes of wood have an unknown kind yew": func(forests: Dictionary) -> void: forests.forests.wood["shapes"] = {"birch": {"yew": 1.0}},
 		"a kind among the shapes of wood has none": func(forests: Dictionary) -> void: forests.forests.wood["shapes"] = {"birch": {}},
+		"what is stunted in wood has an unknown kind yew": func(forests: Dictionary) -> void:
+			forests.forests.wood["stunted"] = {"heights": [100, 150], "size": 0.7, "becomes": {"birch": "yew"}},
+		"what is stunted in wood needs two heights": func(forests: Dictionary) -> void: forests.forests.wood["stunted"] = {"heights": [150, 100], "size": 0.7, "becomes": {}},
+		"what is stunted in wood needs size": func(forests: Dictionary) -> void: forests.forests.wood["stunted"] = {"heights": [100, 150], "becomes": {}},
 		"193 kinds are more than the 192": func(forests: Dictionary) -> void:
 			for i in 193 - forests.kinds.size():
 				forests.kinds["birch_%d" % i] = forests.kinds.birch,

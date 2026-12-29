@@ -1,0 +1,18 @@
+{
+	"_comment": "A birch of the north coast, some 5 m, bent over by the wind from the sea, its crown all to one side.",
+	"name": "BirchWindbent",
+	"seed": 553,
+	"bark_material": "res://assets/trees/birch_bark.tres",
+	"leaf_material": "res://assets/trees/birch_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.8, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"trunk": {"height": 4.4, "radius_bottom": 0.13, "radius_top": 0.03, "lean": 2.6, "wobble": 0.55, "quality": 2, "flare": 0.5, "flare_height": 0.06, "flare_lobes": 0.8, "sink_depth": 0.25},
+	"branch_levels": [
+		{"count": 11, "terminal": true, "start": 0.4, "end": 0.98, "angle": 52.0, "length": 0.42, "length_curve": [[0, 0.8], [0.4, 1], [1, 0.5]], "radius": 0.5, "segments": 4, "gnarl": 0.8, "up_force": 0.25},
+		{"count": 4, "terminal": true, "start": 0.3, "end": 0.98, "angle": 44.0, "length": 0.45, "radius": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.1}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 0.8, "leaf_start": 0.1, "leaf_angle": 44.0}
+}

@@ -56,6 +56,10 @@ const KINDS := {
 	"alder_trunk": ["_snapped", {"bark": "alder_bark", "long": 8.5, "thick": Vector2(0.21, 0.08), "crooked": 0.15, "stubs": 12, "limbs": 1}],
 	"alder_snag": ["_snag", {"bark": "alder_bark", "high": 2.6, "thick": Vector2(0.22, 0.18)}],
 	"alder_log": ["_log", {"bark": "alder_bark", "long": 3.6, "thick": Vector2(0.2, 0.17), "crooked": 0.08, "stubs": 3}],
+	# What lies where palewoods stand (#454): bare wood all through.
+	"pale_trunk": ["_snapped", {"bark": "pale_bark", "bare": "pale_bark", "long": 7.5, "thick": Vector2(0.38, 0.17), "crooked": 0.3, "stubs": 6, "limbs": 2}],
+	"pale_limb": ["_branch", {"bark": "pale_bark", "bare": "pale_bark", "long": 3.6, "thick": 0.11, "crooked": 0.34, "twigs": 6}],
+	"pale_splinters": ["_splinters", {"bark": "pale_bark", "bare": "pale_bark", "wide": 1.3, "count": 11}],
 	"stump_a": ["_stump", {"scan": "tree_stump_01", "material": "stump_a"}],
 	"stump_b": ["_stump", {"scan": "tree_stump_02", "material": "stump_b"}],
 	"old_log": ["_scanned_log", {"scan": "dead_tree_trunk", "material": "log", "down": 0.04}],
@@ -75,7 +79,7 @@ const KINDS := {
 ## How far the splinters of what was sawn stand out, against its radius.
 const SAWN := Vector2(0.03, 0.03)
 ## Metres that one turn of a bark's texture covers, as on the trees; and of the wood and the earth.
-const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "fir_bark": 1.7, "giant_bark": 3.9, "duskleaf_bark": 2.4, "alder_bark": 1.9, "wood": 0.8, "earth": 1.6}
+const COVERS := {"oak_bark": 1.45, "beech_bark": 2.7, "birch_bark": 1.4, "fir_bark": 1.7, "giant_bark": 3.9, "duskleaf_bark": 2.4, "alder_bark": 1.9, "pale_bark": 1.6, "wood": 0.8, "earth": 1.6}
 ## The most triangles of the meshes of a scan, and of one that is as large as a house.
 const SCAN_TRIANGLES: Array[int] = [2600, 700, 180]
 const CRAG_TRIANGLES: Array[int] = [9000, 3500, 1100]
@@ -129,6 +133,7 @@ static func make(id: String) -> Node3D:
 			mesh = _of_scan(id, how[0], how[1], level)
 		else:
 			var wood := Wood.new(id, level)
+			wood.bare = how[1].get("bare", "wood")
 			match how[0]:
 				"_uprooted": _uprooted(wood, how[1])
 				"_fallen_giant": _fallen_giant(wood, how[1])
@@ -141,6 +146,7 @@ static func make(id: String) -> Node3D:
 				"_stack": _stack(wood, how[1])
 				"_branch": _branch(wood, how[1])
 				"_roots": _roots(wood, how[1])
+				"_splinters": _splinters(wood, how[1])
 			mesh = ArrayMesh.new()
 			var surfaces := wood.surfaces()
 			for material in surfaces:
@@ -438,6 +444,21 @@ static func _branch(wood: Wood, how: Dictionary) -> void:
 				_twig(wood, how.bark, _along(twig, wood.fine.randf_range(0.3, 0.9)), out_.rotated(Vector3.UP, wood.fine.randf_range(-0.9, 0.9)), long * wood.fine.randf_range(0.25, 0.5), thick * 0.45)
 
 
+## What flew off a trunk that burst: long pieces of its wood, most of them flat on the ground, and some that stuck in it.
+static func _splinters(wood: Wood, how: Dictionary) -> void:
+	var rng := wood.rng
+	for i in int(how.count):
+		var at: Vector2 = Vector2.from_angle(TAU * (i + rng.randf()) / how.count) * how.wide * sqrt(rng.randf_range(0.02, 1.0))
+		var long := rng.randf_range(0.3, 1.25)
+		var thick := rng.randf_range(0.025, 0.06)
+		var flat := Vector2.from_angle(rng.randf_range(0.0, TAU))
+		var up := rng.randf_range(0.5, 1.4) if i % 4 == 0 else rng.randf_range(-0.03, 0.06)
+		var way := Vector3(flat.x, up, flat.y).normalized()
+		var from := Vector3(at.x, thick * 0.6 if i % 4 != 0 else -0.08, at.y)
+		var bend := Vector3(-flat.y, 0.0, flat.x) * rng.randf_range(-0.05, 0.05)
+		wood.limb(PackedVector3Array([from, from + way * long * 0.5 + bend, from + way * long]), PackedFloat32Array([thick, thick * 0.85, thick * 0.3]), how.bark, 5, 2.0, 4.0)
+
+
 ## The roots of a tree that stands in the middle, where the earth went from over them.
 static func _roots(wood: Wood, how: Dictionary) -> void:
 	var rng := wood.rng
@@ -489,6 +510,8 @@ class Wood:
 	var rng := RandomNumberGenerator.new()
 	var fine := RandomNumberGenerator.new()
 	var hulls: Array[PackedVector3Array] = []
+	## The material of the wood where it broke.
+	var bare := "wood"
 	var _bumps := FastNoiseLite.new()
 	var _spikes := FastNoiseLite.new()
 	## Material -> its corners.
@@ -556,7 +579,7 @@ class Wood:
 	func _end(middle: Vector3, ahead: Vector3, part: Dictionary, from: int, round_: int, radius: float, long: float) -> void:
 		# A saw leaves it flat and light, with its rings to see.
 		var sawn := long <= maxf(SAWN.x, SAWN.y)
-		var wood := _part("sawn" if sawn else "wood")
+		var wood := _part("sawn" if sawn else bare)
 		var first: int = wood.v.size()
 		var rings: Array[Array] = [[0.98, 0.0, 0.95], [0.72, -0.45, 0.75], [0.4, -1.1, 0.3], [0.0, -1.3, 0.12]]
 		if sawn:

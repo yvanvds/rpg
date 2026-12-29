@@ -3,6 +3,7 @@
 
     tools/worldgen/build_ground.py       # first: the detailed ground, with its water and roads
     tools/worldgen/build_trees.py        # then this: world_build/trees/ and world_build/parts/
+    tools/worldgen/build_groves.py       # and then this: the trees of the open land, beside these
     tools/worldgen/build_regions.py      # and then this, when the parts are new: it paints by them
     tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE --fallen FILE
     tools/worldgen/build_trees.py --only-parts   # the parts, the glades and the map of them, without trees
@@ -11,7 +12,7 @@ data/world/forests.json says which forests have trees, of which kinds, how many 
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
 a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Then the forest grows once more with gradual borders
-(borders.py), and regrown.py puts that wood in the first near those (#440). At last some get another shape of their kind (#439). Round the small lakes of data/world/small_lakes.json the wood
+(borders.py), and regrown.py puts that wood in the first near those (#440). At last some get another shape of their kind (#439), and high up on the mountains they stay low (#472). Round the small lakes of data/world/small_lakes.json the wood
 opens, and lake_shores.py plants what likes the water there (#443). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
@@ -20,7 +21,8 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts, and where the land is open at the edge of a forest (borders.OPEN);
-- trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last.
+- trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last;
+- raw/: the trees as they were before Godot had them, for build_groves.py, which adds those of the open land (#414).
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
 
@@ -29,6 +31,7 @@ is missing.
 """
 
 import argparse
+import copy
 import json
 import multiprocessing
 import os
@@ -50,9 +53,12 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 import borders  # noqa: E402
 import causes  # noqa: E402
+import clearings  # noqa: E402
 import climbs  # noqa: E402
 import fallen  # noqa: E402
 import forest_parts  # noqa: E402
+import forsaken  # noqa: E402
+import glades  # noqa: E402
 import grids  # noqa: E402
 import hollows  # noqa: E402
 import lake_shores  # noqa: E402
@@ -109,9 +115,11 @@ class Builder:
         self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
         # Not by the glades: how many trees stand round one is not up to its grass.
         self.painter.go_by(self.parts)
-        self.gradual, self.edges, self.parts_around = self.parts.with_borders(self.painter.seed), borders.Edges({}, self.painter.seed), {}
+        self.edges, self.parts_around = borders.Edges({}, self.painter.seed), {}
         self.shares = {forest: ", ".join(f"{100 * share:.0f} % {part}" for part, share in some.items()) for forest, some in shares.items()}
         self.water, self.roads = lines_of(world)
+        self._clear(world, layout)
+        self.gradual = self.parts_now.with_borders(self.painter.seed)
         # The small lakes (#443) of the world as it is now, round which the wood opens.
         self.lakes, self.lake_settings = small_lakes.Built(os.path.join(cut or world, "ground")), small_lakes.beside(layout)
         if self.lakes.lakes and self.lake_settings is None:
@@ -121,6 +129,43 @@ class Builder:
         if os.path.exists(beside):
             with open(beside, encoding="utf-8") as f:
                 self.landmarks = [one["at"] for one in json.load(f)["landmarks"]]
+
+    def _clear(self, world, layout):
+        """Lays out the land round the settlements (clearings.py): self.towns, forest -> its clearings.Round; the parts and the glades as they are with it, self.parts_now and self.glades_now,
+        beside those by which the forests grow first; and the ways that no tree stands on then, self.ways_now."""
+        self.towns, self.parts_now, self.glades_now, self.ways_now, self.clearings = {}, self.parts, self.glades, self.roads, None
+        beside = os.path.join(os.path.dirname(os.path.abspath(layout)), clearings.NAME)
+        settings = clearings.read_settings(beside, self.layout, self.settings["forests"], self.fallen["kinds"])
+        if settings is None:
+            return
+        lines, seed = roads.read(os.path.join(world, "ground")), self.painter.seed
+        paths = clearings.paths_of(settings, self.layout, lines, lambda x, z: self.water.beside(x, z, NEAR_LINE) < (0.0 if self.water.sizes else -1.0), seed)
+        clearings.write_paths(world, paths)
+        self.ways_now = stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for _, line in lines] + [line for _, line in paths])
+        self.clearings = clearings.Clearings(settings, self.layout, [line[:, :2] for _, line in lines + paths], [line[:, :2] for line in self.painter.brooks], seed)
+
+        def forest_at(x, z):
+            here = [forest for forest, (grid, _) in self.parts.maps.items() if 0.0 <= x - grid.x0 <= (grid.count - 1) * grid.pixel and 0.0 <= z - grid.z0 <= (grid.count - 1) * grid.pixel
+                    and self.parts.at(forest, np.array([x]), np.array([z]))[0] > 0]
+            return here[0] if here else None
+
+        self.glades_now = self.clearings.groves(self.glades, forest_at)
+        numbers = {}
+        for name, forest in self.settings["forests"].items():
+            if name not in self.parts.maps:
+                continue
+            _, grid = self.woods.land_of(name, forest_parts.CELL, AROUND if forest["edge"] else 0.0)
+            height = np.nan_to_num(self.tiles.read(grid))
+            slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, 2.0), grid.pixel))))
+            found = self.clearings.round(name, grid, self.parts.nearest(name, grid), slope, lambda part, name=name: self.parts.number(name, part))
+            if found is not None:
+                self.towns[name] = found
+                own, before = self.parts.maps[name]
+                x, z = own.places()
+                numbers[name] = np.where(before > 0, borders.value_at(found.grid, found.numbers.astype(np.float32), x, z, 0), 0).astype(before.dtype)
+        self.parts_now = self.parts.with_numbers(numbers)
+        self.parts_now.write(world, self.glades_now, self.parts.maps)
+        glades.write(world, self.glades_now)
 
     def piece(self, grid, forest):
         """Of a piece of that [forest]: how much of it bears trees by what is painted there; the same when its parts have gradual borders, and how much of that is ground on which its edge
@@ -153,17 +198,18 @@ class Builder:
             edge = sum((share * weights[paint.NUMBER[name]] for name, share in (about["edge"] or borders.EDGE)["grounds"].items()), np.zeros(grid.shape)).astype(np.float32)
         return sharp, gradual, edge, {name: there[name].astype(np.float32) for name in causes.NAMES}
 
-    def may_stand(self, land, x, z, free, grows_in=()):
-        """Where a tree can stand that needs [free] metres round its middle. Of the settlements only those it [grows_in] are not in its way: groves; and round the water of any."""
+    def may_stand(self, land, x, z, free, grows_in=(), town=None):
+        """Where a tree can stand that needs [free] metres round its middle. Of the settlements only those it [grows_in] are not in its way: groves; and round the water of any. When the forest grows
+        with what the settlements do to it, [town] is that, and then those are not in its way either that have land of their own there."""
         height = land.at(land.height, x, z)
         lake = self.painter.lake_level_at(x, z)
         good = (height > lake + OVER_LAKE) & (height > self.painter.sea_level + OVER_SEA)
         good &= self.water.beside(x, z, NEAR_LINE) > free + BY_WATER
-        good &= self.roads.beside(x, z, NEAR_LINE) > free + BY_ROAD
+        good &= (self.roads if town is None else self.ways_now).beside(x, z, NEAR_LINE) > free + BY_ROAD
         ragged = RAGGED * smoothstep(0.5 + 2.0 * fractal(x, z, self.painter.seed, "round_settlements", 14.0, 2))
         by_water = settlements.by_water(self.layout, x, z)
         for place in self.layout.get("settlements", []):
-            if place.get("underground") or place["id"] in grows_in:
+            if place.get("underground") or place["id"] in grows_in or town is not None and place["id"] in self.clearings.opens:
                 continue
             x0, z0, x1, z1 = settlements.bounds(place)
             more = free + ragged
@@ -228,6 +274,7 @@ class Builder:
         def may_stand(x, z, free):
             return self.may_stand(land, x, z, free, forest["grows_in"])
 
+        whole_forest, forest = forest, clearings.without(forest, self.clearings.settings if self.clearings else None, name)
         trees = stands.grow(forest, self.settings["kinds"], land, may_stand)
         grown = trees.only(np.ones(len(trees), bool))
         lying = fallen.Lying()
@@ -239,15 +286,30 @@ class Builder:
         trees = trees.only(~gone)
         kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
         trees, named = rarities.make(forest, self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
-        first = trees.only(np.ones(len(trees), bool))
+        first, forest = trees.only(np.ones(len(trees), bool)), whole_forest
         stands.with_shapes(trees, forest["shapes"], self.settings["kinds"], forest["seed"], named)
         soft = None
         if gradual is not None:
             soft, grid, zone, wood = self.borders_of(name, everything, whole, land, gradual, edge)
+            withering = None
+            if forest["forsaken"]:
+                places = forsaken.choose(name, forest, self.settings["kinds"], land, first, grown, named, self.glades_now, soft, self.towns.get(name), self.may_open(may_stand))
+                self.glades_now = forsaken.with_places(self.glades_now, places)
+                withering = forsaken.Withering(places, forest, self.settings["kinds"], grid, forest["seed"])
+                soft.fellings.append(withering)
+                zone |= withering.changed & self.woods.on(everything, grid).astype(bool)
             counts = ndimage.distance_transform_edt(~zone) * grid.pixel <= SEAM if zone.any() else zone
-            last = stands.grow(forest, self.settings["kinds"], land.with_borders(soft, wood, soft.over(whole), self.over(grid, counts, whole) > 0.5,
-                                                                                               (lambda x, z: in_forest(self.around(name, x, z))) if name in self.parts.maps else part), may_stand)
-            both, kind, numbers = regrown.merge(first, last, grown, zone, grid, self.settings["kinds"], soft.thinning, kind, numbers, self.fallen["kinds"], self.fallen["sets"], named)
+            town = self.towns.get(name)
+            now = land.with_glades(self.glades_now, name, forest["glades"].get("ways_in", (0, 0.0))) if self.glades_now is not self.glades else land
+            now = now.with_borders(soft, wood, soft.over(whole), self.over(grid, counts, whole) > 0.5, (lambda x, z: in_forest(self.around(name, x, z))) if name in self.parts.maps else part)
+
+            def may_stand_now(x, z, free):
+                return self.may_stand(land, x, z, free, forest["grows_in"], self.towns)
+
+            last = stands.grow(forest, self.settings["kinds"], now, may_stand_now if self.clearings else may_stand)
+            both, kind, numbers = regrown.merge(first, last, grown, zone, grid, self.settings["kinds"], soft.thinning, kind, numbers, self.fallen["kinds"], self.fallen["sets"], named, town, withering)
+            if town is not None:
+                both, kind, numbers = self.work(name, town, next(one for one in soft.fellings if one is not withering), now, both, kind, numbers, may_stand_now)
             # Those that stood there already keep the shape that they have.
             stood = np.zeros(len(both), bool)
             if len(both) and len(first):
@@ -255,6 +317,8 @@ class Builder:
                 stood = (away < 1e-6) & (both.kind == first.kind[which])
                 both.kind = np.where(stood, trees.kind[which], both.kind)
             stands.with_shapes(both, forest["shapes"], self.settings["kinds"], forest["seed"], named, settled=stood)
+            if withering is not None:
+                both, kind, numbers = withering.furnish(name, now, both.only(withering.shows(both)), kind, numbers, named, self.fallen, may_stand_now if self.clearings else may_stand)
             trees = both
         land.soft = soft
         if forest["only"] is not None:
@@ -266,7 +330,33 @@ class Builder:
             trees, (kind, numbers) = self.beside_ways(trees, land, kind, numbers, named)
         if self.lakes.lakes:
             trees, (kind, numbers) = self.by_lakes(trees, kind, numbers, named)
+        stands.stunt(trees, whole_forest["stunted"], self.settings["kinds"], land.at(land.height, trees.x, trees.z), whole_forest["seed"], named)
         return trees, land, (kind, numbers), named
+
+    def work(self, name, town, felling, land, trees, kind, numbers, may_stand):
+        """What the settlements leave in a forest, by their clearings.Round [town]: adds the stumps of what they took ([felling]) and what they stacked to what lies there, [kind] and [numbers], and
+        returns that with the [trees], without the brambles where it lies."""
+        settings, forest, pieces = self.clearings.settings, self.settings["forests"][name], self.fallen["kinds"]
+        lying = fallen.Lying()
+        starts, ends, wide, loose = fallen.lines(kind, numbers, pieces)
+        for i in np.flatnonzero(town.taken_at(numbers[:, 0], numbers[:, 2]) > 0.0) if len(kind) else ():
+            circles = np.linspace(starts[i], ends[i], max(int(np.hypot(*(ends[i] - starts[i])) / max(wide[i], 0.6)), 0) + 1)
+            lying.add(circles, np.full(len(circles), wide[i]), bool(loose[i]), (-1, i), i)
+        clear = hollows.clear_of(trees, self.settings["kinds"])
+        there = copy.copy(land)
+        much = np.where(self.over(town.grid, town.made, land.grid) > 0.5, 1.0, self.over(town.grid, town.stacks, land.grid))
+        there.bears, there.glades = land.bears * much, [glade for glade in land.glades if "grove" in glade]
+        there.part = lambda x, z: np.maximum(self.around(name, x, z).astype(int) + 1 - self.parts.number(name, next(iter(forest["parts"]))), 0)
+        more, their_numbers, gone = fallen.lay(clearings.lies_by(forest, settings, name), self.settings["kinds"], self.fallen, there, trees,
+                                               lambda x, z, free: may_stand(x, z, free) & clear(x, z, free), lying)
+        # What lies under the trees goes by those, and so it is all over the parts that the forest had already.
+        here = land.at(much, their_numbers[:, 0], their_numbers[:, 2]) > 0.0
+        gone = gone & (land.at(much, trees.x, trees.z) > 0.0)
+        trees, kind, numbers = trees.only(~gone), np.concatenate([kind, more[here]]), np.concatenate([numbers, their_numbers[here]])
+        if felling is not None and sum(len(some) for some in felling.trees):
+            more, their_numbers = clearings.stumps(felling.trees, town, settings, forest, land, trees, self.settings["kinds"], pieces, self.fallen["steep"], forest["seed"], may_stand, lying)
+            kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
+        return trees, kind, numbers
 
     def borders_of(self, name, mine, whole, land, gradual, edge):
         """The borders of a forest whose land, [mine], and what lies round that, is on the grid [whole]: a borders.Soft; a grid of the parts, and where on it the wood is another for them; and how much bears trees then,
@@ -277,10 +367,10 @@ class Builder:
         own, seed = self.woods.on(mine, grid), forest["seed"]
         thinning, reach, numbers = None, None, None
         if name in self.parts.maps:
-            self.parts_around[name] = (grid, self.parts.nearest(name, grid))
+            self.parts_around[name] = (grid, self.towns[name].numbers if name in self.towns else self.parts.nearest(name, grid))
         if len(forest["parts"]) > 1 and name in self.parts.maps:
             numbers = self.parts_around[name][1]
-            reach = borders.reach_of(numbers, self.parts.sharp, grid, self.painter.seed)
+            reach = borders.reach_of(numbers, self.parts_now.sharp, grid, self.painter.seed)
         if forest["edge"]:
             too_steep = 1.0 - smoothstep((land.slope - self.settings["steep"][0]) / (self.settings["steep"][1] - self.settings["steep"][0]))
             thinning, outside = borders.edge_of(forest["edge"], *((values * too_steep)[::step, ::step] for values in (gradual, edge)), own, grid, seed)
@@ -290,7 +380,22 @@ class Builder:
             gradual = np.maximum(gradual, edge * self.over(grid, outside, whole))
             left = np.maximum(1.0 - thinning.gone, borders.IN_GROUPS / borders.STRAYS[0] * thinning.strays_at(*grid.places()))
             self.edges.maps[name] = (grid, thinning.gone * own, left * outside * own)
-        return borders.Soft(thinning, forest["edge"], grid, reach, self.painter.seed), grid, borders.near(numbers, reach, thinning, grid) & own, gradual
+        zone, felling = borders.near(numbers, reach, thinning, grid), None
+        if name in self.towns:
+            zone |= self.towns[name].changed
+            felling = self.towns[name].felling(self.clearings.settings["forests"][name]["takes"], seed)
+        if self.clearings:
+            zone |= self.clearings.groves_changed(self.glades, self.glades_now, name, grid)
+        return borders.Soft(thinning, forest["edge"], grid, reach, self.painter.seed, [felling] if felling is not None else []), grid, zone & own, gradual
+
+    def may_open(self, may_stand):
+        """Where the wood can open for a forsaken place: where a tree can stand, and not by a small lake nor on a way up into the mountains."""
+        def can(x, z, free):
+            good = may_stand(x, z, free)
+            if self.lakes.lakes:
+                good &= lake_shores.clear(self.lakes, self.lake_settings, self.painter.seed, x, z, free)
+            return good & (self.cut[1].beside(x, z, NEAR_LINE) > free) if self.cut else good
+        return can
 
     def around(self, name, x, z):
         """The numbers of the parts by which the trees of a forest go: outside its own land that of the nearest."""
@@ -317,7 +422,7 @@ class Builder:
         if name not in self.parts.maps:
             return np.zeros(len(trees))
         if land.soft is None:
-            return self.parts.at(name, trees.x, trees.z)
+            return self.parts_now.at(name, trees.x, trees.z)
         return self.around(name, *land.soft.aside(trees.x, trees.z, self.settings["forests"][name]["seed"] + 5))
 
     def reach_of(self, kind, size):
@@ -359,7 +464,7 @@ class Builder:
             of = int(mine.argmax()) if mine.max() >= lake_shores.IN_FOREST else -1
             numbers = numbers_of(trees, land, self.painter.seed)
             if sets[of][0] in self.parts.maps:
-                numbers[:, -1] = self.parts.at(sets[of][0], trees.x, trees.z)
+                numbers[:, -1] = self.parts_now.at(sets[of][0], trees.x, trees.z)
             stood.setdefault(of, []).append((trees.kind, numbers))
             everything = np.concatenate([places[here], trees.places()]), np.concatenate([reach[here], self.reach_of(trees.kind, trees.size)])
             laid.setdefault(of, []).append(lake_shores.lay(lake, self.lake_settings, land, self.fallen["kinds"], self.painter.seed, *everything, lambda x, z: is_free(x, z, 0.5)))
@@ -450,7 +555,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
         shutil.copytree(os.path.join(was, "parts"), os.path.join(world, "parts"))
     for name, shares in _builder.shares.items():
         say(f"the parts of {name}: {shares}")
-    kinds = [(glade["forest"], glade["kind"]) for glade in _builder.glades.list]
+    kinds = [(glade["forest"], glade["kind"]) for glade in _builder.glades_now.list]
     for forest, kind in _builder.glades.kinds:
         say(f"{kinds.count((forest, kind))} glades of the kind {kind} in {forest}")
     if only_parts:
@@ -482,6 +587,10 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
             pieces = list(_builder.fallen["kinds"])
             print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
             lies.append((kind, lying, np.full(len(kind), len(sets) - 1)))
+    places = [glade for glade in _builder.glades_now.list if forsaken.is_one(glade)]
+    if places:
+        say(f"{len(places)} forsaken places")
+        glades.write(world, _builder.glades_now)
     if _builder.lakes.lakes:
         planted, laid = _builder.shores(sets, lies)
         say(f"{len(_builder.lakes.lakes)} small lakes: {planted} trees on their shores, and {laid} trunks in them")
@@ -491,6 +600,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     lying, lying_table = squares_of(*(np.concatenate(some) for some in zip(nothing, *lies)))
     with open(os.path.join(out, "fallen.bin"), "wb") as f:
         f.write(lying_table.astype("<i4").tobytes() + lying.astype("<f4").tobytes())
+    shutil.copy(os.path.join(out, "fallen.bin"), raw)
     with open(os.path.join(raw, "trees.raw"), "wb") as f:
         f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
     facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names,
@@ -499,18 +609,18 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
              "fallen": {"count": len(lying), "squares": len(lying_table), "kinds": list(_builder.fallen["kinds"])},
              "parts": [{"forest": forest, "id": part, **_palette_of(_builder.settings["forests"][forest]["parts"][part])} for forest, part in _builder.parts.names],
              "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
-             "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades.list],
+             "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades_now.list],
              "named": with_name,
              "part_maps": [{"x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for grid, _ in _builder.parts.maps.values()]}
     with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
     with open(os.path.join(out, "parts.bin"), "wb") as f:
-        f.write(b"".join(numbers.tobytes() for _, numbers in _builder.parts.maps.values()))
+        f.write(b"".join(numbers.tobytes() for _, numbers in _builder.parts_now.maps.values()))
     _builder.edges.write(world)
     with open(os.path.join(out, "glades.bin"), "wb") as f:
         for forest, (grid, _) in _builder.parts.maps.items():
-            outside, kind = _builder.glades.over(grid, forest)
+            outside, kind = _builder.glades_now.over(grid, forest)
             grows_by = np.where(outside < 0.0, kind + len(_builder.parts.names), 0)
             grows_by = np.where((grows_by == 0) & _builder.edges.is_open(grid, forest), borders.OPEN, grows_by)
             f.write(grows_by.astype(np.uint8).tobytes())
@@ -519,7 +629,6 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     if done.returncode or "FINISHED" not in done.stdout or not os.path.exists(os.path.join(out, "trees.json")):
         print(f"{done.stdout}\n{PROG}: Godot could not finish the trees, and exited with {done.returncode}", file=sys.stderr)
         return 1
-    shutil.rmtree(raw)
     say(f"written to {out}: {len(numbers)} trees in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB, and {len(lying)} pieces of dead wood and boulders")
     return 0
 
@@ -532,7 +641,7 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="what grows where")
     parser.add_argument("--fallen", default=fallen.SETTINGS, help="the dead wood and the boulders that there are")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of a forest at once (default 8)")
-    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them")
+    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them; the forsaken places, which go by the trees, are not among them then")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
     if args.jobs < 1:

@@ -1,0 +1,19 @@
+{
+	"_comment": "A young verdigris tree, some 5 m, more copper than green.",
+	"name": "VerdigrisYoung",
+	"seed": 533,
+	"bark_material": "res://assets/trees/verdigris_bark.tres",
+	"leaf_material": "res://assets/trees/verdigris_leaves.tres",
+	"texel_density": 480,
+	"bark_brightness": [0.8, 1.1],
+	"takes_leaf_palette": false,
+	"leaves_lie": 0.3,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"trunk": {"quality": 2, "flare": 0.4, "flare_height": 0.05, "flare_lobes": 1.0, "sink_depth": 0.2, "height": 3.9, "radius_bottom": 0.1, "radius_top": 0.03, "lean": 0.5, "wobble": 0.35},
+	"branch_levels": [
+		{"count": 9, "terminal": true, "start": 0.34, "end": 0.98, "angle": 50.0, "length": 0.4, "length_curve": [[0, 1], [1, 0.5]], "radius": 0.5, "segments": 3, "gnarl": 0.7, "up_force": 0.4},
+		{"count": 4, "terminal": true, "start": 0.25, "end": 0.96, "angle": 48.0, "length": 0.42, "radius": 0.5, "segments": 2, "gnarl": 0.4, "up_force": 0.3}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 0.95, "leaf_start": 0.1, "leaf_angle": 52.0}
+}

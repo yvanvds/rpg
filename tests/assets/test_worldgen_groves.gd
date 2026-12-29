@@ -1,0 +1,244 @@
+extends "res://tests/assets/worldgen_trees_test.gd"
+## The trees outside the forests (#414; docs/design/world-building.md, "The trees of the open land"): tools/worldgen/build_groves.py puts small woods, rows, orchards and groups in the open
+## land, the same ones each time, none of them on a road, in water, in a settlement or at the mouth of a cave, and leaves the trees of the forests as they are. On the kilometre that
+## worldgen_trees_test.gd makes, never on the continent, and with settings of its own.
+
+const GROVES := "res://tools/worldgen/build_groves.py"
+const CHECK := "res://tools/worldgen/check_groves.py"
+## Up to here there is wood in the world of these tests, and open land beyond it.
+const EDGE := -200.0
+const BY_HAND := Vector2(330, 60)
+## The kinds that are not in the forest, and what each is part of: nothing else has it.
+const KINDS := {"beech_old": "wood", "elder": "under", "poplar": "roads", "alder": "water", "apple": "orchard", "rowan": "group", "oak_broad": "lone", "hawthorn": "fields"}
+
+
+func _forests() -> Dictionary:
+	var forests := super()
+	for kind: String in KINDS:
+		forests.kinds[kind] = {"crown": 2.4 if kind in ["poplar", "apple", "hawthorn", "elder"] else 3.4, "free": 0.8, "size": [0.9, 1.1]}
+	var layers := {"old": {}, "young": {}}
+	forests.forests.wood["parts"] = {"dark": {"share": 0.5, "layers": layers}, "light": {"share": 0.5, "layers": layers}}
+	return forests
+
+
+func _groves() -> Dictionary:
+	return {
+		"seed": 5, "grounds": {"grassland": 1.0, "road": 1.0, "leaf_wood": 1.0, "earth": 1.0}, "steep": [30, 40],
+		"keeps": {"forest": 20, "woods": 20, "level": 8, "steepest": 24, "crossroads": 0.5, "bridges": 0.5}, "seen_afar": {"woods": 0.5, "others": 0.25},
+		"layers": {"old": {"pitch": 4.0, "share": 0.95, "apart": 0.7}, "young": {"pitch": 3.0, "share": 0.5, "apart": 0.8}},
+		"woods": {"clump": {"size": [18, 26], "glade": 0.5, "layers": {"old": {"kinds": {"beech_old": 1.0}}, "young": {"kinds": {"elder": 1.0}}}, "fallen": {"stones": 20}}},
+		"rows": {"avenue": {"kinds": {"poplar": 1.0}, "step": [7, 9], "off": [2.6, 3.0], "run": [90, 160], "both": 1.0},
+			"bank": {"kinds": {"alder": 1.0}, "step": [6, 9], "off": [2.0, 5.0], "run": [90, 160], "loose": 1.0},
+			"line": {"kinds": {"hawthorn": 1.0}, "step": [4, 6], "off": [0, 0], "run": [60, 90]}},
+		"orchards": {"apples": {"kinds": {"apple": 1.0}, "wide": [24, 30], "long": [30, 40], "step": 7.0}},
+		"groups": {"rowans": {"kinds": {"rowan": 1.0}, "count": [3, 6]}},
+		"towns": {"orchards": {"round": ["town"], "of": ["human"], "each": [1, 1], "within": 90, "kinds": {"apples": 1.0}}, "but": {"hamlet": {"apples": 1}}, "rows": {"along": ["earth"], "times": 2.0, "within": 300}},
+		"near_forests": {"within": 100, "share": 0.5, "woods": {"wood": {"clump": 1.0}}},
+		"by_hand": [{"wood": "clump", "at": [BY_HAND.x, BY_HAND.y], "size": 24}],
+		"regions": {"mead": {"seed": 9, "palette": "elderwood", "everywhere": {"woods": {"each": 14, "kinds": {"clump": 1.0}}, "groups": {"each": 20, "kinds": {"rowans": 1.0}}, "lone": {"each": 30, "kinds": {"oak_broad": 1.0}},
+				"fields": {"each": 15, "kinds": {"line": 1.0}}, "roads": {"share": 0.9, "kinds": {"avenue": 1.0}}, "water": {"share": 1.0, "kinds": {"bank": 1.0}}},
+			"parts": {"bare": {"share": 0.4, "woods": {"each": 0, "kinds": {}}, "groups": {"each": 0, "kinds": {}}, "lone": {"each": 0, "kinds": {}}}, "copses": {"share": 0.6}}}},
+	}
+
+
+func _meadows() -> Dictionary:
+	return {
+		"seed": 5, "palette": "elderwood", "flowers": {"poppy": {}}, "grounds": {"grassland": 1.0}, "bushes": {"gorse": {"free": 0.9, "size": [0.8, 1.2]}},
+		"hedge": {"along": ["earth"], "kinds": {"gorse": 1.0}, "larger": 0.7, "off": 3.0, "step": 1.7, "long": 260, "gaps": 0.1},
+		"regions": {"mead": {"area": {"line": [[0, -600], [0, 600]], "within": 700}, "seed": 9, "parts": {"all": {"share": 1.0, "flowers": {"poppy": {}}}}}},
+	}
+
+
+## The forest with gradual borders (#440), whose people fell in it (#442).
+func _worked_forest() -> Dictionary:
+	var forests := _forests()
+	forests.grounds["grassland"] = 1.0
+	var wood: Dictionary = forests.forests.wood
+	wood["edge"] = {"inside": 50.0, "outside": 50.0, "strays": 130.0}
+	wood.parts["common"] = {"made": true, "sharp": true, "layers": {"old": {"share": 0.02, "apart": 2.0}}}
+	wood.parts["felled"] = {"made": true, "sharp": true, "layers": {"young": {"share": 0.2}}, "fallen": {"sawn": 75}}
+	return forests
+
+
+func _run(tool: String, groves: Dictionary, more: Array[String] = [], forests := _forests()) -> Array:
+	_write("groves.json", groves)
+	_write("meadows.json", _meadows())
+	_write("forests.json", forests)
+	var output := []
+	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(tool), "--world", _scratch("land"), "--layout", _scratch("layout.json"), "--caves", _scratch("caves.json"),
+			"--forests", _scratch("forests.json"), "--groves", _scratch("groves.json"), "--meadows", _scratch("meadows.json")] + more), output, true)
+	return [code, "".join(output)]
+
+
+func _plant(groves: Dictionary, jobs := 2) -> Array:
+	return _run(GROVES, groves, ["--jobs", str(jobs), "--godot", OS.get_executable_path()])
+
+
+## Makes that world with its forest, once for all tests.
+func _has_land() -> bool:
+	if not _has_world():
+		return false
+	if FileAccess.file_exists(_scratch("land/trees/raw/trees.json")):
+		return true
+	if not _make("land", EDGE):
+		return false
+	var built := _build(_forests(), 2, ["--world", _scratch("land")] as Array[String])
+	assert_eq(built[0], 0, built[1])
+	return built[0] == 0
+
+
+## Of each tree that is there "kind@x,z,height".
+func _standing(of_forest: bool) -> PackedStringArray:
+	var field: TreeField = autofree(TreeField.open(_scratch("land")))
+	var found := PackedStringArray()
+	for tree in field.count():
+		if KINDS.has(field.kind_of(tree)) != of_forest:
+			var at := field.transform_of(tree).origin
+			found.append("%s@%.2f,%.2f,%.2f" % [field.kind_of(tree), at.x, at.z, at.y])
+	found.sort()
+	return found
+
+
+func _bytes(path: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(_scratch("land/trees").path_join(path))
+
+
+func test_woods_rows_orchards_and_groups_stand_in_the_open_land() -> void:
+	if not _has_land():
+		return
+	var forest := _standing(true)
+	assert_gt(forest.size(), 500)
+	var fallen := _bytes("fallen.bin").size()
+	var groves := _groves()
+	var built := _plant(groves)
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var field := TreeField.open(_scratch("land"))
+	autofree(field)
+	var places: Array[Vector3] = []
+	var found := {}
+	for tree in field.count():
+		var what: String = KINDS.get(field.kind_of(tree), "")
+		if what != "":
+			var at := field.transform_of(tree).origin
+			places.append(at)
+			found[what] = (found.get(what, []) as Array) + [_flat(at)]
+	for what: String in KINDS.values():
+		assert_gt((found.get(what, []) as Array).size(), 5, what)
+	_check_nothing_is_in_the_way(places, -1)
+	assert_eq(places.filter(func(at: Vector3) -> bool: return at.x < EDGE - 40.0), [], "none is in the forest")
+	# A row is beside its road, on both sides, and as straight as that.
+	var beside: Array = found.roads.map(func(at: Vector2) -> float: return absf(at.y - ROAD_Z) - ROAD_WIDE / 2.0)
+	assert_between(beside.min() as float, 2.0, 3.6)
+	assert_between(beside.max() as float, 2.0, 3.6)
+	for side: int in [-1, 1]:
+		assert_gt(found.roads.filter(func(at: Vector2) -> bool: return signf(at.y - ROAD_Z) == side).size(), 8)
+	assert_gt(found.wood.filter(func(at: Vector2) -> bool: return at.distance_to(BY_HAND) < 45.0).size(), 12, "the wood that was placed by hand is where it was put")
+
+	var said: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("land/groves/groves.json")))
+	for what: String in ["wood", "roads", "water", "orchard", "group", "fields"]:
+		assert_gt(said.places.filter(func(one: Dictionary) -> bool: return one.what == what).size(), 0, "it says where each is: " + what)
+	for one: Dictionary in said.places.filter(func(one: Dictionary) -> bool: return one.what == "wood"):
+		var of_it: Array = found.wood.filter(func(at: Vector2) -> bool: return at.distance_to(Vector2(one.x, one.z)) < 80.0)
+		assert_gte(of_it.size(), 7, "fewer are no wood")
+	assert_gt(_bytes("fallen.bin").size(), fallen, "and stones lie in the woods")
+
+	# The forest is the same, and all of it the same again, however many at once.
+	assert_true(_standing(true) == forest, "the trees of the forest stay as they are")
+	var once := [_bytes("trees.bin"), _bytes("fallen.bin"), _bytes("canopy.bin")]
+	assert_eq(_plant(groves, 1)[0], 0)
+	assert_true([_bytes("trees.bin"), _bytes("fallen.bin"), _bytes("canopy.bin")] == once, "the same again")
+	var checked := _run(CHECK, groves)
+	assert_string_contains(checked[1], "trees and bushes outside the forests")
+	assert_eq(checked[0], 0, checked[1])
+
+
+## What is added later must not plant the whole continent anew.
+func test_another_recipe_moves_nothing_that_does_not_go_by_it() -> void:
+	if not _has_land():
+		return
+	assert_eq(_plant(_groves())[0], 0)
+	var before := _standing(false)
+	var groves := _groves()
+	groves.groups["oaks"] = {"kinds": {"oak_broad": 1.0}, "count": [3, 6]}
+	groves.rows["other"] = groves.rows.line.duplicate(true)
+	groves.regions.mead.parts["glen"] = {"at": [[420, 420, 60]], "groups": {"each": 60, "kinds": {"oaks": 1.0}}}
+	assert_eq(_plant(groves)[0], 0)
+	var after := {}
+	for tree in _standing(false):
+		after[tree] = true
+	var gone := Array(before).filter(func(tree: String) -> bool: return not after.has(tree))
+	assert_eq(gone.filter(func(tree: String) -> bool:
+		var at := tree.get_slice("@", 1).split_floats(",")
+		return Vector2(at[0], at[1]).distance_to(Vector2(420, 420)) > 200.0), [], "far from the new part all stands where it stood")
+	assert_lt(gone.size(), before.size() / 4)
+
+
+func test_what_is_wrong_with_the_settings_is_said() -> void:
+	if not _has_land():
+		return
+	var wrong := {
+		"look at moons": func(groves: Dictionary) -> void: groves["moons"] = 1,
+		"the wood clump has an unknown palm": func(groves: Dictionary) -> void: groves.woods.clump.layers.old.kinds["palm"] = 1.0,
+		"the wood clump has an unknown moon": func(groves: Dictionary) -> void: groves.woods.clump["likes"] = {"moon": 1.0},
+		"the wood clump has an unknown lava": func(groves: Dictionary) -> void: groves.woods.clump.fallen["lava"] = 1,
+		"avenue of the rows needs step": func(groves: Dictionary) -> void: groves.rows.avenue.erase("step"),
+		"roads in the part copses of mead has an unknown lane": func(groves: Dictionary) -> void: groves.regions.mead.parts.copses["roads"] = {"share": 0.5, "kinds": {"lane": 1.0}},
+		"woods in the part copses of mead has no kinds": func(groves: Dictionary) -> void: groves.regions.mead.parts.copses["woods"] = {"each": 5, "kinds": {}},
+		"the part copses of mead needs a share": func(groves: Dictionary) -> void: groves.regions.mead.parts.copses.erase("share"),
+		"has no region mead": func(groves: Dictionary) -> void: groves.regions.erase("mead"),
+		"there is no ground lava": func(groves: Dictionary) -> void: groves.grounds["lava"] = 1.0,
+		"near_forests has an unknown jungle": func(groves: Dictionary) -> void: groves.near_forests.woods["jungle"] = {},
+	}
+	for part: String in wrong:
+		var groves := _groves()
+		wrong[part].call(groves)
+		var built := _plant(groves)
+		assert_eq(built[0], 2, part)
+		assert_string_contains(built[1], part)
+
+
+## Where a forest thins out they stand among what is left of it, and on none of its land that people cleared (#440, #442).
+func test_they_fit_the_borders_of_a_forest_and_the_land_that_people_cleared_in_it() -> void:
+	if not _has_land():
+		return
+	_write("clearings.json", {
+		"forests": {"wood": {"parts": {"open": "common", "felled": "felled"}, "takes": {"old": [0.0, 1.0]}}}, "stumps": {"oak": "oak_sawn", "birch": "beech_sawn"},
+		"settlements": {"hamlet": {"opens": [10, 60], "cuts": 200, "fells": 0.8, "ages": {"felled": 1.0}}}})
+	var forests := _worked_forest()
+	var built := _build(forests, 2, ["--world", _scratch("land")] as Array[String])
+	assert_eq(built[0], 0, built[1])
+	var forest := _standing(true)
+	var groves := _groves()
+	groves.regions.mead.parts.copses["woods"] = {"each": 24, "kinds": {"clump": 1.0}}
+	groves.near_forests.within = 400
+	built = _run(GROVES, groves, ["--jobs", "2", "--godot", OS.get_executable_path()] as Array[String], forests)
+	assert_eq(built[0], 0, built[1])
+	assert_true(_standing(true) == forest, "the trees of the forest stay as they are")
+	var field: TreeField = autofree(TreeField.open(_scratch("land")))
+	var of_forest: Array[Vector2] = []
+	var others: Array[Vector2] = []
+	var on_cleared := 0
+	for tree in field.count():
+		var at := field.transform_of(tree).origin
+		if KINDS.has(field.kind_of(tree)):
+			others.append(_flat(at))
+			on_cleared += int(field.parts.at(at) in ["common", "felled"])
+		elif at.x > EDGE:
+			of_forest.append(_flat(at))
+	assert_gt(others.size(), 100)
+	assert_gt(of_forest.size(), 20, "groups and single trees of the forest stand in the open land")
+	assert_eq(on_cleared, 0, "nothing is planted where people cleared the wood")
+	var among := 0
+	for at: Vector2 in of_forest:
+		var nearest := others.reduce(func(least: float, other: Vector2) -> float: return minf(least, at.distance_to(other)), INF) as float
+		among += int(nearest < 20.0)
+		if nearest < 1.5:
+			fail_test("one stands in a tree of the forest at %s" % at)
+	assert_gt(among, 5, "they stand among those that are left there")
+	var checked := _run(CHECK, groves, [], forests)
+	assert_eq(checked[0], 0, checked[1])
+	# The others go by the forest without all that.
+	DirAccess.remove_absolute(_scratch("clearings.json"))
+	DirAccess.remove_absolute(_scratch("land/trees/raw/trees.json"))

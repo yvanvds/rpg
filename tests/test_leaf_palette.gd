@@ -78,15 +78,20 @@ func _instances(scatter: Scatter) -> Array[Node]:
 # --- The palettes ---------------------------------------------------------------------
 
 
-func test_every_forest_of_the_layout_has_a_palette() -> void:
+func test_every_forest_of_the_layout_and_every_region_of_the_open_land_has_a_palette() -> void:
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/layout.json"))
 	var forests: Array = layout.features.filter(func(each: Dictionary) -> bool: return each.type == "forest") \
 			.map(func(each: Dictionary) -> String: return each.id)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LeafPalette.FILE))
 	for id: String in forests:
 		assert_has(data.palettes, id)
+	# The trees outside the forests (#414) have the colours of their region, which can be those of a forest.
+	var regions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/groves.json")).regions
+	var whose := forests + regions.values().map(func(region: Dictionary) -> String: return region.palette)
+	for id: String in whose:
+		assert_has(data.palettes, id)
 	for id: String in data.palettes:
-		assert_has(forests, id.get_slice(".", 0), "%s is of a forest" % id)
+		assert_has(whose, id.get_slice(".", 0), "%s is of a forest or a region" % id)
 		var palette := LeafPalette.named(id)
 		assert_between(palette.uncommon_share, 0.0, 1.0, id)
 		assert_between(palette.odd, 0.0, 1.0, id)

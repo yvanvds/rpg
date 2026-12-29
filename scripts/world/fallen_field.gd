@@ -25,6 +25,9 @@ var quality := "medium":
 		quality = value
 		_set_quality()
 
+## The ground that they lie on, as [member TreeField.terrain].
+var terrain: Terrain3D
+
 var _cell := 32.0
 var _kinds: Array[String] = []
 ## Of each kind: its first piece, and how many there are.
@@ -253,6 +256,7 @@ func _set_quality() -> void:
 				+ PackedFloat32Array([0.0, _reaches[kind], _share(kind)]).to_byte_array()
 				+ PackedInt32Array([surfaces, room | room << 16]).to_byte_array()
 				+ PackedFloat32Array([_large, middle.x, middle.y, middle.z, farther * _gone(kind)]).to_byte_array())
+	_lists.terrain = terrain
 	_lists.start(_pieces.to_byte_array(), TreeField.FIELD_BYTES, TreeField.COMPUTE.get_spirv(&"fallen"))
 
 
