@@ -1,0 +1,25 @@
+{
+	"_comment": "A striderwood in full stride, some 17 m: four long roots, one far ahead and one far behind, under a trunk that leans the way it goes.",
+	"name": "StriderwoodLong",
+	"seed": 552,
+	"bark_material": "res://assets/trees/strider_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.7, 0.95],
+	"takes_leaf_palette": true,
+	"collision_max_height": 1.6,
+	"legs": {"lift": 3.7, "depth": 1.4, "under": 0.45, "rises": 0.85, "each": [
+		{"turn": 8, "reach": 5.0, "thick": 0.42, "knee": 0.5, "out": 0.55, "down": 0.95, "bend": -0.4, "toes": 6},
+		{"turn": 96, "reach": 3.0, "thick": 0.34, "knee": 0.8, "out": 0.7, "down": 1.1, "bend": 0.3, "toes": 5},
+		{"turn": 187, "reach": 4.7, "thick": 0.4, "knee": 0.3, "out": 0.45, "down": 0.85, "bend": 0.45, "toes": 6},
+		{"turn": 262, "reach": 3.2, "thick": 0.35, "knee": 0.9, "out": 0.7, "down": 1.1, "bend": -0.3, "toes": 5}
+	]},
+	"trunk": {"height": 7.4, "radius_bottom": 0.74, "radius_top": 0.3, "lean": 2.1, "wobble": 0.6, "quality": 3, "flare": 0.08, "flare_height": 0.18, "flare_lobes": 1.0, "sink_depth": 0.0},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.4, "end": 0.98, "angle": 56.0, "length": 0.8, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 6, "gnarl": 1.05, "up_force": 0.4},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.58, "segments": 4, "gnarl": 0.9, "up_force": 0.3},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 4, "leaf_size": 1.4, "leaf_start": 0.15, "leaf_angle": 55.0},
+	"hangs": [{"material": "res://assets/trees/hanging_moss.tres", "count": 24, "size": 1.1, "wide": 0.6, "from": 2.9, "to": 7.5, "clear": 2.2}]
+}

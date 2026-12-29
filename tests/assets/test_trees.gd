@@ -753,3 +753,83 @@ func test_what_is_missing_of_buttresses_moss_and_fronds_is_reported() -> void:
 	var errors := "\n".join(_species(data).errors)
 	for wrong: String in ["buttresses: it needs a \"reach\"", "fronds: it needs a \"long\"", "hangs[0]: it needs a \"size\""]:
 		assert_string_contains(errors, wrong)
+
+
+# --- What only the magical trees have (#455) --------------------------------------
+
+
+## The sample, without roots of its own, high on three legs.
+func _raised_sample() -> Dictionary:
+	var data := _sample_data()
+	data["_comment"] = "The sample, high on its roots."
+	data.trunk.erase("roots")
+	data.trunk.sink_depth = 0.0
+	data["solid_as_drawn"] = true
+	data["legs"] = {"lift": 3.0, "depth": 1.2, "under": 0.3, "rises": 0.6, "each": []}
+	for turn: float in [0.0, 120.0, 240.0]:
+		data.legs.each.append({"turn": turn, "reach": 3.0, "thick": 0.3, "knee": 0.6, "out": 0.6, "down": 1.0, "bend": 0.2, "toes": 3.0})
+	return data
+
+
+func test_a_tree_can_stand_high_on_its_roots() -> void:
+	var read := _species(_raised_sample())
+	assert_eq(read.get("errors", []).size(), 0, "%s" % [read.get("errors")])
+	var tree: Node3D = GenerateTrees.build(read.species)
+	autofree(tree)
+	for lod in 3:
+		var low := 0
+		for place: Vector3 in _bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX]:
+			# Under it there is nothing up to where one can walk.
+			assert_false(place.y > 0.1 and place.y < 2.2 and Vector2(place.x, place.z).length() < 1.2, "LOD%d has nothing under the trunk, but %s" % [lod, place])
+			low += int(place.y < -1.0)
+		assert_gt(low, 3, "LOD%d has feet that go deep into the ground" % lod)
+	assert_false(_is_blocked(tree, Vector3(1.0, 2.2, 0), Vector3.LEFT), "one can stand there")
+	assert_true(_is_blocked(tree, Vector3(0, 0.5, 0), Vector3.BACK), "a root is solid")
+	assert_false(_is_blocked(tree, Vector3(0, 1.0, 0), Vector3.BACK.rotated(Vector3.UP, PI / 3.0)), "and between two there is a way")
+	# Its trunk begins up there, and its crown went with it.
+	var box := (tree.find_child("*_LOD0", true, false) as MeshInstance3D).mesh.get_aabb()
+	assert_gt(box.end.y, 3.0 + 5.5)
+
+
+func test_an_arch_can_shimmer_and_twigs_can_have_drops() -> void:
+	var data := _raised_sample()
+	data.legs.each.pop_back()
+	data.legs.each[1].turn = 180.0
+	data["shimmer"] = {"material": "res://assets/trees/gate_shimmer.tres"}
+	data["drops"] = {"material": "res://assets/trees/dewdrops.tres", "count": 40.0, "size": 0.05}
+	var tree: Node3D = GenerateTrees.build(_species(data).species)
+	autofree(tree)
+	var counts: Array[int] = []
+	for lod in 3:
+		var mesh := (tree.find_child("*_LOD%d" % lod, true, false) as MeshInstance3D).mesh as ArrayMesh
+		var shimmer := mesh.surface_find_by_name("shimmer")
+		assert_eq(shimmer != -1, lod < 2, "from far off one doesn't see it")
+		if shimmer != -1:
+			for place: Vector3 in mesh.surface_get_arrays(shimmer)[Mesh.ARRAY_VERTEX]:
+				assert_true(place.y < 3.2 and absf(place.z) < 3.3 and absf(place.x) < 0.6, "%s is in the arch" % place)
+		var arrays := mesh.surface_get_arrays(mesh.surface_find_by_name("drops"))
+		counts.append(arrays[Mesh.ARRAY_VERTEX].size() / 4)
+		for i in counts[-1]:
+			assert_eq(arrays[Mesh.ARRAY_VERTEX][4 * i], arrays[Mesh.ARRAY_VERTEX][4 * i + 2], "its corners lie in one place")
+			assert_gt(arrays[Mesh.ARRAY_VERTEX][4 * i].y, 3.0, "it hangs in the crown")
+			assert_gt(arrays[Mesh.ARRAY_TEX_UV2][4 * i].x, 0.02)
+	assert_eq(counts[0], 40)
+	assert_true(counts[0] > counts[1] and counts[1] > counts[2], "fewer from farther off: %s" % [counts])
+
+
+func test_what_is_missing_of_legs_shimmer_and_drops_is_reported() -> void:
+	var data := _raised_sample()
+	data.legs.erase("lift")
+	assert_string_contains("\n".join(_species(data).errors), "legs:")
+	data = _raised_sample()
+	data.legs.each[0]["knees"] = 2.0
+	assert_string_contains("\n".join(_species(data).errors), "legs.each")
+	data = _raised_sample()
+	data.legs.each.resize(1)
+	assert_string_contains("\n".join(_species(data).errors), "takes two")
+	data = _sample_data()
+	data["shimmer"] = {"material": "res://assets/trees/gate_shimmer.tres"}
+	data["drops"] = {"material": "res://assets/trees/dewdrops.tres", "count": 5.0}
+	var errors := "\n".join(_species(data).errors)
+	assert_string_contains(errors, "shimmer:")
+	assert_string_contains(errors, "drops:")

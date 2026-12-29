@@ -81,10 +81,8 @@ class Glades:
             if glade["forest"] != forest or not len(columns) or not len(rows):
                 continue
             east, south = np.meshgrid(x[columns] - glade["x"], z[rows] - glade["z"])
-            chances = np.random.default_rng(glade["seed"] + 2).random(count + 1)
             here = np.zeros(east.shape, bool)
-            for number in range(count):
-                turn = 2.0 * np.pi * (chances[-1] + (number + 0.6 * chances[number]) / count)
+            for turn in ways_of(glade, count):
                 here |= (east * np.cos(turn) + south * np.sin(turn) > 0.0) & (np.abs(south * np.cos(turn) - east * np.sin(turn)) < WAY_WIDE[0] + WAY_WIDE[1] * glade["size"])
             found[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1] |= here & (outside_of(glade, east + glade["x"], south + glade["z"]) < metres)
         return found
@@ -94,6 +92,12 @@ class Glades:
         away, number = self.over(grid, up_to=1.0)
         much = smoothstep((1.0 - away) / SOFT)
         return {self.cause(one): np.where(number == one, much, 0.0).astype(np.float32) for one in np.unique(number[number > 0])}
+
+
+def ways_of(glade, count):
+    """The ways, in radians from east over south, that the [count] ways into a glade go from its middle."""
+    chances = np.random.default_rng(glade["seed"] + 2).random(count + 1)
+    return [2.0 * np.pi * (chances[-1] + (number + 0.6 * chances[number]) / count) for number in range(count)]
 
 
 def furthest(glade):

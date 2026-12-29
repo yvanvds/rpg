@@ -169,6 +169,24 @@ Made in #410; how common they are is in [The nature of the continent](nature.md#
 - **Rowan** (`rowan`, `rowan_stems`, `rowan_old`; 7 to 10 m): compound leaves with bunches of red berries.
 - **Emberwort**: knee high, dark, with buds that glow. A leaf map with `glow` in its green says where; the foliage shader has `glow_strength` for it.
 
+## The trees that aren't of this earth
+
+Three magical trees of the Elderwood (#455). Their shape, their size and what glows on them mark the magic, never the colour of their leaves, which is that of the wood. What an ordinary species can't have is made by
+[`tree_wonders.gd`](../../tools/tree_wonders.gd), a helper of `generate_trees.gd`, from settings of their own in [`data/trees/`](../../data/trees):
+
+- **`legs`**, for a tree that stands high on its roots. The generator's tree is raised to `lift`, and each leg is a tube along a curve: out of the trunk, over a knee, down, and into the ground, with thinner roots grown along it
+  and toes that spread from its foot. One is set by hand, by which way it goes, how far, how thick and how it bends, because the pose is what makes the tree look as if it walks: one foot far ahead, one far behind. The feet go some 1.3 m deep,
+  so that none floats on a slope. The legs are solid as they are drawn; the toes are not, or one would trip over them.
+  - The **striderwood** (`striderwood` 15 m, `striderwood_long` 17 m, `striderwood_low` 13 m on six legs) has four to six, and at least 2.4 m of room below. **`strider_fern`**, knee high, grows in a ring between them.
+  - The **gatetree** (`gatetree` 14 m, `gatetree_high` 17 m, a pointed arch, `gatetree_low` 12 m) has two, which are its two trunks. It is made to face along z, so that it can be turned across a way.
+- **`shimmer`**: a sheet in the arch between two legs, on which [`gate_shimmer.gdshader`](../../scenes/world/gate_shimmer.gdshader) draws broken threads of light along the wood and sparks that drift up between them, never so much that one sees the sheet. Only at night, all of it from 9 m, nothing of it from 20 m, and
+  gone before one's eyes while one walks through.
+- **`drops`**: points of light that hang from the thinnest twigs, on the **dewlight** (`dewlight` 5 m, `dewlight_twin` 6 m, `dewlight_low` 4 m). [`drops.gdshader`](../../scenes/world/drops.gdshader) turns each to the camera and never lets it become smaller than a pixel. By
+  day they are clear, and flash now and then as one moves past; after dark they glow. [`EmberLights`](../../scripts/world/ember_lights.gd) gives the nearest trees a weak light, at night only.
+
+[The pictures from afar](#from-afar) have the drops too, larger, or they would be lost, and they glow there after dark; the shimmer isn't in them.
+[`tests/test_magical_trees.gd`](../../tests/test_magical_trees.gd) walks under each striderwood between any two of its roots, and through each gatetree from both sides, with the camera behaving.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

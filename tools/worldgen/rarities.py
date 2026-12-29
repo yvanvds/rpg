@@ -20,15 +20,16 @@ import causes
 import hollows
 import stands
 
-RARE = {"kinds": None, "groups": None, "apart": None, "count": [1, 1], "within": 0.0, "near": [], "parts": {}, "likes": {}, "beside": {}, "becomes": [], "with": {}}
+STEEPEST = 24.0  # degrees
+RARE = {"kinds": None, "groups": None, "apart": None, "count": [1, 1], "within": 0.0, "near": [], "parts": {}, "likes": {}, "beside": {}, "becomes": [], "with": {}, "steepest": STEEPEST, "one_way": False}
 NEAR = {"line": None, "within": None}
 WITH = {"kind": None, "count": None, "within": None}
 NAMED = {"id": None, "name": None, "why": None, "kind": None, "at": None, "size": 1.0, "here": False}
 # What one that is added can go by, beside the causes: how light it is there, how near to the edge of the wood or of a glade.
-OF_PLACE = ("edge", "light", "by_glade")
+OF_PLACE = ("edge", "light", "by_glade", "by_water")
+BY_WATER = 14.0  # metres from a brook or a river up to which a place is by the water
 PITCH = 5.0  # metres from place to place that is looked at for those that are added
 BEARS = 0.3  # how much of the ground there has to bear trees at least
-STEEPEST = 24.0  # degrees
 ROOF = 3.5  # metres: a crown that reaches as far makes it dark below
 GLADE_RIM = 9.0  # metres from a glade up to which a place is by it
 BY_THING = 9.0  # and from a piece that it goes "beside"
@@ -37,16 +38,17 @@ SEEN_FROM = (15.0, 22.0)  # metres from one with a name to where the walk's list
 MOVES = 30.0  # metres that one with a name can stand from where it was put
 
 
-def check(settings, filled):
-    """Fills in what the forests in the [settings] say of rare trees, and says what is wrong with it."""
-    def known(what, found, there):
-        if set(found) - set(there):
-            raise stands.SettingsError(f"forests.json: {what} has an unknown {', '.join(sorted(set(found) - set(there)))}")
+def known(what, found, there):
+    if set(found) - set(there):
+        raise stands.SettingsError(f"forests.json: {what} has an unknown {', '.join(sorted(set(found) - set(there)))}")
 
+
+def check(settings, filled, under="rare", keys=RARE):
+    """Fills in what the forests in the [settings] say [under] that key of rare trees, whose settings are those [keys], and of those with a name, and says what is wrong with it."""
     for forest_name, forest in settings["forests"].items():
-        for name, rare in forest["rare"].items():
-            what = f"the rare {name} of {forest_name}"
-            rare = forest["rare"][name] = filled(what, rare, RARE)
+        for name, rare in forest[under].items():
+            what = f"the {under} {name} of {forest_name}"
+            rare = forest[under][name] = filled(what, rare, keys)
             known(what, [*rare["kinds"], *rare["becomes"]], settings["kinds"])
             known(what, rare["parts"], forest["parts"])
             known(what, rare["likes"], [*causes.NAMES, *OF_PLACE])
@@ -69,8 +71,11 @@ def make(forest, kinds, land, trees, kind, numbers, pieces, may_stand):
 
 
 class _Making:
-    def __init__(self, forest, kinds, land, trees, kind, numbers, pieces, may_stand):
+    OWN = 410  # Its chances are of its own.
+
+    def __init__(self, forest, kinds, land, trees, kind, numbers, pieces, may_stand, by_water=None):
         import fallen
+        self.by_water = by_water
         self.forest, self.kinds, self.names, self.land, self.may_stand = forest, kinds, list(kinds), land, may_stand
         self.free, self.crown = (np.array([kinds[name][key] for name in self.names], np.float64) for key in ("free", "crown"))
         self.trees = trees
@@ -82,15 +87,15 @@ class _Making:
         self.is_hollow = np.isin(trees.kind, [self.names.index(name) for name in hollows.of_species(self.names)])
         self.pieces = {name: numbers[kind == i][:, [0, 2]] for i, name in enumerate(pieces)}
         self.taken = np.zeros(len(trees), bool)
-        self.added = []  # Of each its x, z, kind and size.
+        self.added = []  # Of each its x, z, kind, size and how it is turned.
         self.found = []  # Where one of each rare kind stands, for the next to stay away from.
 
     def all(self):
         named = [self._named(one) for one in self.forest["named"]]
         for number, rare in enumerate(self.forest["rare"].values()):
-            self._rare(rare, np.random.default_rng([self.forest["seed"], 410, number]))
-        x, z, kind, size = np.array(self.added, np.float64).reshape(-1, 4).T
-        trees = self.trees.and_also(stands.Trees(x, z, kind.astype(self.trees.kind.dtype), size))
+            self._rare(rare, np.random.default_rng([self.forest["seed"], self.OWN, number]))
+        x, z, kind, size, turn = np.array(self.added, np.float64).reshape(-1, 5).T
+        trees = self.trees.and_also(stands.Trees(x, z, kind.astype(self.trees.kind.dtype), size, turn))
         for one in named:
             one["from"] = self._seen_from(one, trees)
         return trees, named
@@ -114,11 +119,11 @@ class _Making:
         least, most = self.kinds[name]["size"]
         return least + (most - least) * chance.random()
 
-    def _old(self, becomes):
+    def _old(self, becomes, steepest=STEEPEST):
         """Those of the trees that can become another."""
         trees, land = self.trees, self.land
         can = np.isin(trees.kind, [self.names.index(name) for name in becomes]) & ~self.taken & ~self.is_hollow
-        return np.flatnonzero(can & (land.at(land.slope, trees.x, trees.z) < STEEPEST) & (land.at(land.outside_glade, trees.x, trees.z) > 1.0))
+        return np.flatnonzero(can & (land.at(land.slope, trees.x, trees.z) < steepest) & (land.at(land.outside_glade, trees.x, trees.z) > 1.0))
 
     def _has_room(self, x, z, free):
         """Which places have so many metres [free] of all that stands and lies there, and of what was added."""
@@ -138,7 +143,9 @@ class _Making:
                 good[i] = not (away < free + self.round.wide[lying]).any()
         return good
 
-    def _become(self, tree, name, size):
+    def _become(self, tree, name, size, turn=np.nan):
+        if not np.isnan(turn):
+            self.trees.turn[tree] = turn
         self.trees.kind[tree], self.trees.size[tree], self.taken[tree] = self.names.index(name), size, True
 
     def _named(self, one):
@@ -164,7 +171,7 @@ class _Making:
             if not len(good):
                 raise stands.SettingsError(f"forests.json: there is no room for the tree {one['id']} within {MOVES:.0f} m of {one['at']}")
             x, z = there_x[good[0]], there_z[good[0]]
-            self.added.append((x, z, self.names.index(one["kind"]), one["size"]))
+            self.added.append((x, z, self.names.index(one["kind"]), one["size"], np.nan))
         self.found.append((one["kind"], x, z))
         return {**{key: one[key] for key in ("id", "name", "why", "kind")}, "x": round(float(x), 2), "z": round(float(z), 2)}
 
@@ -196,6 +203,8 @@ class _Making:
         if name == "by_glade":
             outside = self.land.at(self.land.outside_glade, x, z)
             return np.clip(1.5 - outside / GLADE_RIM, 0.0, 1.0)
+        if name == "by_water":
+            return np.clip(1.0 - self.by_water(x, z, BY_WATER) / BY_WATER, 0.0, 1.0) if self.by_water else np.zeros(len(x))
         if name == "light":
             roof = self.crown[self.trees.kind] * self.trees.size
             high = roof >= ROOF
@@ -211,13 +220,13 @@ class _Making:
         needs = max(self.kinds[name]["free"] * self.kinds[name]["size"][1] for name in kinds)
         land = self.land
         if rare["becomes"]:
-            which = self._old(rare["becomes"])
+            which = self._old(rare["becomes"], rare["steepest"])
             x, z = self.trees.x[which], self.trees.z[which]
         else:
             steps = np.arange(0.0, (land.grid.count - 1) * land.grid.pixel, PITCH)
             x, z = (values.ravel() for values in np.meshgrid(land.grid.x0 + steps, land.grid.z0 + steps))
             x, z = x + PITCH * chance.random(len(x)), z + PITCH * chance.random(len(z))
-            good = (land.at(land.bears, x, z) > BEARS) & (land.at(land.slope, x, z) < STEEPEST) & (land.at(land.outside_glade, x, z) > 1.0) & ~land.in_way(x, z)
+            good = (land.at(land.bears, x, z) > BEARS) & (land.at(land.slope, x, z) < rare["steepest"]) & (land.at(land.outside_glade, x, z) > 1.0) & ~land.in_way(x, z)
             x, z, which = x[good], z[good], None
         strength = self._strength(rare, x, z, chance)
         can = np.flatnonzero(np.isfinite(strength))
@@ -237,6 +246,8 @@ class _Making:
             near = np.array([i] if count == 1 else around.query_ball_point((x[i], z[i]), rare["within"]))
             near = near[np.argsort(np.hypot(x[near] - x[i], z[near] - z[i]))]
             mine = []
+            # Those of a group that go one way do so about.
+            heads = chance.random() * 2.0 * np.pi if rare["one_way"] else np.nan
             for one in near:
                 if len(mine) == count:
                     break
@@ -249,7 +260,7 @@ class _Making:
                         if not mine:
                             break
                         continue
-                    self._become(which[one], kinds[kind], size)
+                    self._become(which[one], kinds[kind], size, heads + (chance.uniform(-0.25, 0.25) if rare["one_way"] else 0.0))
                 else:
                     if mine and min(np.hypot(x[one] - a, z[one] - b) for a, b in mine) < 0.8 * 2.0 * self.kinds[kinds[kind]]["crown"]:
                         continue
@@ -257,7 +268,7 @@ class _Making:
                         if not mine:
                             break
                         continue
-                    self.added.append((x[one], z[one], self.names.index(kinds[kind]), size))
+                    self.added.append((x[one], z[one], self.names.index(kinds[kind]), size, heads))
                 last = kind
                 mine.append((x[one], z[one]))
             if mine:
@@ -289,4 +300,4 @@ class _Making:
                 if put and min(np.hypot(there_x[i] - a, there_z[i] - b) for a, b in put) < 2.0 * self.crown[kind]:
                     continue
                 put.append((there_x[i], there_z[i]))
-                self.added.append((there_x[i], there_z[i], kind, self._size(how["kind"], chance)))
+                self.added.append((there_x[i], there_z[i], kind, self._size(how["kind"], chance), np.nan))

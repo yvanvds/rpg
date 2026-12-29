@@ -121,7 +121,7 @@ TOOLS = {
     "check_asset": {
         "tests": ["test_check_asset.gd"],
         "paths": ["tools/check_asset.gd", "tools/asset_checks.gd", "tools/gear_clipping.gd", "tools/render_hair.gd",
-                  "tools/generate_trees.gd", "addons/cosmo_tree_gen",
+                  "tools/generate_trees.gd", "tools/tree_wonders.gd", "addons/cosmo_tree_gen",
                   "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/review_tags.json", *MANIFEST_GD],
     },
     "blender": {
@@ -161,7 +161,7 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
                   "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {
@@ -207,7 +207,7 @@ TOOLS = {
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
                   "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_climbs.gd", "test_worldgen_lakes.gd", "test_worldgen_trees.gd",
-                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd"],
+                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json",
@@ -349,6 +349,7 @@ SECONDS = {
     "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,
+    "tests/test_magical_trees.gd": 20,
     "tests/test_items_village.gd": 16,
     "tests/test_journal_village.gd": 4,
     "tests/test_lantern_oaks.gd": 22,
@@ -411,6 +412,7 @@ SECONDS = {
     "tests/assets/test_worldgen_trees_clearings.gd": 30,
     "tests/assets/test_worldgen_trees_fallen.gd": 70,
     "tests/assets/test_worldgen_trees_rare.gd": 110,
+    "tests/assets/test_worldgen_trees_magical.gd": 50,
     "tests/assets/test_worldgen_trees_forsaken.gd": 40,
     "tests/assets/test_worldgen_trees_settings.gd": 30,
     "tests/assets/test_worldgen_trees_shapes.gd": 40,

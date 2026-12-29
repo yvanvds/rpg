@@ -30,6 +30,8 @@ uniform vec3 own_leaves[192];
 uniform vec3 glows[192];
 // Of each kind, 1 when what glows is moss (#413): then the bark is as green there by day too.
 uniform float mossy[192];
+// Of each kind, 1 when what glows are drops (#455): by day they only catch the light a little.
+uniform float dewy[192];
 // Of such a kind the crown is lit from within at night, as painterly_foliage.gdshader has it.
 uniform vec4 lamp_color : source_color = vec4(0.6, 1.0, 0.45, 1.0);
 uniform float lamp_strength = 0.75;
@@ -48,6 +50,7 @@ varying flat vec3 own_color;
 varying flat float bark_light;
 varying flat vec3 glow;
 varying flat float is_mossy;
+varying flat float is_dewy;
 varying flat vec3 right;
 varying flat vec3 up;
 varying flat vec3 toward;
@@ -73,6 +76,7 @@ void vertex() {
 	bark_light = INSTANCE_CUSTOM.r;
 	glow = glows[kind];
 	is_mossy = mossy[kind];
+	is_dewy = dewy[kind];
 	vec2 at = vec2(UV.x - 0.5, 0.5 - UV.y) * sizes[kind].x;
 	off_foot = vec2(at.x * size.x, at.y * size.y + sizes[kind].y * size.y);
 	VERTEX = middle + right * at.x * size.x + up * at.y * size.y - (for_shadow ? 0.4 * sizes[kind].y * toward : vec3(0.0));
@@ -107,7 +111,7 @@ void fragment() {
 	vec3 wood = min(look.r * look.r * bark_light * (1.0 + 1.1 * (1.0 - is_glowing) * (look.g - 0.5) * vec3(1.0, 0.0, -1.0)), vec3(1.0));
 	wood *= mix(vec3(1.0), moss_color.rgb / dot(moss_color.rgb, vec3(0.2126, 0.7152, 0.0722)), is_mossy * look.g);
 	ALBEDO = mix(leaves, wood, bark);
-	EMISSION = glow * (look.g * bark * is_glowing) * mix(1.0, 0.1, twilight * is_mossy);
+	EMISSION = glow * (look.g * bark * is_glowing) * mix(1.0, 0.1, twilight * max(is_mossy, is_dewy));
 	vec2 away = (off_foot - vec2(0.0, lamp_height)) / 4.0;
 	EMISSION += lamp_color.rgb * leaves * ((1.0 - bark) * is_mossy * lamp_strength * (1.0 - twilight) / (1.0 + dot(away, away)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(right * face.x + up * face.y + toward * face.z, 0.0)).xyz);

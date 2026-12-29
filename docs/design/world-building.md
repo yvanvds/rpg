@@ -1520,7 +1520,7 @@ It writes `world_build/trees/` and [`world_build/parts/`](#the-parts-of-a-forest
 
 #### What grows where
 
-[`data/world/forests.json`](../../data/world/forests.json) says it, and a new kind or forest needs only data there. A forest has the id that it has in the layout, and its
+[`data/world/forests.json`](../../data/world/forests.json) says it, and a new kind or forest needs only data there. **A new kind goes last in `kinds`**: its number there is in the chances of the layers, so one in the middle changes approved trees after it. A forest has the id that it has in the layout, and its
 outline there says which land is its own.
 
 - **`kinds`**: a species of `data/trees/` each, with how wide its crown is (`crown`, metres from the middle), how much ground it keeps free round its trunk (`free`), its
@@ -2328,7 +2328,7 @@ owner's settings it is not measured.
 ### Rare trees
 
 The special trees of a forest (#410): which there are and how often one meets one is in [The nature of the continent](nature.md#how-common-the-special-trees-are), and what they look like in
-[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **last of all, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
+[The rare trees](trees-and-foliage.md#the-rare-trees). [`rarities.py`](../../tools/worldgen/rarities.py) places them **after the others, and nothing moves for them**: every other tree, piece of dead wood, hollow tree and glade is as it would be
 without them. So the Elderwood, which the owner had approved, stayed as it was.
 
 `rare` of a forest in [`forests.json`](../../data/world/forests.json) has of each:
@@ -2340,7 +2340,7 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | `count`, `within` | how many trees a group has, from the least to the most, and up to how many metres from its first one |
 | `becomes` | the old trees whose place it takes. Without it, it is added where there is room for it |
 | `near` | lines, or single points, and up to how many metres from them it can be. The nearer, the better |
-| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge` and `by_glade`; and the boulders that it likes to stand by |
+| `parts`, `likes`, `beside` | how common it is in each part; what land it likes: the causes, and `light`, `edge`, `by_glade` and `by_water`; and the boulders that it likes to stand by |
 | `with` | what grows at its foot: a `kind`, how many, and from how far to how far |
 
 - **Emberroots** stand along four veins of ember-crystal, drawn by hand; the richest runs under the Old Grove, as [the world](../WORLD.md) has it. Each takes the place of an old tree. In the Elderwood there are 43 groups.
@@ -2354,6 +2354,8 @@ without them. So the Elderwood, which the owner had approved, stayed as it was.
 | The Forge Mother (`forge_mother`) | the oldest emberroot, right over the richest vein | by the Old Grove |
 | The Last Listener (`last_listener`) | a split palewood; the charcoal burners leave it a coin | by Kilncote |
 | The Red Lady (`red_lady`) | a rowan as old as the oaks | the middle of the Elderwood |
+| The Long Strider (`long_strider`) | a striderwood in mid-step; the foresters say that it stood nearer to the brook once | the west of the Elderwood |
+| The Old Way In (`old_way_in`) | a gatetree over a row of stones that nobody laid; something once went through, and left it open | the middle of the Elderwood |
 | The Old Shepherd (`old_shepherd`) | the widest oak of the pasture; a flock fits under it | the east of the Brookwood |
 | The Grey Mother (`grey_mother`) | the beech from which the slopes were sown | the north of the Brookwood |
 | The nine Winter Mothers (`winter_mother_eldest`, `_hush`, `_rime`, `_twain`, `_lantern`, `_skirts`, `_lean`, `_barrow`, `_youngest`) | huge, blue-white firs, each with a story of its own | their grove, at the edge of the Northfirs |
@@ -2481,6 +2483,46 @@ within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). Why a
 | the beech hollow (`208,5440`) | 4.4 → 6.4 ms | 15.0 → 18.6 ms |
 
 An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need about 14 ms in the dearest of these on Medium, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). At night the lights of the grove come on besides; that was not measured.
+
+### The magical trees
+
+The striderwoods, the gatetrees and the dewlights of the Elderwood (#455; what they are is in [the invented trees](nature.md#invented-trees), how they are made in [The trees that aren't of this earth](trees-and-foliage.md#the-trees-that-arent-of-this-earth)).
+[`magical.py`](../../tools/worldgen/magical.py) puts them in the finished wood, after its borders, its forsaken places and its small lakes, so that **nothing that the owner approved moves for them**: no tree, no dead wood, no glade, no hollow tree. Only the old trees whose place a striderwood takes are gone.
+
+`magical` of a forest has the settings of [`rare`](#rare-trees), and these:
+
+| Setting | What it says |
+| - | - |
+| `steepest` | the steepest ground that they stand on, in degrees. `rare` has it too |
+| `one_way` | those of a group look the same way, about |
+| `over_ways` | they stand over a way into a glade, so many metres outside it, and are turned across it |
+| `stones` | what lies in a row on both sides of that way: its `kinds`, `size`, `step` from one to the next, `off` the middle of the way, how far they `run` into the wood and towards the glade, and which share is `gone` |
+
+- **Striderwoods** take the place of an old tree with 4.6 m of free ground round it, on ground of at most 8 degrees, so that all their feet are in it, and with no water and no road within 5.4 m: 51 in the Elderwood, in 45 places, alone or in twos that go the same way. The ferns between their roots are placed each for itself, on the ground.
+- **Gatetrees** stand over one of the three ways that lead into every glade: 43. Both trunks need room, nearly level ground, and a way that is free of trunks and boulders for 7.5 m before and behind them. None stands at a forsaken place, or at the glade of a settlement.
+- **Dewlights** are added by brooks and in wet hollows: 171 in 56 places, two to five together.
+- **How often one meets one**: in half an hour, on a way that turns and stays in the wood, one comes within 40 m of 3.2 places with one of these at a walk of 1.6 m/s (0.9 with striderwoods, 1.0 with a gatetree, 1.3 with dewlights; 4 % of such walks pass none), and of 5.9 at 3 m/s. Computed from the placed trees, over 1,000 ways.
+
+**What they cost** (2026-12-29, the GPU's time for a frame, in the same view with the trees of before and with these, while other work kept the processor busy):
+
+| View | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+| - | - | - |
+| Five dewlights near by at 23:00 | before 8.1 and 8.6 ms, now 9.0 and 8.8 | before 25.5 and 24.3 ms, now 22.4 |
+| Two striderwoods at noon | before 8.2 and 7.1 ms, now 7.0 and 7.4 | before 22.5 ms, now 27.1 |
+
+So less than 1 ms on Medium at the dewlights, and no clear difference at the striderwoods. With the owner's effects the same view differed by several ms from run to run, up and down, which hides what these add.
+
+**To look at them**, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, and `--hour 23` for the night:
+
+| What | `--at` | `--look` |
+| - | - | - |
+| The Long Strider, at the edge of a large glade | `long_strider` | |
+| Two striderwoods that go the same way | `-1146.1,-2892.9` | 15 |
+| A striderwood among ferns | `-2632.6,-3110.9` | 255 |
+| The Old Way In, a high gatetree | `old_way_in` | |
+| A gatetree with stones; go through it at night | `-1059.4,-2499.1` | 195 |
+| Dewlights by a brook | `-1711.1,-1960.9` | 210 |
+| The Long Strider and a gatetree across the glade, from 90 m | `-1644.7,-1962.1` | 350 |
 
 ### The forsaken places
 

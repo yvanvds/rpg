@@ -62,6 +62,8 @@ extends SceneTree
 ## - [code]fronds[/code] (optional): a crown of fronds on the trunk's tip, instead of leaf cards (#412): how many ([code]count[/code]), how
 ##   [code]long[/code] they are, in metres, how [code]wide[/code], as a share of that, how steeply they [code]rise[/code] and how far they bend over to
 ##   their tips ([code]droop[/code]), in degrees. The leaf material has a frond on each clump.
+## - [code]legs[/code], [code]shimmer[/code] and [code]drops[/code] (optional): what only the magical trees have (#455), as tools/tree_wonders.gd says. One with legs is solid as it is drawn, and
+##   its hangs hang from those too.
 ## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
 ##   a twig stand out, against how thick it is there.
 ## - [code]winds[/code] (optional): a trunk that winds on its way up, in soft curves (#439), with all that grows on it: how far to a side
@@ -100,6 +102,7 @@ extends SceneTree
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
+const TreeWonders := preload("res://tools/tree_wonders.gd")
 
 const DATA_DIR := "res://data/trees/"
 const OUT_DIR := "res://assets/trees/"
@@ -171,7 +174,7 @@ const KEYS := {
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
 	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
-	"winds": false, "storeys": false, "bare_above": false,
+	"winds": false, "storeys": false, "bare_above": false, "legs": false, "shimmer": false, "drops": false,
 }
 
 
@@ -271,6 +274,13 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"fronds", _with_material("fronds", data.get("fronds"), FROND_KEYS, errors))
 	preset.set_meta(&"winds", _with_material("winds", data.get("winds"), WIND_KEYS, errors))
 	preset.set_meta(&"storeys", _with_material("storeys", data.get("storeys"), STOREY_KEYS, errors))
+	preset.set_meta(&"shimmer", _with_material("shimmer", data.get("shimmer"), TreeWonders.SHIMMER_KEYS, errors))
+	preset.set_meta(&"drops", _with_material("drops", data.get("drops"), TreeWonders.DROP_KEYS, errors))
+	if data.has("legs") and not TreeWonders.wrong_with(data.legs).is_empty():
+		errors.append(TreeWonders.wrong_with(data.legs))
+	elif data.has("shimmer") and not data.has("legs"):
+		errors.append("shimmer: only a tree with legs has an arch for it")
+	preset.set_meta(&"legs", data.get("legs", {}))
 	if data.has("bare_above") and not data.bare_above is float:
 		errors.append("bare_above: %s is not a number" % JSON.stringify(data.bare_above))
 	preset.set_meta(&"bare_above", data.bare_above if data.get("bare_above") is float else INF)
@@ -469,12 +479,20 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 	_finish_bark(root, species)
 	if _is_moved(species):
 		_move_crown(root, species)
+	var legs: Dictionary = species.get_meta(&"legs")
+	if not legs.is_empty():
+		TreeWonders.raise(root, legs, _change_surface)
 	var first := (root.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
 	var bark := first.surface_get_arrays(first.surface_find_by_name("bark")) if first.surface_find_by_name("bark") != -1 else []
 	if not (species.get_meta(&"hollow") as Dictionary).is_empty():
 		_hollow_out(root, species)
 	if not (species.get_meta(&"buttresses") as Dictionary).is_empty():
 		_add_buttresses(root, species, bark)
+	# Lines that something can hang from, beside the branches.
+	var lines: Array[PackedVector3Array] = []
+	if not legs.is_empty():
+		var density := species.texel_density / ((species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float)
+		lines = TreeWonders.add_legs(root, legs, species.get_meta(&"seed"), density, bark, bark_tubes(bark)[0], _change_surface)
 	if (species.trunk_material as ShaderMaterial).get_shader_parameter(&"normal_texture") != null:
 		_add_tangents(root)
 	_lay_cards(root, species.get_meta(&"leaves_lie"))
@@ -486,7 +504,16 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 				bark if not (species.get_meta(&"buttresses") as Dictionary).is_empty() else [])
 	var hangs: Array[Dictionary] = species.get_meta(&"hangs")
 	for i in hangs.size():
-		_hang(root, "hang_%d" % i, hangs[i], bark, species.get_meta(&"seed") + i)
+		_hang(root, "hang_%d" % i, hangs[i], bark, species.get_meta(&"seed") + i, lines)
+	if not (species.get_meta(&"shimmer") as Dictionary).is_empty():
+		# Not in the last LOD: from so far one doesn't see it.
+		for lod in LOD_COUNT - 1:
+			_add_surface(root, lod, "shimmer", TreeWonders.shimmer(legs, bark, bark_tubes(bark)[0]), species.get_meta(&"shimmer").material)
+	var drops: Dictionary = species.get_meta(&"drops")
+	if not drops.is_empty():
+		var hanging := TreeWonders.drops(drops, bark, bark_tubes(bark), species.get_meta(&"seed"))
+		for lod in LOD_COUNT:
+			_add_surface(root, lod, "drops", hanging[lod], drops.material)
 	if not (species.get_meta(&"fronds") as Dictionary).is_empty():
 		_unfold_fronds(root, species, bark)
 	return root
@@ -662,16 +689,15 @@ static func _add_surface(tree: Node3D, lod: int, named: String, arrays: Array, m
 
 
 ## Hangs cards of [param hang] from the branches of [param tree], whose [param bark] is that of LOD0, as a surface called [param named]:
-## each along its branch, as a curtain.
-static func _hang(tree: Node3D, named: String, hang: Dictionary, bark: Array, chance_seed: int) -> void:
+## each along its branch, as a curtain; and from those [param lines].
+static func _hang(tree: Node3D, named: String, hang: Dictionary, bark: Array, chance_seed: int, lines: Array[PackedVector3Array] = []) -> void:
 	var vertices: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
 	var chance := RandomNumberGenerator.new()
 	chance.seed = chance_seed + 412
 	# The pieces of all branches where one can hang: [from, to].
 	var pieces: Array[PackedVector3Array] = []
 	var longs := PackedFloat32Array()
-	for tube: Dictionary in bark_tubes(bark).slice(1):
-		var axis := _tube_axis(tube, vertices)
+	for axis: PackedVector3Array in bark_tubes(bark).slice(1).map(func(tube: Dictionary) -> PackedVector3Array: return _tube_axis(tube, vertices)) + lines:
 		for i in axis.size() - 1:
 			var middle := (axis[i].y + axis[i + 1].y) / 2.0
 			if middle > hang.from and middle < hang.to:

@@ -29,18 +29,36 @@ const SIZE := 256
 const LARGER := 4
 const QUALITY := 0.9
 const LANTERN_BARK := preload("res://scenes/world/lantern_bark.gdshader")
+const SHIMMER := preload("res://scenes/world/gate_shimmer.gdshader")
+## Drops (#455) as what glows on bark, and a little larger, or they would be less than a pixel.
+const DROPS := """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+
+void vertex() {
+	VERTEX += (inverse(mat3(MODEL_MATRIX)) * (INV_VIEW_MATRIX[0].xyz * (UV.x - 0.5) + INV_VIEW_MATRIX[1].xyz * (0.5 - UV.y))) * max(1.5 * UV2.x, 0.075);
+}
+
+void fragment() {
+	if (length(UV - 0.5) > 0.5) {
+		discard;
+	}
+	ALBEDO = FOR_PICTURE == 1 ? vec3(1.2, 1.0, 1.0) : vec3(0.5, 0.5, 1.0);
+}
+"""
 const BARK := """shader_type spatial;
 render_mode unshaded;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
 // Of scenes/world/glowing_bark.gdshader: such bark has how much it glows, instead of how warm it is.
 uniform float glow_strength = 0.0;
+// Of a tree on which something else glows.
+uniform bool is_dark = false;
 
 void fragment() {
 	vec3 bark = (texture(albedo_texture, UV) * tint).rgb;
 	float light = max(dot(bark, vec3(0.2126, 0.7152, 0.0722)), 0.001);
 	float other = glow_strength > 0.0 ? texture(albedo_texture, UV).a : 0.5 + (bark.r - bark.b) / (2.2 * light);
-	ALBEDO = FOR_PICTURE == 1 ? vec3(3.0 * light, other, 1.0) : NORMAL * 0.5 + 0.5;
+	ALBEDO = FOR_PICTURE == 1 ? vec3(3.0 * light, is_dark ? 0.0 : other, 1.0) : NORMAL * 0.5 + 0.5;
 }
 """
 ## The mean of what was drawn larger; and round it, where there is nothing, the same colours, for the picture's own smaller ones.
@@ -166,7 +184,7 @@ func _take(id: String, pass_number: int) -> Image:
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	for surface in mesh.get_surface_count():
-		shown.set_surface_override_material(surface, _for_picture(mesh.surface_get_material(surface), pass_number))
+		shown.set_surface_override_material(surface, _for_picture(mesh.surface_get_material(surface), pass_number, TreeField.has_drops(mesh)))
 	_large.add_child(shown)
 	shown.set_instance_shader_parameter(ProceduralTree.LEAF_COLOR_PARAMETER, Vector3.ONE * 0.2)
 	var about := TreeField.picture_of(mesh)
@@ -187,14 +205,19 @@ func _take(id: String, pass_number: int) -> Image:
 	return sheet
 
 
-## [param material] of a tree, showing what the picture has to say instead of what it looks like.
-static func _for_picture(material: ShaderMaterial, pass_number: int) -> ShaderMaterial:
+## [param material] of a tree, showing what the picture has to say instead of what it looks like. With [param with_drops] those glow, and not its bark.
+static func _for_picture(material: ShaderMaterial, pass_number: int, with_drops := false) -> ShaderMaterial:
 	var shader := Shader.new()
 	var define := "#define FOR_PICTURE %d\n" % pass_number
 	if material.shader == FOLIAGE:
 		shader.code = FOLIAGE.code.replace("render_mode cull_disabled;", "render_mode cull_disabled, unshaded;\n" + define)
 	elif material.shader == LANTERN_BARK:
 		shader.code = LANTERN_BARK.code.replace("shader_type spatial;\n", "shader_type spatial;\nrender_mode unshaded;\n" + define)
+	elif material.shader == TreeField.DROPS:
+		shader.code = DROPS.replace("shader_type spatial;\n", "shader_type spatial;\n" + define)
+	elif material.shader == SHIMMER:
+		# From afar there is none.
+		shader.code = "shader_type spatial;\nvoid fragment() { discard; }"
 	else:
 		shader.code = BARK.replace("render_mode unshaded;\n", "render_mode unshaded;\n" + define)
 	var found := ShaderMaterial.new()
@@ -203,6 +226,8 @@ static func _for_picture(material: ShaderMaterial, pass_number: int) -> ShaderMa
 		var value: Variant = material.get_shader_parameter(uniform.name)
 		if value != null:
 			found.set_shader_parameter(uniform.name, value)
+	if with_drops:
+		found.set_shader_parameter(&"is_dark", true)
 	return found
 
 

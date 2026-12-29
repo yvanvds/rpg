@@ -46,6 +46,7 @@ import forest_parts
 import forsaken
 import glades
 import hollows
+import magical
 import rarities
 from noise import _hash as hashed
 from noise import fractal, smoothstep
@@ -57,7 +58,7 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}, "forsaken": {}, "stunted": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "magical": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}, "forsaken": {}, "stunted": {}}
 STUNTED = {"heights": None, "becomes": None, "size": None}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"palette": "", "share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}, "sharp": False, "made": False, "grazed": False}
@@ -192,6 +193,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
                 part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
     hollows.check(settings, filled, species)
     rarities.check(settings, filled)
+    magical.check(settings, filled)
     for name, forest in settings["forests"].items():
         forsaken.check(name, forest, settings["kinds"], filled)
     return settings
