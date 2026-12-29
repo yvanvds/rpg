@@ -9,7 +9,7 @@ extends GutTest
 ## "# Heading" headings count, not underlined ones.
 
 ## Documents outside [constant DOC_DIRS].
-const DOC_FILES: Array[String] = ["res://CLAUDE.md", "res://README.md", "res://CREDITS.md"]
+const DOC_FILES: Array[String] = ["res://CLAUDE.md", "res://README.md", "res://CREDITS.md", "res://LICENSING.md"]
 ## Scanned recursively for .md files.
 const DOC_DIRS: Array[String] = ["res://docs/", "res://design_system/"]
 ## Scanned recursively for files that name a document, in a comment or a string.

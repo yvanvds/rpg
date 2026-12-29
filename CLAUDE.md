@@ -519,9 +519,13 @@ status (`draft` or `approved`), in
 ## Asset licensing
 
 The repo is **public**, so every committed asset must be redistributable.
+[`LICENSING.md`](LICENSING.md) says what falls under which licence.
 
-- **CC0 is preferred.**
-- **CC-BY is allowed**, provided a row is added to [`CREDITS.md`](CREDITS.md) in
+- **What we make ourselves** (`data/`, and art made for this project) is
+  **CC BY-NC-SA 4.0**, with a `CREDITS.md` row for art. The code is GPLv3.
+- **For the assets of others, CC0 is preferred**, and what we make from a CC0
+  scan stays CC0.
+- **CC BY and CC BY-NC are allowed**, provided a row is added to [`CREDITS.md`](CREDITS.md) in
   the **same commit** as the asset.
 - **Fonts may also be SIL OFL** (in `assets/fonts/`, with the licence text and
   a `CREDITS.md` row).

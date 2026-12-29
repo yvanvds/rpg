@@ -25,7 +25,7 @@ the mouth became dark from every side, and the moods a little stronger.
 
 ## What it is made of
 
-[`tools/blender/build_dryad.py`](../../tools/blender/build_dryad.py) grows the bodies, all of it from code (CC0), on the shared
+[`tools/blender/build_dryad.py`](../../tools/blender/build_dryad.py) grows the bodies, all of it from code (CC BY-NC-SA 4.0), on the shared
 [base body](player-character.md):
 
 - **The ground they grow on** is the base body made plain: the torso, the ears, the nose and the lips are smoothed away, and lumps

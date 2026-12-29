@@ -81,8 +81,16 @@ directory (`user://saves/`, as JSON), outside the repo.
 - [`docs/DESIGN.md`](docs/DESIGN.md): the design, in short, with a link to the file
   of each concept in [`docs/design/`](docs/design/README.md).
 - [`CLAUDE.md`](CLAUDE.md): working conventions for Claude Code in this repo.
-- [`CREDITS.md`](CREDITS.md): third-party asset attribution.
+- [`CREDITS.md`](CREDITS.md): the source and licence of every asset.
 
 ## Licence
 
-GPLv3. See [`LICENSE`](LICENSE).
+The game is free to play, share and change, but its world and art are not for
+commercial use:
+
+- **Code**: GPLv3. See [`LICENSE`](LICENSE).
+- **World data and the project's own art**: CC BY-NC-SA 4.0. See
+  [`LICENSES/CC-BY-NC-SA-4.0.txt`](LICENSES/CC-BY-NC-SA-4.0.txt).
+- **Third-party assets**: their own licences. See [`CREDITS.md`](CREDITS.md).
+
+[`LICENSING.md`](LICENSING.md) says exactly what falls under what.

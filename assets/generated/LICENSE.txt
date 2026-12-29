@@ -10,9 +10,7 @@ model's licence claims what it makes; see docs/design/art-direction.md, "AI
 pipeline licences".
 
 License:
-CC0 1.0 Universal (CC0 1.0)
-Public Domain Dedication
-https://creativecommons.org/publicdomain/zero/1.0/
-
-To the extent possible under law, the authors have waived all copyright and
-related or neighboring rights to these models and textures.
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The full text is in LICENSES/CC-BY-NC-SA-4.0.txt; see also LICENSING.md.

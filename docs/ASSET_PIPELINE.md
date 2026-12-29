@@ -1250,7 +1250,7 @@ downloads is public and ungated, so no Hugging Face token is needed.
     failures and the models that need a foliage approach at the end (see
     [The cleanup](#the-cleanup)). Look at every review render before
     approving an asset. Committing them, with a `CREDITS.md` row for the
-    batch (made for this project, CC0), is the issue that uses the batch
+    batch (made for this project, CC BY-NC-SA 4.0), is the issue that uses the batch
     (#43 for `hair_01`).
 
 ## Tree textures
@@ -1379,7 +1379,7 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    a stem that floats off its branch; the light over the crown. Look at the trunk
    from behind too: the grain must run straight up it, with no V or seam
    (#197). Commit the kept textures, the materials and the oak with a `CREDITS.md` row for the
-   batch (made for this project, CC0).
+   batch (made for this project, CC BY-NC-SA 4.0).
 
 ## The cleanup
 
