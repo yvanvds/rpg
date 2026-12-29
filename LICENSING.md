@@ -19,5 +19,8 @@ for this project. For the credit that CC BY-NC-SA asks for, use that name and li
   licences don't limit what the GPL allows with the code.
 - **CC BY-NC-SA 4.0** allows sharing and changing with credit, not for commercial
   use, and only under the same licence. For anything else, ask.
+- **Videos and streams** of the game are welcome, also when they earn money. This
+  extra permission covers the world and the art made for this project, not
+  third-party assets with a noncommercial licence of their own.
 - **Earlier versions** keep the licence they were published with. Before this
   page was added, the art made for this project was CC0 and the world data GPLv3.
