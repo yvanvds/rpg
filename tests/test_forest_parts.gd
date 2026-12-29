@@ -54,6 +54,17 @@ func test_it_knows_which_glade_is_at_a_place() -> void:
 	assert_false(parts.settings_of(4).get("plants", {}).is_empty(), "the meadows of the Elderwood")
 
 
+## A settlement in a forest has land of its own (#442), and the grass on its common is short.
+func test_it_knows_the_common_of_a_settlement() -> void:
+	var facts := _facts()
+	facts.parts[1].id = "common"
+	var parts := ForestParts.of(facts, _numbers())
+	assert_true(parts.is_made(104, -46), "the common of the Elderwood")
+	assert_false(parts.is_made(100, -50), "the wood round it")
+	assert_false(parts.is_made(0, 0), "no part at all")
+	assert_eq(parts.grazed(), PackedByteArray([0, 0, 1, 0]))
+
+
 func test_a_map_that_is_not_whole_is_refused() -> void:
 	assert_null(ForestParts.of(_facts(), PackedByteArray([1, 1])))
 	var none := ForestParts.of({}, PackedByteArray())

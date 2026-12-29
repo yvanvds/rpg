@@ -104,6 +104,19 @@ func settings_of(number: int, given := read()) -> Dictionary:
 	return (forest.get("parts", {}) if number <= _parts else forest.get("glades", {}).get("kinds", {})).get(id_of(number), {})
 
 
+## Whether a place lies in a part that is made for a settlement (#442): on its common, or in the wood that its people work.
+func is_made(x: float, z: float, given := read()) -> bool:
+	return settings_of(number_at(x, z), given).get("made", false)
+
+
+## 1 for each number, from 0 on, of a part where people keep the grass short.
+func grazed(given := read()) -> PackedByteArray:
+	var found := PackedByteArray([0])
+	for number in range(1, count_all() + 1):
+		found.append(int(settings_of(number, given).get("grazed", false)))
+	return found
+
+
 static func read(path := PATH) -> Dictionary:
 	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return found if found is Dictionary else {}

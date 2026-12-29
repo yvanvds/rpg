@@ -100,7 +100,7 @@ class Regions(rocks.Regions):
                 near = np.hypot(x - glade["x"], z - glade["z"]) < 0.62 * glade["size"]
                 found[near] = names.index(name if name in names else GLADE + "*")
             if glade["forest"] == forest and BY + glade["kind"] in names:
-                near = np.flatnonzero(np.hypot(x - glade["x"], z - glade["z"]) < glade["size"] * open_places.FURTHEST * np.sqrt(glade["long"]) + open_places.EDGE[2] + BY_GLADE)
+                near = np.flatnonzero(np.hypot(x - glade["x"], z - glade["z"]) < open_places.furthest(glade) + open_places.EDGE[2] + BY_GLADE)
                 outside = open_places.outside_of(glade, x[near], z[near])
                 found[near[(outside > 0.0) & (outside < BY_GLADE)]] = names.index(BY + glade["kind"])
         if FOOT in names and self.roots is not None and len(x):

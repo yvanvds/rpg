@@ -68,7 +68,10 @@ var kept_free_round: Array[Vector3] = []
 ## And circles in those in which it does: round the water of a settlement (#443).
 var kept_open: Array[Vector3] = []
 ## The parts of the forests (#424), or null.
-var parts: ForestParts
+var parts: ForestParts:
+	set(value):
+		parts = value
+		_grazed = value.grazed() if value != null else PackedByteArray()
 ## The parts of the open land (#416), or null.
 var meadows: Meadows
 ## The dead wood and the boulders there (#400), or null.
@@ -96,6 +99,8 @@ var _beds := PackedByteArray()
 var _above := PackedVector2Array()
 ## Metres from the middle of a road to its edge, of each ground; 0 for what is none.
 var _roads := PackedFloat32Array()
+## 1 for each number of a part of a forest where the grass is short ([method ForestParts.grazed]).
+var _grazed := PackedByteArray()
 var _patches := FastNoiseLite.new()
 var _regions := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
@@ -421,8 +426,10 @@ func _grow(begun: _Begun, z: int) -> void:
 				or begun.circles.any(in_circle)) and not begun.open_circles.any(in_circle) \
 				or begun.lying.any(func(piece: PackedVector2Array) -> bool:
 					return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x) else 255
+		var grazed := false
 		if parts != null:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)
+			grazed = _grazed[gathers[at + 3]] == 1
 		if meadows != null and gathers[at + 3] == 0:
 			var number := meadows.number_at(place.x, place.z)
 			gathers[at + 3] = OPEN_LAND + number if number > 0 else 0
@@ -442,8 +449,8 @@ func _grow(begun: _Begun, z: int) -> void:
 		var patch := _patches.get_noise_2d(place.x, place.z)
 		var region := _regions.get_noise_2d(place.x, place.z)
 		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 0.45 * region + (0.3 if causes.x > 0.0 else 0.9) * causes.x + 0.08)
-		# Beside a road it is trodden short.
-		growth[at + 1] = roundi(255.0 * tall * (smoothstep(road, road + 3.0, from_road) if road > 0.0 else 1.0))
+		# Beside a road it is trodden short, and on the common of a settlement it is grazed.
+		growth[at + 1] = 0 if grazed else roundi(255.0 * tall * (smoothstep(road, road + 3.0, from_road) if road > 0.0 else 1.0))
 		var flowers := smoothstep(0.12, 0.5, _flowers.get_noise_2d(place.x, place.z) + 0.3 * region)
 		growth[at + 3] = roundi(255.0 * flowers)
 

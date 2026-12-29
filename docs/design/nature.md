@@ -153,7 +153,7 @@ hills elsewhere. **The other forests keep the ground of leaves** where the map w
 ### The parts of the Gloamwood
 
 **Made in #412**, as a proposal that the owner still has to walk through. It is wet and still, and the most fantastic of the forests: trees of 40 to 60 m, whose roots are walls that one walks between, and blue and violet leaves below them.
-Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in it; no tree stands in them.
+Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in it, each in [land that its people cleared](world-building.md#the-land-round-a-settlement) in their own way (#442).
 
 ![The parts of the Gloamwood](../images/gloamwood_parts.jpg)
 
@@ -170,7 +170,7 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 
 **Its trees with a name**: the Rainmother herself (`--at rainmother_eldest`), and round her the Rain's Daughter, the Grey Widow and the Listener; the Chime Mother, the widest bellwillow, by a pool near Evenbough; and the Old Blue Man, a duskleaf.
 
-**Room is left** for Evenbough, whose houses are still to come.
+**Evenbough has great trees between its houses** (#442), which are still to come; there the wood is light, with grass below it.
 
 **The large and the glowing mushrooms** (#419) stand at the foot of the giants, on the fallen giants, by the black pools and round the Rainmother's glade. Nowhere else does one meet so much that glows ([where and how many](world-building.md#mushrooms-crystals-and-ice)).
 
@@ -412,7 +412,7 @@ one who places things should know:
 
 - **Hazelwick lies by the Elderwood**, some 220 m outside its south-west edge, and not by the Brookwood, which is over a kilometre away. Its hazel
   coppice stands round the springs of the Hazel, in the open.
-- **The Winter Mothers stand at the eastern edge of the Northfirs** and Larchwick at its northern one. The wood reaches round the grove (#411), and stays out of Larchwick.
+- **The Winter Mothers stand at the eastern edge of the Northfirs** and Larchwick at its northern one. The wood reaches round the grove (#411), and gets thinner towards Larchwick (#442).
 - **The lee side of the Ironback is the south**, where the Ochre Waste begins: the layout says that the range keeps the rain from it. The parasol
   tree belongs on those slopes.
 - **The layout promises some things of its own**, in the `why` of a place. Those that touch the lists:

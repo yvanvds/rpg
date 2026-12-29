@@ -467,7 +467,8 @@ status (`draft` or `approved`), in
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
   [`data/world/forests.json`](data/world/forests.json), in 6.5 to 7 minutes and up to 10 GB for all forests (2026-12-28, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
-  by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. A new kind also needs its pictures from afar
+  by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. The same goes for the land round the settlements in the forests (#442), which it lays out by
+  [`data/world/clearings.json`](data/world/clearings.json). A new kind also needs its pictures from afar
   (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
 - **The rocks** outside the forests (#417): `tools/worldgen/build_rocks.py` lays them on that ground, by
   [`data/world/rocks.json`](data/world/rocks.json), in about 4 minutes and up to 8 GB of memory (2026-12-28, 8 at a time, with other

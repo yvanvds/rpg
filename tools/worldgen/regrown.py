@@ -7,19 +7,22 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import borders
+import clearings
 import fallen
 import hollows
 
 ROUND_SPECIAL = (4.0, 0.8, 5.0)  # metres round a tree that stays, and so many more for each metre of its crown, and for a hollow or a named one, in which all stays
+ROUND_WORKED = 0.1  # and the same where people work the wood: nothing but the tree itself
 ROOM = 0.6  # metres between two trunks, beside what each needs
 CROWDED = 0.6  # of what the crowns of two large trees need, so near they can be where the two woods meet
 LARGE = 3.5  # metres: the crown of a large tree
 FALLEN_LASTS, FALLEN_CLUMP = (0.0, 0.7), (14.0, 0.97)  # how the dead wood thins out, as borders.Thinning.stays() has it: a trunk goes with its branches
 
 
-def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces, sets, named):
+def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces, sets, named, town=None):
     """The Trees of a forest, and what lies between them. [first] are those of the wood with sharp borders, with the hollow, the rare and the [named] ones, out of those that had [grown]
-    before those came; [last] are those of the wood with gradual ones, which count in the [zone] on [grid]. Of the dead wood [kind] and [numbers] are as fallen.lay() has them, of those [pieces] and [sets] of its settings."""
+    before those came; [last] are those of the wood with gradual ones, which count in the [zone] on [grid]. Of the dead wood [kind] and [numbers] are as fallen.lay() has them, of those [pieces] and [sets] of its settings.
+    [town] is what settlements do to the forest, a clearings.Round, or None: where they work it, a tree that stays has no wood round it that does so too."""
     names = list(kinds)
     crown, free = (np.array([kinds[name][key] for name in names], np.float64) for key in ("crown", "free"))
     in_zone = lambda trees: borders.value_at(grid, zone.astype(np.float32), trees.x, trees.z, 0) > 0.5  # noqa: E731
@@ -35,6 +38,8 @@ def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces
         has_name |= np.hypot(first.x - one["x"], first.z - one["z"]) < 0.1
     special |= is_hollow | has_name
     round_them = ROUND_SPECIAL[0] + ROUND_SPECIAL[1] * crown[first.kind] * first.size + ROUND_SPECIAL[2] * (is_hollow | has_name)
+    if town is not None:
+        round_them = np.where(town.taken_at(first.x, first.z) > clearings.WORKED, ROUND_WORKED, round_them)
 
     def stays(trees):
         """Which of the places are so near to one that stays."""
@@ -48,9 +53,15 @@ def merge(first, last, grown, zone, grid, kinds, thinning, kind, numbers, pieces
     keeps = first.only(~in_zone(first) | stays(first))
     # Which of the old trees are hollow is settled.
     more = last.only(in_zone(last) & ~stays(last) & ~np.isin(last.kind, hollow))
+    if town is not None and is_hollow.any():
+        # One can still come to its opening.
+        away = cKDTree(first.places()[is_hollow]).query(more.places())[0]
+        more = more.only((away > hollows.AHEAD[1] + free[more.kind] * more.size) | (town.taken_at(more.x, more.z) <= clearings.WORKED))
     lies = np.ones(len(kind), bool)
     if thinning is not None and len(kind):
         lies = thinning.stays(numbers[:, 0], numbers[:, 2], "fallen", FALLEN_LASTS, FALLEN_CLUMP)
+    if town is not None and len(kind):
+        lies &= town.what_lies_stays(list(pieces), kind, numbers[:, 0], numbers[:, 2])
     rooted = np.isin(kind, [i for i, name in enumerate(pieces) if any(one["fits"] and name in piece["kinds"] for one in sets.values() for piece in one["pieces"])])
     if len(more) and len(keeps):
         pairs = cKDTree(keeps.places()).sparse_distance_matrix(cKDTree(more.places()), 2.0 * float(crown.max()) * 1.3, output_type="ndarray")

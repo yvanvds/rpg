@@ -37,7 +37,8 @@ FOREST = {"apart": APART, "rim": 13.0, "ways_in": [0, 0.0], "kinds": None}
 
 class Glades:
     """The glades of all forests: [kinds], of each number from 1 on its (forest, kind), what each does to the ground, and the [list] of them: dictionaries
-    with "forest", "kind", "x", "z", "size" (metres from the middle to the edge, about), "long", "turn" and "seed"."""
+    with "forest", "kind", "x", "z", "size" (metres from the middle to the edge, about), "long", "turn" and "seed", and
+    "uneven" when its bays are so many times deeper than those of others (#442)."""
 
     def __init__(self, kinds, grounds, found):
         self.kinds, self.grounds, self.list = kinds, grounds, found
@@ -59,7 +60,7 @@ class Glades:
         for glade in self.list:
             if forest is not None and glade["forest"] != forest:
                 continue
-            reach = glade["size"] * FURTHEST * np.sqrt(glade["long"]) + EDGE[2] + up_to
+            reach = furthest(glade) + EDGE[2] + up_to
             columns, rows = (np.flatnonzero(np.abs(axis - glade[way]) <= reach) for axis, way in ((x, "x"), (z, "z")))
             if not len(columns) or not len(rows):
                 continue
@@ -75,7 +76,7 @@ class Glades:
         found = np.zeros(grid.shape, bool)
         x, z = grid.axes()
         for glade in self.list:
-            reach = glade["size"] * FURTHEST * np.sqrt(glade["long"]) + metres
+            reach = furthest(glade) + metres
             columns, rows = (np.flatnonzero(np.abs(axis - glade[way]) <= reach) for axis, way in ((x, "x"), (z, "z")))
             if glade["forest"] != forest or not len(columns) or not len(rows):
                 continue
@@ -95,6 +96,11 @@ class Glades:
         return {self.cause(one): np.where(number == one, much, 0.0).astype(np.float32) for one in np.unique(number[number > 0])}
 
 
+def furthest(glade):
+    """How many metres from its middle a glade reaches at most."""
+    return glade["size"] * (1.0 + glade.get("uneven", 1.0) * (FURTHEST - 1.0)) * np.sqrt(glade["long"])
+
+
 def outside_of(glade, x, z):
     """How many metres the places lie outside that glade, about; below 0 in it."""
     east, south = x - glade["x"], z - glade["z"]
@@ -102,7 +108,7 @@ def outside_of(glade, x, z):
     along, across = (east * np.cos(turn) + south * np.sin(turn)) / stretch, (south * np.cos(turn) - east * np.sin(turn)) * stretch
     way = np.arctan2(across, along)
     chances = np.random.default_rng(glade["seed"]).random((len(WAVES), 2))
-    edge = 1.0 + sum(deep * (0.4 + 0.6 * strong) * np.cos(bays * way + 2.0 * np.pi * begins) for (bays, deep), (strong, begins) in zip(WAVES, chances))
+    edge = 1.0 + glade.get("uneven", 1.0) * sum(deep * (0.4 + 0.6 * strong) * np.cos(bays * way + 2.0 * np.pi * begins) for (bays, deep), (strong, begins) in zip(WAVES, chances))
     ragged = min(glade["size"] / 14.0, 1.0) * EDGE[2] * fractal(x, z, glade["seed"], "glade_edge", *EDGE[:2])
     return np.hypot(along, across) - glade["size"] * edge + ragged
 
