@@ -19,6 +19,9 @@ uniform float moss_at_foot : hint_range(0.0, 1.0) = 0.8;
 uniform float moss_up_to = 6.0;
 // How much lies on what faces up.
 uniform float moss_on_top : hint_range(0.0, 1.0) = 0.8;
+// How green the bark is below the metal in it (#456), where the red of its colour says that verdigris ran down.
+uniform float verdigris : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 verdigris_color : source_color = vec4(0.55, 0.68, 0.57, 1.0);
 
 instance uniform float brightness : hint_range(0.0, 2.0), instance_index(1) = 1.0;
 varying flat float copy_brightness;
@@ -48,6 +51,12 @@ void fragment() {
 	float grown = moss_at_foot * (1.0 - smoothstep(0.0, moss_up_to, above)) + moss_on_top * smoothstep(0.1, 0.7, facing.y);
 	float mossy = smoothstep(0.45, 0.75, grown + 1.4 * patches + 1.3 * broad + 0.35 * (moss.a - 0.5)) * step(0.01, grown);
 	colour = mix(colour, moss.rgb * moss_tint.rgb, mossy);
+	if (verdigris > 0.0) {
+		// In runs, narrow and long, thinner on the ridges.
+		float runs = texture(moss_texture, vec2((at.x - at.z) * 0.9, at.y * 0.09)).a - 0.5;
+		float stain = verdigris * smoothstep(0.35, 1.0, COLOR.r * 0.75 + 1.8 * runs * step(0.01, COLOR.r));
+		colour = mix(colour, verdigris_color.rgb * (0.35 + 1.6 * dot(colour, vec3(0.2126, 0.7152, 0.0722))), stain);
+	}
 	ALBEDO = colour;
 	METALLIC = 0.0;
 	ROUGHNESS = mix(roughness, 1.0, mossy);

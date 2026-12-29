@@ -149,7 +149,14 @@
 		"gatetree_low": {"crown": 6.8, "free": 3.2, "size": [0.94, 1.08]},
 		"dewlight": {"crown": 2.6, "free": 0.8, "size": [0.85, 1.12]},
 		"dewlight_twin": {"crown": 2.6, "free": 0.8, "size": [0.85, 1.05]},
-		"dewlight_low": {"crown": 2.6, "free": 0.8, "size": [0.85, 1.15]}
+		"dewlight_low": {"crown": 2.6, "free": 0.8, "size": [0.85, 1.15]},
+		"twistwood": {"crown": 1.9, "free": 1.1, "size": [0.86, 1.05], "family": "hazel"},
+		"twistwood_tall": {"crown": 2.1, "free": 1.2, "size": [0.78, 0.9], "family": "hazel"},
+		"twistwood_low": {"crown": 1.9, "free": 1.2, "size": [0.92, 1.12], "family": "hazel"},
+		"twistwood_contrary": {"crown": 2.0, "free": 1.2, "size": [0.95, 1.05], "family": "hazel"},
+		"cogwood": {"crown": 6.8, "free": 3.0, "size": [0.94, 1.08], "family": "oak"},
+		"cogwood_boiler": {"crown": 6.6, "free": 3.4, "size": [0.94, 1.08], "family": "oak"},
+		"cogwood_frame": {"crown": 6.8, "free": 3.0, "size": [0.94, 1.08], "family": "oak"}
 	},
 	"forests": {
 		"elderwood": {
@@ -669,9 +676,23 @@
 					"beside": {"boulder_a": 1.0, "boulder_c": 1.0, "boulder_d": 1.0}
 				}
 			},
+			"magical": {
+				"twistwoods": {
+					"kinds": {"twistwood": 1.2, "twistwood_tall": 1.0, "twistwood_low": 1.0}, "groups": 15, "apart": 170, "count": [3, 7], "within": 13, "steepest": 18, "whole": true, "round": "widdershins",
+					"parts": {"beech_slopes": 0.7, "coppice": 0.7, "felled_ground": 1.0, "oak_pasture": 1.0, "heather_edge": 1.0},
+					"likes": {"light": 2.0, "by_glade": 1.5}
+				},
+				"cogwoods": {
+					"kinds": {"cogwood": 1.0, "cogwood_boiler": 1.0, "cogwood_frame": 1.0}, "groups": 5, "apart": 330, "steepest": 12,
+					"parts": {"beech_slopes": 0.5, "coppice": 0.6, "felled_ground": 1.4, "oak_pasture": 1.2, "heather_edge": 0.6},
+					"likes": {"light": 4.0, "by_glade": 2.0}
+				}
+			},
 			"named": [
 				{"id": "old_shepherd", "name": "The Old Shepherd", "why": "The widest oak of the pasture. A whole flock fits under it, and has.", "kind": "oak_broad", "at": [-1480, 900], "size": 1.42},
-				{"id": "grey_mother", "name": "The Grey Mother", "why": "The beech from whose nuts the slopes were sown, the woodcutters say. Nobody has put an axe to it.", "kind": "beech_old", "at": [-2230, 700], "size": 1.4}
+				{"id": "grey_mother", "name": "The Grey Mother", "why": "The beech from whose nuts the slopes were sown, the woodcutters say. Nobody has put an axe to it.", "kind": "beech_old", "at": [-2230, 700], "size": 1.4},
+				{"id": "widdershins", "name": "Widdershins", "why": "All twistwoods turn with the sun, but for this one. Who walks round it three times the wrong way gets an old wish back, they say.", "kind": "twistwood_contrary", "at": [-1700, 1250], "size": 1.05, "here": true},
+				{"id": "patient_kettle", "name": "The Patient Kettle", "why": "A tinkerer left a boiler here and went home to Gearhaven for one small part. The tree has kept it for him ever since.", "kind": "cogwood_boiler", "at": [-1960, 914], "size": 1.05, "here": true}
 			],
 			"ground": {"firs": -400},
 			"glades": {

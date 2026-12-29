@@ -171,7 +171,7 @@ Made in #410; how common they are is in [The nature of the continent](nature.md#
 
 ## The trees that aren't of this earth
 
-Three magical trees of the Elderwood (#455). Their shape, their size and what glows on them mark the magic, never the colour of their leaves, which is that of the wood. What an ordinary species can't have is made by
+The magical trees of the Elderwood (#455), and those of the Brookwood and the Gear Hills (#456). Their shape, their size and what glows on them mark the magic, never the colour of their leaves, which is that of the wood. What an ordinary species can't have is made by
 [`tree_wonders.gd`](../../tools/tree_wonders.gd), a helper of `generate_trees.gd`, from settings of their own in [`data/trees/`](../../data/trees):
 
 - **`legs`**, for a tree that stands high on its roots. The generator's tree is raised to `lift`, and each leg is a tube along a curve: out of the trunk, over a knee, down, and into the ground, with thinner roots grown along it
@@ -183,6 +183,15 @@ Three magical trees of the Elderwood (#455). Their shape, their size and what gl
   gone before one's eyes while one walks through.
 - **`drops`**: points of light that hang from the thinnest twigs, on the **dewlight** (`dewlight` 5 m, `dewlight_twin` 6 m, `dewlight_low` 4 m). [`drops.gdshader`](../../scenes/world/drops.gdshader) turns each to the camera and never lets it become smaller than a pixel. By
   day they are clear, and flash now and then as one moves past; after dark they glow. [`EmberLights`](../../scripts/world/ember_lights.gd) gives the nearest trees a weak light, at night only.
+
+- **`coil`**: a trunk that winds up like a corkscrew to `lift`, where the generator's crown sits on it. `depth` is how far it swings out, `each` the height of one turn, `way` 1 or -1 which way it goes, and `cords` how many strands it is twisted of. That is the **twistwood** (`twistwood` 9 m,
+  `twistwood_tall` 11 m, `twistwood_low` 8 m, and `twistwood_contrary`, which goes the other way). It is solid as it is drawn.
+- **`machine`**: metal in a trunk, made by [`tree_machines.gd`](../../tools/tree_machines.gd). Its `parts` are a `wheel`, a `shaft`, a `pipe`, a `boiler` or a `frame`, each set by hand: which way it is, how high and how far out. Its `lips` are the rings of bark that closed round the metal, from which verdigris `runs`
+  down the bark, as [`mossy_bark.gdshader`](../../scenes/world/mossy_bark.gdshader) draws it. The metal is one material, `old_metal.tres`, whose texture (brass, copper gone green, rusty iron) `tools/generate_machine_textures.py` draws from noise. Its brass is mostly bare and not very metallic:
+  with more verdigris on it, or as dark as real metal is under a crown, one could not tell it from the hills behind it at 20 m. That is the **cogwood** (`cogwood`, `cogwood_boiler`, `cogwood_frame`). What one can walk into is solid; what is higher than 3.4 m isn't. The broad side of its machine lies along x, so it is turned with its z to
+  who should see it.
+
+[`tests/test_wound_and_machine_trees.gd`](../../tests/test_wound_and_machine_trees.gd) has the player run at each of these from six sides, and away again.
 
 [The pictures from afar](#from-afar) have the drops too, larger, or they would be lost, and they glow there after dark; the shimmer isn't in them.
 [`tests/test_magical_trees.gd`](../../tests/test_magical_trees.gd) walks under each striderwood between any two of its roots, and through each gatetree from both sides, with the camera behaving.

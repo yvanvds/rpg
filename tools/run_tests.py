@@ -121,7 +121,7 @@ TOOLS = {
     "check_asset": {
         "tests": ["test_check_asset.gd"],
         "paths": ["tools/check_asset.gd", "tools/asset_checks.gd", "tools/gear_clipping.gd", "tools/render_hair.gd",
-                  "tools/generate_trees.gd", "tools/tree_wonders.gd", "addons/cosmo_tree_gen",
+                  "tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "addons/cosmo_tree_gen",
                   "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/review_tags.json", *MANIFEST_GD],
     },
     "blender": {
@@ -161,7 +161,7 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
                   "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {
@@ -273,6 +273,7 @@ WITHOUT_TESTS = [
     "tools/generate_rock_scans.py",
     "tools/generate_rock_shapes.py",
     "tools/generate_grounds.py",
+    "tools/generate_machine_textures.py",
     "tools/generate_plant_textures.py",
     "tools/generate_plants.gd",
     "tools/generate_tree_scans.py",
@@ -350,6 +351,7 @@ SECONDS = {
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,
     "tests/test_magical_trees.gd": 20,
+    "tests/test_wound_and_machine_trees.gd": 26,
     "tests/test_items_village.gd": 16,
     "tests/test_journal_village.gd": 4,
     "tests/test_lantern_oaks.gd": 22,

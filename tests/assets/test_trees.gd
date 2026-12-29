@@ -833,3 +833,108 @@ func test_what_is_missing_of_legs_shimmer_and_drops_is_reported() -> void:
 	var errors := "\n".join(_species(data).errors)
 	assert_string_contains(errors, "shimmer:")
 	assert_string_contains(errors, "drops:")
+
+
+# --- A trunk wound like a corkscrew, and a machine in a trunk (#456) ----------------
+
+
+func test_a_trunk_can_be_wound_like_a_corkscrew() -> void:
+	var data := _sample_data()
+	data["_comment"] = "The sample, on a corkscrew."
+	data.trunk.erase("roots")
+	data.trunk.sink_depth = 0.0
+	for way: float in [1.0, -1.0]:
+		data["coil"] = {"lift": 6.0, "depth": 0.8, "thick": 0.3, "by": 0.45, "each": 2.0, "way": way, "cords": 3.0, "toes": 5.0}
+		var read := _species(data)
+		assert_eq(read.get("errors", []).size(), 0, "%s" % [read.get("errors")])
+		var tree: Node3D = GenerateTrees.build(read.species)
+		autofree(tree)
+		for lod in 3:
+			# The middle of what there is at some heights goes round, and all the way.
+			var turned := 0.0
+			var last := Vector2.ZERO
+			for step in 13:
+				var middle := Vector2.ZERO
+				var count := 0
+				for place: Vector3 in _bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX]:
+					if absf(place.y - 1.5 - 0.2 * step) < 0.2:
+						middle += Vector2(place.x, place.z)
+						count += 1
+				middle /= maxi(count, 1)
+				assert_gt(middle.length(), 0.15, "LOD%d, %.1f m up: beside its middle" % [lod, 1.5 + 0.2 * step])
+				turned += last.angle_to(middle) if step > 0 else 0.0
+				last = middle
+			assert_between(turned * way, 0.8 * TAU, 1.7 * TAU, "LOD%d goes round, the way that it says" % lod)
+		assert_true(range(-4, 5).any(func(aside: int) -> bool: return _is_blocked(tree, Vector3(2.0, 1.0, 0.15 * aside), Vector3.LEFT)), "it is solid")
+	data["legs"] = _raised_sample().legs
+	assert_string_contains("\n".join(_species(data).errors), "coil:")
+	data.erase("legs")
+	data.coil.erase("by")
+	assert_string_contains("\n".join(_species(data).errors), "coil: it needs a \"by\"")
+
+
+func _sample_with_machine() -> Dictionary:
+	var data := _sample_data()
+	data["_comment"] = "The sample, with one of each part in it."
+	data["machine"] = {"material": "res://assets/trees/old_metal.tres", "parts": [
+		{"what": "wheel", "turn": 90.0, "up": 2.0, "out": 0.6, "size": 1.0, "teeth": 12.0, "spokes": 4.0, "thick": 0.15, "gone": 1.0},
+		{"what": "shaft", "turn": 0.0, "up": 2.0, "out": 0.0, "size": 0.08, "long": 2.0},
+		{"what": "pipe", "way": [[180.0, 1.0, 0.2], [180.0, 1.2, 1.0], [180.0, 2.0, 1.0]], "size": 0.08},
+		{"what": "boiler", "turn": 270.0, "up": 0.6, "out": 2.0, "size": 0.5, "long": 1.2},
+		{"what": "frame", "turn": 90.0, "up": 5.0, "out": 0.0, "wide": 3.0, "high": 1.0, "deep": 1.0, "thick": 0.15, "feet": 0.4},
+	], "lips": [{"turn": 90.0, "up": 2.0, "wide": 0.4, "high": 1.4, "thick": 0.1, "runs": 1.0}]}
+	return data
+
+
+func test_a_tree_can_have_grown_round_a_machine() -> void:
+	var without: Node3D = GenerateTrees.build(_species(_sample_data()).species)
+	autofree(without)
+	var read := _species(_sample_with_machine())
+	assert_eq(read.get("errors", []).size(), 0, "%s" % [read.get("errors")])
+	var tree: Node3D = GenerateTrees.build(read.species)
+	autofree(tree)
+	var triangles: Array[int] = []
+	for lod in 3:
+		var mesh := (tree.find_child("*_LOD%d" % lod, true, false) as MeshInstance3D).mesh as ArrayMesh
+		var metal := mesh.surface_get_arrays(mesh.surface_find_by_name("metal"))
+		var places: PackedVector3Array = metal[Mesh.ARRAY_VERTEX]
+		triangles.append(metal[Mesh.ARRAY_INDEX].size() / 3)
+		# The same outline in each, so that nothing jumps where one takes the place of another.
+		var most := Vector2(-INF, -INF)
+		for place in places:
+			if place.y > 1.2 and place.y < 2.8:
+				most.x = maxf(most.x, place.x)
+			most.y = maxf(most.y, place.y)
+		assert_almost_eq(most.x, 1.6, 0.25, "LOD%d: the wheel sticks out" % lod)
+		assert_almost_eq(most.y, 5.6, 0.25, "LOD%d: and the frame is up there" % lod)
+		# What looks out does so in the texture's own band.
+		for uv: Vector2 in metal[Mesh.ARRAY_TEX_UV]:
+			if uv.x < 0.0 or uv.x > 1.0:
+				assert_between(uv.x, 0.0, 1.0)
+		assert_gt(_bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX].size(), _bark_arrays(without, lod)[Mesh.ARRAY_VERTEX].size(), "the bark has a lip more")
+	assert_true(triangles[0] > triangles[1] and triangles[1] > triangles[2], "%s" % [triangles])
+	assert_true(_is_blocked(tree, Vector3(-4.0, 0.6, 0), Vector3.RIGHT), "the boiler is solid")
+	assert_false(_is_blocked(without, Vector3(-2.0, 0.6, 3.0), Vector3.FORWARD))
+	assert_true(_is_blocked(tree, Vector3(-2.0, 0.6, 3.0), Vector3.FORWARD))
+	# Verdigris runs down below the lip, and nowhere else.
+	var arrays := _bark_arrays(tree, 0)
+	var green := 0
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		if arrays[Mesh.ARRAY_COLOR][i].r > 0.5:
+			var place: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+			green += 1
+			assert_true(place.x > -0.3 and place.y < 3.1 and place.y > -0.6, "%s is below it" % place)
+	assert_gt(green, 10)
+
+
+func test_what_is_wrong_with_a_machine_is_reported() -> void:
+	for wrong: Array in [["what", "sail", "each is one of"], ["teeth", "many", "a wheel needs a \"teeth\""], ["colour", 1.0, "a wheel has no \"colour\""]]:
+		var data := _sample_with_machine()
+		data.machine.parts[0][wrong[0]] = wrong[1]
+		assert_string_contains("\n".join(_species(data).errors), wrong[2])
+	var data := _sample_with_machine()
+	data.machine.lips[0].erase("runs")
+	assert_string_contains("\n".join(_species(data).errors), "machine.lips")
+	data = _sample_with_machine()
+	data.machine.material = "res://assets/trees/gold.tres"
+	assert_string_contains("\n".join(_species(data).errors), "machine.material")

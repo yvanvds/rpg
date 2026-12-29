@@ -199,6 +199,44 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		assert_string_contains(built[1], part)
 
 
+## The magical ones (#456) come after all else, for which nothing moves: alone, and seen from a road.
+func test_magical_trees_stand_alone_where_one_sees_them_from_a_road() -> void:
+	if not _has_land():
+		return
+	assert_eq(_plant(_groves())[0], 0)
+	var before := _standing(false)
+	var forest := _standing(true)
+	var groves := _groves()
+	# A kind that nothing else has.
+	groves["magical"] = {"cogs": {"region": "mead", "kinds": {"oak_tall": 1.0}, "count": 5, "apart": 70, "from_road": [8, 45], "steepest": 20, "clear": 2.0, "near": [{"line": [[0, 0], [400, 0]], "within": 300}]}}
+	groves["named"] = [{"id": "old_cog", "name": "The Old Cog", "why": "To test it.", "kind": "oak_tall", "at": [200, ROAD_Z + 20.0], "size": 1.05}]
+	var built := _plant(groves)
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	assert_true(_standing(false) == before, "all else is as it was")
+	var more := Array(_standing(true)).filter(func(tree: String) -> bool: return not forest.has(tree))
+	assert_eq(_standing(true).size(), forest.size() + more.size())
+	assert_between(more.size(), 2, 5)
+	var places: Array[Vector3] = []
+	for tree: String in more:
+		assert_true(tree.begins_with("oak_tall"))
+		var at := tree.get_slice("@", 1).split_floats(",")
+		places.append(Vector3(at[0], at[2], at[1]))
+		assert_between(absf(at[1] - ROAD_Z), 7.0, 46.0, "beside the road")
+	_check_nothing_is_in_the_way(places, -1)
+	for i in places.size():
+		for j in i:
+			assert_gt(places[i].distance_to(places[j]), 69.0)
+	var named: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("land/trees/trees.json"))).named
+	assert_eq(named.map(func(one: Dictionary) -> String: return one.id), ["old_cog"])
+	assert_true(places.any(func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(Vector2(named[0].x, named[0].z)) < 0.1), "it is one of them")
+	assert_between(Vector2(named[0].from[0], named[0].from[1]).distance_to(Vector2(named[0].x, named[0].z)), 7.0, 20.5, "one can stand before it")
+
+	groves.magical.cogs["region"] = "moon"
+	assert_string_contains(_plant(groves)[1], "has an unknown moon")
+
+
 ## Where a forest thins out they stand among what is left of it, and on none of its land that people cleared (#440, #442).
 func test_they_fit_the_borders_of_a_forest_and_the_land_that_people_cleared_in_it() -> void:
 	if not _has_land():

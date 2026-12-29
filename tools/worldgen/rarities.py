@@ -21,7 +21,7 @@ import hollows
 import stands
 
 STEEPEST = 24.0  # degrees
-RARE = {"kinds": None, "groups": None, "apart": None, "count": [1, 1], "within": 0.0, "near": [], "parts": {}, "likes": {}, "beside": {}, "becomes": [], "with": {}, "steepest": STEEPEST, "one_way": False}
+RARE = {"kinds": None, "groups": None, "apart": None, "count": [1, 1], "within": 0.0, "near": [], "parts": {}, "likes": {}, "beside": {}, "becomes": [], "with": {}, "steepest": STEEPEST, "one_way": False, "whole": False}
 NEAR = {"line": None, "within": None}
 WITH = {"kind": None, "count": None, "within": None}
 NAMED = {"id": None, "name": None, "why": None, "kind": None, "at": None, "size": 1.0, "here": False}
@@ -54,6 +54,8 @@ def check(settings, filled, under="rare", keys=RARE):
             known(what, rare["likes"], [*causes.NAMES, *OF_PLACE])
             for i, near in enumerate(rare["near"]):
                 rare["near"][i] = filled(f"a place of {what}", near, NEAR)
+            if rare["whole"] and rare["becomes"]:
+                raise stands.SettingsError(f"forests.json: {what} can't be whole groups and become another tree")
             if rare["with"]:
                 rare["with"] = filled(f"what is with {what}", rare["with"], WITH)
                 known(what, [rare["with"]["kind"]], settings["kinds"])
@@ -271,6 +273,10 @@ class _Making:
                     self.added.append((x[one], z[one], self.names.index(kinds[kind]), size, heads))
                 last = kind
                 mine.append((x[one], z[one]))
+            if rare["whole"] and len(mine) < rare["count"][0]:
+                # Too few of them are no group.
+                del self.added[len(self.added) - len(mine):]
+                mine = []
             if mine:
                 groups.append((x[i], z[i]))
                 self.found += [(kinds[0], *place) for place in mine]

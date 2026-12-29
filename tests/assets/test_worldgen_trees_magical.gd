@@ -124,3 +124,35 @@ func test_what_is_wrong_with_them_is_said() -> void:
 		var built := _build(forests)
 		assert_ne(built[0], 0)
 		assert_string_contains(built[1], wrong[2])
+
+
+## Small groups of which none is smaller than it has to be, and one of them round a tree of another kind that has a name (#456).
+func test_a_group_can_be_whole_and_stand_round_one_with_a_name() -> void:
+	if not _has_world():
+		return
+	var forests := _with_magical()
+	forests.kinds.merge({"twistwood": {"crown": 1.6, "free": 0.8, "size": [0.95, 1.05]}, "twistwood_contrary": {"crown": 1.6, "free": 0.8, "size": [1.0, 1.0]}})
+	forests.forests.wood.magical = {"twisted": {"kinds": {"twistwood": 1.0}, "groups": 9, "apart": 70, "count": [3, 6], "within": 12, "whole": true, "round": "contrary"}}
+	forests.forests.wood.named = [{"id": "contrary", "name": "The Contrary One", "why": "To test it.", "kind": "twistwood_contrary", "at": [-150, 60], "here": true}]
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var field := _trees()
+	var places: Array[Vector3] = []
+	var contrary := Vector3.INF
+	for tree in field.count():
+		if field.kind_of(tree) == "twistwood":
+			places.append(field.transform_of(tree).origin)
+		elif field.kind_of(tree) == "twistwood_contrary":
+			assert_eq(contrary, Vector3.INF, "there is one")
+			contrary = field.transform_of(tree).origin
+	assert_gt(places.size(), 12)
+	_check_nothing_is_in_the_way(places, -1)
+	assert_between(places.filter(func(at: Vector3) -> bool: return at.distance_to(contrary) < 13.0).size(), 2, 5, "round the other one")
+	for place in places:
+		var near := places.filter(func(at: Vector3) -> bool: return at.distance_to(place) < 25.0).size()
+		assert_between(near + int(contrary.distance_to(place) < 25.0), 3, 6, "none stands alone")
+
+	forests.forests.wood.magical.twisted["round"] = "nobody"
+	assert_string_contains(_build(forests)[1], "stand round nobody")

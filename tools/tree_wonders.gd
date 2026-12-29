@@ -9,16 +9,22 @@ extends RefCounted
 ## - [code]shimmer[/code]: a [code]material[/code] in the arch between a tree's two legs.
 ## - [code]drops[/code]: drops that hang from its twigs, each a point that turns to the camera: their [code]material[/code], how many ([code]count[/code]), and how large
 ##   ([code]size[/code], metres).
+## - [code]coil[/code]: a trunk wound like a corkscrew (#456), with the generator's tree on its end, which begins [code]lift[/code] metres up. It is [code]thick[/code] at its foot (its radius), and goes
+##   round [code]by[/code] metres from its middle, once every [code]each[/code] metres, [code]way[/code] 1 for one side and -1 for the other. It stands [code]depth[/code] deep in the ground, with [code]cords[/code]
+##   that are wound round it, and as many [code]toes[/code].
 
 const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
 
 const LEGS_KEYS: Array[String] = ["lift", "depth", "under", "rises", "each"]
 const LEG_KEYS: Array[String] = ["turn", "reach", "thick", "knee", "out", "down", "bend", "toes"]
+const COIL_KEYS: Array[String] = ["lift", "depth", "thick", "by", "each", "way", "cords", "toes"]
 const SHIMMER_KEYS: Array[String] = ["material"]
 const DROP_KEYS: Array[String] = ["material", "count", "size"]
 ## The rows along a leg and the sides round it in each LOD.
 const LEG_ROWS: Array[int] = [26, 14, 8]
 const LEG_SIDES: Array[int] = [14, 9, 6]
+## The rows on each turn of a coil in each LOD.
+const COIL_ROWS: Array[int] = [16, 11, 7]
 ## The arch of the shimmer: so many rows from its top to the ground.
 const ARCH_ROWS := 14
 const ACROSS := 6
@@ -38,7 +44,7 @@ static func wrong_with(legs: Variant) -> String:
 	return "" if legs.each.size() > 1 else "legs.each: it takes two to stand"
 
 
-## Raises [param tree] as high as its [param legs] are. [param change_surface] is _change_surface() of generate_trees.gd.
+## Raises [param tree] as high as its [param legs], or its coil, are. [param change_surface] is _change_surface() of generate_trees.gd.
 static func raise(tree: Node3D, legs: Dictionary, change_surface: Callable) -> void:
 	var up := Vector3.UP * float(legs.lift)
 	for lod in LEG_ROWS.size():
@@ -69,6 +75,80 @@ static func add_legs(tree: Node3D, legs: Dictionary, chance_seed: int, density: 
 	for leg: Dictionary in legs.each:
 		lines.append(leg_line(legs, leg, foot, LEG_ROWS[0]))
 	return lines
+
+
+## Gives [param tree], which is raised, its [param coil], as [method add_legs] does its legs.
+static func add_coil(tree: Node3D, coil: Dictionary, chance_seed: int, density: float, bark: Array, tube: Dictionary, change_surface: Callable) -> void:
+	var foot := _ring(bark, tube, 0)
+	for lod in COIL_ROWS.size():
+		var some := _joined(_coiled(coil, foot, chance_seed, density, COIL_ROWS[lod], LEG_SIDES[lod], lod < 2))
+		change_surface.call(tree, lod, "bark", func(arrays: Array) -> Array: return _joined([arrays, some]))
+	var solid := _joined(_coiled(coil, foot, chance_seed, density, COIL_ROWS[1], LEG_SIDES[1], false))
+	var more := PackedVector3Array()
+	for i: int in solid[Mesh.ARRAY_INDEX]:
+		more.append(solid[Mesh.ARRAY_VERTEX][i])
+	for one: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var faces := one.shape as ConcavePolygonShape3D
+		faces.set_faces(faces.get_faces() + more)
+
+
+## The middle of a [param coil], from below the ground up into the trunk whose lower end is [param foot], with so many [param rows] on a turn.
+static func coil_line(coil: Dictionary, foot: Dictionary, rows: int) -> PackedVector3Array:
+	var line := PackedVector3Array()
+	var high: float = coil.lift + coil.depth + 0.3
+	var turns: float = high / coil.each
+	var count := ceili(turns * rows)
+	for row in count + 1:
+		var t := float(row) / count
+		var y: float = t * high - coil.depth
+		# It leans out of the ground, and comes back to the middle below its crown.
+		var wide: float = coil.by * smoothstep(-0.4 * coil.each, 0.5 * coil.each, y) * smoothstep(coil.lift + 0.3, coil.lift - 0.75 * coil.each, y)
+		# Every turn a little closer than the one below it.
+		var turn: float = coil.way * TAU * turns * pow(t, 1.12)
+		line.append((foot.middle as Vector3) * Vector3(1, 0, 1) * smoothstep(0.0, coil.lift, y) + Vector3(wide * cos(turn), y, wide * sin(turn)))
+	return line
+
+
+static func _coiled(coil: Dictionary, foot: Dictionary, chance_seed: int, density: float, rows: int, sides: int, has_toes: bool) -> Array:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed + 457
+	var line := coil_line(coil, foot, rows)
+	var wide := PackedFloat32Array()
+	for place in line:
+		wide.append(lerpf(coil.thick, foot.wide, clampf(place.y / coil.lift, 0.0, 1.0)) + 0.55 * coil.thick * smoothstep(0.9, -0.1, place.y))
+	var pieces := [_swept(line, wide, sides, density, chance_seed)]
+	if not has_toes:
+		return pieces
+	var first := 0
+	while line[first].y < 0.05:
+		first += 1
+	for cord in int(coil.cords):
+		var from: float = TAU * cord / coil.cords + chance.randf_range(-0.4, 0.4)
+		var cord_line := PackedVector3Array()
+		var cord_wide := PackedFloat32Array()
+		var share := chance.randf_range(0.3, 0.42)
+		for row in range(maxi(first - 2, 1), line.size() - 1):
+			var ahead := (line[row + 1] - line[row - 1]).normalized()
+			# Wound round it as the strands of a rope, and the other way than it goes itself.
+			var out := ahead.cross(Vector3.UP.cross(ahead).normalized()).rotated(ahead, from - coil.way * 0.24 * TAU * row / rows)
+			cord_line.append(line[row] + out * wide[row] * 0.86)
+			cord_wide.append(wide[row] * share)
+		pieces.append(_swept(cord_line, cord_wide, maxi(sides / 2, 4), density, chance_seed + 13 * cord + 5))
+	# The toes go round too, as if the ground had been turned with it.
+	for toe in int(coil.toes):
+		var turn: float = TAU * (toe + chance.randf_range(-0.25, 0.25)) / coil.toes
+		var long: float = coil.thick * chance.randf_range(3.6, 5.5)
+		var toe_line := PackedVector3Array()
+		var toe_wide := PackedFloat32Array()
+		var toe_rows := maxi(rows / 2, 5)
+		var middle := line[first] * Vector3(1, 0, 1)
+		for row in toe_rows + 1:
+			var t := float(row) / toe_rows
+			var out := Vector3.RIGHT.rotated(Vector3.UP, turn - coil.way * 1.3 * t)
+			toe_line.append(middle + out * lerpf(0.5 * coil.thick, long, t) + Vector3.UP * lerpf(0.75 * coil.thick, -0.16, sqrt(t)))
+			toe_wide.append(coil.thick * lerpf(0.55, 0.13, sqrt(t)))
+		pieces.append(_swept(toe_line, toe_wide, maxi(sides / 2 + 1, 4), density, chance_seed + toe * 7))
+	return pieces
 
 
 ## The middle of a ring of the trunk, how far its bark is from there, and its places, the first again at the end.
@@ -173,8 +253,8 @@ static func _bottom(legs: Dictionary, foot: Dictionary, density: float) -> Array
 	return _surface(places, uvs, indices)
 
 
-## A tube along [param line], so [param wide] at each of its places, uneven as wood that grew for long.
-static func _swept(line: PackedVector3Array, wide: PackedFloat32Array, sides: int, density: float, noise_seed: int) -> Array:
+## A tube along [param line], so [param wide] at each of its places, uneven as wood that grew for long. One that is [param closed] ends where it began.
+static func _swept(line: PackedVector3Array, wide: PackedFloat32Array, sides: int, density: float, noise_seed: int, closed := false) -> Array:
 	var uneven := FastNoiseLite.new()
 	uneven.frequency = 0.8
 	uneven.seed = noise_seed
@@ -189,6 +269,8 @@ static func _swept(line: PackedVector3Array, wide: PackedFloat32Array, sides: in
 	var along := 0.0
 	for row in line.size():
 		var ahead := (line[mini(row + 1, line.size() - 1)] - line[maxi(row - 1, 0)]).normalized()
+		if closed and row in [0, line.size() - 1]:
+			ahead = (line[1] - line[-2]).normalized()
 		if row == 0:
 			side = ahead.cross(Vector3.FORWARD if absf(ahead.z) < 0.8 else Vector3.RIGHT).normalized()
 		else:
@@ -202,6 +284,10 @@ static func _swept(line: PackedVector3Array, wide: PackedFloat32Array, sides: in
 			var lumps := 0.34 * uneven.get_noise_3d(cos(turn) * 2.2, sin(turn) * 2.2, along * 0.45) + 0.16 * uneven.get_noise_3dv(line[row] + out * wide[row] * 3.0)
 			places.append(line[row] + out * wide[row] * (1.0 + lumps))
 			uvs.append(Vector2(repeats * float(column) / sides, along * density))
+	if closed:
+		# What the side turned on its way round is less than one sees.
+		for column in sides + 1:
+			places[places.size() - sides - 1 + column] = places[column]
 	for row in line.size() - 1:
 		for column in sides:
 			var a := row * (sides + 1) + column

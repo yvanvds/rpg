@@ -172,6 +172,13 @@
 		{"wood": "tinkle_copse", "at": [2800, 500], "size": 62, "in": ["tinkle_copse"]},
 		{"wood": "skerry_birches", "at": [1500, -5900], "size": 58, "in": ["skerry_lights"]}
 	],
+	"magical": {
+		"cogwoods": {"region": "gear_hills", "kinds": {"cogwood": 1.0, "cogwood_boiler": 1.0, "cogwood_frame": 1.0}, "count": 14, "apart": 210, "from_road": [11, 60], "steepest": 14, "clear": 4.0,
+			"near": [{"line": [[500, 2200], [100, 2900], [200, 3500], [0, 4100]], "within": 1100}]}
+	},
+	"named": [
+		{"id": "old_foreman", "name": "The Foreman", "why": "The first mill of the tinkerers stood here, long before there was ember-crystal. The tree came up through it, took it off the ground and has not put it down.", "kind": "cogwood_frame", "at": [140, 2700], "size": 1.08}
+	],
 	"regions": {
 		"goldmead": {"seed": 41411, "palette": "farmland", "everywhere": {"roads": {"share": 0.28, "kinds": {"poplar_avenue": 1.0, "oak_avenue": 0.3}}, "water": {"share": 0.3, "kinds": {"pollard_bank": 1.0, "alder_bank": 0.7}}, "lone": {"each": 0.8, "kinds": {"oak_broad": 1.0, "oak_burly": 0.5}}}, "parts": {
 			"open_fields": {"share": 0.42, "woods": {"each": 1.3, "kinds": {"oak_spinney": 1.0}}},

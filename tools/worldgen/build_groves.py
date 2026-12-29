@@ -46,6 +46,7 @@ import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import groves  # noqa: E402
 import lake_shores  # noqa: E402
+import lone_wonders  # noqa: E402
 import meadows  # noqa: E402
 import paint  # noqa: E402
 import roads  # noqa: E402
@@ -63,6 +64,7 @@ BESIDE_ITS = 70.0  # metres from its trees up to which the land of a forest is i
 AROUND_TREE = 0.7  # of its crown that a tree of a forest keeps free of others
 NEAR = 8  # of the trees round one so many are looked at
 TOWN_TRIES = 60  # places that are tried for an orchard of a town
+SURELY = 0.01  # the chance of a tree by which the game leaves it out from afar: such a one it never does
 SAME_FORK = 12.0  # metres: ends of roads that are nearer than that to each other are one crossroads
 
 _builder = None  # What the workers get from this process.
@@ -84,6 +86,7 @@ class Builder(build_meadows.Builder):
         regions = {name: {**of_meadows["regions"][name], "parts_seed": about["seed"], "parts": about["parts"]} for name, about in self.settings["regions"].items()}
         self.grid = grid = grids.Grid(-self.half, -self.half, meadows.WIDE, round(self.tiles.size / meadows.WIDE))
         self.there, height = seen = forest_parts.land_seen(self.painter, self.tiles, world, grid)
+        self.lie = height
         self.meadows, self.shares, self.height = meadows.lay_out({"regions": regions}, self.painter, self.tiles, world, self.layout, self.parts, self.off_coast, seen)
         self.slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, 1.0), grid.pixel))))
         # Looked at closely only where there is some.
@@ -557,6 +560,8 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     turn, high, luck = (stands.chances(columns, rows, settings["seed"], which) for which in range(40, 43))
     more = np.column_stack([columns / 100.0, height, rows / 100.0, 2.0 * np.pi * turn, trees.size, trees.size * (1.0 + stands.HIGHER * (2.0 * high - 1.0)), np.tan(np.radians(slope)), luck * settings["seen_afar"]["others"], np.zeros(len(trees))])
 
+    more, mine, named = _magical(builder, plan, kinds, crown, free, kept, trees, more, mine, tiles)
+
     # All of them have the colours of their region.
     regions = list(settings["regions"])
     of_part = np.array([0] + [regions.index(region) for region, _ in builder.meadows.names])
@@ -569,11 +574,12 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
 
     counts = np.bincount(all_kinds, minlength=len(kinds))
     say(f"{len(woods)} woods of {int(np.median([one['trees'] for one in plan.listed if one['what'] == 'wood'] or [0]))} trees, and more under them; " +
-        ", ".join(f"{sum(one['what'] == what for one in plan.listed)} {name}" for what, name in (("orchard", "orchards"), ("group", "groups"), ("roads", "rows along roads"), ("water", "along water"), ("fields", "along fields"))))
+        ", ".join(f"{sum(one['what'] == what for one in plan.listed)} {name}" for what, name in (("orchard", "orchards"), ("group", "groups"), ("roads", "rows along roads"), ("water", "along water"), ("fields", "along fields"), ("magical", "magical trees"))))
     say(f"{len(all_kinds)} trees and bushes: " + ", ".join(f"{count} {name}" for name, count in zip(kinds, counts) if count))
     numbers, table = build_trees.squares_of(np.concatenate([kind, all_kinds]), np.concatenate([numbers, all_numbers]), np.concatenate([forest, region_of(all_numbers)]))
     lying, lying_table = build_trees.squares_of(np.concatenate([lying_kind, all_lying[0]]), np.concatenate([lying, all_lying[1]]), np.concatenate([lying_in, region_of(all_lying[1])]))
     facts = {**facts, "count": len(numbers), "squares": len(table), "forests": facts["forests"] + [{"id": region, "palette": settings["regions"][region]["palette"]} for region in regions],
+             "named": facts["named"] + named,
              "fallen": {**facts["fallen"], "count": len(lying), "squares": len(lying_table)}}
     if not write(folder, facts, numbers, table, lying, lying_table, godot):
         return 1
@@ -583,6 +589,27 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     picture(os.path.join(out, "groves.jpg"), builder, all_numbers, world)
     say(f"written to {folder}, with the {len(kind)} trees of the forests")
     return 0
+
+
+def _magical(builder, plan, kinds, crown, free, kept, trees, numbers, mine, tiles):
+    """The [numbers] of the trees outside the woods and their kinds, [mine], with the magical ones after them; and those with a name, as rarities.make() has them. [kept] are those of the forests and the
+    woods, and [trees] the others; [plan] gets a line for each."""
+    ways = [line[:, [roads.X, roads.Z]] for road, line in roads.read(os.path.join(plan.world, "ground")) if road["surface"] in plan.settings["towns"]["rows"]["along"]]
+    if not plan.settings["magical"] or not ways:
+        return numbers, mine, []
+    places = np.concatenate([some[:, [0, 2]] for _, some in kept] + [trees.places()])
+    which, sizes = np.concatenate([some for some, _ in kept] + [mine]), np.concatenate([some[:, 4] for _, some in kept] + [trees.size])
+    found, named = lone_wonders.Lone(builder, np.concatenate(ways), places, crown[which] * sizes, free[which] * sizes).all()
+    if tiles is not None:
+        found = found[[plan.here(x, z) for x, z in found[:, [1, 3]]]]
+        named = [one for one in named if plan.here(one["x"], one["z"])]
+    names = list(kinds)
+    for kind, x, _, z, *_ in found:
+        plan.note("magical", names[int(kind)], x, z)
+    kind, x, height, z, slope, size, turn = found.T
+    # One is never left out, however far off.
+    more = np.column_stack([x, height, z, turn, size, size, np.tan(np.radians(slope)), np.full(len(found), SURELY), np.zeros(len(found))])
+    return np.concatenate([numbers, more]), np.concatenate([mine, kind.astype(int)]), named
 
 
 def write(folder, facts, numbers, table, lying, lying_table, godot):

@@ -64,6 +64,9 @@ extends SceneTree
 ##   their tips ([code]droop[/code]), in degrees. The leaf material has a frond on each clump.
 ## - [code]legs[/code], [code]shimmer[/code] and [code]drops[/code] (optional): what only the magical trees have (#455), as tools/tree_wonders.gd says. One with legs is solid as it is drawn, and
 ##   its hangs hang from those too.
+## - [code]coil[/code] (optional): a trunk wound like a corkscrew (#456), of which tools/tree_wonders.gd has the settings too.
+## - [code]machine[/code] (optional): an old machine that the tree grew round (#456), as tools/tree_machines.gd says: a surface "metal", solid where one can reach it, and lips in the bark round it.
+##   Its bark material then has to say with [code]verdigris[/code] how green the bark is below those.
 ## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
 ##   a twig stand out, against how thick it is there.
 ## - [code]winds[/code] (optional): a trunk that winds on its way up, in soft curves (#439), with all that grows on it: how far to a side
@@ -103,6 +106,7 @@ extends SceneTree
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
 const TreeWonders := preload("res://tools/tree_wonders.gd")
+const TreeMachines := preload("res://tools/tree_machines.gd")
 
 const DATA_DIR := "res://data/trees/"
 const OUT_DIR := "res://assets/trees/"
@@ -175,6 +179,7 @@ const KEYS := {
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
 	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
 	"winds": false, "storeys": false, "bare_above": false, "legs": false, "shimmer": false, "drops": false,
+	"coil": false, "machine": false,
 }
 
 
@@ -281,6 +286,12 @@ static func read_species(path: String) -> Dictionary:
 	elif data.has("shimmer") and not data.has("legs"):
 		errors.append("shimmer: only a tree with legs has an arch for it")
 	preset.set_meta(&"legs", data.get("legs", {}))
+	preset.set_meta(&"coil", _with_material("coil", data.get("coil"), TreeWonders.COIL_KEYS, errors))
+	if data.has("coil") and data.has("legs"):
+		errors.append("coil: a tree stands on that or on legs, not on both")
+	if data.has("machine") and not TreeMachines.wrong_with(data.machine).is_empty():
+		errors.append(TreeMachines.wrong_with(data.machine))
+	preset.set_meta(&"machine", data.get("machine", {}))
 	if data.has("bare_above") and not data.bare_above is float:
 		errors.append("bare_above: %s is not a number" % JSON.stringify(data.bare_above))
 	preset.set_meta(&"bare_above", data.bare_above if data.get("bare_above") is float else INF)
@@ -482,6 +493,9 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 	var legs: Dictionary = species.get_meta(&"legs")
 	if not legs.is_empty():
 		TreeWonders.raise(root, legs, _change_surface)
+	var coil: Dictionary = species.get_meta(&"coil")
+	if not coil.is_empty():
+		TreeWonders.raise(root, coil, _change_surface)
 	var first := (root.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
 	var bark := first.surface_get_arrays(first.surface_find_by_name("bark")) if first.surface_find_by_name("bark") != -1 else []
 	if not (species.get_meta(&"hollow") as Dictionary).is_empty():
@@ -490,13 +504,20 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 		_add_buttresses(root, species, bark)
 	# Lines that something can hang from, beside the branches.
 	var lines: Array[PackedVector3Array] = []
+	var density := species.texel_density / ((species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float) if species.trunk_material is ShaderMaterial else 1.0
+	if not coil.is_empty():
+		TreeWonders.add_coil(root, coil, species.get_meta(&"seed"), density, bark, bark_tubes(bark)[0], _change_surface)
+	var machine: Dictionary = species.get_meta(&"machine")
+	if not machine.is_empty():
+		_add_machine(root, machine, bark, density, species.get_meta(&"seed"))
 	if not legs.is_empty():
-		var density := species.texel_density / ((species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float)
 		lines = TreeWonders.add_legs(root, legs, species.get_meta(&"seed"), density, bark, bark_tubes(bark)[0], _change_surface)
 	if (species.trunk_material as ShaderMaterial).get_shader_parameter(&"normal_texture") != null:
 		_add_tangents(root)
 	_lay_cards(root, species.get_meta(&"leaves_lie"))
 	_tell_cards_apart(root, species.get_meta(&"seed"))
+	if not machine.is_empty():
+		_stain(root, machine, bark)
 	if is_finite(species.get_meta(&"bare_above")):
 		_bare_top(root, species.get_meta(&"bare_above"))
 	if not (species.get_meta(&"ivy") as Dictionary).is_empty():
@@ -602,7 +623,7 @@ static func _thinned_bark(arrays: Array, lod: int, trunks: int) -> Array:
 ## Gives the bark of [param tree] the tangents that a normal map needs.
 static func _add_tangents(tree: Node3D) -> void:
 	for lod in LOD_COUNT:
-		for named: String in ["bark", "hollow"]:
+		for named: String in ["bark", "hollow", "metal"]:
 			_change_surface(tree, lod, named, func(arrays: Array) -> Array:
 				var tool := SurfaceTool.new()
 				tool.create_from_arrays(arrays)
@@ -686,6 +707,47 @@ static func _add_surface(tree: Node3D, lod: int, named: String, arrays: Array, m
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_name(mesh.get_surface_count() - 1, named)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+## Puts the metal of a [param machine] in [param tree], with the lips of its bark round it. [param bark] is that of LOD0, and [param density] how many repeats of it a metre has.
+static func _add_machine(tree: Node3D, machine: Dictionary, bark: Array, density: float, chance_seed: int) -> void:
+	var trunk := bark_tubes(bark)[0]
+	for lod in LOD_COUNT:
+		_add_surface(tree, lod, "metal", TreeMachines.metal(machine, bark, trunk, lod), load(machine.material))
+		var pieces := []
+		for lip: Dictionary in machine.lips:
+			var line := TreeMachines.lip_line(lip, bark, trunk, TreeMachines.LIP_ROWS[lod])
+			var wide := PackedFloat32Array()
+			for i in line.size():
+				wide.append(lip.thick * (1.0 + 0.22 * sin(TAU * 2.0 * i / (line.size() - 1) + lip.up)))
+			pieces.append(TreeWonders._swept(line, wide, TreeMachines.LIP_SIDES[lod], density, chance_seed + int(lip.turn), true))
+		_change_surface(tree, lod, "bark", func(arrays: Array) -> Array: return TreeWonders._joined([arrays] + pieces))
+	var coarse := TreeMachines.metal(machine, bark, trunk, LOD_COUNT - 1)
+	var solid := PackedVector3Array()
+	var places: PackedVector3Array = coarse[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = coarse[Mesh.ARRAY_INDEX]
+	for t in range(0, indices.size(), 3):
+		var corners := PackedVector3Array([places[indices[t]], places[indices[t + 1]], places[indices[t + 2]]])
+		if minf(corners[0].y, minf(corners[1].y, corners[2].y)) < TreeMachines.SOLID_UP_TO:
+			solid.append_array(corners)
+	for one: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var shape := one.shape as ConcavePolygonShape3D
+		shape.set_faces(shape.get_faces() + solid)
+
+
+## Tells the bark of [param tree] in the red of its colour how much verdigris ran down there from its [param machine].
+static func _stain(tree: Node3D, machine: Dictionary, bark: Array) -> void:
+	var trunk := bark_tubes(bark)[0]
+	var middles: Array[Vector3] = []
+	for lip: Dictionary in machine.lips:
+		middles.append(TreeMachines.middle_at(bark, trunk, lip.up))
+	for lod in LOD_COUNT:
+		_change_surface(tree, lod, "bark", func(arrays: Array) -> Array:
+			var colors := PackedColorArray()
+			for place: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+				colors.append(Color(TreeMachines.stained(place, machine.lips, middles), 0.0, 0.0))
+			arrays[Mesh.ARRAY_COLOR] = colors
+			return arrays)
 
 
 ## Hangs cards of [param hang] from the branches of [param tree], whose [param bark] is that of LOD0, as a surface called [param named]:

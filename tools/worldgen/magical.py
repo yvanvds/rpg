@@ -9,7 +9,9 @@ reads under "rare", and beside that:
 - "stones": what lies in a row on both sides of that way: the "kinds" of boulders, their "size", how far one is from the next ("step"), how far from the middle of the way ("off"), how far they
   go on from the tree into the wood and towards the glade ("run"), and which share of them is "gone".
 
-A tree with a name whose kind is one of these is put down here too, before the others.
+- "round": the id of a tree with a name, which can be of another kind: one of the groups stands round that.
+
+A tree with a name whose kind is one of these, or that has such a group round it, is put down here too, before the others.
 """
 
 import numpy as np
@@ -22,7 +24,7 @@ import hollows
 import rarities
 import stands
 
-MAGICAL = {**rarities.RARE, "over_ways": [], "stones": {}}
+MAGICAL = {**rarities.RARE, "over_ways": [], "stones": {}, "round": ""}
 STONES = {"kinds": None, "size": None, "step": None, "off": None, "run": None, "gone": 0.0}
 FEET = 5.4  # metres round an old tree that becomes a striderwood in which there is no water, no road and no settlement: so far its roots reach
 TRUNK = 1.95  # metres from the middle of a gate to each of its trunks, for one of size 1, and how much ground a trunk needs round it
@@ -43,12 +45,15 @@ def check(settings, filled):
                 how["stones"] = filled(f"the stones of {what}", how["stones"], STONES)
             if how["over_ways"] and not (forest["glades"].get("ways_in") or [0])[0]:
                 raise stands.SettingsError(f"forests.json: {what} stand over the ways into the glades, and there are none")
+            if how["round"] and how["round"] not in [one["id"] for one in forest["named"]]:
+                raise stands.SettingsError(f"forests.json: {what} stand round {how['round']}, and there is no tree with that id")
             if how["stones"] and not how["over_ways"]:
                 raise stands.SettingsError(f"forests.json: {what} have stones, but don't stand over a way")
 
 
 def kinds_of(forest):
-    return {kind for how in forest["magical"].values() for kind in how["kinds"]}
+    round_them = [how["round"] for how in forest["magical"].values()]
+    return {kind for how in forest["magical"].values() for kind in how["kinds"]} | {one["kind"] for one in forest["named"] if one["id"] in round_them}
 
 
 def without(forest):
@@ -73,7 +78,7 @@ class _Making(rarities._Making):
 
     def __init__(self, forest, kinds, land, trees, kind, numbers, pieces, *others):
         super().__init__(forest, kinds, land, trees, kind, numbers, pieces, *others)
-        self.what_lies, self.laid, self.places = pieces, [], None
+        self.what_lies, self.laid, self.places, self.with_name = pieces, [], None, []
 
     def _become(self, tree, name, size, turn=np.nan):
         super()._become(tree, name, size, turn)
@@ -85,7 +90,11 @@ class _Making(rarities._Making):
         return which[self.may_stand(self.trees.x[which], self.trees.z[which], np.full(len(which), FEET))]
 
     def _named(self, one):
-        how = next(how for how in self.forest["rare"].values() if one["kind"] in how["kinds"])
+        self.with_name.append(self._put_named(one))
+        return self.with_name[-1]
+
+    def _put_named(self, one):
+        how = next(how for how in self.forest["rare"].values() if one["kind"] in how["kinds"] or one["id"] == how["round"])
         if not how["over_ways"]:
             return super()._named(one)
         chance = np.random.default_rng([self.forest["seed"], self.OWN, 77])
@@ -105,7 +114,30 @@ class _Making(rarities._Making):
         # On the way that goes through it, from the wood.
         return [round(float(one["x"] + 11.0 * np.cos(way)), 1), round(float(one["z"] + 11.0 * np.sin(way)), 1)]
 
+    def _join(self, rare, chance):
+        """Puts a group round the tree with a name that it goes with: one less than there are in others, for that one is of it."""
+        named = next(one for one in self.with_name if one["id"] == rare["round"])
+        x, z, own = named["x"], named["z"], self.kinds[named["kind"]]
+        kinds, count = list(rare["kinds"]), rare["count"][1] - 1
+        heads, mine = chance.random() * 2.0 * np.pi if rare["one_way"] else np.nan, [(x, z, own["crown"])]
+        for attempt in range(400):
+            away, turn = rare["within"] * np.sqrt(chance.random()), 2.0 * np.pi * chance.random()
+            name, there = kinds[attempt % len(kinds)], (x + away * np.cos(turn), z + away * np.sin(turn))
+            size = self._size(name, chance)
+            if min(np.hypot(there[0] - a, there[1] - b) - 0.8 * (crown + self.kinds[name]["crown"]) for a, b, crown in mine) < 0.0:
+                continue
+            if self._has_room(np.array(there[:1]), np.array(there[1:]), self.kinds[name]["free"] * size)[0]:
+                self.added.append((*there, self.names.index(name), size, heads))
+                mine.append((*there, self.kinds[name]["crown"]))
+                if len(mine) > count:
+                    break
+        if len(mine) < rare["count"][0]:
+            raise stands.SettingsError(f"forests.json: there is no room for a group round {rare['round']}")
+        self.found += [(kinds[0], a, b) for a, b, _ in mine]
+
     def _rare(self, rare, chance):
+        if rare["round"]:
+            self._join(rare, chance)
         if not rare["over_ways"]:
             super()._rare(rare, chance)
             return
