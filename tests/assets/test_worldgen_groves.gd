@@ -9,7 +9,9 @@ const CHECK := "res://tools/worldgen/check_groves.py"
 const EDGE := -200.0
 const BY_HAND := Vector2(330, 60)
 ## The kinds that are not in the forest, and what each is part of: nothing else has it.
-const KINDS := {"beech_old": "wood", "elder": "under", "poplar": "roads", "alder": "water", "apple": "orchard", "rowan": "group", "oak_broad": "lone", "hawthorn": "fields"}
+const KINDS := {"beech_old": "wood", "elder": "under", "poplar": "roads", "alder": "water", "apple": "orchard", "rowan": "group", "oak_broad": "lone", "hawthorn": "fields", "windharp": "harps"}
+## Two trees that stand across a wind from the west (#457).
+const HARPS: Array[Vector2] = [Vector2(260, 330), Vector2(275, 342)]
 
 
 func _forests() -> Dictionary:
@@ -34,6 +36,7 @@ func _groves() -> Dictionary:
 		"groups": {"rowans": {"kinds": {"rowan": 1.0}, "count": [3, 6]}},
 		"towns": {"orchards": {"round": ["town"], "of": ["human"], "each": [1, 1], "within": 90, "kinds": {"apples": 1.0}}, "but": {"hamlet": {"apples": 1}}, "rows": {"along": ["earth"], "times": 2.0, "within": 300}},
 		"near_forests": {"within": 100, "share": 0.5, "woods": {"wood": {"clump": 1.0}}},
+		"across_wind": {"over": {"wind": 270, "trees": [{"kind": "windharp", "at": [HARPS[0].x, HARPS[0].y]}, {"kind": "windharp", "at": [HARPS[1].x, HARPS[1].y], "size": 0.8, "id": "old_harp", "name": "The Old Harp", "from": [250, 330]}]}},
 		"by_hand": [{"wood": "clump", "at": [BY_HAND.x, BY_HAND.y], "size": 24}],
 		"regions": {"mead": {"seed": 9, "palette": "elderwood", "everywhere": {"woods": {"each": 14, "kinds": {"clump": 1.0}}, "groups": {"each": 20, "kinds": {"rowans": 1.0}}, "lone": {"each": 30, "kinds": {"oak_broad": 1.0}},
 				"fields": {"each": 15, "kinds": {"line": 1.0}}, "roads": {"share": 0.9, "kinds": {"avenue": 1.0}}, "water": {"share": 1.0, "kinds": {"bank": 1.0}}},
@@ -125,7 +128,14 @@ func test_woods_rows_orchards_and_groups_stand_in_the_open_land() -> void:
 			places.append(at)
 			found[what] = (found.get(what, []) as Array) + [_flat(at)]
 	for what: String in KINDS.values():
-		assert_gt((found.get(what, []) as Array).size(), 5, what)
+		assert_gt((found.get(what, []) as Array).size(), 5 if what != "harps" else 1, what)
+	# Those that were put across the wind all are, and lean to where it goes: to the east.
+	for tree in field.count():
+		if field.kind_of(tree) == "windharp":
+			assert_almost_eq(field.transform_of(tree).basis.z.normalized(), Vector3.RIGHT, Vector3.ONE * 0.001)
+			assert_true(_flat(field.transform_of(tree).origin) in HARPS)
+	var named: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("land/trees/trees.json"))).named
+	assert_true(named.any(func(one: Dictionary) -> bool: return one.id == "old_harp" and one.x == HARPS[1].x and one.from == [250.0, 330.0]), "the walk finds the one with a name")
 	_check_nothing_is_in_the_way(places, -1)
 	assert_eq(places.filter(func(at: Vector3) -> bool: return at.x < EDGE - 40.0), [], "none is in the forest")
 	# A row is beside its road, on both sides, and as straight as that.
@@ -189,6 +199,8 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"the part copses of mead needs a share": func(groves: Dictionary) -> void: groves.regions.mead.parts.copses.erase("share"),
 		"has no region mead": func(groves: Dictionary) -> void: groves.regions.erase("mead"),
 		"there is no ground lava": func(groves: Dictionary) -> void: groves.grounds["lava"] = 1.0,
+		"across_wind over has an unknown palm": func(groves: Dictionary) -> void: groves.across_wind.over.trees[0].kind = "palm",
+		"no windharp can stand at (260, %d)" % roundi(ROAD_Z): func(groves: Dictionary) -> void: groves.across_wind.over.trees[0].at = [260, ROAD_Z],
 		"near_forests has an unknown jungle": func(groves: Dictionary) -> void: groves.near_forests.woods["jungle"] = {},
 	}
 	for part: String in wrong:
@@ -229,9 +241,10 @@ func test_magical_trees_stand_alone_where_one_sees_them_from_a_road() -> void:
 		for j in i:
 			assert_gt(places[i].distance_to(places[j]), 69.0)
 	var named: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("land/trees/trees.json"))).named
-	assert_eq(named.map(func(one: Dictionary) -> String: return one.id), ["old_cog"])
-	assert_true(places.any(func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(Vector2(named[0].x, named[0].z)) < 0.1), "it is one of them")
-	assert_between(Vector2(named[0].from[0], named[0].from[1]).distance_to(Vector2(named[0].x, named[0].z)), 7.0, 20.5, "one can stand before it")
+	assert_eq(named.map(func(one: Dictionary) -> String: return one.id), ["old_harp", "old_cog"], "and the one across the wind keeps its name")
+	var cog: Dictionary = named[-1]
+	assert_true(places.any(func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(Vector2(cog.x, cog.z)) < 0.1), "it is one of them")
+	assert_between(Vector2(cog.from[0], cog.from[1]).distance_to(Vector2(cog.x, cog.z)), 7.0, 20.5, "one can stand before it")
 
 	groves.magical.cogs["region"] = "moon"
 	assert_string_contains(_plant(groves)[1], "has an unknown moon")

@@ -1,0 +1,23 @@
+{
+	"_comment": "A windharp (#457) that the wind kept down: 4 m high, and wider than that.",
+	"name": "WindharpLow",
+	"seed": 4572,
+	"bark_material": "res://assets/trees/windharp_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.85, 1.0],
+	"solid_as_drawn": true,
+	"fan": {
+		"trunks": [[0.0, -4.0, 1.0, 0.36]],
+		"boughs": 7,
+		"spread": 164.0,
+		"long": [3.2, 2.6],
+		"wide": 0.33,
+		"thick": 0.28,
+		"lean": 1.1,
+		"cup": 0.8
+	},
+	"trunk": {},
+	"branch_levels": [],
+	"foliage": {"type": "none"}
+}

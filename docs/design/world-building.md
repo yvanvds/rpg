@@ -2683,6 +2683,20 @@ the trees has to be built again then. `world_build/groves/` has a map to look at
 | `magical`, `named` | [what is not of this earth](#the-magical-trees) and stands alone where one sees it from a road: its `region`, `kinds` and `count`, how far `apart` and `from_road`, the `steepest` ground, how many metres are `clear` round it, and what it stands `near`; and those with a name |
 | `keeps`, `grounds`, `steep` | how far all of it keeps from what, on which painted ground it grows, and how steep it can be |
 
+#### The windharps on the passes
+
+On every way up of [`climbs.json`](../../data/world/climbs.json), by each of its level places, stand one or two [windharps](trees-and-foliage.md#the-windharp) (#457), put there by hand in `"across_wind"` of
+[`groves.json`](../../data/world/groves.json). `build_groves.py` places them with the other trees outside the forests:
+
+- **The `wind` of a way** is where it comes from there, in degrees from north over east. All windharps on that way stand across it and lean to where it goes. It blows about along the path, so one sees their broad side on the way up.
+- **Where they stand** was worked out from the ground: which places that one can walk to are seen against the sky from the most of the path below, 100 to 500 m before one is there. In the narrow Hoar Cleft that is only from 100 m on.
+- **Their boughs too keep off the path**, the water and the settlements, and the ground is no steeper than 36°. The build stops, and says which it is, when one can't stand where it was put.
+- **No large rock stands within 13 m of one** (`build_rocks.py`), so that they stand free.
+- **They are seen from however far away**, while of other small trees most are left out there.
+- One with an `id`, a `name` and a place `from` which one sees it is in the list of the walk: Old Wintersong, on the Frosthorn.
+
+Places to look at them from, with `--at X,Z --look DEGREES`: `-820,-4806` 87 and closer by `-726,-4814` 70 (Old Wintersong), `-1352,-4864` 0 (the Snow Cup), `-2376,-4754` 8 (the Hoar Cleft), `2442,-4808` 335 (the Long Shoulder), `4362,-728` 47 (the Iron Saddle) and `4300,-362` 167 (the Windhorn).
+
 #### Places to look at the trees of the open land
 
 Start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES` and go straight on. The real player walked at least 55 m straight on from each on 2026-12-29; a new wood, rock or part can move what is there.

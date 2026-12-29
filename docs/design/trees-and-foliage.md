@@ -321,6 +321,18 @@ Made in #414, for rows, orchards, water, the coast and the hills. All the others
 - **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side.
 - **They have a colour of their own**, but for the poplars, the pollards and the bent birches, which take the palette of [their region](world-building.md#the-trees-of-the-open-land).
 
+### The windharp
+
+Made in #457, for the passes and the summits: `windharp` (5.4 m high), `windharp_low` (4.2 m high and 6 m wide) and `windharp_twin` (6.4 m, on two trunks). The generator makes round branches, and this is a flat fan with holes in it,
+so `"fan"` in the data of a species has [`tools/windharp_shape.gd`](../../tools/windharp_shape.gd) make it instead:
+
+- **It is drawn flat first**: broad boughs that end in tines, as an antler does, and run into each other where they meet; out of those come the holes, in rows along each bough, and slits. That becomes a skin on both sides, round towards every edge.
+  The keys (`trunks`, `boughs`, `spread`, `long`, `wide`, `thick`, `lean`, `cup`) are explained in the tool.
+- **It leans and curves downwind**, along its own z, so who places it turns it across the wind. Six roots hold it.
+- **The wood** is that of the palewood in grey (`windharp_bark.tres`), without its light at night, and its grain runs along each bough.
+- **It is solid as it is drawn** (`solid_as_drawn`), up to 2.6 m; no hole is wide enough to get stuck in.
+- 9,000 to 14,000 triangles near by, 2,300 to 3,400 in the last level of detail. The holes are large enough to show in [its pictures from afar](#from-afar) too.
+
 ## The undergrowth
 
 Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).

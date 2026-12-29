@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Places the trees outside the forests (#414; docs/design/world-building.md, "The trees of the open land"): small woods, rows along roads, water and fields, orchards, loose groups
-and single trees.
+and single trees; and the windharps on the ways up into the mountains (#457).
 
     tools/worldgen/build_trees.py        # first: the forests, on the detailed ground
     tools/worldgen/build_groves.py       # then this, before the regions, the rocks, the wonders and the meadows
@@ -63,6 +63,7 @@ OPENED = 0.5  # how much of the wood has to be gone in the edge of a forest wher
 BESIDE_ITS = 70.0  # metres from its trees up to which the land of a forest is in the way of a small wood, with its felled grounds and coppices; bare rock farther off isn't
 AROUND_TREE = 0.7  # of its crown that a tree of a forest keeps free of others
 NEAR = 8  # of the trees round one so many are looked at
+WINDHARPS_STEEPEST = 36.0  # degrees of the ground on which one of the trees across the wind can stand
 TOWN_TRIES = 60  # places that are tried for an orchard of a town
 SURELY = 0.01  # the chance of a tree by which the game leaves it out from afar: such a one it never does
 SAME_FORK = 12.0  # metres: ends of roads that are nearer than that to each other are one crossroads
@@ -439,6 +440,30 @@ class Plan:
         return away > 0.85 * middles[which, 2]
 
 
+def windharps(builder, kinds, tiles=None):
+    """The trees across the wind on the ways up (#457): the numbers of their kinds, their build_trees.NUMBERS, and the ones with a name as trees.json has them. Those that are not in this world, or not in
+    one of the [tiles], are left out."""
+    names, found, named = list(kinds), [], []
+    for way, some in builder.settings["across_wind"].items():
+        for tree in some["trees"]:
+            (x, z), size, kind = tree["at"], tree["size"], names.index(tree["kind"])
+            side = build_meadows.PIECE * builder.tiles.pixel
+            land = build_meadows.Land(builder.tiles, (np.floor(x / side) * side, np.floor(z / side) * side))
+            if max(abs(x), abs(z)) >= builder.half or land.at(land.height, np.array([x]), np.array([z]))[0] <= -999.0 or tiles is not None and not any(x0 <= x < x1 and z0 <= z < z1 for x0, z0, x1, z1 in tiles):
+                continue
+            at = np.array([float(x)]), np.array([float(z)])
+            slope = float(land.at(land.slope, *at)[0])
+            # Its boughs too stay off the way.
+            if slope > WINDHARPS_STEEPEST or not builder.may_stand(land, *at, np.array([kinds[tree["kind"]]["crown"] * size]))[0]:
+                raise stands.SettingsError(f"groves.json: no windharp can stand at ({x:g}, {z:g}) by {way}: it is {slope:.0f} degrees steep there, or a road, water or a settlement is in the way")
+            # Its chance is none, so that it is seen from however far away.
+            found.append((kind, x, float(land.at(land.height, *at)[0]), z, groves.across(some["wind"]), size, size, np.tan(np.radians(slope)), 0.0, 0.0))
+            if tree["id"]:
+                named.append({"forest": way, "id": tree["id"], "name": tree["name"], "why": tree["why"], "kind": tree["kind"], "x": x, "z": z, "from": tree["from"]})
+    found = np.array(found, np.float64).reshape(-1, 1 + build_trees.NUMBERS)
+    return found[:, 0].astype(int), found[:, 1:], named
+
+
 def _clear_of(places, reach, others, their_reach):
     """Which of [places] are farther from all the [others] than what both reach, looking at the few wide ones apart."""
     good = np.ones(len(places), bool)
@@ -547,7 +572,8 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     order = np.concatenate([np.zeros(0, int), *(which for which, *_ in stay)])
     height, slope = (np.concatenate([np.zeros(0), *(some[i] for some in stay)]) for i in (1, 2))
     found = found[order]
-    kept = [(kind, numbers)] + [(trees, some) for trees, some, *_ in woods]
+    harps, harp_numbers, named_harps = windharps(builder, kinds, tiles)
+    kept = [(kind, numbers), (harps, harp_numbers)] + [(trees, some) for trees, some, *_ in woods]
     places = np.concatenate([some[:, [0, 2]] for _, some in kept] + [builder.standing[:, :2]])
     reaches = np.concatenate([np.maximum(AROUND_TREE * crown[trees], free[trees]) * some[:, 4] for trees, some in kept] + [builder.standing[:, 2]])
     mine = found[:, groves.Found.KIND].astype(int)
@@ -565,8 +591,8 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     # All of them have the colours of their region.
     regions = list(settings["regions"])
     of_part = np.array([0] + [regions.index(region) for region, _ in builder.meadows.names])
-    all_kinds = np.concatenate([np.zeros(0, int), *(trees for trees, *_ in woods), mine])
-    all_numbers = np.concatenate([np.zeros((0, build_trees.NUMBERS)), *(some for _, some, *_ in woods), more])
+    all_kinds = np.concatenate([np.zeros(0, int), *(trees for trees, *_ in woods), mine, harps])
+    all_numbers = np.concatenate([np.zeros((0, build_trees.NUMBERS)), *(some for _, some, *_ in woods), more, harp_numbers])
     all_lying = np.concatenate([np.zeros(0, int), *(some for *_, some, _ in woods)]), np.concatenate([np.zeros((0, fallen.NUMBERS)), *(some for *_, some in woods)])
 
     def region_of(some):
@@ -579,7 +605,7 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     numbers, table = build_trees.squares_of(np.concatenate([kind, all_kinds]), np.concatenate([numbers, all_numbers]), np.concatenate([forest, region_of(all_numbers)]))
     lying, lying_table = build_trees.squares_of(np.concatenate([lying_kind, all_lying[0]]), np.concatenate([lying, all_lying[1]]), np.concatenate([lying_in, region_of(all_lying[1])]))
     facts = {**facts, "count": len(numbers), "squares": len(table), "forests": facts["forests"] + [{"id": region, "palette": settings["regions"][region]["palette"]} for region in regions],
-             "named": facts["named"] + named,
+             "named": facts["named"] + named_harps + named, "in_the_open": harp_numbers[:, [0, 2]].tolist(),
              "fallen": {**facts["fallen"], "count": len(lying), "squares": len(lying_table)}}
     if not write(folder, facts, numbers, table, lying, lying_table, godot):
         return 1

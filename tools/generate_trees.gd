@@ -74,6 +74,8 @@ extends SceneTree
 ## - [code]storeys[/code] (optional): a crown in flat layers above each other with air between them (#414): how many metres up the lowest is
 ##   ([code]from[/code]) and each next one above it ([code]each[/code]), and how [code]flat[/code] they are, 0 to 0.8. Best with
 ##   [code]leaves_lie[/code].
+## - [code]fan[/code] (optional): a flat tree like a fan, with holes in it, instead of what the generator makes (#457): its keys are in
+##   tools/windharp_shape.gd. Its [code]trunk[/code], [code]branch_levels[/code] and [code]foliage[/code] are empty then.
 ## - [code]bare_above[/code] (optional): a crown that died back from its top (#439): about so many metres up its leaves end, and its branches go on.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
@@ -104,6 +106,7 @@ extends SceneTree
 ##     godot --headless --import
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const WindharpShape := preload("res://tools/windharp_shape.gd")
 const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
 const TreeWonders := preload("res://tools/tree_wonders.gd")
 const TreeMachines := preload("res://tools/tree_machines.gd")
@@ -178,7 +181,7 @@ const KEYS := {
 	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
 	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
-	"winds": false, "storeys": false, "bare_above": false, "legs": false, "shimmer": false, "drops": false,
+	"winds": false, "storeys": false, "fan": false, "bare_above": false, "legs": false, "shimmer": false, "drops": false,
 	"coil": false, "machine": false,
 }
 
@@ -292,6 +295,9 @@ static func read_species(path: String) -> Dictionary:
 	if data.has("machine") and not TreeMachines.wrong_with(data.machine).is_empty():
 		errors.append(TreeMachines.wrong_with(data.machine))
 	preset.set_meta(&"machine", data.get("machine", {}))
+	preset.set_meta(&"fan", data.get("fan", {}))
+	if data.has("fan") and WindharpShape.problem(data.fan) != "":
+		errors.append(WindharpShape.problem(data.fan))
 	if data.has("bare_above") and not data.bare_above is float:
 		errors.append("bare_above: %s is not a number" % JSON.stringify(data.bare_above))
 	preset.set_meta(&"bare_above", data.bare_above if data.get("bare_above") is float else INF)
@@ -464,6 +470,8 @@ static func _curve(points: Array) -> Curve:
 ## [ProceduralTree] with the LOD meshes and, with a collision_max_height, the
 ## trunk's collider, each owned by the root so the scene packs them.
 static func build(species: CosmoTreePreset) -> ProceduralTree:
+	if not (species.get_meta(&"fan") as Dictionary).is_empty():
+		return _fan(species)
 	var generator := CosmoTreeGen.new()
 	generator.auto_generate = false
 	generator.noise_seed = species.get_meta(&"seed")
@@ -537,6 +545,40 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 			_add_surface(root, lod, "drops", hanging[lod], drops.material)
 	if not (species.get_meta(&"fronds") as Dictionary).is_empty():
 		_unfold_fronds(root, species, bark)
+	return root
+
+
+## A tree that is a fan (tools/windharp_shape.gd), with its LODs and what is solid of it as [method build] gives any other.
+static func _fan(species: CosmoTreePreset) -> ProceduralTree:
+	var root := ProceduralTree.new()
+	root.name = species.get_meta(&"name")
+	root.bark_brightness = species.get_meta(&"bark_brightness")
+	var bark := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture") as Texture2D
+	var made := WindharpShape.build(species.get_meta(&"fan"), species.get_meta(&"seed"), bark.get_width() / species.texel_density)
+	var swaps: Array[float] = [0.0, 50.0, 100.0, 0.0]
+	for lod in LOD_COUNT:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[lod])
+		mesh.surface_set_name(0, "bark")
+		mesh.surface_set_material(0, species.trunk_material)
+		var shown := MeshInstance3D.new()
+		shown.name = "Trunk_LOD%d" % lod
+		shown.mesh = mesh
+		shown.visibility_range_begin = swaps[lod]
+		shown.visibility_range_begin_margin = CosmoTreeGen.LOD_HYSTERESIS
+		shown.visibility_range_end = swaps[lod + 1]
+		shown.visibility_range_end_margin = CosmoTreeGen.LOD_HYSTERESIS
+		root.add_child(shown)
+		shown.owner = root
+	var body := StaticBody3D.new()
+	body.name = "Collision"
+	var shape := CollisionShape3D.new()
+	shape.shape = ConcavePolygonShape3D.new()
+	(shape.shape as ConcavePolygonShape3D).set_faces(made[LOD_COUNT])
+	body.add_child(shape)
+	root.add_child(body)
+	body.owner = root
+	shape.owner = root
 	return root
 
 

@@ -121,7 +121,7 @@ TOOLS = {
     "check_asset": {
         "tests": ["test_check_asset.gd"],
         "paths": ["tools/check_asset.gd", "tools/asset_checks.gd", "tools/gear_clipping.gd", "tools/render_hair.gd",
-                  "tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "addons/cosmo_tree_gen",
+                  "tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "addons/cosmo_tree_gen",
                   "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/review_tags.json", *MANIFEST_GD],
     },
     "blender": {
@@ -161,7 +161,7 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
                   "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {

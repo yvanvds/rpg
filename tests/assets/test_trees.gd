@@ -371,6 +371,53 @@ func test_a_thin_trunk_is_whole_in_every_lod() -> void:
 	tree.free()
 
 
+## A windharp is no work of the generator: a flat fan with holes in it (#457, tools/windharp_shape.gd).
+func test_a_fan_is_flat_and_full_of_holes_and_solid_as_it_is_drawn() -> void:
+	var data := _sample_data()
+	data.erase("collision_max_height")
+	data.merge({"trunk": {}, "branch_levels": [], "foliage": {"type": "none"}}, true)
+	data["fan"] = {"trunks": [[0.0, 0.0, 1.5, 0.3]], "boughs": 5, "spread": 140.0, "long": [2.4, 3.0], "wide": 0.3, "thick": 0.24, "lean": 0.8, "cup": 0.5}
+	var tree := GenerateTrees.build(_species(data).species)
+	var triangles := GenerateTrees.lod_triangles(tree)
+	assert_gt(triangles[0], triangles[1])
+	assert_gt(triangles[1], triangles[2])
+	var mesh := TreeField.meshes_of(tree)[0] as ArrayMesh
+	var box := mesh.get_aabb()
+	assert_gt(box.size.x, 1.6 * box.size.z, "it is spread to both sides, and flat along the wind")
+	assert_lt(box.position.y, -0.3, "it stands in the ground")
+	# Its top stands downwind.
+	var top := Vector3.ZERO
+	for place: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		top = place if place.y > top.y else top
+	assert_gt(top.z, 0.3, "it leans away from the wind")
+	# Rays along the wind go through it in places that have wood on both sides.
+	var wood := mesh.generate_triangle_mesh()
+	var holes := 0
+	for up in range(18, 36):
+		var row := ""
+		for aside in range(-30, 31):
+			row += " " if wood.intersect_ray(Vector3(aside * 0.08, up * 0.1, -6.0), Vector3.BACK).is_empty() else "#"
+		holes += row.strip_edges().count("# ") if row.strip_edges() != "" else 0
+	assert_gt(holes, 30, "one sees the sky through it")
+	# From its front as from its back one sees the outer side of the wood.
+	for way: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+		assert_gt(wood.intersect_ray(Vector3(0.0, 1.0, 0.0) - 6.0 * way, way).normal.dot(-way), 0.5)
+	var faces := (tree.find_children("*", "CollisionShape3D", true, false)[0].shape as ConcavePolygonShape3D).get_faces()
+	assert_gt(faces.size(), 300, "and it is solid")
+	tree.free()
+	var again := GenerateTrees.build(_species(data).species)
+	assert_true(TreeField.meshes_of(again)[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], "the same species is the same tree")
+	again.free()
+
+
+func test_a_fan_without_all_it_needs_is_reported() -> void:
+	for wrong: Array in [["trunks", [[0.0, 1.0]], "fan.trunks"], ["long", 3.0, "fan.long"], ["lean", null, "\"lean\""], ["colour", 1.0, "unknown \"colour\""]]:
+		var data := _sample_data()
+		data["fan"] = {"trunks": [[0.0, 0.0, 1.5, 0.3]], "boughs": 5, "spread": 140.0, "long": [2.4, 3.0], "wide": 0.3, "thick": 0.24, "lean": 0.8, "cup": 0.5}
+		data.fan[wrong[0]] = wrong[1]
+		assert_string_contains("\n".join(_species(data).errors), wrong[2])
+
+
 func test_a_dead_tree_ends_in_splinters() -> void:
 	var data := _sample_data()
 	data.foliage = {"type": "none"}

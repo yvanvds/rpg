@@ -147,6 +147,34 @@ func test_the_same_seed_lays_the_same_and_none_lies_in_the_way() -> void:
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/rocks/rocks.bin")) != once, "another seed lays others")
 
 
+func test_no_large_one_hides_a_tree_that_stands_in_the_open() -> void:
+	if not _has_world():
+		return
+	assert_eq(_build(_rocks())[0], 0)
+	var houses := func() -> Array:
+		var field: RockField = autofree(RockField.open(_scratch("world")))
+		return range(field.count()).filter(func(rock: int) -> bool: return field.kind_of(rock) == "granite_house").map(func(rock: int) -> Vector2:
+			var at := field.transform_of(rock).origin
+			return Vector2(at.x, at.z))
+	var before: Array = houses.call()
+	var tree: Vector2 = before[0]
+	# A windharp where one of them lies, as build_groves.py leaves it.
+	DirAccess.make_dir_recursive_absolute(_scratch("world/trees"))
+	var ground: String = JSON.parse_string(FileAccess.get_file_as_string(_scratch("world/rocks/rocks.json"))).ground
+	_write("world/trees/trees.json", {"ground": ground, "count": 1, "squares": 1, "in_the_open": [[tree.x, tree.y]]})
+	var numbers := PackedFloat32Array()
+	numbers.resize(6 + 12)
+	numbers[6] = tree.x
+	numbers[8] = tree.y
+	FileAccess.open(_scratch("world/trees/trees.bin"), FileAccess.WRITE).store_buffer(numbers.to_byte_array())
+	var built := _build(_rocks())
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/trees")]))
+	assert_eq(built[0], 0, built[1])
+	var after: Array = houses.call()
+	assert_eq(after.filter(func(at: Vector2) -> bool: return at.distance_to(tree) < 13.0), [])
+	assert_gt(after.size(), before.size() - 12, "and elsewhere they lie as before")
+
+
 ## Of two large ones that do not touch, a player of 0.6 m wide gets through between.
 func _check_one_gets_past(field: RockField) -> void:
 	var tight := 0
