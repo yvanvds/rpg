@@ -424,6 +424,25 @@ tools/generate_desert_textures.py && godot --headless --import
 godot --headless -s tools/generate_wonders.gd -- --only coil_a
 ```
 
+## The gardens of the desert
+
+What people keep by the water of the desert's settlements (#450), and still `draft`; which settlement has what is in [World building](world-building.md#the-gardens-by-the-water). All of it is made and drawn in code, by the same tool with the shapes of
+[`tools/garden_shapes.gd`](../../tools/garden_shapes.gd):
+
+| Kinds | What they are |
+|---|---|
+| `garden_greens`, `garden_onions`, `garden_beans`, `garden_glass`, `garden_fallow` | beds of 3 by 1.4 m with a low wall of mud, uneven as hands make it: chard and lettuce in rows, onions, beans on tents of poles, seedlings under bells of blown glass, and one that lies fallow, with dry stubble |
+| `garden_melons`, `garden_herbs` | round beds with a rim of stones: melons among their leaves, and lavender, sage and dill |
+| `garden_ditch`, `garden_ditch_head`, `garden_ditch_end` | a ditch with mud banks and water in it, 2 m at a time, the basin into which the water is poured, and its end. They go into each other |
+| `garden_sweep` | a well sweep: a beam on two pillars of mud, with a weight behind and a scoop in front |
+| `garden_jar`, `garden_jars` | water jars of clay, one with a scoop on its lid |
+| `garden_spoons` | copper spoons that hang from a pole and turn birds away |
+| `garden_fig`, `garden_pomegranate` | small trees with their fruit, 3 and 2.4 m high |
+
+- **The leaves** are of `garden_leaves.webp`, drawn by [`tools/generate_desert_textures.py`](../../tools/generate_desert_textures.py), under the shader of the desert's other leaves.
+- **One walks over a bed and a ditch**: a rim is 20 cm high, which is a step. The plants are walked through; a jar, a pillar and a trunk are solid.
+- **No grass grows round them**, within 0.9 m (`TRODDEN` in [`WonderField`](../../scripts/world/wonder_field.gd)): people walk there, and in the high grass of an oasis nobody would see a bed. Under the trees it does grow.
+
 ## The water plants
 
 Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in

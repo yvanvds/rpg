@@ -388,3 +388,20 @@ func test_world_doc_matches_the_data() -> void:
 		assert_string_contains(doc, npc.name)
 		assert_string_contains(doc, "`%s`" % npc.id)
 		assert_string_contains(doc, npc.race)
+
+
+## Who has water in the desert has a garden by it (#450): at its edge, where no house will stand.
+func test_every_settlement_with_its_own_water_has_a_garden_there() -> void:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/layout.json"))
+	var wonders: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/wonders.json"))
+	var gardens: Array = wonders.places.filter(func(place: Dictionary) -> bool: return place.has("lies"))
+	var with_water: Array = layout.settlements.filter(func(one: Dictionary) -> bool: return one.has("water"))
+	assert_eq(with_water.size(), 9)
+	for settlement: Dictionary in with_water:
+		var water := Vector2(settlement.water[0], settlement.water[1])
+		var here := gardens.filter(func(place: Dictionary) -> bool: return Vector2(place.lies[0], place.lies[1]).distance_to(water) < settlement.water[2])
+		assert_eq(here.size(), 1, "one garden by the water of %s" % settlement.name)
+		for garden: Dictionary in here:
+			for piece: Dictionary in garden.pieces:
+				var at := Vector2(garden.lies[0], garden.lies[1]) + Vector2(piece.at[0], -piece.at[1]).rotated(deg_to_rad(garden.lies[2]))
+				assert_lt(at.distance_to(water), settlement.water[2], "%s of %s keeps out of the way of its houses" % [piece.kind, settlement.name])

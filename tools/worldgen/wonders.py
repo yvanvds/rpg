@@ -8,7 +8,8 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
 - a set can lie in a "ring", round a middle in which there is nothing, or be one that "faces" down the slope, as a frozen fall does;
 - a region that lies "over" the others has only sets of its own, which lie there beside those of the others: so the plants of the desert grow where the crystals of a
   mountain lie too;
-- "places": what is put down by hand, a few pieces together, with what stands "round" it;
+- "places": what is put down by hand, a few pieces together, with what stands "round" it. One that "lies" somewhere, as the gardens by the water of the desert do (#450), has
+  all its places in metres from there, to the right and ahead, for who looks that way;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
 """
@@ -26,7 +27,7 @@ import stands
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
-PLACE = {"id": None, "name": None, "from": None, "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
+PLACE = {"id": None, "name": None, "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
 OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}
@@ -58,12 +59,30 @@ def read_settings(path=SETTINGS, sizes=SIZES):
         place["round"] = [filled(f"what is round {place['id']}", piece, ROUND) for piece in place["round"]]
         if place["cover"] not in rocks.LAYERS:
             raise stands.SettingsError(f"{file}: the place {place['id']} is covered by an unknown {place['cover']}")
+        _put_where_it_lies(place)
         known(f"the place {place['id']}", [piece["kind"] for piece in place["pieces"]] + [kind for piece in place["round"] for kind in piece["kinds"]])
     for forest, some in settings["brackets"].items():
         settings["brackets"][forest] = [filled(f"the brackets of {forest}", one, BRACKETS) for one in (some if isinstance(some, list) else [some])]
         for one in settings["brackets"][forest]:
             known(f"the brackets of {forest}", [*one["kinds"], *one["glowing"]])
     return settings
+
+
+def _put_where_it_lies(place):
+    """Turns a [place] that "lies" at x, z, and looks so many degrees from north over east, into one of the world: from there its "from" and the "at" of its pieces are metres to the
+    right and ahead, and a "way" of 0 is to the right."""
+    if not place["lies"]:
+        return
+    x, z, look = place["lies"]
+    c, s = np.cos(np.radians(look)), np.sin(np.radians(look))
+
+    def there(at):
+        right, ahead = at
+        return [round(float(x + right * c + ahead * s), 3), round(float(z + right * s - ahead * c), 3)]
+
+    place["from"] = there(place["from"])
+    for piece in place["pieces"]:
+        piece["at"], piece["way"] = there(piece["at"]), piece["way"] + look
 
 
 class Regions(rocks.Regions):

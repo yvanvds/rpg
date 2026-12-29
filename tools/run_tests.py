@@ -265,6 +265,7 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/desert_shapes.gd",
+    "tools/garden_shapes.gd",
     "tools/generate_desert_textures.py",
     "tools/generate_fallen.gd",
     "tools/generate_fallen_scans.py",
@@ -332,6 +333,7 @@ SECONDS = {
     "tests/test_rocks_solid.gd": 36,
     "tests/test_wonder_field.gd": 24,
     "tests/test_wonders_solid.gd": 67,
+    "tests/test_gardens_solid.gd": 13,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 5,
     "tests/test_dryads.gd": 6,

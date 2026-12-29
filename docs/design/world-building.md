@@ -2203,6 +2203,7 @@ What this needed of the settings:
 | `"seed"`, of a set or a place | its draws hang on this number and not on how many there are before it, so sets can be added in any order. Give each new one its own |
 | `"needs"`, of a set | on which land alone it lies, as a region has it: the cacti only on sand, `{"sandy": [0.3, 0.6]}`, since the desert goes over into grass at its edge |
 | `"cover"`, of a place | what lies against the foot of its pieces: `"snowy"` when it isn't said |
+| `"lies": [x, z, look]`, of a place | then its `"from"` and the `"at"` of its pieces are metres to the right and ahead of there, for who looks that way, and `"way"` turns from that too. So one can lay out a garden and then turn and shift all of it (#450) |
 
 The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushrooms-crystals-and-ice) does its grove. A part or a glade of it has `"stones"` of -0.25 at the least: from -0.3 on, black water stands there.
 
@@ -2229,6 +2230,35 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | the glassthorn grove of the Amber Queen (`4128,4950`) | 6.0 → 6.7 ms | 17.4 → 18.6 ms |
 | thorn scrub (`4960,5040`) | 5.0 → 5.8 ms | 15.4 → 16.3 ms |
 
+#### The gardens by the water
+
+The water is why people live in the desert, and here one sees that they use it (#450): each of the nine settlements that has [its own water](#the-small-lakes) keeps a few beds there. They are places of `wonders.json` that `"lies"` somewhere, all with `"garden"` in their
+id and by name in [the walk](#a-walk-on-the-continent); what they are made of is in [Trees and foliage](trees-and-foliage.md#the-gardens-of-the-desert).
+
+| Place | Settlement | What |
+| - | - | - |
+| `sandglass_garden`, The Glass Beds | Sandglass | the largest: a sweep that fills a ditch, seedlings under glass, greens, onions, a fig |
+| `dustgate_garden`, The Muleteers' Plots | Dustgate | a sweep and a ditch, onions, beans and greens, a pomegranate, and jars for who travels on |
+| `hare_wells_garden`, The Hares' Bed | Hare Wells | melons and herbs, watered from jars: there is little water |
+| `long_shadow_garden`, The Salt Gatherers' Plots | Long Shadow | two fallow beds and a pomegranate, for who comes back |
+| `drumsand_garden`, The Feast Melons | Drumsand | three round beds of melons and a pomegranate |
+| `spoon_bend_garden`, The Spoon Beds | Spoon Bend | a short ditch, beans, greens and herbs, under spoons against the birds |
+| `green_shelf_garden`, The Left Melons | Green Shelf | melons that go on by themselves, a fallow bed, a fig, and the spoons that were left |
+| `cinder_camp_garden`, The Shade Rows | Cinder Camp | two rows of beans on poles by a short ditch, and a large fig |
+| `wadi_garden_beds`, The Fey Beds | the Wadi Garden | small beds in a ring round a pomegranate, of a size for the fey |
+
+- **Within the circle of the `water`**, which houses keep off, on its edge towards them: so the gardens can stay when the houses come. At Dustgate that side is too steep, and at Green Shelf lower than the pool, so there they lie at the end of it.
+- **Water runs along the shore and not up from it**: a ditch lies level, and somebody lifts the water into its head, with a sweep or a jar.
+- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open, for what comes later (the water trees, #459).
+
+**What it costs**: hardly anything. Measured as above (2026-12-29), without → with all wonders, which are the palms and flowers of the oasis too:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| the start of the Glass Beds | 4.5 → 4.3 ms | 15.6 → 16.2 ms |
+| close by its beds (`4497.5,3676.6`, 120) | 6.3 → 6.1 ms | 21.4 → 21.5 ms |
+| the Fey Beds | 7.7 → 8.5 ms | 25.4 → 27.1 ms |
+
 #### To look at the Ochre Waste and to test it
 
 `godot --path . scenes/debug/world_walk.tscn -- --at 4000,3300 --look 260`, and then straight on for 1.5 km, goes through all seven parts: the green banks of the Wadi, a stony flat (after 120 m), a bone plain (210), open dunes (360), a cactus garden (780), a glassthorn grove
@@ -2246,7 +2276,7 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | the Wadi Garden | `4130,3010` (60) |
 | a seep | `4947,5030` (0) |
 
-[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
+[`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_gardens_solid.gd`](../../tests/test_gardens_solid.gd) does so with all that is in the gardens, and walks over their beds, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
 [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.
 
 ### Hollow trees

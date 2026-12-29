@@ -9,7 +9,9 @@ assets/wonders/textures/, out of CC0 scans of Poly Haven and ambientCG.
 - <name>_albedo.webp of each scan in SCANS: the colours of a plant that was scanned whole, whose mesh tools/desert_shapes.gd takes from the same scan, and of the wood of a
   dead quiver tree and the bark of a palm, with their <name>_normal.webp;
 - desert_leaves.webp: what desert_shapes.gd cuts leaves out of, by CELLS, which is there too: one half of a palm frond, green and dry, and tufts of dry grass and of sunthread,
-  which this draws; and two twigs of the thorn tree with their thorns, of scanned leaflets.
+  which this draws; and two twigs of the thorn tree with their thorns, of scanned leaflets;
+- garden_leaves.webp: what grows in the gardens by the water there (#450), all of it drawn: leaves of chard, of lettuce and of a melon, tufts of onions, dill, sage and lavender, and
+  twigs of a bean, a fig and a pomegranate. GARDEN_CELLS is in tools/garden_shapes.gd too.
 
 The files of a scan are downloaded once, to the cache of tools/generate_grounds.py, and checked against their SHA-256: what is downloaded for the meshes too. It needs numpy
 and Pillow. Rules for --only, --all, --force and the manifest: tools/blender/asset_manifest.py.
@@ -48,6 +50,9 @@ SIDE = 2048
 # Name -> x, y, width and height in pixels. As CELLS in tools/desert_shapes.gd.
 CELLS = {"frond": (0, 0, 512, 1536), "frond_dry": (512, 0, 512, 1536), "grass": (0, 1536, 512, 512), "sunthread": (512, 1536, 512, 512),
          "thorn_a": (1024, 0, 1024, 1024), "thorn_b": (1024, 1024, 1024, 1024)}
+GARDEN = "garden_leaves"
+GARDEN_CELLS = {"fig": (0, 0, 1024, 1024), "pomegranate": (1024, 0, 1024, 1024), "chard": (0, 1024, 512, 512), "lettuce": (512, 1024, 512, 512), "melon": (1024, 1024, 512, 512),
+                "bean": (1536, 1024, 512, 512), "onion": (0, 1536, 512, 512), "dill": (512, 1536, 512, 512), "sage": (1024, 1536, 512, 512), "lavender": (1536, 1536, 512, 512)}
 # Half a frond, in metres: from its stalk out, and along it.
 FROND = (0.62, 3.2)
 # As LEAVES of generate_tree_scans.py: a twig of the thorn tree.
@@ -66,8 +71,8 @@ def fetch(name):
 
 
 def files(name):
-    if name == LEAVES:
-        return [f"{OUT}{LEAVES}.webp"]
+    if name in (LEAVES, GARDEN):
+        return [f"{OUT}{name}.webp"]
     return [f"{OUT}{name}_{kind}.webp" for kind in (("albedo", "normal") if "nor_gl" in SCANS[name][1] else ("albedo",))]
 
 
@@ -124,6 +129,27 @@ class Sheet:
             self.rgb[row[here], column[here]] = (np.asarray(color) * ((1.0 + ridge * (1 - 2 * abs(across)) + 0.12 * across) * along)[:, None])[here]
             self.alpha[row[here], column[here]] = 1.0
 
+    def leaf(self, foot, turn, long, reaches, veins, color, light=1.0):
+        """A leaf that lies flat, from its [foot] (metres) on, [turn] radians from upwards to the right; [reaches](angles) is how far its edge is from its middle in parts of [long], as
+        seen from there, and [veins] are the angles of its veins. Its middle is where they meet."""
+        c, s = np.cos(turn), np.sin(turn)
+        reach = 1.05 * long
+        x0, x1 = (int(np.clip((foot[0] + sided * reach) * self.scale[0], 0, self.wide)) for sided in (-1, 1))
+        y0, y1 = (int(np.clip(self.high - (foot[1] + sided * reach) * self.scale[1], 0, self.high)) for sided in (1, -1))
+        if x1 <= x0 or y1 <= y0:
+            return
+        x, y = np.meshgrid((np.arange(x0, x1) + 0.5) / self.scale[0] - foot[0], (self.high - np.arange(y0, y1) - 0.5) / self.scale[1] - foot[1])
+        ahead, aside = (x * s + y * c) / long, (x * c - y * s) / long
+        away, angle = np.hypot(ahead, aside), np.arctan2(aside, ahead)
+        edge = np.asarray(reaches(angle), float)
+        inside = away < edge
+        near = np.min([np.where(np.cos(angle - vein) > 0, np.abs(np.sin(angle - vein)) * away, 1.0) for vein in veins], axis=0)
+        side_veins = 0.5 + 0.5 * np.cos(2 * np.pi * (away * 7.0 - near * 6.0))
+        shade = 1.0 + 0.42 * np.exp(-(near / 0.017) ** 2) + 0.10 * side_veins - 0.10 * np.exp(-(near / 0.09) ** 2) + 0.08 * np.sign(aside) + 0.12 * smooth(edge - away, 0.05, 0.0)
+        here = np.s_[y0:y1, x0:x1]
+        self.rgb[here] = np.where(inside[..., None], np.asarray(color) * (light * shade)[..., None], self.rgb[here])
+        self.alpha[here] = np.where(inside, 1.0, self.alpha[here])
+
     def done(self):
         small = lambda values: values.reshape(self.high // 2, 2, self.wide // 2, 2, -1).mean(axis=(1, 3))
         alpha = small(self.alpha[..., None])
@@ -132,6 +158,11 @@ class Sheet:
 
 def hexes(*colors):
     return [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in colors]
+
+
+def smooth(values, start, end):
+    t = np.clip((values - start) / (end - start), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
 
 def frond(dry):
@@ -203,18 +234,156 @@ def twig(number):
     return rgb, alpha
 
 
-def leaves():
+# -- What grows in the gardens (#450) ------------------------------------------------
+
+def long_leaf(wide, blunt=1.0, waves=0.0, count=9):
+    """The edge of a leaf that is [wide] for its length, whose middle is its foot: as Sheet.leaf() wants it."""
+    t = np.linspace(0.0, 1.0, 200)
+    half = wide * np.sin(np.pi * t ** blunt) ** 0.75 * (1.0 + waves * np.sin(2 * np.pi * count * t))
+    angles, away = np.arctan2(half, np.maximum(t, 1e-4)), np.hypot(half, t)
+    # Of a place that is seen from its foot at an angle the farthest that is still in it.
+    grid = np.linspace(0.0, np.pi, 181)
+    far = np.array([away[(angles >= angle)].max(initial=0.0) for angle in grid])
+    return lambda angle: np.interp(np.abs(angle), grid, far)
+
+
+def lobed(lobes, sharp, between=0.0, ragged=0.0):
+    """One with [lobes], pairs of an angle and a length; [sharp] is how narrow they are."""
+    def reaches(angle):
+        far = np.max([long * np.exp(-np.abs((angle - at) / sharp) ** 2.4) for at, long in lobes], axis=0)
+        return np.maximum(far, between * (np.abs(angle) < 2.75)) * (1.0 + ragged * np.sin(angle * 23.0) + ragged * 0.6 * np.sin(angle * 41.0))
+    return reaches
+
+
+def one_leaf(kind):
+    """A leaf on its stalk, that stands up."""
+    rng = np.random.default_rng([450, len(kind)])
+    sheet = Sheet(512, 512, (0.4, 0.4))
+    if kind == "chard":
+        stalk, green = hexes("#b8324a")[0], hexes("#3f6b2a")[0]
+        sheet.leaf((0.2, 0.11), 0.0, 0.275, long_leaf(0.36, 0.85, 0.05, 11), [0.0, 0.5, -0.5, 0.95, -0.95], green)
+        sheet.blade([[0.2, 0.0], [0.2, 0.12], [0.2, 0.33]], [0.032, 0.024, 0.005], stalk)
+    elif kind == "lettuce":
+        for i in range(5):
+            sheet.leaf((0.2 + rng.normal(0, 0.012), 0.015 * i), 0.13 * (-1) ** i * (4 - i) / 2, 0.375 - 0.028 * i, long_leaf(0.4, 0.62, 0.07, 13), [0.0, 0.45, -0.45, 0.85, -0.85],
+                       hexes("#5e8a35", "#79a344", "#93b957")[min(i // 2, 2)] * rng.uniform(0.92, 1.06))
+        sheet.blade([[0.2, 0.0], [0.2, 0.2]], [0.04, 0.006], hexes("#c9d79a")[0])
+    else:
+        lobes = [(0.0, 0.80), (1.05, 0.72), (-1.05, 0.72), (2.05, 0.55), (-2.05, 0.55)]
+        sheet.leaf((0.2, 0.16), 0.0, 0.235, lobed(lobes, 0.62, 0.42, 0.03), [at for at, _ in lobes], hexes("#517a35")[0])
+        sheet.blade([[0.2, 0.0], [0.2, 0.16]], [0.012, 0.008], hexes("#8ea65b")[0])
+    return sheet.done()
+
+
+def tuft_of(kind):
+    rng = np.random.default_rng([451, len(kind)])
+    sheet = Sheet(512, 512, (0.6, 0.6))
+    if kind == "onion":
+        for _ in range(26):
+            lean, long = rng.normal(0, 0.3), rng.uniform(0.3, 0.56)
+            s = np.linspace(0, 1, 9)
+            points = np.column_stack([0.3 + rng.normal(0, 0.018) + long * lean * s ** 1.8, long * s * (1 - 0.35 * lean * lean * s)])
+            sheet.blade(points, 0.017 * np.minimum(1.0, 1.6 - 1.55 * s), hexes("#4d7a4a", "#6d9862", "#87ab72")[int(rng.integers(3))] * rng.uniform(0.85, 1.1), 0.4)
+    elif kind == "dill":
+        for _ in range(17):
+            lean, long = rng.normal(0, 0.34), rng.uniform(0.3, 0.54)
+            s = np.linspace(0, 1, 9)
+            points = np.column_stack([0.3 + rng.normal(0, 0.02) + long * lean * s ** 1.4, long * s])
+            color = hexes("#5f8a34", "#7fa748", "#99b95c")[int(rng.integers(3))]
+            sheet.blade(points, 0.006 * (1.2 - s), color)
+            for t in np.linspace(0.3, 1.0, 15):
+                at = np.array([np.interp(t, s, points[:, 0]), np.interp(t, s, points[:, 1])])
+                for sided in (-1, 1):
+                    side = 0.085 * (1.15 - t) + 0.02
+                    end = at + side * np.array([sided * 0.9, 0.55])
+                    sheet.blade([at, end], [0.0045, 0.003], color * rng.uniform(0.85, 1.15))
+                    for part in (0.35, 0.6, 0.85):
+                        sheet.blade([at + part * (end - at), at + part * (end - at) + 0.36 * side * np.array([sided * 0.1, 1.0])], [0.004, 0.0025], color * rng.uniform(0.9, 1.2))
+    elif kind == "sage":
+        for i in range(24):
+            lean, long = 0.42 * np.clip(rng.normal(), -1.7, 1.7), rng.uniform(0.2, 0.42)
+            end = np.array([0.3 + long * np.sin(lean), long * np.cos(lean)])
+            foot = np.array([0.3 + rng.normal(0, 0.02), 0.0])
+            sheet.blade([foot, end], [0.008, 0.004], hexes("#7c7358")[0])
+            for t in np.linspace(0.3, 1.0, 7):
+                for sided in (-1, 1):
+                    sheet.leaf(foot + t * (end - foot), lean + sided * rng.uniform(0.5, 1.1), rng.uniform(0.055, 0.085) * (1.25 - 0.45 * t), long_leaf(0.2), [0.0],
+                               hexes("#7f9176", "#99a98c", "#b0bda0")[int(rng.integers(3))], rng.uniform(0.85, 1.1))
+    else:
+        for _ in range(34):
+            lean, long = rng.normal(0, 0.36), rng.uniform(0.34, 0.57)
+            s = np.linspace(0, 1, 7)
+            points = np.column_stack([0.3 + rng.normal(0, 0.03) + long * lean * s ** 1.3, long * s * (1 - 0.2 * lean * lean)])
+            sheet.blade(points, 0.0055 * (1.2 - 0.5 * s), hexes("#6f8461", "#8a9c78")[int(rng.integers(2))])
+            for t in np.linspace(0.1, 0.45, 6):
+                at = np.array([np.interp(t, s, points[:, 0]), np.interp(t, s, points[:, 1])])
+                sheet.blade([at, at + [rng.choice([-1, 1]) * 0.03, 0.05]], [0.007, 0.002], hexes("#7c9068")[0])
+            for t in np.linspace(0.68, 1.0, 9):
+                at = np.array([np.interp(t, s, points[:, 0]), np.interp(t, s, points[:, 1])])
+                sheet.blade([at - [0.009, 0.0], at + [0.0, 0.008], at + [0.009, 0.0]], [0.007, 0.014, 0.007], hexes("#6b55a8", "#8a73c4", "#a892d6")[int(rng.integers(3))])
+    return sheet.done()
+
+
+def garden_twig(kind):
+    """A twig with its leaves, from its foot up."""
+    rng = np.random.default_rng([452, len(kind)])
+    side, metres = GARDEN_CELLS[kind][2], {"fig": 0.98, "pomegranate": 0.72, "bean": 0.56}[kind]
+    sheet, middle = Sheet(side, side, (metres, metres)), metres / 2
+    if kind == "fig":
+        lobes = [(0.0, 1.0), (0.72, 0.86), (-0.72, 0.86), (1.6, 0.55), (-1.6, 0.55)]
+        greens = hexes("#3c5f2b", "#4f7535", "#638a40")
+        for i, (y, sided) in enumerate([(0.13, -1), (0.17, 1), (0.27, -1), (0.33, 1), (0.45, -1), (0.5, 1), (0.56, 0.1), (0.36, 0.25), (0.22, -0.2)]):
+            turn = sided * rng.uniform(1.0, 1.35) * (1.0 - 0.4 * y / metres)
+            foot = np.array([middle, y]) + 0.09 * np.array([np.sin(turn), np.cos(turn)])
+            sheet.blade([[middle, y - 0.02], foot], [0.009, 0.006], hexes("#93a35c")[0])
+            sheet.leaf(foot, turn, rng.uniform(0.25, 0.31), lobed(lobes, 0.33, 0.33, 0.012), [at for at, _ in lobes], greens[i % 3], rng.uniform(0.88, 1.1))
+        sheet.blade([[middle, 0.0], [middle, 0.55]], [0.022, 0.008], hexes("#8a7f6b")[0])
+    elif kind == "pomegranate":
+        shoots = [(middle, 0.0, 0.0, 0.56)] + [(middle, y, sided * rng.uniform(0.6, 0.95), rng.uniform(0.2, 0.3)) for y, sided in zip(np.linspace(0.05, 0.42, 9), [-1, 1] * 5)]
+        for x, y, turn, long in shoots[::-1]:
+            way = np.array([np.sin(turn), np.cos(turn)])
+            sheet.blade([[x, y], np.array([x, y]) + way * long], [0.008, 0.003], hexes("#8f6a4c")[0])
+            for t in np.linspace(0.12, 1.0, int(long / 0.021)):
+                for sided in (-1, 1):
+                    young = t > 0.88 and rng.random() < 0.5
+                    color = hexes("#b5653a")[0] if young else hexes("#3f6a2c", "#558237", "#6f9a45")[int(rng.integers(3))]
+                    sheet.leaf(np.array([x, y]) + way * long * t, turn + sided * rng.uniform(0.45, 1.05), rng.uniform(0.05, 0.075), long_leaf(0.2), [0.0], color, rng.uniform(0.85, 1.15))
+    else:
+        for i, y in enumerate(np.linspace(0.03, 0.4, 8)):
+            sided = -1 if i % 2 else 1
+            for turn in (0.0, 1.15, -1.15):
+                foot = np.array([middle + sided * 0.075, y + 0.045])
+                sheet.leaf(foot, sided * 0.9 + turn, 0.105, long_leaf(0.4, 0.75), [0.0, 0.5, -0.5], hexes("#4a7431", "#5f8a3c", "#74a04a")[int(rng.integers(3))], rng.uniform(0.9, 1.08))
+            sheet.blade([[middle, y], [middle + sided * 0.075, y + 0.045]], [0.005, 0.004], hexes("#8aa65a")[0])
+        for at in ((0.14, 0.2), (0.36, 0.3), (0.2, 0.41)):
+            for k in range(4):
+                sheet.leaf((at[0] + 0.012 * (k % 2), at[1] + 0.018 * k), 0.9 * (-1) ** k, 0.03, long_leaf(0.5, 0.8), [0.0], hexes("#d2402f")[0], rng.uniform(0.9, 1.2))
+        for x in (0.17, 0.3):
+            sheet.blade([[x, 0.2], [x + 0.006, 0.12], [x - 0.004, 0.05]], [0.008, 0.014, 0.004], hexes("#86a94c")[0])
+        sheet.blade([[middle, 0.0], [middle + 0.01, 0.2], [middle, 0.48]], [0.007, 0.006, 0.003], hexes("#86a05a")[0])
+    return sheet.done()
+
+
+def write_sheet(name, cells, made):
     sheet = np.zeros((SIDE, SIDE, 4))
-    made = {"frond": lambda: frond(False), "frond_dry": lambda: frond(True), "grass": grass, "sunthread": sunthread, "thorn_a": lambda: twig(0), "thorn_b": lambda: twig(1)}
-    for cell, (x, y, wide, high) in CELLS.items():
-        rgb, alpha = made[cell]()
+    for cell, (x, y, wide, high) in cells.items():
+        rgb, alpha = made(cell)
         solid = alpha > 0.5
         rgb = np.where((alpha > 0.02)[..., None], rgb, rgb[solid].mean(axis=0))
         sheet[y:y + high, x:x + wide] = np.dstack([np.clip(rgb, 0, 1) ** (1 / 2.2), np.clip(alpha, 0, 1)])
         print(f"{PROG}: {cell}, {solid.mean():.0%} of its cell", flush=True)
-    res, = files(LEAVES)
+    res, = files(name)
     scans.save(sheet, res, quality=88, alpha_quality=100)
     scans.write_import(res, {"compress/mode": 2, "mipmaps/preserve_alpha_test_coverage": True, "mipmaps/alpha_test_threshold": 0.45})
+
+
+def leaves():
+    made = {"frond": lambda: frond(False), "frond_dry": lambda: frond(True), "grass": grass, "sunthread": sunthread, "thorn_a": lambda: twig(0), "thorn_b": lambda: twig(1)}
+    write_sheet(LEAVES, CELLS, lambda cell: made[cell]())
+
+
+def garden():
+    write_sheet(GARDEN, GARDEN_CELLS, lambda cell: one_leaf(cell) if cell in ("chard", "lettuce", "melon") else tuft_of(cell) if cell in ("onion", "dill", "sage", "lavender") else garden_twig(cell))
 
 
 def main():
@@ -222,10 +391,14 @@ def main():
     asset_manifest.add_arguments(parser)
     args = parser.parse_args()
     manifest = asset_manifest.Manifest()
-    owned = {name: files(name) for name in [*SCANS, LEAVES]}
+    owned = {name: files(name) for name in [*SCANS, LEAVES, GARDEN]}
     os.makedirs(asset_manifest.abs_path(OUT), exist_ok=True)
     for name in manifest.select(PROG, owned, args):
-        leaves() if name == LEAVES else of_scan(name)
+        {LEAVES: leaves, GARDEN: garden}.get(name, lambda: of_scan(name))()
+        if name == GARDEN:
+            manifest.record(owned[name], asset_manifest.tool_path(__file__))
+            print(f"{PROG}: made {name}", flush=True)
+            continue
         source = "https://ambientcg.com/a/LeafSet013" if name == LEAVES else "https://polyhaven.com/a/" + SCANS[name][0]
         manifest.record(owned[name], asset_manifest.tool_path(__file__), {"source": source, "licence": "CC0"})
         print(f"{PROG}: made {name}", flush=True)

@@ -143,17 +143,23 @@ func lying_in(area: Rect2) -> Array[PackedVector2Array]:
 	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
 		var box := _boxes[kind]
-		var wide := minf(box.size.x, box.size.z) / 2.0
-		if _shapes[kind].is_empty() or not _keeps_free(wide * _pieces[piece * NUMBERS + 3]):
+		if _shapes[kind].is_empty() or not _keeps_free(minf(box.size.x, box.size.z) / 2.0 * _pieces[piece * NUMBERS + 3]):
 			continue
-		var lies := transform_of(piece)
-		var middle := box.get_center()
-		var along := Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
-		var end := along * (maxf(box.size.x, box.size.z) / 2.0 - wide)
-		var from := lies * (middle - end)
-		var to := lies * (middle + end)
-		found.append(PackedVector2Array([Vector2(from.x, from.z), Vector2(to.x, to.z), Vector2(wide * lies.basis.x.length(), 0.0)]))
+		found.append(_line_of(piece))
 	return found
+
+
+## A line along the piece of that number, on the map, and how far it reaches to both sides (x).
+func _line_of(piece: int) -> PackedVector2Array:
+	var box := _boxes[_number_of_kind(piece)]
+	var wide := minf(box.size.x, box.size.z) / 2.0
+	var lies := transform_of(piece)
+	var middle := box.get_center()
+	var along := Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
+	var end := along * (maxf(box.size.x, box.size.z) / 2.0 - wide)
+	var from := lies * (middle - end)
+	var to := lies * (middle + end)
+	return PackedVector2Array([Vector2(from.x, from.z), Vector2(to.x, to.z), Vector2(wide * lies.basis.x.length(), 0.0)])
 
 
 ## The numbers of the pieces of which some part can be within [param reach] metres of [param place].

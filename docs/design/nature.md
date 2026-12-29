@@ -195,7 +195,7 @@ what stands there is a shape against the sky long before one can say what it is.
 
 **Its glades** are small oases: the Wadi Garden, full of flowers all year, with palms among its tents, and four seeps, a ring of palms and grass in the middle of nothing.
 
-**Its water** (#443): each town and camp of the desert lies by an [oasis](world-building.md#the-small-lakes), which is why it is there: a pool with reeds, date palms and flowers, and green ground that ends within 25 m. Five more lie wild between the dunes.
+**Its water** (#443): each town and camp of the desert lies by an [oasis](world-building.md#the-small-lakes), which is why it is there: a pool with reeds, date palms and flowers, and green ground that ends within 25 m. Five more lie wild between the dunes. At the edge of each pool of a settlement is [a small garden](world-building.md#the-gardens-by-the-water) (#450, draft).
 One sees the palms of some from afar; others lie in a dip, and one has to find them.
 
 ### The parts of the Southwood

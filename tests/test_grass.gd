@@ -122,6 +122,24 @@ func test_the_grass_is_short_on_a_common() -> void:
 	assert_gt(tall.wood, 0)
 
 
+## Round a bed in a garden of the desert (#450), and in it. A fig stands in the grass.
+func test_none_grows_where_people_walk_round_their_beds() -> void:
+	var world := "user://test_grass_garden"
+	var bed := Vector3(130, 0, 150)
+	var fig := Vector3(180, 0, 150)
+	SmallRocks.write(world, {"garden_greens": [Transform3D(Basis.IDENTITY, bed)], "garden_fig": [Transform3D(Basis.IDENTITY, fig)]}, "small", [], "wonders")
+	var map := GrassMap.new(_terrain, _water)
+	map.wonders = autofree(WonderField.open(world))
+	map.move_to(Vector3(128, 0, 128))
+	map.work()
+	var allowed := func(which: GrassMap, place: Vector3) -> float: return _at(which, which.land, Vector2(place.x, place.z), 3)
+	assert_gt(allowed.call(_map, bed), 0.5, "there is grass without it")
+	assert_eq(allowed.call(map, bed), 0.0)
+	assert_lt(allowed.call(map, bed + Vector3(1.5, 0, 0.5)), 0.4, "at its rim")
+	assert_gt(allowed.call(map, bed + Vector3(0, 0, 5)), 0.5, "and beyond it")
+	assert_gt(allowed.call(map, fig + Vector3(2, 0, 0)), 0.5)
+
+
 func test_it_stands_on_the_surface() -> void:
 	var worst := 0.0
 	for place in _places():

@@ -11,6 +11,8 @@ const GIANT := Vector3(30, 0, -8)
 const RING := Vector3(200, 0, 0)
 const THREADS := Vector3(-30, 0, -8)
 const CACTUS := Vector3(-45, 0, -8)
+const BED := Vector3(60, 0, -8)
+const FIG := Vector3(75, 0, -8)
 
 var _field: WonderField
 var _player: Player
@@ -29,6 +31,8 @@ func before_all() -> void:
 		"ember_c": [_at(Vector3(-200, 0, 0)), _at(Vector3(-202, 0, 0))],
 		"sunthread_a": [_at(THREADS)],
 		"column_c": [_at(CACTUS)],
+		"garden_greens": [_at(BED)],
+		"garden_fig": [_at(FIG)],
 	}, "small", [{"id": "court", "name": "The Court", "kind": "giant_russet", "at": [GIANT.x, GIANT.z], "from": [30, 20], "look": 0.0}], "wonders")
 
 
@@ -78,7 +82,7 @@ func _lit_at(place: Vector3) -> int:
 func test_there_are_none_where_none_are_built() -> void:
 	assert_null(WonderField.open("user://test_wonder_field_none"))
 	assert_eq(WonderField.trees_of("user://test_wonder_field_none"), "")
-	assert_eq(_field.count(), 18)
+	assert_eq(_field.count(), 20)
 	assert_eq(_field.landmarks[0].name, "The Court")
 	assert_true(_field.is_in_group(RockField.GROUP), "the graphics settings reach them")
 
@@ -107,6 +111,16 @@ func test_no_grass_hides_them() -> void:
 	assert_eq(round_it.call(TROOP), 1)
 	assert_eq(round_it.call(GIANT), 1)
 	assert_eq(round_it.call(Vector3(100, 0, 100)), 0)
+
+
+func test_people_walk_round_a_bed_and_not_round_a_tree() -> void:
+	var trodden := func(place: Vector3) -> Array[PackedVector2Array]: return _field.trodden_in(Rect2(place.x - 1.0, place.z - 1.0, 2.0, 2.0))
+	var round_bed: Array[PackedVector2Array] = trodden.call(BED)
+	assert_eq(round_bed.size(), 1)
+	var bed: AABB = _field._boxes[_field._kinds.find("garden_greens")]
+	assert_almost_eq(round_bed[0][2].x, bed.size.z / 2.0 + WonderField.TRODDEN, 0.01)
+	assert_eq(trodden.call(FIG).size(), 0, "grass grows below a fig")
+	assert_eq(trodden.call(GIANT).size(), 0)
 
 
 func test_what_glows_lights_the_ground_at_night_a_few_at_a_time() -> void:

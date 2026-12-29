@@ -12,6 +12,8 @@ const SCRATCH := "user://test_worldgen_wonders/"
 ## Where the wood is, and where a giant stands, put there by hand.
 const WOOD := Rect2(250, -500, 150, 1000)
 const COURT := Vector2(-440, 430)
+## Its pieces are given from there, for who looks east (#450).
+const NOOK := Vector2(-440, 380)
 
 static var _is_made := false
 var _world := "world"
@@ -59,7 +61,8 @@ func _wonders() -> Dictionary:
 		},
 		"landmarks": [],
 		"places": [{"id": "court", "name": "The Court", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
-			"round": [{"kinds": {"redcap_a": 1}, "count": [5, 5], "at": [2.0, 6.0], "size": [1.0, 1.5]}]}],
+			"round": [{"kinds": {"redcap_a": 1}, "count": [5, 5], "at": [2.0, 6.0], "size": [1.0, 1.5]}]},
+			{"id": "nook", "name": "The Nook", "lies": [NOOK.x, NOOK.y, 90], "from": [0, -10], "pieces": [{"kind": "giant_russet", "at": [3, 5]}]}],
 		"brackets": {"wood": {"trees": ["oak_tall"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [1, 3], "size": [0.6, 1.2], "high": [0.4, 2.4],
 				"parts": {"dark": [0.6, 0.5], "*": [0.2, 0.0]}}},
 	}
@@ -140,9 +143,14 @@ func test_without_trees_a_forest_has_none_and_with_them_they_stand_between() -> 
 	_check_none_is_in_the_way(field)
 	_check_the_rings(field)
 	_check_the_brackets(field)
-	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Court"])
+	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Court", "The Nook"])
 	assert_eq(field.landmarks[0].look, 0.0)
 	assert_eq(Array(field.near(Vector3(COURT.x, 0, COURT.y), 8.0)).size(), 6, "the giant, with five round it")
+	var nook: Dictionary = field.landmarks[1]
+	assert_almost_eq(Vector2(nook.from[0], nook.from[1]), NOOK + Vector2(-10, 0), Vector2(0.01, 0.01), "who looks east stands west of it")
+	var in_nook := field.near(Vector3(NOOK.x + 5.0, 0, NOOK.y + 3.0), 2.0)
+	assert_eq(in_nook.size(), 1)
+	assert_almost_eq(_flat(field, in_nook[0]), NOOK + Vector2(5, 3), Vector2(0.01, 0.01), "3 m to the right and 5 m ahead")
 	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json")])
 	assert_eq(checked[0], 0, checked[1])
 
