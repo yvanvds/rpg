@@ -3,6 +3,7 @@
 
     tools/worldgen/build_ground.py       # first: the detailed ground, with its water and roads
     tools/worldgen/build_trees.py        # then this: world_build/trees/ and world_build/parts/
+    tools/worldgen/build_groves.py       # and then this: the trees of the open land, beside these
     tools/worldgen/build_regions.py      # and then this, when the parts are new: it paints by them
     tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE --fallen FILE
     tools/worldgen/build_trees.py --only-parts   # the parts, the glades and the map of them, without trees
@@ -20,7 +21,8 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts, and where the land is open at the edge of a forest (borders.OPEN);
-- trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last.
+- trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last;
+- raw/: the trees as they were before Godot had them, for build_groves.py, which adds those of the open land (#414).
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
 
@@ -574,6 +576,7 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     lying, lying_table = squares_of(*(np.concatenate(some) for some in zip(nothing, *lies)))
     with open(os.path.join(out, "fallen.bin"), "wb") as f:
         f.write(lying_table.astype("<i4").tobytes() + lying.astype("<f4").tobytes())
+    shutil.copy(os.path.join(out, "fallen.bin"), raw)
     with open(os.path.join(raw, "trees.raw"), "wb") as f:
         f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
     facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names,
@@ -602,7 +605,6 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     if done.returncode or "FINISHED" not in done.stdout or not os.path.exists(os.path.join(out, "trees.json")):
         print(f"{done.stdout}\n{PROG}: Godot could not finish the trees, and exited with {done.returncode}", file=sys.stderr)
         return 1
-    shutil.rmtree(raw)
     say(f"written to {out}: {len(numbers)} trees in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB, and {len(lying)} pieces of dead wood and boulders")
     return 0
 

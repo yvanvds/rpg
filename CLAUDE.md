@@ -310,7 +310,8 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | `godot --headless --import` | 3.0 GB | 3G |
   | `build_detailed_props.py` | 6.5 GB | 7G |
   | Other Blender builds | mostly under 3 GB | 3G, or as measured |
-  | `build_trees.py`, all forests | 9.4 GB | 10G |
+  | `build_trees.py`, all forests | 11.1 GB | 12G |
+  | `build_groves.py` | 5.3 GB | 6G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
   | The same with `--jobs 3` | 10.2 GB | 13G |
 
@@ -465,11 +466,15 @@ status (`draft` or `approved`), in
   this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
   [The small lakes](docs/design/world-building.md#the-small-lakes).
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
-  [`data/world/forests.json`](data/world/forests.json), in 6.5 to 7 minutes and up to 10 GB for all forests (2026-12-28, with other
+  [`data/world/forests.json`](data/world/forests.json), in 6.5 to 7 minutes and up to 11 GB for all forests (2026-12-29, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
   by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. The same goes for the land round the settlements in the forests (#442), which it lays out by
   [`data/world/clearings.json`](data/world/clearings.json). A new kind also needs its pictures from afar
   (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
+- **The trees of the open land** (#414): `tools/worldgen/build_groves.py` adds small woods, rows, orchards and groups to those of the forests, by
+  [`data/world/groves.json`](data/world/groves.json), in about 2 minutes and up to 5.5 GB of memory (2026-12-29, 8 at a time, with other work going on); check them with
+  `tools/worldgen/check_groves.py`. Run it after every `build_trees.py`, before all that comes after the trees.
+  See [The trees of the open land](docs/design/world-building.md#the-trees-of-the-open-land).
 - **The rocks** outside the forests (#417): `tools/worldgen/build_rocks.py` lays them on that ground, by
   [`data/world/rocks.json`](data/world/rocks.json), in about 4 minutes and up to 8 GB of memory (2026-12-28, 8 at a time, with other
   work going on); check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`

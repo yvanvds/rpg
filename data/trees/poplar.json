@@ -1,0 +1,18 @@
+{
+	"_comment": "A poplar, some 21 m, like a column: every branch goes up along the trunk. For rows along roads and fields.",
+	"name": "Poplar",
+	"seed": 501,
+	"bark_material": "res://assets/trees/poplar_bark.tres",
+	"leaf_material": "res://assets/trees/poplar_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"trunk": {"height": 19.0, "radius_bottom": 0.34, "radius_top": 0.03, "lean": 0.35, "wobble": 0.25, "quality": 2, "flare": 0.7, "flare_height": 0.05, "flare_lobes": 1.0, "sink_depth": 0.35},
+	"branch_levels": [
+		{"count": 30, "terminal": true, "start": 0.045, "end": 0.985, "angle": 27.0, "length": 0.2, "length_curve": [[0, 0.5], [0.3, 1], [0.6, 0.8], [0.85, 0.45], [1, 0.12]], "radius": 0.34, "segments": 4, "gnarl": 0.25, "up_force": 1.1},
+		{"count": 4, "terminal": true, "start": 0.2, "end": 0.96, "angle": 30.0, "length": 0.4, "radius": 0.5, "segments": 2, "gnarl": 0.25, "up_force": 0.9}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.25, "leaf_start": 0.0, "leaf_angle": 24.0}
+}

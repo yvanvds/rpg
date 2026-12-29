@@ -1,0 +1,18 @@
+{
+	"_comment": "A pollard willow, some 6 m: a thick, short trunk that is cut at a man's height and a half, and a head of rods that grew since.",
+	"name": "WillowPollard",
+	"seed": 552,
+	"bark_material": "res://assets/trees/willow_bark.tres",
+	"leaf_material": "res://assets/trees/osier_leaves.tres",
+	"texel_density": 420,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.4,
+	"solid_as_drawn": true,
+	"trunk": {"height": 2.7, "radius_bottom": 0.4, "radius_top": 0.42, "lean": 0.4, "wobble": 0.25, "quality": 3, "flare": 0.6, "flare_height": 0.16, "flare_lobes": 1.0, "sink_depth": 0.35},
+	"branch_levels": [
+		{"count": 26, "terminal": true, "start": 0.86, "end": 1.0, "angle": 42.0, "length": 1.15, "radius": 0.1, "segments": 3, "gnarl": 0.15, "up_force": 0.7},
+		{"count": 4, "terminal": true, "start": 0.3, "end": 0.97, "angle": 20.0, "length": 0.34, "radius": 0.5, "segments": 2, "gnarl": 0.15, "up_force": 0.4}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.25, "leaf_start": 0.1, "leaf_angle": 18.0}
+}

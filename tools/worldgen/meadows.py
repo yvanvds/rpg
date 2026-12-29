@@ -121,10 +121,11 @@ class Regions(rocks.Regions):
         return super()._depth(area, x, z)
 
 
-def lay_out(settings, painter, tiles, folder, layout, parts, off_coast):
-    """The Meadows of the world in [folder], whose forests and desert have those [parts], and how the land is: (region -> part -> its share, what the land is like)."""
+def lay_out(settings, painter, tiles, folder, layout, parts, off_coast, seen=None):
+    """The Meadows of the world in [folder], whose forests and desert have those [parts], and how the land is: (region -> part -> its share, what the land is like).
+    [seen] is what forest_parts.land_seen() says of it, if somebody asked that already. Trees have parts of their own in the same regions (groves.py), by another \"parts_seed\"."""
     grid = grids.Grid(-tiles.size / 2, -tiles.size / 2, WIDE, round(tiles.size / WIDE))
-    there, height = forest_parts.land_seen(painter, tiles, folder, grid)
+    there, height = seen or forest_parts.land_seen(painter, tiles, folder, grid)
     x, z = grid.places()
     # Of the small ones only the water itself: behind the low rim of a pond the land can lie lower than that.
     lake = np.maximum(painter._coarse_at(painter.lake_level, x, z, 0), painter.small_lakes.level_at(x, z, 0.0))
@@ -149,7 +150,7 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast):
         here = np.s_[row:row + across, column:column + across]
         piece = grids.Grid(grid.x0 + column * WIDE, grid.z0 + row * WIDE, WIDE, int(across))
         shared = {part: {**one, "at": []} for part, one in about["parts"].items()}
-        lies = forest_parts.lay_out(shared, about["seed"], piece, lambda cause: there[cause][here], mine[here], mine[here])
+        lies = forest_parts.lay_out(shared, about.get("parts_seed", about["seed"]), piece, lambda cause: there[cause][here], mine[here], mine[here])
         shares[name] = dict(zip(about["parts"], np.bincount(lies[mine[here]], minlength=len(shared) + 1)[1:] / mine.sum()))
         numbers[here] = np.where(lies > 0, lies + first, numbers[here])
     # A place of the coarse grid is the middle of what is up to half of it away.

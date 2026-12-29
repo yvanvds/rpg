@@ -1,0 +1,19 @@
+{
+	"_comment": "An old apple tree, some 7 m and wider than that: a thick trunk that leans, and crooked boughs that hang to the grass.",
+	"name": "AppleOld",
+	"seed": 512,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/apple_leaves.tres",
+	"texel_density": 1024,
+	"bark_brightness": [0.6, 0.95],
+	"takes_leaf_palette": false,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"winds": {"by": 0.22, "each": 1.5},
+	"trunk": {"height": 2.6, "radius_bottom": 0.27, "radius_top": 0.10800000000000001, "lean": 0.75, "wobble": 0.12, "quality": 2, "flare": 0.9, "flare_height": 0.08, "flare_lobes": 0.8, "sink_depth": 0.2},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.5, "end": 1.0, "angle": 66.0, "length": 1.35, "length_curve": [[0, 1], [1, 0.7]], "radius": 0.55, "segments": 5, "gnarl": 1.2, "up_force": 0.2},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 0.98, "angle": 54.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.8, "up_force": -0.15}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.05, "leaf_start": 0.1, "leaf_angle": 50.0}
+}

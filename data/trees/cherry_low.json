@@ -1,0 +1,18 @@
+{
+	"_comment": "A low, broad cherry, some 8 m, that forks at a man's height.",
+	"name": "CherryLow",
+	"seed": 522,
+	"bark_material": "res://assets/trees/cherry_bark.tres",
+	"leaf_material": "res://assets/trees/cherry_leaves.tres",
+	"texel_density": 1024,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": false,
+	"collision_max_height": 2.0,
+	"solid_as_drawn": true,
+	"trunk": {"height": 3.2, "radius_bottom": 0.2, "radius_top": 0.08000000000000002, "lean": 0.7, "wobble": 0.35, "quality": 2, "flare": 0.6, "flare_height": 0.08, "flare_lobes": 0.8, "sink_depth": 0.2},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.5, "end": 1.0, "angle": 56.0, "length": 1.05, "length_curve": [[0, 1], [1, 0.75]], "radius": 0.55, "segments": 4, "gnarl": 0.8, "up_force": 0.35},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 0.98, "angle": 50.0, "length": 0.42, "radius": 0.5, "segments": 3, "gnarl": 0.5, "up_force": 0.0}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.1, "leaf_start": 0.1, "leaf_angle": 50.0}
+}

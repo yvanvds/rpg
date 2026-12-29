@@ -78,7 +78,7 @@ trees of the Elderwood (#407) are such ones, with [leaves and bark from scans](#
 Since 2026-12-27 (#406) the trees of a forest have the colours of its **palette**, from one leaf texture for each species. Which colours, and
 the rules behind them, are in [The nature of the continent](nature.md#the-forests).
 
-- **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, and
+- **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, a few for the regions of the open land (#414), and
   `northfirs.larch` for a kind with colours of its own in that forest: a palette `<forest>.<family>` is for the kinds of that family (#411), so there larches are golden, birches pale
   yellow, pines lighter than firs, and the Winter Mothers blue-white. A palette has its main colours with their weights, its less natural ones and
   the share of trees that have those, and how wide its drifts are. All five are tuned by eye. A [part](world-building.md#the-parts-of-a-forest) can have a palette of its
@@ -272,6 +272,25 @@ Made in #413. Oaks, beeches and pines are those of the Elderwood and the Northfi
 - **`solid_as_drawn`** in the data of a species: it is solid as it is drawn, as the hollow ones and those with buttresses are, and not as a round trunk that also closes the room between its roots.
 - [`tests/test_lantern_oaks.gd`](../../tests/test_lantern_oaks.gd) looks at the light, walks up to each of these trees from all sides with the player, and into the hollow one.
 - **A part of a forest can have its own leaf colours**, as the wine wood does ([Leaf colours](#leaf-colours)).
+
+## The trees of the open land
+
+Made in #414, for rows, orchards, water, the coast and the hills. All the others that stand there are those of the forests.
+
+| Kind | Species (`data/trees/`) | What tells it from the others |
+|---|---|---|
+| Poplar | `poplar` 21 m, `poplar_tall` 27 m, `poplar_young` 11 m | a column: its branches go up along the trunk. Butter gold in a row |
+| Apple | `apple` 6.5 m, `apple_old` 7 m high and 9 m wide | low, crooked and green, full of apples that are red on the side of the sun |
+| Cherry | `cherry` 9 m, `cherry_low` 8 m | round, in gold and red, with a dark red bark |
+| Osier, pollard willow | `osier` 4 m, `willow_pollard` 8 m | a sheaf of straight rods; a thick stump with a head of twigs |
+| Bent birch | `birch_windbent` 7 m | grew up in the wind, all to one side |
+| Verdigris tree | `verdigris` 15 m, `verdigris_leaning` 13 m, `verdigris_young` 6 m | bark like old copper, brown in its cracks and green on what the weather reaches, and leaves of the same green |
+| Parasol tree | `parasol` 17 m, `parasol_low` 14 m, `parasol_young` 7 m | flat layers of rose-coloured leaves above each other, with sky between them |
+
+- **`storeys`** in a species' data makes such layers: the lowest at `from` metres, one each `each` metres above it, and how `flat` they are. Branches, leaves and what is solid all move up or down towards the nearest one. A leaf card is
+  not made quite as flat as its layer, or nobody would see it from the side.
+- **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side.
+- **They have a colour of their own**, but for the poplars, the pollards and the bent birches, which take the palette of [their region](world-building.md#the-trees-of-the-open-land).
 
 ## The undergrowth
 

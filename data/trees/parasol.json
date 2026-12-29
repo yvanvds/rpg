@@ -1,0 +1,20 @@
+{
+	"_comment": "A parasol tree, some 11 m: its rose leaves lie in wide, flat layers above each other, with air between them.",
+	"name": "Parasol",
+	"seed": 541,
+	"bark_material": "res://assets/trees/parasol_bark.tres",
+	"leaf_material": "res://assets/trees/parasol_leaves.tres",
+	"texel_density": 520,
+	"bark_brightness": [0.75, 1.1],
+	"takes_leaf_palette": false,
+	"leaves_lie": 0.55,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"trunk": {"quality": 2, "flare": 0.8, "flare_height": 0.07, "flare_lobes": 0.8, "sink_depth": 0.3, "height": 10.4, "radius_bottom": 0.3, "radius_top": 0.07, "lean": 0.9, "wobble": 0.35},
+	"branch_levels": [
+		{"count": 24, "terminal": true, "start": 0.38, "end": 1.0, "angle": 84.0, "length": 0.5, "length_curve": [[0, 0.9], [0.35, 1], [0.8, 0.95], [1, 0.85]], "radius": 0.4, "segments": 4, "gnarl": 0.3, "up_force": 0.0},
+		{"count": 7, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.4, "radius": 0.5, "segments": 2, "gnarl": 0.2, "up_force": 0.25}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.8, "leaf_inner_ao": 0.45, "leaf_count": 3, "leaf_size": 1.35, "leaf_start": 0.25, "leaf_angle": 50.0},
+	"storeys": {"from": 4.1, "each": 3.2, "flat": 0.8}
+}

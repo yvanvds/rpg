@@ -35,7 +35,7 @@ const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
 		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7

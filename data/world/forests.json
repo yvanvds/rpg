@@ -120,7 +120,23 @@
 		"oak_crooked_ivy": {"crown": 6.4, "free": 1.6, "size": [0.86, 1.1]},
 		"oak_forked_ivy": {"crown": 7.4, "free": 1.6, "size": [0.86, 1.1]},
 		"oak_burly_ivy": {"crown": 7.8, "free": 2.2, "size": [0.85, 1.12]},
-		"beech_forked_ivy": {"crown": 7.6, "free": 1.6, "size": [0.84, 1.08]}
+		"beech_forked_ivy": {"crown": 7.6, "free": 1.6, "size": [0.84, 1.08]},
+		"poplar": {"crown": 2.0, "free": 1.2, "size": [0.85, 1.15]},
+		"poplar_tall": {"crown": 2.5, "free": 1.5, "size": [0.88, 1.08]},
+		"poplar_young": {"crown": 1.1, "free": 0.8, "size": [0.7, 1.25]},
+		"apple": {"crown": 2.9, "free": 0.9, "size": [0.85, 1.15]},
+		"apple_old": {"crown": 3.8, "free": 1.3, "size": [0.88, 1.12]},
+		"cherry": {"crown": 3.3, "free": 1.0, "size": [0.8, 1.15]},
+		"cherry_low": {"crown": 3.6, "free": 1.1, "size": [0.85, 1.12]},
+		"verdigris": {"crown": 4.6, "free": 1.8, "size": [0.85, 1.15]},
+		"verdigris_leaning": {"crown": 4.2, "free": 1.6, "size": [0.85, 1.12]},
+		"verdigris_young": {"crown": 1.9, "free": 0.8, "size": [0.75, 1.25]},
+		"parasol": {"crown": 4.9, "free": 1.4, "size": [0.85, 1.15]},
+		"parasol_low": {"crown": 5.0, "free": 1.4, "size": [0.85, 1.15]},
+		"parasol_young": {"crown": 2.1, "free": 0.8, "size": [0.75, 1.25]},
+		"osier": {"crown": 1.7, "free": 1.3, "size": [0.75, 1.2]},
+		"willow_pollard": {"crown": 2.8, "free": 1.4, "size": [0.85, 1.15]},
+		"birch_windbent": {"crown": 2.6, "free": 1.0, "size": [0.7, 1.15]}
 	},
 	"forests": {
 		"elderwood": {

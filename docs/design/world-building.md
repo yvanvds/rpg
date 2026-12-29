@@ -1511,7 +1511,8 @@ Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense eno
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: 6.5 to 7 minutes for all forests, and up to 10 GB (2026-12-28, with other work going on)
+tools/worldgen/build_trees.py    # after build_ground.py: 6.5 to 7 minutes for all forests, and up to 11 GB (2026-12-29, with other work going on)
+tools/worldgen/build_groves.py   # always after it: the trees of the open land, 2 minutes
 tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
@@ -1550,7 +1551,7 @@ outline there says which land is its own.
   thins out into single trees. Scree and rock bear few trees or none besides, so the mountain firs need no parts of their own.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 118 are taken), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement (but for a few on [the common](#the-land-round-a-settlement) of one in a forest, #442), within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -2497,6 +2498,94 @@ hide water and ground, which cost more to draw. The order of the turns makes no 
 
 These times are of the drawing alone. Listing the plants takes some 0.05 ms more a frame. The map of what is far away takes the CPU 9 ms for each 32 m that one walks, at most about 0.7 ms a frame
 but for the last block it begins.
+
+### The trees of the open land
+
+Small woods, rows, orchards, loose groups and single trees outside the forests (#414). Which kinds stand in which region is in [Nature](nature.md#the-trees-of-the-open-land).
+
+```sh
+tools/worldgen/build_groves.py    # right after build_trees.py: about 2 minutes, and up to 5.5 GB of memory (2026-12-29, with other work going on)
+tools/worldgen/check_groves.py    # goes over every tree: 5 seconds
+```
+
+[`tools/worldgen/build_groves.py`](../../tools/worldgen/build_groves.py) puts them, by [`groves.json`](../../data/world/groves.json), **in the same files as the trees of the forests**, `world_build/trees/`, so whatever reads those has them: the game, the rocks, the
+wonders and the meadows, which keep clear of them. Run it after each `build_trees.py`, and again as often as you like: it begins with the forests alone, which `build_trees.py` leaves in `trees/raw/`, and never moves one of their trees. What comes after
+the trees has to be built again then. `world_build/groves/` has a map to look at, `groves.jpg`, and a list of every wood, row, orchard and group with its place, `groves.json`. `--only x3z3` places those of one tile of the ground, and `--only-parts` draws only the map.
+
+- **The land decides**: the regions are those of [the meadows](#the-meadows), but each has parts of its own for its trees, laid out in the same way by another seed. So a poppy field can have poplars in one place and none in another.
+- **A small wood** is an island of 7 to 80 trees with an irregular edge, some of them long, some with a glade. Its trees, the young ones and bushes under them and the dead wood and stones there are placed [as those of a forest](#the-trees), in layers, so
+  it looks like one from inside. From three quarters of the open land it is less than 400 m to one. Where fewer than seven old trees find room, there is none.
+- **A row** is a run of one kind along a road, a brook, a river or the edge of a field, on one side or both, with gaps where an old tree is gone, and now and then a young one in its place. Those by the water are loose and mixed. There are more
+  along the roads near a town.
+- **The fields** all lie the same way over about a kilometre, which the rows and the orchards go by.
+- **An orchard** lies on level ground, in straight lines. A town of humans or gnomes can have some round it.
+- **A loose group** has 3 to 10 trees, most of one kind, on a rise, at a crossroads or near a bridge.
+- **Near a forest** the woods can be of its kinds (`near_forests`), up to 850 m away.
+- **They keep clear** of roads, water, settlements, caves, steep slopes, the forests and each other, by the same rules as the trees of the forests.
+- **No land is planted twice.** Where a forest [thins out](#the-borders), its groups and single trees stand in the open land, and small woods grow round those: they keep away from the closed wood only. Of a forest's own land they take what is more than half open at its
+  edge, and never what people made there: the commons, the felled grounds and the coppices [round a settlement](#the-land-round-a-settlement).
+- **Their colours** are those of a [palette](trees-and-foliage.md#leaf-colours) for each region.
+- **From afar** the forests leave out many of their trees, but where there are only thirty one would see that. So a tree here has a lower chance to be left out (`seen_afar`).
+- **A new recipe or part moves nothing** that doesn't go by it: everything follows from the seed, its name and its place, never from a number in a list.
+
+| In `groves.json` | What it does |
+| - | - |
+| `layers`, `woods` | the layers that a small wood can have, with the keys of those [of a forest](#what-grows-where); and the kinds of woods: their `size` (metres from the middle), how `long`, how `ragged`, what they `like`, how many have a `glade`, which kinds are in which layer, and what lies there (`fallen`) |
+| `rows` | `step` from tree to tree, `off` from the edge of the road or the water, the length of a `run`, the share on `both` sides, how many are `gone` or `renewed`, and how `loose` it is |
+| `orchards`, `groups` | how `wide` and `long`, and the `step`; how many trees (`count`) and how many of them are `alike` |
+| `regions` | each with its `palette`, what is `everywhere`, and its `parts`: a `share` and what it `likes`, or a place by hand (`at`); and of `woods`, `groups`, `lone` trees, `fields` and `orchards` how many there are on a square kilometre (`each`), of `roads` and `water` the `share` with a row |
+| `towns`, `near_forests`, `by_hand` | the orchards round the towns; the woods near a forest; and those that are put somewhere |
+| `keeps`, `grounds`, `steep` | how far all of it keeps from what, on which painted ground it grows, and how steep it can be |
+
+#### Places to look at the trees of the open land
+
+Start with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES` and go straight on. The real player walked at least 55 m straight on from each on 2026-12-29; a new wood, rock or part can move what is there.
+
+**Three walks**, each 900 m, some ten minutes at a walk and three at a run:
+
+| From | `--look` | Through |
+| - | - | - |
+| `1035,-870` | `191` | the Moss vale: copses, a cherry lane, lawns with an avenue of oaks, and the willow mead |
+| `2293,2111` | `223` | the Long Acres, with their cherry orchard, spinneys, single oaks and a wind belt, into the Gear Hills |
+| `-2874,-641` | `226` | from the willow mead and a copse of the Moss vale up to the oak dens and the pine tops of the western crags |
+
+**Each kind of place**: an avenue `1115,-1704` (`270`), poplars at the edge of fields `-4032,141` (`15`), pollard willows between fields `-4337,5466` (`330`), an apple orchard `-1458,3993` (`210`), trees along a brook `-2106,-5830` (`255`), a small wood `435,-270` (`270`), a loose group `-5910,740` (`105`),
+and by hand Tinkle Copse `2934,577` (`300`).
+
+| Region | A place in each part, with `--look`; the first is the nearly bare one |
+| - | - |
+| Goldmead | open fields `-3391,917` (`270`), poplar fields `-4032,141` (`15`), spinneys `-2232,2928` (`270`), willow brook `-5758,3252` (`210`) |
+| Brook Hills | bare hills `516,980` (`195`), beeches on the tops `-2250,264` (`45`), copses `-372,470` (`120`), alders `-2514,45` (`270`) |
+| Moss vale | lawns `-2084,-790` (`0`), copses `-2511,31` (`345`), cherry lanes `1115,-1704` (`270`), willow mead `-53,339` (`315`), birches `435,-270` (`270`) |
+| Long Acres | bare `1859,427` (`270`), oaks `1723,1736` (`135`), wind belts `2766,1943` (`315`), spinneys `2072,1815` (`345`), round Tinkle Copse `2934,577` (`300`) |
+| North vale | pasture `1824,-3359` (`315`), birch land `2028,-3422` (`60`), firs and larches `-2561,-3727` (`15`), alders `1197,-3582` (`75`) |
+| Eastern Downs | open down `2476,-2180` (`300`), thorns `2997,-2373` (`337`), rings of beeches `3186,-1553` (`270`), woods in the combes `2289,-3236` (`15`) |
+| Frostspine | bare slopes `-2106,-5830` (`255`), islands of firs `-5876,-3931` (`330`), rowans, high up in the snow `1608,-4717` (`270`) |
+| North coast | windy grass `-1488,-6774` (`0`), bent birches `-2837,-5932` (`195`), pines `-161,-6416` (`270`), alders `-2498,-5988` (`135`) |
+| Western crags | poor grass `-3502,-766` (`315`), rowans `-5910,740` (`105`), oaks in the dens `-4239,156` (`270`), pines on the tops `-3638,-62` (`270`) |
+| Gear Hills | open hills `525,3117` (`315`), orchards `-1458,3993` (`210`), hazel woods `-1347,4877` (`285`), beeches `929,2746` (`165`), poplar lanes `600,3241` (`195`) |
+| Sedge land | open sedge `-1750,4082` (`165`), orchards `-2037,3057` (`30`), rows of willows `-4337,5466` (`330`), spinneys `-3380,4136` (`270`) |
+| Dry south | dry grass `2330,5137` (`0`), umbrella pines `2674,4930` (`270`), oak pastures `3213,5297` (`105`) |
+| East coast | open coast `6045,-2933` (`285`), copses `6490,3593` (`345`), bent pines `6255,3648` (`75`), alders and willows `5930,-2332` (`0`), the Verdigris `5211,5856` (`90`) |
+| Ironback | bare slopes `5638,-2018` (`300`), pines `3326,1838` (`15`), rowans `3559,-987` (`225`), parasol trees `5248,2171` (`285`) |
+| Moss Fens | open fen `61,6249` (`270`), bellwillows `1334,6163` (`240`), alders `-15,6485` (`270`) |
+| Cold shore | bare `-4213,-5534` (`45`), bent trees `-4018,-5611` (`225`) |
+| Warm shore | bare `-4451,5773` (`270`), umbrella pines `-3144,4368` (`270`), bent pines `-6169,4821` (`120`) |
+
+#### What the trees of the open land cost
+
+GPU time of a frame without any trees → with them, on the owner's laptop (RTX 5070 Laptop, 2026-12-29, no other render going on), with `tools/render_forest.gd --time 1`, at the places with the most trees outside the forests. "The owner's" are Medium with the owner's effects.
+
+| At | Medium, 1920 × 1080 | The owner's, 2560 × 1440 |
+| - | - | - |
+| Skerry Lights, 231 birches (`1488,-5985,180`) | 12.8 → 12.5 ms | 35.7 → 34.8 ms |
+| before the largest birch wood (`2075,-3449,60`) | 7.8 → 7.3 ms | 25.2 → 24.9 ms |
+| among the orchards of the sedge land (`-2037,3057,30`) | 5.7 → 5.1 ms | 18.1 → 16.8 ms |
+| in a birch wood of the Moss vale (`330,-300,250`) | 6.2 → 6.4 ms | 17.2 → 21.7 ms |
+
+From outside a wood costs nothing: it hides the grass and the ground behind it. At Skerry Lights a frame takes that long without the trees too.
+
+[`tests/assets/test_worldgen_groves.gd`](../../tests/assets/test_worldgen_groves.gd) tests the tool on a made-up kilometre.
 
 ### The meadows
 
