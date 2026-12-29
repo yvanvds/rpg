@@ -40,8 +40,8 @@ const QUALITY := {
 ## A kind that is lower than this, in metres, is gone from so many times its height away on, on Medium: it would be a speck.
 const LOW := 2.5
 const GONE := 75.0
-## How large the Field in trees.glsl is: 8 times four numbers.
-const FIELD_BYTES := 8 * 16
+## How large the Field in trees.glsl is: 9 times four numbers.
+const FIELD_BYTES := 9 * 16
 ## Room for the shadows that pictures throw, as in trees.glsl.
 const MOST_FAR_SHADOWS := 8192
 ## The height in metres from which on a tree has its levels of detail farther away, as in trees.glsl.
@@ -63,6 +63,8 @@ var quality := "medium":
 var walker: Node3D
 ## The ground that they were placed on.
 var ground := ""
+## That ground as it is drawn, or null: far away that is coarser than it is, and they go up and down with it ([TreeLists]). Set it before [method begin].
+var terrain: Terrain3D
 ## Where the crowns cover the sky, as scenes/shaders/canopy.gdshaderinc has it, and where that map lies: x, z, and 1 / metres across.
 var canopy: ImageTexture
 var canopy_lies := Vector4.ZERO
@@ -247,6 +249,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		tree.free()
 		_trunks.append(faces if _as_drawn[-1] or faces.is_empty() else trunk(faces))
 	if fallen != null:
+		fallen.terrain = terrain
 		fallen.begin()
 	var glows: Dictionary[String, Vector3] = {}
 	for i in _kinds.size():
@@ -328,7 +331,7 @@ func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
 		if covers_sky:
 			RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
-		var numbers := seen_by(_camera, _sun, quality)
+		var numbers := seen_by(_camera, _sun, quality, terrain)
 		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
 		if fallen != null:
 			fallen.fill(numbers)
@@ -383,6 +386,7 @@ func _make_lists() -> void:
 	shadow.set_shader_parameter(&"for_shadow", true)
 	_lists.add(_quad(_far_material), count(), scenario, false)
 	_lists.add(_quad(shadow), mini(count(), MOST_FAR_SHADOWS), scenario, true)
+	_lists.terrain = terrain
 	_lists.start(_trees.to_byte_array(), FIELD_BYTES, COMPUTE.get_spirv(&"trees"))
 
 
@@ -502,8 +506,9 @@ static func shadows_reach(sun: DirectionalLight3D) -> float:
 	return sun.directional_shadow_max_distance if is_instance_valid(sun) and sun.is_visible_in_tree() and sun.shadow_enabled else 0.0
 
 
-## The numbers of the Field in trees.glsl, for what [param camera] sees, with that [param sun] and a key of [constant QUALITY].
-static func seen_by(camera: Camera3D, sun: DirectionalLight3D, how_well: String) -> PackedByteArray:
+## The numbers of the Field in trees.glsl, for what [param camera] sees, with that [param sun], a key of [constant QUALITY] and the ground
+## [param on], or null.
+static func seen_by(camera: Camera3D, sun: DirectionalLight3D, how_well: String, on: Terrain3D) -> PackedByteArray:
 	var numbers := PackedVector4Array()
 	# Left, top, right and bottom.
 	for plane: Plane in camera.get_frustum().slice(2, 6):
@@ -513,6 +518,8 @@ static func seen_by(camera: Camera3D, sun: DirectionalLight3D, how_well: String)
 	var to_sun := sun.global_basis.z.normalized() if shadows > 0.0 else Vector3.UP
 	var how: Dictionary = QUALITY[how_well]
 	numbers.append_array([Vector4(eye.x, eye.y, eye.z, 0.0), Vector4(to_sun.x, to_sun.y, to_sun.z, shadows), how.ends, Vector4(how.thin.x, how.thin.y, 0.0, 0.0)])
+	var middle := on.get_clipmap_target_position() if is_instance_valid(on) else Vector3.ZERO
+	numbers.append(Vector4(middle.x, middle.z, on.mesh_size, on.vertex_spacing) if is_instance_valid(on) else Vector4.ZERO)
 	return numbers.to_byte_array()
 
 

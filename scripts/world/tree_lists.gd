@@ -8,9 +8,13 @@ extends RefCounted
 const OF_KIND := 4
 ## The numbers that a surface has in what one draws with; the second is how many there are.
 const PER_SURFACE := 5
+## The regions that a ground can have: 32 by 32 of them, as in trees.glsl.
+const REGIONS := 1024
 
 ## How many lists there are after those of the kinds, which all kinds share: the pictures, and what throws their shadows.
 var shared := 2
+## The ground that they stand on, or null: far away it is drawn coarser than it is, and what stands on it with it (#472).
+var terrain: Terrain3D
 
 ## They have to stay as long as the lists do.
 var _meshes: Array[Mesh] = []
@@ -25,6 +29,11 @@ var _pipeline := RID()
 var _field := RID()
 var _trees := RID()
 var _sets: Array[RID] = []
+## The heights of the ground that the first of those has, where there are none, and what reads them.
+var _heights := RID()
+var _no_heights := RID()
+var _regions := RID()
+var _sampler := RID()
 
 
 func is_empty() -> bool:
@@ -89,8 +98,15 @@ func _set_up(trees: PackedByteArray, field_bytes: int, code: RDShaderSPIRV) -> v
 	_pipeline = device.compute_pipeline_create(_shader)
 	_field = device.uniform_buffer_create(field_bytes)
 	_trees = device.storage_buffer_create(trees.size(), trees)
-	_sets = [device.uniform_set_create([GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_field]),
-			GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, [_trees])] as Array[RDUniform], _shader, 0)]
+	_sampler = device.sampler_create(RDSamplerState.new())
+	_regions = device.storage_buffer_create(4 * REGIONS)
+	var format := RDTextureFormat.new()
+	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+	format.format = RenderingDevice.DATA_FORMAT_R32_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_no_heights = device.texture_create(format, RDTextureView.new())
+	_sets = [RID()]
+	_lay_ground(device, false)
 	var of_kinds := _lists.size() - shared
 	for first in range(0, of_kinds, OF_KIND):
 		var lists := _lists.slice(first, first + OF_KIND) + _lists.slice(of_kinds)
@@ -103,6 +119,27 @@ func _set_up(trees: PackedByteArray, field_bytes: int, code: RDShaderSPIRV) -> v
 	_clear(device)
 
 
+## Gives the shader the heights of the ground, anew when Terrain3D has made others.
+func _lay_ground(device: RenderingDevice, is_there: bool) -> void:
+	var heights := RID()
+	if is_there:
+		heights = RenderingServer.texture_get_rd_texture(terrain.data.get_height_maps_rid())
+	if not heights.is_valid():
+		heights = _no_heights
+	if heights == _heights and device.uniform_set_is_valid(_sets[0]):
+		return
+	if _sets[0].is_valid() and device.uniform_set_is_valid(_sets[0]):
+		device.free_rid(_sets[0])
+	_heights = heights
+	if heights != _no_heights:
+		var regions := terrain.data.get_region_map().to_byte_array()
+		device.buffer_update(_regions, 0, regions.size(), regions)
+	_sets[0] = device.uniform_set_create([GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_field]),
+			GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, [_trees]),
+			GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [_sampler, heights]),
+			GpuLists._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, [_regions])] as Array[RDUniform], _shader, 0)
+
+
 func _clear(device: RenderingDevice) -> void:
 	for i in _lists.size():
 		var draws := RenderingServer.multimesh_get_command_buffer_rd_rid(_lists[i])
@@ -113,16 +150,18 @@ func _clear(device: RenderingDevice) -> void:
 func _take_down() -> void:
 	var device := RenderingServer.get_rendering_device()
 	# The sets of the lists went with them.
-	for rid: RID in _sets + [_field, _trees, _pipeline, _shader]:
+	for rid: RID in _sets + [_field, _trees, _regions, _no_heights, _sampler, _pipeline, _shader]:
 		if rid.is_valid() and (not rid in _sets or device.uniform_set_is_valid(rid)):
 			device.free_rid(rid)
 	_sets.clear()
+	_heights = RID()
 
 
 func _fill(numbers: PackedByteArray, kinds: Array[PackedByteArray], counts: PackedInt32Array) -> void:
 	if _sets.is_empty() or _lists.is_empty():
 		return
 	var device := RenderingServer.get_rendering_device()
+	_lay_ground(device, is_instance_valid(terrain))
 	device.buffer_update(_field, 0, numbers.size(), numbers)
 	_clear(device)
 	var compute := device.compute_list_begin()

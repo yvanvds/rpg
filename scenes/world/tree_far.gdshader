@@ -39,6 +39,8 @@ uniform vec4 moss_color : source_color = vec4(0.45, 0.56, 0.2, 1.0);
 uniform bool for_shadow = false;
 uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
 uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;
+// A trunk that is this wide in the picture, in its own pixels, is drawn from however far away.
+uniform float thinnest : hint_range(0.5, 8.0) = 2.0;
 // How much of the sun is left on a crown that lies in its own shade in places, as the leaves of the near ones do.
 uniform float sun_share : hint_range(0.0, 1.0) = 0.8;
 
@@ -95,7 +97,9 @@ void fragment() {
 		look.a *= step(chance(floor(UV * 48.0) + which.w), shown);
 	}
 	ALPHA = look.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	// Far away a trunk fills less than half a pixel, and without it the crown hangs in the air (#472). So in the one column of pixels where it stands, a trace of bark is enough.
+	float beside = abs(UV.x - 0.5) / max(fwidth(UV.x), 1e-6);
+	ALPHA_SCISSOR_THRESHOLD = mix(0.5, min(thinnest * exp2(-mip), 0.5), clamp(2.0 * look.b, 0.0, 1.0) * (1.0 - smoothstep(0.5, 1.0, beside)));
 	bark = look.b;
 	float light = 3.0 * look.r * look.r;
 	vec3 leaves = leaf_colour(own_color, light, look.g * 2.0 - 1.0);

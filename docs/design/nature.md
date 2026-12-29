@@ -170,6 +170,8 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 
 **Its trees with a name**: the Rainmother herself (`--at rainmother_eldest`), and round her the Rain's Daughter, the Grey Widow and the Listener; the Chime Mother, the widest bellwillow, by a pool near Evenbough; and the Old Blue Man, a duskleaf.
 
+**On the crags in the west the wood stays low** (#472): from about 125 to 185 m up its giants give way to young ones and duskleaves of 8 to 14 m, a few together. Giants of 55 to 78 m stood up there before, and from the Moss vale they made that mountain look small and near.
+
 **Evenbough has great trees between its houses** (#442), which are still to come; there the wood is light, with grass below it.
 
 **The large and the glowing mushrooms** (#419) stand at the foot of the giants, on the fallen giants, by the black pools and round the Rainmother's glade. Nowhere else does one meet so much that glows ([where and how many](world-building.md#mushrooms-crystals-and-ice)).

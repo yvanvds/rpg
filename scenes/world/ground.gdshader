@@ -183,6 +183,7 @@ float interpolated_height(vec2 pos) {
 	return h;
 }
 
+// How high its vertices are is worked out once more in raised_at() of trees.glsl, for what stands on it far away (#472): change both.
 void vertex() {
 	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 

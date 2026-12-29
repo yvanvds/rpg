@@ -1269,6 +1269,10 @@
 		},
 		"gloamwood": {
 			"palette": "gloamwood",
+			"stunted": {
+				"heights": [125, 185], "size": 0.7,
+				"becomes": {"giant": "giant_young", "giant_broad": "giant_young", "giant_vines": "giant_young", "giant_hollow": "giant_young", "giant_hollow_broken": "giant_young", "duskleaf_old": "duskleaf"}
+			},
 			"edge": {
 				"inside": 80, "outside": 60, "strays": 155, "lasts": {"giants": [0.0, 0.6], "roof": [0.0, 0.94], "young": [0.1, 1.0], "ferns": [0.05, 0.9], "saplings": [0.2, 1.0]},
 				"rim": {

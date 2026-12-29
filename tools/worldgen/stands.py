@@ -22,6 +22,9 @@ round it a kind of glade says what is other in the layers, as a part does, on to
 A kind can have several shapes (#439): under "shapes" a forest says for a kind which others stand in its place there, and how common each is. That is settled last of all, after
 the hollow and the rare trees, and moves nothing: with_shapes().
 
+High up on its mountains a forest can stay low (#472): under "stunted" it says from where on, which kinds become which smaller ones there, and how small all of them get. That is
+settled after everything else, and moves nothing either: stunt().
+
 At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are. Then, when the dead wood lies,
 some become hollow (#426; hollows.py), and at last the rare ones come (#410; rarities.py).
 
@@ -54,7 +57,8 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}, "forsaken": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": [], "shapes": {}, "edge": {}, "forsaken": {}, "stunted": {}}
+STUNTED = {"heights": None, "becomes": None, "size": None}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
 PART = {"palette": "", "share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}, "sharp": False, "made": False, "grazed": False}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
@@ -139,6 +143,13 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             raise SettingsError(f"forests.json: the shapes of {name} have an unknown kind {', '.join(sorted(unknown))}")
         if any(not shapes or min(shapes.values()) <= 0 for shapes in forest["shapes"].values()):
             raise SettingsError(f"forests.json: a kind among the shapes of {name} has none, or one that is not there at all")
+        if forest["stunted"]:
+            stunted = forest["stunted"] = filled(f"what is stunted in {name}", forest["stunted"], STUNTED)
+            unknown = {*stunted["becomes"], *stunted["becomes"].values()} - set(settings["kinds"])
+            if unknown:
+                raise SettingsError(f"forests.json: what is stunted in {name} has an unknown kind {', '.join(sorted(unknown))}")
+            if len(stunted["heights"] or []) != 2 or not stunted["heights"][0] < stunted["heights"][1] or not 0.0 < stunted["size"] <= 1.0:
+                raise SettingsError(f"forests.json: what is stunted in {name} needs two heights, the second higher than the first, and a size of more than 0 and at most 1")
         check_ground(f"the ground of {name}", forest["ground"])
         layers = {layer["id"]: layer for layer in forest["layers"]}
 
@@ -191,6 +202,22 @@ def by_height(height, limits, x, z, seed):
     is the tree line. Noise makes both borders ragged, so that single trees go farther."""
     ragged = height + HEIGHT_RAGGED[0] * fractal(x, z, seed, "heights", *HEIGHT_RAGGED[1:])
     return smoothstep((ragged - limits[0]) / max(limits[1] - limits[0], 1e-6)) * (1.0 - smoothstep((ragged - limits[2]) / max(limits[3] - limits[2], 1e-6)))
+
+
+def stunt(trees, stunted, kinds, height, seed, named=()):
+    """Has the [trees] stay low where they stand high up, at a [height] each: from the first of the heights in [stunted] on more and more of them are the smaller kind that theirs
+    "becomes", and all get smaller, down to "size" times what they were from the second on. Those that are [named], by "x" and "z", stay as they are. Each stays where it is."""
+    if not stunted or not len(trees):
+        return
+    much = by_height(height, [*stunted["heights"], 1e9, 2e9], trees.x, trees.z, seed)
+    for one in named:
+        much = np.where(np.hypot(trees.x - one["x"], trees.z - one["z"]) > 0.1, much, 0.0)
+    names = list(kinds)
+    becomes = np.arange(len(names))
+    for name, other in stunted["becomes"].items():
+        becomes[names.index(name)] = names.index(other)
+    trees.kind = np.where(chances(np.rint(trees.x * 100.0), np.rint(trees.z * 100.0), seed, 80) < much, becomes[trees.kind], trees.kind)
+    trees.size = trees.size * (1.0 - (1.0 - stunted["size"]) * much)
 
 
 class Land:

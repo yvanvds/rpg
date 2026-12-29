@@ -1549,6 +1549,8 @@ outline there says which land is its own.
 - **`area`**: the outline of a wood that is not in the layout, such as the coppice round Hazelwick (#410) and the firs of the mountains (#411). It keeps clear of the forests, for which nothing changes.
 - **`heights`**: between which heights it grows (#411): four numbers in metres, where it begins, from and up to where all of it is there, and the tree line. Noise moves them by up to some 70 m, so the wood
   thins out into single trees. Scree and rock bear few trees or none besides, so the mountain firs need no parts of their own.
+- **`stunted`**: high up its trees stay low (#472). Between the two `heights`, in metres and as ragged as those above, more and more of them are the smaller kind that theirs `becomes`, and all go down to `size` times what they were. It is settled after everything
+  else and moves no tree; those with a name stay as they are. In the Gloamwood no giant stands on the crags in the west, from about 125 to 185 m on: at 55 to 78 m they made mountains of 350 m look like hills.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
 **There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
@@ -1589,7 +1591,12 @@ So it costs the CPU next to nothing, and more of them mostly cost where they are
 
 - **A tree higher than 36 m** has its levels and its picture farther away, in proportion to its height (#412): one stands at the foot of a giant while its crown is 40 m up.
 - **Distance and density follow the setting "Model detail"** (`QUALITY` in `tree_field.gd`). On Medium a tall tree goes over to the next level at 28 and 62 m, and into a picture at 115 m, and from 700 m
-  on there are fewer and wider trees. The forest itself is seen as far as the land is.
+  on there are fewer and wider trees. The forest itself is seen as far as the land is. The trees higher than 36 m, about 900 on the continent, all stay, each as wide as it is: one knows them, and wider ones made
+  the mountain they stand on look small (#472).
+- **Far away they stand on the ground as it is drawn** (#472), and so do the rocks, the dead wood, the wonders and the bushes. Terrain3D draws the land with a vertex every 32 m at 2 km, so a ridge between two of them is drawn up to 13 m lower
+  there than it is, and at 3 km up to 28 m: what stood at its real height hung in the air above it. `raised_at()` in `trees.glsl` works out the drawn height as [`ground.gdshader`](../../scenes/world/ground.gdshader) does, to about 0.3 m. Within some 100 m of
+  the player nothing moves, and while one walks nothing jumps: at most 5 cm in 2 m. It takes no time that can be measured (2026-12-29: 9.9 and 30.3 ms at `-2874,-641`, looking to 250°, before and after). A change to the vertices of that shader, or another Terrain3D, needs the same change there;
+  `tests/test_far_ground.gd`, on a display, says whether they still fit.
 - **Trunks are solid** within 24 m of the player, up to 2 m high, a few in each step; those within 5 m are there at once, and all of them where one is put down.
   A hollow tree, and one with [buttress roots](trees-and-foliage.md#the-trees-of-the-gloamwood), is solid as it is drawn.
 - **What is low is not drawn far away**: saplings and brambles, below 2.5 m, are gone 90 to 180 m away on Medium, by their height.
@@ -2055,7 +2062,7 @@ tools/worldgen/check_rocks.py    # looks at every one of them, and counts them b
 - **None lies** on a road, in water (but for those of the coast), in a settlement or before a cave. What `check_rocks.py` finds of that on the whole continent is an error.
 - **The same seed lays the same.** The continent is laid in pieces of 1 km at once, and where two meet, a set of the one gives way to a set of the other.
 
-**In the game** [`RockField`](../../scripts/world/rock_field.gd), a kind of `FallenField`, draws them, on the GPU, in three levels of detail. A rock of a metre is gone after some 100 m on Medium, shrinking away, a block as large as a house after 600 m, and an arch after 2.8 km.
+**In the game** [`RockField`](../../scripts/world/rock_field.gd), a kind of `FallenField`, draws them, on the GPU, in three levels of detail. Far away they lie on the ground as it is drawn, [as the trees do](#in-the-game). A rock of a metre is gone after some 100 m on Medium, shrinking away, a block as large as a house after 600 m, and an arch after 2.8 km.
 What is lower than 16 cm is not solid: one steps over it. The others are solid as they are seen, on any setting; the small ones within 7 m.
 
 **What they cost**: GPU time of a frame without → with them, by turns in one run, where the most lie, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):

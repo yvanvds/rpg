@@ -12,7 +12,7 @@ data/world/forests.json says which forests have trees, of which kinds, how many 
 each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
 a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Then the forest grows once more with gradual borders
-(borders.py), and regrown.py puts that wood in the first near those (#440). At last some get another shape of their kind (#439). Round the small lakes of data/world/small_lakes.json the wood
+(borders.py), and regrown.py puts that wood in the first near those (#440). At last some get another shape of their kind (#439), and high up on the mountains they stay low (#472). Round the small lakes of data/world/small_lakes.json the wood
 opens, and lake_shores.py plants what likes the water there (#443). Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
 
@@ -330,6 +330,7 @@ class Builder:
             trees, (kind, numbers) = self.beside_ways(trees, land, kind, numbers, named)
         if self.lakes.lakes:
             trees, (kind, numbers) = self.by_lakes(trees, kind, numbers, named)
+        stands.stunt(trees, whole_forest["stunted"], self.settings["kinds"], land.at(land.height, trees.x, trees.z), whole_forest["seed"], named)
         return trees, land, (kind, numbers), named
 
     def work(self, name, town, felling, land, trees, kind, numbers, may_stand):

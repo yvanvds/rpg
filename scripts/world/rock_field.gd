@@ -128,7 +128,7 @@ func set_camera(camera: Camera3D) -> void:
 
 func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
-		fill(TreeField.seen_by(_camera, _sun, quality))
+		fill(TreeField.seen_by(_camera, _sun, quality, terrain))
 
 
 func _physics_process(_delta: float) -> void:

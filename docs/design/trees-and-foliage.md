@@ -457,6 +457,8 @@ Decided and made in #408, for the [trees on the continent](world-building.md#the
   [`tools/render_tree_pictures.gd`](../../tools/render_tree_pictures.gd) takes 32 of each kind, from eight sides and four heights, into `assets/trees/far/`.
 - **The pictures have no light and no leaf colour**: only how light a place is, how ripe the leaf there, whether it is bark, and which way it faces. So each tree keeps its own
   colour of the palette, and the sun, dusk and the shade light it as they do the near ones.
+- **A trunk is drawn from however far away** (#472): what fills less than half a pixel is left out, and without their trunks the crowns hung in the air. So in the one column of pixels where the trunk stands, a trace of bark is enough (`thinnest`). It is
+  only that column, or a bare crown would become a blob.
 - Pictures throw shadows too, from where the meshes no longer do.
 
 **Take the pictures anew when a tree changes**, or when a new kind is in `data/world/forests.json`:
