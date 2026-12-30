@@ -292,8 +292,10 @@ def build(world, layout, caves, forests, jobs, what, what_fell, godot, only=None
         os.makedirs(out)
     seen = []
     for place in settings["places"]:
+        if place.get("left_out"):
+            continue
         at = place["pieces"][0]["at"]
-        seen.append({"id": place["id"], "name": place["name"], **({"why": place["why"]} if place["why"] else {}), "kind": place["pieces"][0]["kind"], "at": at, "from": place["from"],
+        seen.append({"id": place["id"], "name": place["name"], **({"why": place["why"]} if place["why"] else {}), **({"guards": place["guards"], "strikes": place["ring"]} if place["ring"] else {}), "kind": place["pieces"][0]["kind"], "at": at, "from": place["from"],
                      "look": round(float(np.degrees(np.arctan2(at[0] - place["from"][0], place["from"][1] - at[1]))) % 360.0, 1)})
     if some is not None:
         seen = some_tiles.listed_in(some, seen, before["landmarks"])

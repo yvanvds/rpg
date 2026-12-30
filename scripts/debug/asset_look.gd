@@ -136,7 +136,13 @@ func _make(id: String) -> Node3D:
 	var path: String = FOLDERS.filter(func(folder: String) -> bool: return ResourceLoader.exists(folder % id))[0] % id
 	var found := load(path)
 	if found is PackedScene:
-		return found.instantiate()
+		var guard := GuardTree.of(found)
+		if guard == null:
+			return found.instantiate()
+		# It wakes, as in the world, when the player comes near.
+		guard.walker = _player
+		guard.camera = _player.get_node(^"%Camera3D")
+		return guard
 	# A plant is a mesh, and never alone; PlantField tells its shader how much of it there is, here all.
 	var plants := MultiMesh.new()
 	plants.transform_format = MultiMesh.TRANSFORM_3D

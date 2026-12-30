@@ -340,7 +340,7 @@ Most kinds are missing from most parts. What each has is data, in [`groves.json`
 
 ### Trees that mages made
 
-The invented trees above grew by themselves, however strange they are. These did not: mages bred them for a use, and people plant them where they are of use. So one finds them near people, in rows and at even distances, and not in the wild; and each looks like
+The invented trees above grew by themselves, however strange they are. These did not: mages bred them for a use, and people plant them where they are of use. So one finds them near people, in rows and at even distances, and not in the wild, but for the ones that keep people away; and each looks like
 what it is for. How they are made is in [Trees and foliage](trees-and-foliage.md#the-trees-that-mages-made).
 
 | Tree | What it is, and what it is for | Where | State |
@@ -348,8 +348,7 @@ what it is for. How they are made is in [Trees and foliage](trees-and-foliage.md
 | Lamp tree | slim and straight, 5 to 6 m, with hardly a leaf; its few branches close round one glowing knot at the top. A warm, steady light on the road from dusk to dawn; by day a pale, smooth knot with a trace of light. Not all came out well: here and there one is dead and dark, one leans, and one has grown wild | along the main roads near the cities and towns, before their gates, where roads meet, and at bridges and fords; farther out they stand wider apart, and then there are none. Not along tracks and paths | **made** and **placed** (#458, draft), with `tools/generate_trees.gd` from `lamptree`, `lamptree_tall`, `lamptree_leaning`, `lamptree_wild` and `lamptree_dead`: bark and leaves of the beech. [Where they stand](world-building.md#the-lamp-trees) |
 | Water tree | it brings up water from deep below: a tight, smooth trunk like a barrel, with a small crown of thick leaves, 4 to 6 m high in all. Tinkerers of the Guild put a **brass tap** in it: bands round the trunk, a pipe, a wheel, a gauge, and below it a bucket or a trough, with a wet spot and a little green. Some have been mended for as long as anyone knows, and one that somebody found has no tap yet | by the roads and tracks through the Ochre Waste, where the next water is far, and in the gardens of three settlements there; the one without a tap stands alone | made and placed by hand (#459, draft). One can't drink there yet |
 | The burning bush | a low thorn bush in flames, with green leaves among them, that never burns up. A mage only wanted a campfire that never goes out | one, `burning_bush`, The Fire That Was Left On: on a rise in the Ochre Waste, away from the roads, but one sees it from them at night | made and placed (#459, draft). It doesn't talk yet (#462) |
-
-Planned are trees that keep watch (#460).
+| Guard tree | thick and knotted, 7 to 9 m, with hardly a leaf; three or four long, heavy limbs end in clubs of wood, like fists. A mage who wanted to be left alone bred it to keep people away from something, and it no longer knows from what, or from whom. The ground is beaten bare as far as it reaches, with torn turf, broken limbs and now and then a skull or a dented shield. Who comes near wakes it: it turns to them, lifts a limb, and brings it down on or beside them, never without that warning. It goes back to sleep when they leave | thirteen, only where something is worth guarding: a glade, an old grove, a named tree, the Giant's Door, which has two. Never on a road or in the only way | **made** and **placed** by hand (#460, draft), [three shapes that move](trees-and-foliage.md#the-guard-trees). [Where they stand](world-building.md#the-guard-trees). A blow does nothing yet to who is under it (#461), and they make no sound |
 
 ## Bushes
 

@@ -86,7 +86,13 @@
 		"water_tree_b": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
 		"water_tree_c": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
 		"water_tree_wild": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
-		"burning_bush": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]}
+		"burning_bush": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
+		"guard_tree_a": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
+		"guard_tree_b": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
+		"guard_tree_c": {"tilt": 0.0, "sink": [0, 0.02], "steep": 14, "high": [1.0, 1.0]},
+		"guard_limb": {"tilt": 0.9, "sink": [0.02, 0.1], "steep": 26, "high": [0.9, 1.1]},
+		"guard_shield": {"tilt": 0.9, "sink": [0.0, 0.05], "steep": 26, "high": [1.0, 1.0]},
+		"guard_clod": {"tilt": 0.8, "sink": [0.02, 0.15], "steep": 26, "high": [0.85, 1.15]}
 	},
 	"sets": {
 		"ice_falls": {"lies": "faces", "likes": {"steep": 1.0}, "pieces": [{"kinds": {"ice_fall": 1}, "count": [1, 1], "at": [0, 0], "size": [0.75, 1.25], "small": 1.4, "touches": 0.0}, {"kinds": {"ice_block_b": 1}, "count": [1, 4], "at": [7, 12], "size": [0.5, 1.2], "small": 1.4, "touches": 0.3}]},

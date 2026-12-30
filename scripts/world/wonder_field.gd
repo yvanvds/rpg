@@ -44,11 +44,17 @@ const KEEPS_PLANTS_OFF := 1.15
 const TRODDEN := 0.9
 const GARDEN := "garden_"
 const GARDEN_TREES: Array[String] = ["garden_fig", "garden_pomegranate"]
+## The names of the guard trees begin so (#460); and so many metres inside its ring the grass begins, thin and torn.
+const GUARD := "guard_tree_"
+const RIM := 0.7
 ## Seconds after which one looks anew which are nearest.
 const LOOKS_ANEW := 0.3
 
 ## Which trees they were placed between: [method trees_of] of the same world, or they stand in trunks, and brackets hang in the air.
 var trees := ""
+
+## The guard trees (#460), which move and so are not listed: each draws itself. The landmarks of the built wonders say of each what it guards.
+var guards: Array[GuardTree] = []
 
 ## The light of the burning bush, or null where there is none; its [member FireLight.burns] is that of the flames too.
 var fire: FireLight
@@ -64,6 +70,10 @@ var _lit := PackedInt32Array()
 var _next := PackedInt32Array()
 var _up := PackedFloat32Array()
 var _until_look := 0.0
+
+
+## A guard tree brought a club down at that place in the world.
+signal struck(tree: GuardTree, place: Vector3)
 
 
 func _init() -> void:
@@ -124,6 +134,9 @@ func _load() -> void:
 		return
 	super()
 	for kind in _kinds.size():
+		if _kinds[kind].begins_with(GUARD):
+			_plant_guards(kind)
+			continue
 		var glow := glow_of(_levels[kind][0])
 		if glow.is_empty():
 			continue
@@ -138,6 +151,22 @@ func _load() -> void:
 			var wide: float = glow[0].a * _pieces[piece * NUMBERS + 3]
 			# A bracket shines away from its trunk.
 			_add_to_site(at + lies.basis.z.normalized() * (0.5 if _kinds[kind].begins_with("bracket") else 0.0), Color(glow[0], wide))
+
+
+## Has the guard trees of that kind stand there and move.
+func _plant_guards(kind: int) -> void:
+	for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
+		var tree := GuardTree.of(load(_scene_of(_kinds[kind])), transform_of(piece))
+		for landmark: Dictionary in landmarks:
+			if landmark.kind == _kinds[kind] and Vector2(landmark.at[0], landmark.at[1]).distance_to(Vector2(tree.position.x, tree.position.z)) < 1.0:
+				tree.title = landmark.id
+		tree.walker = walker
+		tree.camera = _camera
+		tree.quality = quality
+		tree.ground = func(place: Vector3) -> float: return GroundHeight.at(terrain, place, NAN) if is_instance_valid(terrain) else NAN
+		tree.struck.connect(struck.emit)
+		add_child(tree)
+		guards.append(tree)
 
 
 ## Adds a shine at that place to the site that is there, or makes one.
@@ -167,9 +196,28 @@ func _gone(kind: int) -> float:
 	return maxf(gone * GLOWS_FARTHER, GLOWS_LEAST) if not glow_of(_levels[kind][0]).is_empty() else gone
 
 
-## On every setting all of them: a ring with gaps is none.
-func _share(_kind: int) -> float:
-	return 1.0
+## On every setting all of them: a ring with gaps is none. But not the guard trees, which draw themselves.
+func _share(kind: int) -> float:
+	return 0.0 if _kinds[kind].begins_with(GUARD) else 1.0
+
+
+func _set_quality() -> void:
+	super()
+	for tree in guards:
+		tree.quality = quality
+
+
+func begin_for(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
+	super(camera, sun, who)
+	for tree in guards:
+		tree.walker = who
+		tree.camera = camera
+
+
+func set_camera(camera: Camera3D) -> void:
+	super(camera)
+	for tree in guards:
+		tree.camera = camera
 
 
 func _process(delta: float) -> void:
@@ -249,12 +297,18 @@ func lying_in(area: Rect2) -> Array[PackedVector2Array]:
 	return found
 
 
-## Where people walk and no grass grows, in [param area]: round what is kept in a garden. As [method FallenField.lying_in] has it.
+## Where people walk and no grass grows, in [param area]: round what is kept in a garden, and in the ring that a guard tree beats bare. As [method FallenField.lying_in] has it.
 func trodden_in(area: Rect2) -> Array[PackedVector2Array]:
 	_load()
 	var found: Array[PackedVector2Array] = []
 	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
+		if _kinds[kind].begins_with(GUARD):
+			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
+			for tree in guards:
+				if Vector2(tree.position.x, tree.position.z).distance_to(at) < 0.1:
+					found.append(PackedVector2Array([at, at, Vector2(tree.reach - RIM, 0.0)]))
+			continue
 		if not _kinds[kind].begins_with(GARDEN) or _kinds[kind] in GARDEN_TREES:
 			continue
 		var line := _line_of(piece)

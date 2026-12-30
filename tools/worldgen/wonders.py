@@ -12,6 +12,8 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
   all its places in metres from there, to the right and ahead, for who looks that way. "why" is a line of its story;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
+
+The guard trees of guard_trees.json beside it are places too (guards.py, #460).
 """
 
 import os
@@ -21,13 +23,14 @@ from scipy.spatial import cKDTree
 
 import fallen
 import glades as open_places
+import guards
 import rocks
 import stands
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
-PLACE = {"id": None, "name": None, "why": "", "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
+PLACE = {"ring": 0.0, "guards": "", "id": None, "name": None, "why": "", "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
 OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}
@@ -53,6 +56,7 @@ def read_settings(path=SETTINGS, sizes=SIZES):
         if set(found) - set(settings["kinds"]):
             raise stands.SettingsError(f"{file}: {what} has an unknown {', '.join(sorted(set(found) - set(settings['kinds'])))}")
 
+    settings["places"] += guards.places(os.path.dirname(os.path.abspath(path)), sizes)
     for i, place in enumerate(settings["places"]):
         place = settings["places"][i] = filled(f"the place {place.get('id')}", place, PLACE)
         place["pieces"] = [filled(f"a piece of {place['id']}", piece, OF_PLACE) for piece in place["pieces"]]
@@ -176,7 +180,8 @@ class Roots:
 
 
 def places(settings, land_at, may_stand, near=lambda x, z: True):
-    """What is put down by hand, as rocks.landmarks() gives it, of what is [near]. What is only "round" something stands there when it can."""
+    """What is put down by hand, as rocks.landmarks() gives it, of what is [near]. What is only "round" something stands there when it can. A guard tree that has no
+    room for itself and its ring is "left_out", and printed."""
     found = []
     for number, place in enumerate(settings["places"]):
         x, z = place["pieces"][0]["at"]
@@ -194,6 +199,15 @@ def places(settings, land_at, may_stand, near=lambda x, z: True):
             rocks.rest([piece], land)
             return piece
 
+        if place["ring"]:
+            ring = guards.within(x, z, place["ring"])
+            taken = ~may_stand(land, *ring, guards.COVERS, False)
+            tree = put(place["pieces"][0]["kind"], (x, z), np.radians(place["pieces"][0]["way"]), place["pieces"][0]["size"], 1.0)
+            if tree["numbers"] is None or taken.any() or not may_stand(land, tree["circles"][:, 0], tree["circles"][:, 1], tree["wide"], False).all():
+                place["left_out"] = True
+                print(f"NO ROOM: the guard tree {place['id']} is left out, at {x:.0f}, {z:.0f}: "
+                      + ("it is too steep there" if tree["numbers"] is None else f"a tree, a rock, a road, water or a settlement is in {taken.mean():.0%} of its ring"), flush=True)
+                continue
         for piece in place["pieces"]:
             made = put(piece["kind"], piece["at"], np.radians(piece["way"]), piece["size"], 1.0)
             if made["numbers"] is None or not may_stand(land, made["circles"][:, 0], made["circles"][:, 1], made["wide"], False).all():

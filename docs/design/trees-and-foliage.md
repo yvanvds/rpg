@@ -244,6 +244,30 @@ Made in #459 (draft). They stand in the desert, so they are wonders, [as all tha
 
 [`tests/test_water_trees.gd`](../../tests/test_water_trees.gd) has the player walk up to each tap and into the bush from all sides, and looks at the fire; [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has them stand on the trees and walk against them.
 
+### The guard trees
+
+Made in #460 (draft). They [keep people away from something](nature.md#trees-that-mages-made), and move by themselves, so each has a skeleton. They are wonders too, put down by hand: [`tools/guard_shapes.gd`](../../tools/guard_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+| Id | High | Strikes | What it is |
+| - | - | - | - |
+| `guard_tree_a` | 8.2 m | 7.6 m | the usual one, with four limbs |
+| `guard_tree_b` | 7.5 m | 7.0 m | the thickest, with three limbs and the largest clubs |
+| `guard_tree_c` | 9.4 m | 8.3 m | tall and bent forward, with four limbs and the stumps of two more |
+
+`guard_limb`, `guard_shield` and `guard_clod` lie in the ring. How far a tree strikes is in `sizes.json`, as `strikes`, for one of size 1.
+
+- **A limb is nine bones in a row**, which [`GuardTree`](../../scripts/world/guard_tree.gd) lays in one bow from the shoulder to where the club has to be: `pose()`. The bow is always as long as the limb, and most of it is in the elbow. So all that moves in the code is where the clubs are, and no animation is stored. The tool lays the limbs with the same function.
+- **No crack at the trunk**: a limb begins in a burl round the point where it turns, two thirds of the way out in the trunk, whose bark swells round it.
+- **Asleep** it sways, by the wind. It **wakes** when the player is within 5.5 m of its ring: crumbs of bark fall, the trunk leans over, all limbs turn that way and one goes up. They go by jerks, as wood that creaks.
+- **It strikes** who is within its reach, and only with a limb that has been up for 1.1 s. That draws back (0.65 to 0.95 s) and falls (0.7 to 0.8 s), slowly at first and fastest just before it hits the ground, with its club trailing behind. Up to when it falls, it aims at who it is for, but for up to 0.9 m beside them; so who keeps walking gets out from under it. Who is out of reach by then is let go. The club bounces, lies for half a second to a second, and is lifted slowly.
+- **Never twice alike**: straight down, across from the left or the right, or with two limbs at once, one on each side. It never does the same one twice in a row, and rather takes another limb.
+- **It settles** 2.5 s after they are 9 m outside its ring.
+- **Dust, crumbs and leaves** fly from where a club comes down ([`GuardDust`](../../scripts/world/guard_dust.gd)), and within 16 m the camera shakes a little.
+- **Limbs go through whoever is there**, and only the trunk and its roots are solid. What a blow does is for #461: `GuardTree.struck(tree, place)`, and `WonderField.struck` for all of them, say where a club hit the ground. `woke` and `settled` are there for a sound, later: the game has none yet.
+- **What it costs elsewhere**: one that is more than 70 m from the player doesn't move, and is drawn as any mesh, with less detail from 26 m and from 65 m on.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows it awake too: `--show guard_tree_a`, and walk up to it. [`tests/test_guard_trees.gd`](../../tests/test_guard_trees.gd) has the player do that with each of the three, stay under the blows, stay just outside, leave, and run into the trunk from all sides.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

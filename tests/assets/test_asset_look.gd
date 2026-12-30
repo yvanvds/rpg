@@ -81,3 +81,15 @@ func test_what_it_does_not_know_is_said() -> void:
 			["--show fern --wind jam", "there is no wind jam"], ["--show", "it does not know --show"], ["--show fern --hour noon", "it does not know --hour noon"]]:
 		var look := _open(wrong[0])
 		assert_string_contains(look.problem, wrong[1])
+
+
+## A guard tree (#460) wakes there as it does in the game.
+func test_a_guard_tree_wakes_for_the_player() -> void:
+	var look := _open("--show guard_tree_b")
+	assert_eq(look.problem, "")
+	var tree := look.shown.guard_tree_b as GuardTree
+	assert_not_null(tree)
+	var player: Player = look.get_node(^"Player")
+	player.global_position = tree.global_position + Vector3(0, 0, tree.reach + 3.0)
+	await wait_process_frames(3)
+	assert_true(tree.awake)

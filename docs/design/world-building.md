@@ -2358,6 +2358,44 @@ id and by name in [the walk](#a-walk-on-the-continent); what they are made of is
 [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_gardens_solid.gd`](../../tests/test_gardens_solid.gd) does so with all that is in the gardens, and walks over their beds, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
 [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.
 
+### The guard trees
+
+[Guard trees](trees-and-foliage.md#the-guard-trees) (#460) stand where something is worth guarding, thirteen on the whole continent, each put there by hand in [`data/world/guard_trees.json`](../../data/world/guard_trees.json):
+
+| Id and name | What it guards | Shape | Where | Strikes |
+| - | - | - | - | - |
+| `guard_old_tables`, The Table Warden | the giant mushrooms of the Old Tables | b | `-1282,-887` | 7.0 m |
+| `guard_russet_court`, The Doorman | the ring of the Russet Court | a | `-1336,-2500` | 7.6 m |
+| `guard_ember_hearth`, Cold Hands | the Ember Hearth | b | `-2256,-2153` | 6.7 m |
+| `guard_old_way_in`, The One Who Waits | the gatetree of the Old Way In | c | `-1266,-2342` | 8.3 m |
+| `guard_giants_door_left`, Knock | the Giant's Door | c | `-828,-3531` | 8.5 m |
+| `guard_giants_door_right`, Knock Again | the Giant's Door | a | `-858,-3546` | 8.2 m |
+| `guard_thimble_dell`, The Dell's Thumb | the way into Thimble Dell | a | `-1898,976` | 7.4 m |
+| `guard_tinkle_copse`, The Fifth Farmer | Tinkle Copse, from the west | b | `2746,518` | 7.6 m |
+| `guard_heron_ring`, The Ferryman's Mistake | Heron Ring, from the north-west | c | `-892,6523` | 7.9 m |
+| `guard_first_lamp`, The Lamplighter's Friend | the First Lamp, from the south | a | `900,5324` | 7.8 m |
+| `guard_rainmother`, The Umbrella | the Rainmother | c | `-5322,-1429` | 8.3 m |
+| `guard_last_listener`, The Collector | the Last Listener and its coins | b | `-1588,-3402` | 7.0 m |
+| `guard_nodding_stone`, The Other Opinion | the Nodding Stone | a | `-3909,90` | 7.2 m |
+
+Each is a place [in the walk](#a-walk-on-the-continent) by that id: one then stands 9 m outside its ring.
+
+- **The file** says of each its `id`, `name` and `why` (a line of its story), what it `guards`, its `kind`, its `size`, and where it `lies`: x, z and the way in which one looks who comes for what it guards. `litter` is what lies in every ring, with `at` as shares of the reach.
+- **[`guards.py`](../../tools/worldgen/guards.py) reads it**, for three builders. `build_wonders.py` puts them down, as places of the wonders. `build_regions.py` paints the ring as bare, dry earth, with a ragged edge. `build_meadows.py` keeps the bushes out. After a change to the file, run those three, in the order regions, wonders, meadows.
+- **The whole ring has to be free** of trees, rocks, dead wood, roads, water and settlements, and the ground there about level. Where it isn't, `build_wonders.py` prints `NO ROOM` and leaves that tree out, and `check_wonders.py` fails. Its ring is painted even so.
+- **The game knows** from `wonders.json` of the built world, under `landmarks`, where each stands, what it `guards` and how far it `strikes`; in play each is a `GuardTree` in `WonderField.guards`, with that reach.
+
+**No tree and no rock had to go for them**: they stand where the ring was free of those, and of the wonders that were there. In a ring no bush or tuft of grass grows any more.
+
+**What it costs** to stand under one while it strikes, with the dust of two blows in the air: GPU time of a frame without → with the tree and its dust, by turns, on the owner's laptop (RTX 5070 Laptop, 2026-12-30). Other work kept the processor busy, so the GPU was at work for only a part of the time and these are not exact:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| `guard_rainmother`, in the Gloamwood | 8.4 → 7.9 ms | 25.4 → 24.6 ms |
+| `guard_ember_hearth`, in the Elderwood | 7.4 → 7.3 ms | not measured |
+
+So a limb hides more than it costs. In [the small scene](trees-and-foliage.md#to-look-at-one-by-day-and-at-night), where it hides nothing, the tree takes 0.2 ms and the dust 0.3 ms on Medium. Its movement takes about 0.1 ms of the processor, for the one or two that are near.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
