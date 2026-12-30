@@ -13,7 +13,7 @@ extends CharacterBody3D
 ##
 ## Every input comes from the Input Map (project.godot): move_forward,
 ## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
-## camera_zoom_out, dive, capture_cursor and release_cursor. Mouse motion turns the
+## camera_zoom_out, dive, lantern, capture_cursor and release_cursor. Mouse motion turns the
 ## camera while the cursor is captured.
 ##
 ## Where a scene gives them [member water], the player wades, swims and dives in it
@@ -25,7 +25,7 @@ extends CharacterBody3D
 ##
 ## The player carries an [Inventory] (the pack), with
 ## [member inventory_slots] slots, and a [RecipeBook] of their inventions,
-## and wears [Equipment] (chest, head and weapon): [method equip] and
+## and wears [Equipment] (chest, head, weapon and a lantern in the left hand): [method equip] and
 ## [method unequip] move gear between the pack and the slots, and the
 ## model shows what is worn (CharacterGear), in its colours. The Village
 ## saves all three.
@@ -71,6 +71,10 @@ const SWIM_PIVOT := 0.45
 ## On foot that point is where the scene has it, for every body with its neck higher than this much (metres) below
 ## it. A smaller one has it this much above its neck: a little over its head, to see past it and over the grass.
 const PIVOT_OVER_NECK := 0.45
+## What everybody has: a new game starts with it, and a save from before there was any gets it ([method receive_kit]).
+const KIT: Array[String] = ["brass_lantern"]
+## How far the flame of the lantern is under the hand, about, in metres.
+const LANTERN_HANGS := 0.2
 ## Seconds between looks at whether it rains on the player.
 const LOOK_AT_RAIN := 0.25
 
@@ -152,8 +156,12 @@ var controls_enabled := true
 var inventory := Inventory.new()
 ## The inventions the player has made at the crafting bench.
 var recipe_book := RecipeBook.new()
-## What the player wears: one item each in chest, head and weapon.
+## What the player wears: one item in each slot.
 var equipment := Equipment.new()
+## Whether the lantern in the left hand burns ([method switch_lantern]), but for the time that it is in the water.
+var lantern_lit := false
+## What of [constant KIT] the player was given.
+var kit_given: Array[String] = []
 ## The name chosen in the character creator; "" for none.
 var character_name := ""
 ## Which map the player's place is on, for a save: "" is the village, whose saves never said it.
@@ -268,6 +276,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif event.is_action_pressed(&"jump"):
 		_jump_requested = true
+	elif event.is_action_pressed(&"lantern"):
+		switch_lantern()
 	elif event.is_action_pressed(&"camera_zoom_in"):
 		zoom(-zoom_step)
 	elif event.is_action_pressed(&"camera_zoom_out"):
@@ -321,6 +331,7 @@ func _physics_process(delta: float) -> void:
 	_step_before = _step
 	_step = _camera_step()
 	_soak_or_dry(here, delta)
+	_light_lantern(here)
 	_update_interactable()
 	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
 			else _drawn_reach >= hide_model_within
@@ -746,6 +757,8 @@ func save_state() -> Dictionary:
 		"camera_yaw": camera_yaw,
 		"camera_pitch": camera_pitch,
 		"name": character_name,
+		"kit": kit_given,
+		"lantern_lit": lantern_lit,
 	}
 	if map != "":
 		state.map = map
@@ -758,6 +771,8 @@ func load_state(data: Dictionary) -> bool:
 	var saved_name: Variant = data.get("name")
 	if saved_name is String:
 		character_name = saved_name
+	kit_given.assign(data.get("kit", []))
+	lantern_lit = data.get("lantern_lit", false) == true
 	if data.get("map", "") != map:
 		return false
 	var at: Variant = data.get("position")
@@ -867,7 +882,26 @@ func unequip(slot: String) -> bool:
 	if problem != "":
 		show_message(_refusal_eyebrow(problem, "Cannot take off"),
 				item.display_name if item != null else "", problem, BvToasts.KIND_WARNING)
+	elif slot == "off_hand":
+		lantern_lit = false
 	return problem == ""
+
+
+## Lights the lantern in the left hand, or puts it out. Without one it does nothing. Returns whether there is one.
+func switch_lantern() -> bool:
+	if equipment.get_item("off_hand") == null:
+		return false
+	lantern_lit = not lantern_lit
+	return true
+
+
+## Puts in the pack what everybody has and the player was not given yet, once. In a full pack there is no room, but then
+## nothing is in the left hand either: it goes there.
+func receive_kit() -> void:
+	for id in KIT:
+		var item := Item.from_data(equipment.world, id) if equipment.world != null and not id in kit_given else null
+		if item != null and (inventory.add(item, 1, false) or equipment.take(item)):
+			kit_given.append(id)
 
 
 ## Tells the player what happened, in a toast (Hud.toast): [param eyebrow]
@@ -970,8 +1004,20 @@ func _show_gear() -> void:
 				CharacterGear.set_tints(model, slot, colours)
 		else:
 			CharacterGear.wear(model, piece, colours)
+	var lantern := CharacterGear.lantern_of(model)
+	if lantern != null and lantern.light.get_parent() == lantern:
+		# The model hides when the camera is too near, and the light is still there.
+		lantern.house_light(self)
+	Lantern.spare(model)
 	_wetness.show_on(model, true)
 	_put_weapon_away()
+
+
+## The lantern burns while the player has it on and it is out of the water. A swimmer has no hand for it.
+func _light_lantern(here: WaterLevel.Water) -> void:
+	var lantern := CharacterGear.lantern_of(get_model())
+	if lantern != null:
+		lantern.burning = lantern_lit and not swimming and (here == null or lantern.global_position.y - LANTERN_HANGS > here.surface)
 
 
 ## A swimmer has no weapon in the hand, which would be in the way of every stroke, and no
@@ -981,6 +1027,7 @@ func _put_weapon_away() -> void:
 	if model == null:
 		return
 	CharacterGear.put_weapon_away(model, swimming)
+	CharacterGear.put_weapon_away(model, swimming, "off_hand")
 	var toes := model.find_children(ToeGround.NODE, "ToeGround", true, false)
 	if not toes.is_empty():
 		(toes[0] as ToeGround).active = not swimming

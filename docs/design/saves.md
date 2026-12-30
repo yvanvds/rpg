@@ -13,12 +13,13 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera, the `map` they are on, whether they are `flying`, which heaps of the [magic dust](sky-and-weather.md#magical-weather) that lies there they gathered (`dust`), what they took from which [hollow tree](world-building.md#hollow-trees), with the day (`hollow_trees`), and the name chosen in the
-    [character creator](player-character.md)), `appearance` (the player's
+    (position, facing, camera, the `map` they are on, whether they are `flying`, which heaps of the [magic dust](sky-and-weather.md#magical-weather) that lies there they gathered (`dust`), what they took from which [hollow tree](world-building.md#hollow-trees), with the day (`hollow_trees`), the name chosen in the
+    [character creator](player-character.md), what of [what everybody has](items.md) they were given (`kit`), and whether the
+    [lantern](gear.md#the-lantern) burns (`lantern_lit`)), `appearance` (the player's
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
     hair colours, hairstyle and beard ids), `inventory` (the player's pack: its stacks,
     each a whole item and a count), `equipment` (what the player wears:
-    each filled slot, `chest`, `head`, `weapon`, `under_top` or
+    each filled slot, `chest`, `head`, `weapon`, `off_hand`, `under_top` or
     `under_bottom`, with its whole item, colours included; an
     [underwear](gear.md#underwear) slot is `null` when nothing is on there, and a
     save without that slot loads with the plain set on),

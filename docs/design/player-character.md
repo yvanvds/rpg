@@ -629,7 +629,7 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, C to
-  dive (see [Swimming](#swimming)), E to interact, I for the [inventory](items.md), B for the
+  dive (see [Swimming](#swimming)), T to light the [lantern](gear.md#the-lantern) or put it out, E to interact, I for the [inventory](items.md), B for the
   [recipe book](crafting.md), J for the [quest log](quests.md), Esc for the [settings](settings.md),
   F5 to save. Where there is no settings window (the test scenes), Esc
   releases the cursor and a click captures it again. Every

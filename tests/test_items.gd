@@ -10,7 +10,7 @@ const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "staff", "gaun
 	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "chest_band", "drawers",
 	"bodice", "knee_drawers", "undershirt", "shorts", "wool_shirt", "long_johns", "chest_wrap", "hip_wrap", "camisole",
 	"fine_drawers", "cap", "headscarf",
-	"helmet", "great_helm"]
+	"helmet", "great_helm", "lantern"]
 ## Worn base type -> [slot, gear piece].
 const WORN := {
 	"blade": ["weapon", "sword"], "hammer": ["weapon", "hammer"], "staff": ["weapon", "staff"],
@@ -23,6 +23,7 @@ const WORN := {
 	"wool_shirt": ["under_top", "wool_shirt"], "long_johns": ["under_bottom", "long_johns"],
 	"chest_wrap": ["under_top", "chest_wrap"], "hip_wrap": ["under_bottom", "hip_wrap"],
 	"camisole": ["under_top", "silk_camisole"], "fine_drawers": ["under_bottom", "silk_drawers"],
+	"lantern": ["off_hand", "lantern"],
 }
 
 var _world: WorldDataScript
@@ -177,7 +178,8 @@ func test_worn_base_types_name_their_slot_and_gear_piece_and_the_rest_are_not_wo
 			assert_eq([base_type.get("slot"), base_type.get("gear")], WORN[id], "%s is worn" % id)
 			var piece := GearPiece.find(base_type.gear)
 			assert_eq(piece.slot, base_type.slot, "%s's piece goes in its slot" % id)
-			assert_eq(base_type.mesh, "res://assets/gear/%s.glb" % piece.id, "%s is drawn as its piece" % id)
+			assert_eq(base_type.mesh, piece._model if piece.kind == "hung" else "res://assets/gear/%s.glb" % piece.id,
+					"%s is drawn as its piece" % id)
 			assert_eq(base_type.tint, "#" + piece.tints.primary.to_html(false), "%s's tint is the piece's primary" % id)
 		else:
 			assert_false(base_type.has("slot") or base_type.has("gear"), "%s is not worn" % id)

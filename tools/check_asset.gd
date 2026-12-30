@@ -188,7 +188,9 @@ static func check(path: String, kind: String, entry: Dictionary, stage: Node, re
 				Checks.portrait(image, report)
 			elif image != null:
 				var mask := path.get_basename() + "_mask.png"
-				Checks.icon(image, _image(mask), path.contains("/assets/gear/"), report)
+				# The lantern is a gear piece without tints.
+				var tinted := path.contains("/assets/gear/") and GearPiece.find(path.get_file().get_basename()).kind != "hung"
+				Checks.icon(image, _image(mask), tinted, report)
 
 
 ## The imported picture at [param path], or null when there is none.

@@ -1,7 +1,7 @@
 class_name Equipment
 extends RefCounted
 ## What the player wears (docs/design/items.md): one item in each gear
-## slot, chest, head and weapon, and the underwear's two (GearPiece.SLOTS). An
+## slot, chest, head, weapon and off_hand (the left hand, for a lantern), and the underwear's two (GearPiece.SLOTS). An
 ## NPC wears what its sheet gives ([method from_entries]).
 ##
 ## Only an item of a worn base type (one with a "slot" and a "gear" piece in
@@ -38,10 +38,11 @@ const TOP_SLOT := "under_top"
 ## How a refusal for a full pack begins.
 const PACK_FULL_PREFIX := "Your pack is full"
 ## The slots' names, as the player reads them.
-const SLOT_NAMES := {"chest": "Chest", "head": "Head", "weapon": "Weapon",
+const SLOT_NAMES := {"chest": "Chest", "head": "Head", "weapon": "Weapon", "off_hand": "Left hand",
 	"under_top": "Underwear, top", "under_bottom": "Underwear, bottom"}
 ## How an item of each slot is worn, for its item card.
 const WORN_TEXT := {"chest": "Worn on the body", "head": "Worn on the head", "weapon": "Held in the hand",
+	"off_hand": "Held in the left hand",
 	"under_top": "Underwear, on the chest", "under_bottom": "Underwear, on the hips"}
 
 ## The world data base types come from (the WorldData autoload or a loaded
@@ -157,6 +158,16 @@ func equip(inventory: Inventory, item_id: String, owner := Inventory.ANY_OWNER) 
 	_worn[slot] = item
 	changed.emit()
 	return ""
+
+
+## Puts [param item] in its slot, from no pack, when that is empty. Returns whether it did.
+func take(item: Item) -> bool:
+	var slot := slot_for(item)
+	if slot == "" or _worn.has(slot):
+		return false
+	_worn[slot] = item
+	changed.emit()
+	return true
 
 
 ## Why the item in [param slot] cannot be taken off into [param inventory],

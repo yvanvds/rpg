@@ -108,7 +108,7 @@ static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) 
 	if not proposal is Dictionary:
 		return _refuse(outcome, "the reply says success but has no item")
 	var base_type: Dictionary = world.get_base_type(str(proposal.get("base_type", "")))
-	if base_type.is_empty():
+	if not can_be_crafted(base_type):
 		return _refuse(outcome, "unknown base type \"%s\"" % str(proposal.get("base_type", "")))
 
 	outcome.consumed = _consumed(proposal.get("consumed"), chosen, outcome.notes)
@@ -116,6 +116,12 @@ static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) 
 	_build_item(proposal, base_type, highest_tier(outcome.consumed, world), outcome,
 			material_tints(outcome.consumed, world))
 	return outcome
+
+
+## Whether an item of [param base_type] can come out of a craft, or be somebody's work for a reward: not of one that says
+## "crafted": false (the lantern), nor of one that isn't there ({}).
+static func can_be_crafted(base_type: Dictionary) -> bool:
+	return not base_type.is_empty() and base_type.get("crafted", true)
 
 
 ## An item of the base type [param proposal] names, held to a fixed
@@ -131,7 +137,7 @@ static func item_within_budget(proposal: Variant, budget: int, max_tier: int, wo
 	if not proposal is Dictionary:
 		return _refuse(outcome, "the item is not an object")
 	var base_type: Dictionary = world.get_base_type(str(proposal.get("base_type", "")))
-	if base_type.is_empty():
+	if not can_be_crafted(base_type):
 		return _refuse(outcome, "unknown base type \"%s\"" % str(proposal.get("base_type", "")))
 	outcome.budget = budget
 	_build_item(proposal, base_type, max_tier, outcome)

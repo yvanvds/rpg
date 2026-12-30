@@ -313,6 +313,10 @@ func test_gear_is_described_as_it_looks() -> void:
 	var armed := Equipment.from_entries(world, {"chest": "smiths_jerkin", "weapon": "smiths_hammer"})
 	assert_eq(NpcPromptBuilder.gear_text(armed), "They are armed (%s) and wear: Smith's jerkin."
 			% armed.get_item("weapon").display_name)
+	assert_eq(NpcPromptBuilder.gear_text(Equipment.from_entries(world, {"chest": "homespun_tunic", "off_hand": "brass_lantern"})),
+			"They are unarmed, carry a light (Brass lantern) and wear: Homespun tunic.")
+	assert_eq(NpcPromptBuilder.gear_text(Equipment.from_entries(world, {"weapon": "iron_sword", "off_hand": "brass_lantern"})),
+			"They are armed (Iron sword) and carry a light (Brass lantern).")
 	armed.get_item("weapon").stats = {"damage": 8.0}
 	assert_string_contains(NpcPromptBuilder.gear_text(armed), ". They look dangerous.")
 

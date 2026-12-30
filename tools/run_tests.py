@@ -383,6 +383,7 @@ SECONDS = {
     "tests/test_wound_and_machine_trees.gd": 26,
     "tests/test_items_village.gd": 16,
     "tests/test_journal_village.gd": 4,
+    "tests/test_lantern.gd": 18,
     "tests/test_lantern_oaks.gd": 22,
     "tests/test_law_village.gd": 6,
     "tests/test_loose_ground.gd": 11,

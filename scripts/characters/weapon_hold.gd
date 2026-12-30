@@ -37,10 +37,9 @@ extends SkeletonModifier3D
 ## look changes. Every frame, the finger and thumb rotations replace the
 ## clip's.
 
-const HAND := &"RightHand"
 const FINGERS: Array[String] = ["Index", "Middle", "Ring", "Little"]
 const PHALANGES: Array[String] = ["Proximal", "Intermediate", "Distal"]
-const THUMB: Array[StringName] = [&"RightThumbMetacarpal", &"RightThumbProximal", &"RightThumbDistal"]
+const THUMB: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
 ## How far each finger joint may bend (radians): knuckle, middle, end.
 const BEND_LIMITS: Array[float] = [deg_to_rad(95.0), deg_to_rad(105.0), deg_to_rad(80.0)]
 ## A fingertip's length, past the distal joint, as a share of the middle
@@ -83,12 +82,13 @@ const MIN_ELBOW_BEND := deg_to_rad(10.0)
 const MAX_ACROSS := deg_to_rad(15.0)
 const MAX_ARM_TURN := deg_to_rad(26.0)
 const UPPER_ARM := &"RightUpperArm"
-const FOREARM := &"RightLowerArm"
 ## The upright hold ([method hold_upright], #70): how far the upper arm
 ## hangs back from straight down, and out from the side (radians).
 const UPRIGHT_ARM_BACK := deg_to_rad(10.0)
 const UPRIGHT_ARM_OUT := deg_to_rad(30.0)
 
+## Which hand it is: "Right", or "Left" ([LanternHold]). Set it before [method fit].
+var side := "Right"
 ## The handle's radius (metres).
 var handle_radius := 0.016
 ## Where the handle runs through the fist, in the hand bone's rest space:
@@ -143,14 +143,14 @@ func fit() -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null:
 		return
-	_hand = skeleton.find_bone(HAND)
-	_upper_arm = skeleton.find_bone(UPPER_ARM)
-	_forearm = skeleton.find_bone(FOREARM)
+	_hand = skeleton.find_bone(side + "Hand")
+	_upper_arm = skeleton.find_bone(side + "UpperArm")
+	_forearm = skeleton.find_bone(side + "LowerArm")
 	if _hand < 0:
 		return
 	if _upper_arm >= 0:
 		_inward = Vector3.RIGHT * (-1.0 if skeleton.get_bone_global_rest(_upper_arm).origin.x > 0.0 else 1.0)
-	var frame := hand_frame(skeleton)
+	var frame := hand_frame(skeleton, side)
 	var across: Vector3 = frame.across
 	var palm: Vector3 = frame.palm
 	for finger in FINGERS:
@@ -211,12 +211,12 @@ func upright_hand(skeleton: Skeleton3D) -> Transform3D:
 ## "along" from the wrist to the middle knuckle, "across" from the little
 ## to the index knuckle (square to along), "palm" out of the palm, the side
 ## the fingers curl to.
-static func hand_frame(skeleton: Skeleton3D) -> Dictionary:
-	var hand := skeleton.find_bone(HAND)
-	var index := _local_rest_origin(skeleton, hand, &"RightIndexProximal")
-	var middle := _local_rest_origin(skeleton, hand, &"RightMiddleProximal")
-	var little := _local_rest_origin(skeleton, hand, &"RightLittleProximal")
-	var tip := _local_rest_origin(skeleton, hand, &"RightMiddleDistal")
+static func hand_frame(skeleton: Skeleton3D, side := "Right") -> Dictionary:
+	var hand := skeleton.find_bone(side + "Hand")
+	var index := _local_rest_origin(skeleton, hand, side + "IndexProximal")
+	var middle := _local_rest_origin(skeleton, hand, side + "MiddleProximal")
+	var little := _local_rest_origin(skeleton, hand, side + "LittleProximal")
+	var tip := _local_rest_origin(skeleton, hand, side + "MiddleDistal")
 	var along := middle.normalized()
 	var across := index - little
 	across = (across - along * across.dot(along)).normalized()
@@ -430,7 +430,7 @@ static func lowest(placed: Transform3D, points: PackedVector3Array) -> float:
 func _fit_finger(skeleton: Skeleton3D, finger: String, across: Vector3, palm: Vector3) -> void:
 	var bones: Array[int] = []
 	for phalanx in PHALANGES:
-		bones.append(skeleton.find_bone("Right" + finger + phalanx))
+		bones.append(skeleton.find_bone(side + finger + phalanx))
 	if bones.has(-1):
 		return
 	var knuckle := _local_rest_origin(skeleton, _hand, skeleton.get_bone_name(bones[0]))
@@ -482,10 +482,10 @@ func _fit_finger(skeleton: Skeleton3D, finger: String, across: Vector3, palm: Ve
 func _fit_thumb(skeleton: Skeleton3D) -> void:
 	var bones: Array[int] = []
 	for bone_name in THUMB:
-		bones.append(skeleton.find_bone(bone_name))
+		bones.append(skeleton.find_bone(side + bone_name))
 	if bones.has(-1):
 		return
-	var palm: Vector3 = hand_frame(skeleton).palm
+	var palm: Vector3 = hand_frame(skeleton, side).palm
 	for i in 2:
 		var bone := bones[i + 1]
 		var basis := _hand_space_basis(skeleton, bone)

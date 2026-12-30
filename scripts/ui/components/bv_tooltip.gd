@@ -129,7 +129,9 @@ func set_game_item(item: Item, world: Object) -> void:
 		details += " · " + Equipment.WORN_TEXT[slot]
 	if item.owner != "":
 		details += " · Belongs to " + NpcPromptBuilder.npc_display_name(world.get_npc(item.owner))
-	set_item(item.display_name, type_text, ItemRarity.of(item), stats, item.description, "", "", details)
+	# The key does nothing for what is not in the left hand, so its card says it.
+	var key := "%s lights it and puts it out" % Player.action_key_label(&"lantern") if slot == "off_hand" else ""
+	set_item(item.display_name, type_text, ItemRarity.of(item), stats, item.description, key, "", details)
 
 
 ## Every line of the card, top to bottom, as plain text (stats as

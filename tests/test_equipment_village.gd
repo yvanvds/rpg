@@ -215,7 +215,7 @@ func test_a_jerkin_crafted_in_chosen_colours_is_worn_with_a_helmet_and_a_sword()
 	assert_false(_inventory.get_action_button().disabled, "a jerkin can be worn")
 	assert_string_contains(_inventory.get_tooltip().get_text(), "Tier 2 · Worn on the body")
 	var worn_slots := _inventory.get_worn_slots()
-	assert_eq(worn_slots.keys(), ["chest", "head", "weapon", "under_top", "under_bottom"], "five worn slots")
+	assert_eq(worn_slots.keys(), ["chest", "head", "weapon", "off_hand", "under_top", "under_bottom"], "six worn slots")
 	for slot_name: String in worn_slots:
 		assert_true(worn_slots[slot_name].is_empty(), "%s: nothing worn yet" % slot_name)
 		assert_true(worn_slots[slot_name].large, "%s: a large slot" % slot_name)
@@ -307,6 +307,35 @@ func test_a_new_look_keeps_the_gear_on() -> void:
 	assert_ne(_player.get_model(), old_model, "a new model")
 	assert_eq(_model_pieces(), {"chest": "iron_breastplate", "head": "cap"}, "wearing the same gear")
 	assert_true(CharacterAppearance.is_baked(_player.get_model()))
+
+
+## #507: both hands full, through the pack's own window, and the light on its key.
+func test_a_lantern_and_a_sword_are_equipped_in_the_pack_and_the_key_lights_it() -> void:
+	_add("brass_lantern")
+	_add("iron_sword")
+	await _send_action(&"inventory")
+	for id: String in ["brass_lantern", "iron_sword"]:
+		_inventory.select(_pack_index(id))
+		assert_eq(_inventory.get_action_button().text, "EQUIP")
+		if id == "brass_lantern":
+			assert_string_contains(_inventory.get_tooltip().get_text(), "T lights it and puts it out")
+		_inventory.get_action_button().pressed.emit()
+	assert_eq(_worn_ids(), {"weapon": "iron_sword", "off_hand": "brass_lantern"})
+	assert_eq(_model_pieces(), {"weapon": "sword", "off_hand": "lantern"}, "and in both hands")
+	assert_eq(_inventory.get_worn_slots().off_hand.accessibility_name, "Left hand: Brass lantern")
+	await _shot("lantern_slots")
+	await _send_action(&"lantern")
+	assert_false(_player.lantern_lit, "not while the pack is open")
+	_inventory.close()
+	await _send_action(&"lantern")
+	assert_true(_player.lantern_lit)
+	await wait_seconds(0.5)
+	assert_eq(CharacterGear.lantern_of(_player.get_model()).get_lit(), 1.0)
+	_inventory.open()
+	_inventory.select_worn("off_hand")
+	_inventory.get_action_button().pressed.emit()
+	assert_eq(_worn_ids(), {"weapon": "iron_sword"}, "taken off again")
+	assert_eq(_player.inventory.count_of("brass_lantern"), 1)
 
 
 func test_the_equipment_survives_a_save_and_a_load() -> void:

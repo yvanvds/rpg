@@ -273,10 +273,11 @@ static func looks_text(looks: CharacterAppearance) -> String:
 
 ## What an NPC sees of what the player wears and carries ([param equipment]):
 ## "They are armed (Short sword) and wear: Leather jerkin. They look
-## dangerous." The underwear is left out: it is no news that they wear any.
+## dangerous.", or "They are unarmed, carry a light (Brass lantern) and wear: Leather jerkin." The underwear is left out: it is no news that they wear any.
 static func gear_text(equipment: Equipment) -> String:
 	var weapon := equipment.get_item("weapon")
 	var text := "They are unarmed" if weapon == null else "They are armed (%s)" % weapon.display_name
+	var lantern := equipment.get_item("off_hand")
 	var menace := 0.0
 	var clothes := PackedStringArray()
 	for slot: String in Equipment.SLOTS:
@@ -284,8 +285,10 @@ static func gear_text(equipment: Equipment) -> String:
 		if item == null or slot in Equipment.UNDER_SLOTS:
 			continue
 		menace += float(item.stats.get("damage", 0.0)) + float(item.stats.get("defense", 0.0))
-		if slot != "weapon":
+		if slot != "weapon" and slot != "off_hand":
 			clothes.append(item.display_name)
+	if lantern != null:
+		text += "%s carry a light (%s)" % [" and" if clothes.is_empty() else ",", lantern.display_name]
 	if not clothes.is_empty():
 		text += " and wear: " + ", ".join(clothes)
 	return text + (". They look dangerous." if menace >= DANGEROUS_FROM else ".")
@@ -327,12 +330,15 @@ static func _build_of(seen: String) -> String:
 	return (seen if found == null else seen.left(found.get_start())).strip_edges()
 
 
-## The weapon and the clothes a [method gear_text] names.
+## The weapon, the lantern and the clothes a [method gear_text] names.
 static func _gear_names(seen: String) -> PackedStringArray:
 	var names := PackedStringArray()
 	var weapon := RegEx.create_from_string("They are armed \\((.*?)\\)").search(seen)
 	if weapon != null:
 		names.append(weapon.get_string(1))
+	var lantern := RegEx.create_from_string(" carry a light \\((.*?)\\)").search(seen)
+	if lantern != null:
+		names.append(lantern.get_string(1))
 	var clothes := RegEx.create_from_string(" wear: ([^.]*)").search(seen)
 	if clothes != null:
 		names.append_array(clothes.get_string(1).split(", ", false))

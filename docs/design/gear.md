@@ -8,7 +8,8 @@ pieces that follow the body sliders, with placeholder pieces and a debug
 scene. **Equipment slots** that tie gear to items are built too (#40): a
 worn base type names its gear piece, and the player wears gear items in the
 chest, head and weapon slots, in the item's colours (see
-[Items](items.md)). [Underwear](#underwear) has two slots of its own (#299).
+[Items](items.md)). [Underwear](#underwear) has two slots of its own (#299), and
+[the lantern](#the-lantern) hangs from the left hand (#507).
 
 - Crafted gear **shows on the character**. The first slots are **chest, head
   and weapon**.
@@ -212,6 +213,7 @@ models nine pieces by script (CC BY-NC-SA 4.0), and prepares and fits each one t
       it. So the elf's fist is lower than the human's, and the dwarf's
       staff stands well above his head. The 30° keeps the staff clear of
       the run's swaying head and the dwarf's wide stance.
+  - **Hung**: [the lantern](#the-lantern), on the left hand.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and the underwear; what
   underwear hides only on the body, not on itself. It hides skin that it covers
@@ -225,6 +227,34 @@ models nine pieces by script (CC BY-NC-SA 4.0), and prepares and fits each one t
   hairstyle ([Hair and beards](hair.md)).
 - The three tints are per-instance shader parameters (`tint_primary`,
   `tint_secondary`, `tint_trim`), mixed in through the tint mask.
+
+### The lantern
+
+Everybody has a brass lantern to see by at night and in a cave (#507, built 2026-12-30). It has a slot of its own,
+`off_hand`, so it goes with a sword or a staff in the other hand. What its light does to the night is in
+[Day and night](day-and-night.md#the-lantern), and what kind of item it is in [Items](items.md).
+
+- **The piece** is a prop, as it was approved: `lantern_brass_1` of the asset pipeline, at 0.72 of its size next to a
+  human. `fit_gear.py` has no part in it. Its sidecar, `assets/gear/lantern.json`, is written by hand: the `model`,
+  where the hand holds the handle (`hangs_at`), where the `flame` is, and the `size`. It takes no tints. A piece in this
+  slot is of the kind `hung`.
+- **It hangs upright** from the left hand whatever the arm does
+  ([`Lantern`](../../scripts/characters/lantern.gd)). It sways like a weight on a thread, at most 11°, and comes
+  to rest soon.
+- **The arm carries it** ([`LanternHold`](../../scripts/characters/lantern_hold.gd), a `WeaponHold` for the left side):
+  a little out from the side and the forearm forwards, so it hangs in front of the leg and beside it. The hand
+  keeps its place at the body, and not at the shoulder, which a run throws to and fro; about a twentieth of the
+  clip's swing is left. So the light is steady, and the lantern stays clear of the legs and the ground on every race,
+  the gnome and the tallest elf included.
+- **Its size** goes with the body, like a weapon's.
+- **A swimmer** has it put away, as a weapon is.
+
+T lights it and puts it out (the action `lantern`). Its item card says so, because the key does nothing until the lantern
+is in the hand. It is out when it is taken in the hand, and it needs no oil. `Player.lantern_lit` is what
+the player chose; in the water it is out all the same, and it comes on again after.
+
+**An NPC sees it**, like the rest of what the player wears: "They are unarmed, carry a light (Brass lantern) and wear:
+Leather jerkin."
 
 ### Underwear
 
