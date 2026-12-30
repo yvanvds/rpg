@@ -17,8 +17,10 @@ FOLDER = os.path.join(HERE, "..", "..", "data", "world")
 REST = {"id", "name", "why", "lies", "trodden", "pieces"}
 PIECE = {"kind", "at", "way", "size", "boils"}
 # How the kinds begin that move, and which the game has to know (scripts/world/rest_plant.gd).
-ALIVE = ("bed_bush_", "kettle_gourd_", "wind_thistle_")
+ALIVE = ("bed_bush_", "kettle_gourd_", "wind_thistle_", "failed_hedge_", "failed_lamp", "failed_label", "failed_gate")
 GOURD = "kettle_gourd_"
+# The kinds of the Nearly Garden (#466) with plates of brass, and how many each has.
+PLATES = {"failed_label": 1, "failed_gate": 2}
 BOILS = ("gently", "over")
 SEEN_FROM = 9.0  # metres from its middle from where one looks at it
 KEEPS_OFF = 1.0  # metres round the trodden ground in which nothing else of the wonders is
@@ -52,10 +54,10 @@ def rings(folder=FOLDER):
 
 
 def known(places_):
-    """What the game has to know of what moves there, of the [places_] of wonders.py that are not left out: also of a gourd that stands somewhere else, as in a garden."""
+    """What the game has to know of what moves there, of the [places_] of wonders.py that are not left out: also of what stands somewhere else, as in the Nearly Garden (#466)."""
     found = []
     for place in places_:
-        alive = [{"kind": piece["kind"], "at": piece["at"], **({"boils": piece["boils"]} if piece["kind"].startswith(GOURD) else {})} for piece in place["pieces"] if piece["kind"].startswith(ALIVE)]
+        alive = [{"kind": piece["kind"], "at": piece["at"], **({"boils": piece["boils"]} if piece["kind"].startswith(GOURD) else {}), **({"says": piece["says"]} if piece["kind"] in PLATES else {})} for piece in place["pieces"] if piece["kind"].startswith(ALIVE)]
         if not place.get("left_out") and (alive or place.get("trodden")):
             found.append({"id": place["id"], "at": place["lies"][:2] if place.get("lies") else place["pieces"][0]["at"], "ring": place.get("trodden", 0.0), "pieces": alive})
     return found

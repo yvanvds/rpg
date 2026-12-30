@@ -10,7 +10,7 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
   mountain lie too;
 - "places": what is put down by hand, a few pieces together, with what stands "round" it. One that "lies" somewhere, as the gardens by the water of the desert do (#450), has
   all its places in metres from there, to the right and ahead, for who looks that way. A piece that is a signpost tree has "signs" (signposts.py), and an umbrella tree says in "opens" whether it
-  does that in the "rain", as they do, or when it is "dry" (#463). "why" is a line of its story;
+  does that in the "rain", as they do, or when it is "dry" (#463); what has plates of brass "says" what stands on each (#466). "why" is a line of its story;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
 
@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
 PLACE = {"ring": 0.0, "guards": "", "id": None, "name": None, "why": "", "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "trodden": 0.0, "pieces": None, "round": []}
-OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0, "signs": {}, "opens": "rain", "boils": "gently"}
+OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0, "signs": {}, "opens": "rain", "boils": "gently", "says": []}
 SIGNS = {"roads": False, "arms": []}
 OF_ARM = {"says": None, "points": None, "arm": "", "letters": 0.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
@@ -69,6 +69,8 @@ def read_settings(path=SETTINGS, sizes=SIZES):
                 raise stands.SettingsError(f"{file}: the {piece['kind']} of {place['id']} opens when it is \"rain\" or \"dry\", and not {piece['opens']}")
             if piece["boils"] not in rests.BOILS:
                 raise stands.SettingsError(f"{file}: the {piece['kind']} of {place['id']} boils \"gently\" or \"over\", and not {piece['boils']}")
+            if len(piece["says"]) != rests.PLATES.get(piece["kind"], 0):
+                raise stands.SettingsError(f"{file}: the {piece['kind']} of {place['id']} \"says\" {len(piece['says'])} texts, and has {rests.PLATES.get(piece['kind'], 0)} plates")
             if piece["signs"]:
                 piece["signs"] = filled(f"the signs of {place['id']}", piece["signs"], SIGNS)
                 # What is not said about an arm the game chooses (scripts/world/sign_tree.gd).

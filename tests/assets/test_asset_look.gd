@@ -125,3 +125,14 @@ func test_what_stands_at_a_resting_place_does_what_it_does_in_the_game() -> void
 	(look.get_node(^"Player") as Player).global_position = bed.global_position + Vector3.UP * 0.1
 	await wait_physics_frames(3)
 	assert_not_null(bed.guest)
+
+
+## And what is in the Nearly Garden (#466): the lamp shines by day, one of the hedges cuts itself, and a label has something on it.
+func test_what_failed_does_so_here_too() -> void:
+	var look := _open("--show failed_lamp --show failed_hedge_a --show failed_label --hour 13")
+	assert_eq(look.problem, "")
+	await wait_process_frames(3)
+	assert_gt((look.shown.failed_lamp as DayLamp).lit(), 0.9)
+	assert_eq(look.shown.failed_lamp.find_children("*", "OmniLight3D", true, false).size(), 1)
+	assert_true((look.shown.failed_hedge_a as WildHedge).cuts)
+	assert_eq((look.shown.failed_label as BrassLabel).says[0], look.PLATES[0])

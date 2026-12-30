@@ -49,6 +49,12 @@ const GUARD := "guard_tree_"
 const RIM := 0.7
 ## Metres round the trunk of an umbrella tree (#463) in which no grass grows: that is where one waits for the rain to stop.
 const WAITED := 1.7
+## What is overgrown in the Nearly Garden (#466): the grass keeps off none of it, but for the stones of the path, so many metres to either side.
+const OVERGROWN: Array[String] = ["failed_bed_", "failed_path"]
+const PATH := "failed_path"
+const PATH_WIDE := 0.5
+## The one bed there in which nothing grows that was not sown: it is narrower than what grass keeps off elsewhere.
+const TIDY := "unnoticed_bed"
 ## So many metres inside the ring of trodden ground of a resting place (#465) the grass begins, thin.
 const FRAYS := 0.5
 ## Seconds after which one looks anew which are nearest.
@@ -246,7 +252,7 @@ func _plant_at_rests(kind: int) -> void:
 					how = one
 					id = rest.id
 		var plant := RestPlant.of(_kinds[kind], stands, how)
-		var others := rest_plants.filter(func(other: RestPlant) -> bool: return other.get_script() == plant.get_script() and other.id.trim_suffix("_2").trim_suffix("_3") == id)
+		var others := rest_plants.filter(func(other: RestPlant) -> bool: return other.get_script() == plant.get_script() and (other.id == id or other.id.begins_with(id + "_") and other.id.trim_prefix(id + "_").is_valid_int()))
 		plant.id = id if others.is_empty() else "%s_%d" % [id, others.size() + 1]
 		plant.camera = _camera
 		plant.quality = quality
@@ -385,13 +391,23 @@ func _shine_at(light: int, site: int) -> void:
 
 ## As [method FallenField.lying_in], and round the small mushrooms too.
 func lying_in(area: Rect2) -> Array[PackedVector2Array]:
-	var found := super(area)
+	_load()
+	var found: Array[PackedVector2Array] = []
+	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
+		var kind := _number_of_kind(piece)
+		var box := _boxes[kind]
+		if not _shapes[kind].is_empty() and (_kinds[kind] == TIDY or _keeps_free(minf(box.size.x, box.size.z) / 2.0 * _pieces[piece * NUMBERS + 3])) and not _is_overgrown(kind):
+			found.append(_line_of(piece))
 	for piece in near(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
-		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket"):
+		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket") and not _is_overgrown(kind):
 			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
 			found.append(PackedVector2Array([at, at, Vector2(KEEPS_PLANTS_OFF * _reaches[kind] * _pieces[piece * NUMBERS + 3], 0.0)]))
 	return found
+
+
+func _is_overgrown(kind: int) -> bool:
+	return OVERGROWN.any(func(begins: String) -> bool: return _kinds[kind].begins_with(begins))
 
 
 ## Where people walk and no grass grows, in [param area]: round what is kept in a garden, in the ring that a guard tree beats bare, under an umbrella tree, and where people rest. As [method FallenField.lying_in] has it.
@@ -413,6 +429,11 @@ func trodden_in(area: Rect2) -> Array[PackedVector2Array]:
 		if _kinds[kind].begins_with(UmbrellaTree.BEGINS):
 			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
 			found.append(PackedVector2Array([at, at, Vector2(WAITED, 0.0)]))
+			continue
+		if _kinds[kind] == PATH:
+			var path := _line_of(piece)
+			path[2].x = PATH_WIDE
+			found.append(path)
 			continue
 		if not _kinds[kind].begins_with(GARDEN) or _kinds[kind] in GARDEN_TREES:
 			continue

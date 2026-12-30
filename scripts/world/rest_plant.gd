@@ -2,7 +2,9 @@ class_name RestPlant
 extends Node3D
 ## A plant at a resting place that moves, so that it is drawn by itself (#465; docs/design/trees-and-foliage.md, "The resting places"): a [BedBush], a [KettleGourd] or a [WindThistle].
 ##
-## tools/rest_shapes.gd makes them. [WonderField] has one of these for each that stands on the continent; each has an [member id], by which what comes later (sleeping in the bush, tea from the gourd) finds it.
+## Those of the Nearly Garden (#466) are drawn so too: the [DayLamp], the [WildHedge], and what has a [BrassLabel].
+##
+## tools/rest_shapes.gd and tools/failed_shapes.gd make them. [WonderField] has one of these for each that stands on the continent; each has an [member id], by which what comes later (sleeping in the bush, tea from the gourd) finds it.
 
 const SCENES := "res://assets/wonders/%s.scn"
 const GROUP := &"rest_plants"
@@ -26,11 +28,11 @@ var _shape: Node3D
 var _chance := RandomNumberGenerator.new()
 
 
-## The plant of that [param of_kind] at [param stands], or null when that is none of these. In [param how] is what its place says of it: "boils" of a gourd.
+## The plant of that [param of_kind] at [param stands], or null when that is none of these. In [param how] is what its place says of it: "boils" of a gourd, "says" of a label.
 static func of(of_kind: String, stands := Transform3D.IDENTITY, how := {}) -> RestPlant:
 	if not is_one(of_kind) or not ResourceLoader.exists(SCENES % of_kind):
 		return null
-	var plant: RestPlant = BedBush.new() if of_kind.begins_with(BedBush.BEGINS) else KettleGourd.new() if of_kind.begins_with(KettleGourd.BEGINS) else WindThistle.new()
+	var plant: RestPlant = _new(of_kind)
 	plant.kind = of_kind
 	plant.name = of_kind.to_pascal_case()
 	plant.transform = stands
@@ -47,7 +49,19 @@ static func of(of_kind: String, stands := Transform3D.IDENTITY, how := {}) -> Re
 
 
 static func is_one(of_kind: String) -> bool:
-	return [BedBush.BEGINS, KettleGourd.BEGINS, WindThistle.BEGINS].any(func(begins: String) -> bool: return of_kind.begins_with(begins))
+	return ([BedBush.BEGINS, KettleGourd.BEGINS, WindThistle.BEGINS, WildHedge.BEGINS, DayLamp.KIND] + BrassLabel.KINDS).any(func(begins: String) -> bool: return of_kind.begins_with(begins))
+
+
+static func _new(of_kind: String) -> RestPlant:
+	if of_kind.begins_with(BedBush.BEGINS):
+		return BedBush.new()
+	if of_kind.begins_with(KettleGourd.BEGINS):
+		return KettleGourd.new()
+	if of_kind.begins_with(WildHedge.BEGINS):
+		return WildHedge.new()
+	if of_kind in BrassLabel.KINDS:
+		return BrassLabel.new()
+	return DayLamp.new() if of_kind == DayLamp.KIND else WindThistle.new()
 
 
 ## What each has of its own to do before it is there.

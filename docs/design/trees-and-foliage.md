@@ -329,6 +329,22 @@ closes in 4.2 s and the bell rings for 9 s; 12 to 40 s after the rain it opens. 
 
 [The small scene](#to-look-at-one-by-day-and-at-night) shows them all; there **R** closes a thistle, and one can step into a bush. [`tests/test_resting_places.gd`](../../tests/test_resting_places.gd) has the player walk into the bushes and out on every side, save in one, and look round, and waits for rain with the thistles.
 
+### The Nearly Garden
+
+Made in #466 (draft): what stands in [the garden of a mage and a tinkerer](nature.md#the-nearly-garden) that nearly worked. Wonders too: [`tools/failed_shapes.gd`](../../tools/failed_shapes.gd) has their shapes, and `generate_wonders.gd` makes them. No tree kind and no texture came with them: bark, leaves, stone and metal are those that
+there were, some in a colour of their own.
+
+- **What already could do it** is only told to: the umbrella tree `"opens": "dry"`, the kettle gourd `"boils": "over"`, with a crust of lime (`failed_crust`) below it. The signpost is `signpost_a`, with a branch of its own, `signpost_arm_self`, which turns round over its name and points at its own trunk.
+- **The lamp tree**, `failed_lamp`, is a [`DayLamp`](../../scripts/world/day_lamp.gd): the knot of the [lamp trees](#the-trees-that-mages-made) with `by_day` set in its shaders, and a light of its own, because the lights of the others come on at dusk.
+- **The water tree**, `failed_water_tree`, is one of the desert's with its tap bent upwards. The bubbles are a few cards that a shader sends up ([`bubbles.gdshader`](../../scenes/world/bubbles.gdshader)).
+- **The hedge**, `failed_hedge_a` (swan and snail), `_b` (hare with antlers) and `_c` (hound with two heads), is a dense hull with cards of leaves. At `a` and `c` stand shears, which [`WildHedge`](../../scripts/world/wild_hedge.gd) moves: every 3 to 9 s they swing round, wait, and snip one to four times, and clippings fall. They hurt nobody and
+  stop nobody. `WildHedge.snips` counts them, for a sound later.
+- **The labels**, `failed_label`, and the two plates of the gate, `failed_gate`, are [`BrassLabel`](../../scripts/world/brass_label.gd)s: what is on each comes from the place's `"says"`, as large as fits.
+- **The rest** is `failed_wall_a` to `_c`, `failed_glasshouse`, `failed_bed_a` to `_c`, `failed_path`, `failed_seats`, and `unnoticed_bed`. The game keeps the grass off that one bed and the stones of the path, and off none of the others (`WonderField.TIDY`, `OVERGROWN`, `PATH`).
+- **Each is solid as a simple body**, not as every leaf of it: one walks into the glasshouse by its door, and round the hedge. [`tests/test_nearly_garden.gd`](../../tests/test_nearly_garden.gd) has the player do that, and try to get away from sixty points between the walls.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows them all: `--show failed_lamp`, and so on.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

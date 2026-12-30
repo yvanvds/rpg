@@ -361,8 +361,24 @@ There are sixteen, no two alike, seven of them beside an umbrella tree ([where](
 | Plant | What it is, and what it is for | State |
 |---|---|---|
 | Bed bush | a large, round, silvery bush of about 4 m, with a hollow in the middle that fits a person, lined with moss and pale down. It breathes, slowly. Who steps in is closed in a little; who steps out is let go, now and then a moment late, as if it was not quite done. It never holds anybody: one walks out on every side | **made** and **placed** by hand (#465, draft), [three shapes](trees-and-foliage.md#the-resting-places). Sleeping in it comes later |
-| Kettle gourd | a gourd as large as a barrel, still on its vine, that hangs in a frame of brass over a bowl of ember crystals. It has a spout, a tap and a dented cup on a chain, and it always boils: it steams, and now and then its lid rattles. At night its embers glow. One can also be made to boil over, for the failed garden (#466) | the same, three shapes, one of them mended. Drinking tea from it comes later |
+| Kettle gourd | a gourd as large as a barrel, still on its vine, that hangs in a frame of brass over a bowl of ember crystals. It has a spout, a tap and a dented cup on a chain, and it always boils: it steams, and now and then its lid rattles. At night its embers glow. One can also be made to boil over, as one in [the Nearly Garden](#the-nearly-garden) has for years | the same, three shapes, one of them mended. Drinking tea from it comes later |
 | Weathervane thistle | a thistle as high as a person, with a brass bell on an arm. Its head turns with the wind and bows for a gale. Before it rains or snows it closes, and then the bell rings: about half a minute before the first drops, so one can still look for a roof | the same, three shapes. It goes by the real [weather](sky-and-weather.md) and [wind](wind.md). The bell swings, but the game has no sound yet: that is planned |
+
+### The Nearly Garden
+
+Not all that mages bred came out as they meant it. **The Nearly Garden** (#466), by the Brook Hills, off the roads, is where one of them and a tinkerer tried things out for eleven years ([their story](../WORLD.md#the-nearly-garden)): beds in rows, low walls, a gate that hangs open, half a glasshouse, and brass labels
+on which both had the last word. It is overgrown now, and all of it still works, the wrong way. Who knows the plants above sees what is wrong with each; who can read, reads it too. There is one such garden, and one finds it by oneself: no road leads there, and no sign tells of it. **Made** and **placed** by hand (#466, draft):
+[how](trees-and-foliage.md#the-nearly-garden) and [where](world-building.md#the-nearly-garden).
+
+| What stands there | What it does |
+|---|---|
+| A lamp tree | it shines at noon and is dark at night. Somebody hung a lantern on it |
+| An umbrella tree | it opens when it is dry, and folds as soon as it rains |
+| A signpost tree | of its five branches, three point at the gate, a few steps away, and two bend round and point at the tree |
+| A water tree | its tap blows bubbles |
+| A kettle gourd | it boiled over years ago and has not stopped; what ran down has grown into a crust of lime |
+| The hedge that trims itself | three pieces, gone wild. It has cut itself into animals that nobody has ever seen, a swan with a snail's house, a hare with antlers, a hound with two heads; at two of them clockwork shears still swing round, look, and snip |
+| A bed that weeds itself | nothing: it is the one that came out well. Between the wild beds it lies with tidy rows and not a weed, and its label says that it does nothing and was given up |
 
 ## Bushes
 

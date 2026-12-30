@@ -15,6 +15,8 @@ uniform vec4 glow_color : source_color = vec4(1.0, 0.72, 0.36, 1.0);
 uniform float glow_strength : hint_range(0.0, 20.0) = 4.0;
 // How much of it is there by day.
 uniform float trace : hint_range(0.0, 1.0) = 0.05;
+// 1 for the one that got it the wrong way round (#466): it shines by day, and is dark at night.
+uniform float by_day : hint_range(0.0, 1.0) = 0.0;
 
 varying flat float lit;
 varying float mirrored;
@@ -22,7 +24,8 @@ varying vec3 sky_tint;
 
 void vertex() {
 	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	lit = mix(trace, 1.0, lamp_lit(MODEL_MATRIX[3].xz, twilight));
+	float now = lamp_lit(MODEL_MATRIX[3].xz, twilight);
+	lit = mix(trace, 1.0, mix(now, 1.0 - now, by_day));
 }
 
 void fragment() {

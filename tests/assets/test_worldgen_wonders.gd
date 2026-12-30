@@ -457,17 +457,27 @@ func test_a_resting_place_is_there_whole_or_is_left_out() -> void:
 	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json")])
 	wonders.places[0].pieces[-1].boils = "jam"
 	var wrong := _build(wonders)
+	wonders.places[0].pieces[-1].boils = "over"
+	wonders.kinds["failed_label"] = {"tilt": 0.0}
+	wonders.places[0].pieces.append({"kind": "failed_label", "at": [WARDEN.x - 17.0, WARDEN.y]})
+	var blank := _build(wonders)
+	wonders.places[0].pieces[-1]["says"] = ["Given up."]
+	var labelled := _build(wonders)
 	DirAccess.remove_absolute(_scratch("resting_places.json"))
 	assert_eq(built[0], 0, built[1])
 	assert_string_contains(built[1], "NO ROOM: the resting place drafty is left out")
 	assert_string_contains(checked[1], "but for drafty")
 	assert_ne(wrong[0], 0)
 	assert_string_contains(wrong[1], "and not jam")
+	assert_ne(blank[0], 0, "a plate of brass with nothing on it (#466)")
+	assert_string_contains(blank[1], "has 1 plates")
+	assert_eq(labelled[0], 0, labelled[1])
 	var field: WonderField = autofree(WonderField.open(_scratch("world")))
 	assert_eq(field.rests.map(func(rest: Dictionary) -> String: return rest.id), ["court", "nap"])
 	var bed := field.rest_plant(BedBush.BEGINS, "nap")
 	assert_almost_eq(Vector2(bed.position.x, bed.position.z), WARDEN + Vector2(1, -2), Vector2(0.05, 0.05), "to the left and ahead, for who looks east")
 	assert_eq((field.rest_plant(KettleGourd.BEGINS, "nap") as KettleGourd).boils, KettleGourd.GENTLY)
+	assert_eq((field.rest_plant("failed_label", "court") as BrassLabel).says, PackedStringArray(["Given up."]))
 	assert_eq((field.rest_plant(KettleGourd.BEGINS, "court") as KettleGourd).boils, KettleGourd.OVER)
 	assert_eq(field.trodden_in(Rect2(WARDEN.x - 2, WARDEN.y - 2, 4, 4)).size(), 1)
 

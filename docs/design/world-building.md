@@ -2476,6 +2476,22 @@ Start with `godot scenes/world/continent.tscn --` and what the table says, and i
 
 **Nothing had to move or go for them.** **What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30), at `dripless_rest` with its bush and its gourd: in the bush 9.3 → 8.7 ms on Medium at 1920 × 1080; before it 8.8 → 8.9 ms (the GPU was at work for only half of that time, so this one is not exact), and before it 35.1 → 34.8 ms on the owner's settings at 2560 × 1440 (turns between 30 and 36 ms, because other work ran beside it). In the bush that was not measured on those settings.
 
+### The Nearly Garden
+
+[The garden of a mage and a tinkerer](nature.md#the-nearly-garden) (#466) is one place of `wonders.json`, `nearly_garden`, laid out by hand: some 25 × 18 m, with its gate to the south, at -272, 2064. [What stands in it](trees-and-foliage.md#the-nearly-garden) are wonders. It is in the walk's list (`--at nearly_garden`).
+
+- **One doesn't see it from a main road.** The nearest road, a main one, passes at 320 m, behind a hill. Over the ground alone, without the trees between, the nearest point of one from which any of it is in sight lies 1,660 m away, and there its highest tree is a few pixels.
+- **`"says"`** is a key of its pieces that have plates of brass: a list, with a text for each plate, one for a `failed_label` and two for the `failed_gate`, and `\n` for a new line. `build_wonders.py` stops when their number is wrong. Such a piece can stand at any other place too.
+- **The game finds its pieces by id**, as those of the resting places: `WonderField.rest_plant(WildHedge.BEGINS, "nearly_garden")`.
+
+```sh
+godot scenes/world/continent.tscn -- --at=-272,2079 --look=0 --hour=14        # before the gate; --hour=22 for the lamp
+godot scenes/world/continent.tscn -- --at=-271.5,2066 --look=325 --hour=14    # inside: the gourd, the water tree, the hedge
+godot scenes/world/continent.tscn -- --at=-266.5,2069.5 --look=95 --hour=14   # under the umbrella tree, before the bed that nobody noticed; U changes the weather
+```
+
+**What it costs**: nothing that was measured. GPU time of a frame without → with all wonders in sight, by turns, on the owner's laptop (2026-12-30): before the gate 9.2 → 8.2 ms on Medium at 1920 × 1080 and 25.3 → 25.2 ms on the owner's settings at 2560 × 1440; inside 7.4 → 7.0 ms and 23.8 → 21.4 ms. That it is less with them was not looked into; it may be that they hide some of the leaves and grass behind them.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes

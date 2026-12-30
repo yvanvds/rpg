@@ -223,6 +223,24 @@ while it speaks, has won, and it knows. Who stays or comes back matters more to 
 than it will admit. How it behaves is in
 [NPCs](design/npcs.md#the-burning-bush).
 
+### The Nearly Garden
+
+**Hesper Dillwater**, a human mage, and **Odo Wrenlock**, a gnome tinkerer of the
+Honourable Guild, wanted to grow what every traveller needs: a light, a roof, a
+sign, water, tea. For eleven years they tried it out behind low walls by the Brook
+Hills, out of sight of the road, so that nobody would see it before it was finished. He built,
+she grew, and both wrote on the labels. They never agreed on whose name
+came first on the gate, so it has two plates, nor on anything else but that it was the other's
+fault. One day each of them left, sure that the other would stay to clear up.
+
+Others bred better ones since, and those stand by the roads. The garden
+(`nearly_garden` in [`data/world/wonders.json`](../data/world/wonders.json)) is
+still there, and still does everything the wrong way
+([what stands in it](design/nature.md#the-nearly-garden)). One thing came out just
+as they meant it: a bed that weeds itself. They looked at it, saw that nothing
+happened, and wrote on its label that it does nothing. It was the only thing they ever both signed.
+Nobody in the game tells of them yet.
+
 ## The law
 
 The village council keeps the law in Mossbrook: **Marta** and **Fizzwick**, who

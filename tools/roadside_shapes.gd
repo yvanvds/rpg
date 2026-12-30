@@ -16,6 +16,7 @@ const ROADSIDE := {
 	"signpost_arm_b": {"board": 1.1, "tall": 0.15, "crooked": 0.03},
 	"signpost_arm_c": {"board": 1.45, "tall": 0.15, "crooked": 0.035},
 	"signpost_arm_old": {"board": 1.6, "tall": 0.22, "crooked": 0.07},
+	"signpost_arm_self": {"board": 0.98, "tall": 0.145, "crooked": 0.02, "back": true},
 	"umbrella_tree_a": {"high": 4.55, "thick": 0.15, "leans": 0.12, "tiers": [[4.3, 9, 3.2, 0.5]]},
 	"umbrella_tree_b": {"high": 5.6, "thick": 0.21, "leans": 0.2, "tiers": [[4.45, 10, 3.75, 0.55], [5.4, 6, 2.0, 0.35]]},
 	"umbrella_tree_c": {"high": 4.15, "thick": 0.13, "leans": 0.55, "tiers": [[3.95, 7, 2.95, 0.6]]},
@@ -180,6 +181,9 @@ func _arm() -> void:
 	for i in [7, 4, 1][_level]:
 		line.append([BOARD_FROM + long * (i + 1.0) / ([7, 4, 1][_level] + 1.0), tall, 0.045, 1.0])
 	line.append_array([[BOARD_FROM + long, 0.96 * tall, 0.045, 1.0], [BOARD_FROM + long + 0.07, 0.6 * tall, 0.044, 0.5], [BOARD_FROM + long + 0.15, 0.3 * tall, 0.034, 0.0], [BOARD_FROM + long + 0.3, 0.018, 0.018, 0.0], [BOARD_FROM + long + 0.42, 0.006, 0.006, 0.0]])
+	if _how.has("back"):
+		line.resize(line.size() - 2)
+		_back(long, tall)
 	var sides: int = [28, 16, 8][_level]
 	var rows: Array[Array] = []
 	var inside := PackedVector3Array()
@@ -222,6 +226,26 @@ func _arm() -> void:
 		_branch(PackedVector3Array([at, at + way * size * 0.5, at + way * size + Vector3(0.0, 0.03, 0.02)]), PackedFloat32Array([0.017, 0.011, 0.004]), [5, 3][_level], [], 0.0, 1.0)
 		if i != 1:
 			_leaves(at + way * size * 0.8, way, 0.2, [])
+
+
+## The branch of the Nearly Garden (#466): its end turns round over what it says, and points at its own trunk.
+func _back(long: float, tall: float) -> void:
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	var from := BOARD_FROM + long
+	var steps: int = [12, 8, 5][_level]
+	for i in steps + 1:
+		var turn := lerpf(-0.42 * PI, 0.5 * PI, float(i) / steps)
+		path.append(Vector3(from + 0.1 + 0.19 * cos(turn), 0.17 + 0.19 * sin(turn), 0.03 * sin(2.0 * turn)))
+		radii.append(lerpf(0.045, 0.034, float(i) / steps))
+	for i in [6, 4, 2][_level]:
+		var t: float = (i + 1.0) / [6, 4, 2][_level]
+		path.append(Vector3(lerpf(from + 0.1, BOARD_FROM - 0.1, t), 0.36 + 0.02 * sin(5.0 * t), 0.02 * sin(4.0 * t)))
+		radii.append(lerpf(0.034, 0.016, t))
+	_branch(path, radii, [9, 6, 4][_level], [], 0.2, 1.0)
+	# As the head of an arrow.
+	for up: float in [-1.0, 1.0]:
+		_branch(PackedVector3Array([path[-1], path[-1] + Vector3(0.09, 0.055 * up, 0.0), path[-1] + Vector3(0.2, 0.1 * up, 0.0)]), PackedFloat32Array([0.016, 0.019, 0.009]), [6, 4, 3][_level], [], 0.2, 1.0)
 
 
 # -- An umbrella tree --------------------------------------------------------------

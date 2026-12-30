@@ -21,6 +21,8 @@ const NEXT_WIND := KEY_V
 const RAINS := KEY_R
 ## What a signpost tree says here, and where it points.
 const NAMES: Array[Dictionary] = [{"says": "Lapwing Green", "points": 75.0}, {"says": "Mossbrook", "points": 285.0}, {"says": "Barleymoot", "points": 120.0}, {"says": "Reedby", "points": 20.0}]
+## What is cut into a label of the Nearly Garden (#466).
+const PLATES: Array[String] = ["Lamp Tree, first try.\nIt shines. ~H.\nAt NOON. ~O.", "The other plate"]
 ## Metres from one thing to the next, and from the player to the nearest; and how far to the side of the player something low stands: or one doesn't see it.
 const APART := 1.5
 const NEAREST := 2.0
@@ -196,6 +198,8 @@ func _begin_resting(plant: RestPlant) -> void:
 		(plant as WindThistle).feels = _rain
 	elif plant is BedBush:
 		(plant as BedBush).walker = _player
+	elif plant is BrassLabel:
+		(plant as BrassLabel).say(PLATES)
 
 
 static func _box_of(thing: Node3D) -> AABB:
@@ -211,7 +215,8 @@ static func _box_of(thing: Node3D) -> AABB:
 ## Gives what glows the light that it throws in the world, as [EmberLights] and [WonderField] do.
 func _light(thing: Node3D) -> void:
 	var meshes := thing.find_children("*", "MeshInstance3D", true, false)
-	if meshes.is_empty():
+	# The lamp that shines by day brings its own (#466).
+	if meshes.is_empty() or thing is DayLamp:
 		return
 	var mesh := (meshes[0] as MeshInstance3D).mesh
 	var fire := FireLight.of(mesh)

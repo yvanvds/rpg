@@ -15,6 +15,8 @@ uniform float half_gone = 700.0;
 uniform vec2 ends = vec2(1500.0, 2200.0);
 // Metres that it is drawn nearer than it is, so that the knot and the arms do not cut it.
 uniform float nearer = 0.45;
+// 1 for the lamp tree that shines by day (#466).
+uniform float by_day : hint_range(0.0, 1.0) = 0.0;
 
 varying flat float light;
 varying flat float sharp;
@@ -25,7 +27,8 @@ void vertex() {
 	float away = length(to_eye);
 	float pixel = 2.0 * away / (VIEWPORT_SIZE.y * PROJECTION_MATRIX[1][1]);
 	float size = max(wide * MODEL_MATRIX[1].y, least * pixel);
-	light = strength * lamp_lit(middle.xz, twilight) * exp2(-away / half_gone) * (1.0 - smoothstep(ends.x, ends.y, away)) * smoothstep(0.4, 2.5, away);
+	float now = lamp_lit(middle.xz, twilight);
+	light = strength * mix(now, 1.0 - now, by_day) * exp2(-away / half_gone) * (1.0 - smoothstep(ends.x, ends.y, away)) * smoothstep(0.4, 2.5, away);
 	// Far away the light of the knot itself is less than a pixel, and this has it too.
 	float is_far = smoothstep(40.0, 260.0, away);
 	light *= mix(1.0, 5.0, is_far);
