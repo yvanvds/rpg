@@ -109,6 +109,10 @@ turned = numpy.zeros_like(flat)
 tool.turned_ears(types.SimpleNamespace(ears=[ear]), turned, tool.EAR_WING)
 lifted = numpy.zeros_like(flat)
 tool.sculpt_ear_lift(types.SimpleNamespace(ears=[ear]), lifted)
+# The fold inside the upper lip, a point lower on that lip, one on the skin before it, and one that is not the body's (#345).
+lip = numpy.array([(0.0, -0.153, 1.618), (0.0, -0.153, 1.618), (0.0, -0.153, 1.608), (0.0, -0.164, 1.618), (0.0, -0.153, 1.618)])
+opened = numpy.array([(0.0, 0.002, -0.0075), (0.0, -0.001, 0.0003)] + [(0.0, 0.002, -0.0075)] * 3)
+tool.keep_lip_fold(lip, numpy.array([True] * 4 + [False]), opened)
 # A head from the side: the chin, the throat behind it, the back of the jaw, the nape, a cheek and an ear, and a chest
 # in front of it all that isn't the head's (#402).
 profile = numpy.array([(0, -0.15, 1.55), (0, -0.08, 1.54), (0, -0.06, 1.59), (0, 0.04, 1.60), (0, -0.15, 1.60),
@@ -116,6 +120,7 @@ profile = numpy.array([(0, -0.15, 1.55), (0, -0.08, 1.54), (0, -0.06, 1.59), (0,
 of_head = numpy.array([True] * 7 + [False])
 print("SAMPLE " + json.dumps({
     "under_jaw": tool.under_jaw(profile, of_head, numpy.arange(8) == 6)[:7].tolist(),
+    "lip_fold": opened[:, 2].tolist(),
     "ear_root": float(numpy.abs(turned[flat[:, 1] == 0.0]).max()),
     "ear_out": [float(row) for row in turned.reshape(7, 7, 3)[:, :, 0].min(axis=1)],
     "ear_height": float(numpy.ptp((flat + turned)[-7:, 2])),
@@ -220,6 +225,16 @@ func test_the_mouth_has_a_dark_lining_that_moves_as_the_skin_does() -> void:
 	assert_almost_eq(float(made.lining_moves), 0.0, 1e-7, "each point moves as its point of the skin")
 	assert_almost_eq(float(made.lining_light[0]), 1.0, 0.01, "at the edge of the lips it is as light as the gums")
 	assert_lt(float(made.lining_light[1]), 0.3, "and dark behind them")
+
+
+func test_the_inside_of_the_upper_lip_does_not_come_down_as_the_mouth_opens() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	var down: Array = [0.0, 0.0003, -0.0075, -0.0075, -0.0075]
+	for i in down.size():
+		assert_almost_eq(float(made.lip_fold[i]), float(down[i]), 1e-9,
+				"the fold stays, or goes up; the lip's edge, the skin before it and the teeth's helper move as they did (#345)")
 
 
 ## A goblin's ear (#384): it stays where it joins the head, and its back edge goes out to the side and comes to a point.

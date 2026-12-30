@@ -573,6 +573,12 @@ a baked model; what plays them in the game is in [Faces that live](#faces-that-l
   do not come through them with the sliders at their ends. The inside of the lips and cheeks is
   skin, and bright red, so the mouth has a dark lining just in front of it, which moves as that
   skin does (#341).
+  Nothing hangs in it, on any face (#345). The fold inside the upper lip stays where it is as the
+  mouth opens (`LIP_FOLD` in `build_base_body.py`; MakeHuman's own shape pulls it down, out under
+  the lip of many faces). And a nose that points down over a high mouth, but hardly stands out, is held up:
+  [`CharacterNose`](../../scripts/characters/character_nose.gd) gives the tip, and then the length,
+  only as much of its slider as there is room for over the lip. A nose that hangs before the
+  lip keeps all of it.
   It is wet, but the gums less than the teeth and the tongue: they are few, large triangles, on which a
   sharp highlight of the sun breaks into white streaks. Each has its roughness in a gradient in
   `mouth.tres` (#340).

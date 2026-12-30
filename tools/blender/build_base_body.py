@@ -516,12 +516,14 @@ EXPRESSION_PREFIX = "ex_"
 EYE_BONES = ("eye_l", "eye_r")
 
 
-def units(sculpt=None, targets=None, **weights):
+def units(sculpt=None, targets=None, keep_fold=False, **weights):
     spec = {"units": {name.replace("_", "-"): weight for name, weight in weights.items()}}
     if sculpt:
         spec["sculpt"] = sculpt
     if targets:
         spec["targets"] = targets
+    if keep_fold:
+        spec["keep_fold"] = True  # see LIP_FOLD
     return spec
 
 
@@ -542,7 +544,7 @@ EXPRESSIONS = {
     # The mouth.
     "smile": units(mouth_corner_puller=1.0),
     "frown": units(mouth_depression=1.0),
-    "mouth_open": units(mouth_open=0.55, mouth_elevation=0.45),
+    "mouth_open": units(keep_fold=True, mouth_open=0.55, mouth_elevation=0.45),
     "lips_press": units(mouth_compression=0.7, mouth_depression=0.5),
     "lips_part": units(mouth_parling=0.9, mouth_depression_retraction=0.25),
     "lips_round": units(mouth_pursing=0.8, mouth_protusion=0.2),
@@ -562,6 +564,12 @@ BROW_KNIT_WIDTH = 0.022
 CHEEK_AT = (0.010, 0.032)
 CHEEK_MOVE = (0.0015, 0.0035, 0.004)
 CHEEK_FALLOFF = 0.015
+# The inside of the upper lip, high up where it turns over to the gum: the lowest and the
+# highest corner of a box round it (metres, Blender's axes, on the neutral body). MakeHuman's
+# open mouth moves two rows of points there down past the row under them, which stays, by up
+# to 7.5 mm. On many faces that fold came out under the lip, as a lump before the teeth
+# (#345), so what goes down there stays (keep_lip_fold()).
+LIP_FOLD = ((-0.0178, -0.156, 1.6165), (0.0178, -0.145, 1.6283))
 # The lids' fit (fit_lids()): a vertex is on the upper lid's edge when the blink
 # moves it at least LID_EDGE of the most it moves any, and on what the lid comes
 # down on when it moves it by no more than LID_STILL (metres). A change of the
@@ -708,6 +716,14 @@ def unit_offsets(basemesh, spec):
                 sys.exit(f"build_base_body.py: MPFB has no expression unit '{name}' ({path})")
             files[path] = weight * share / total
     return file_offsets(basemesh, files)
+
+
+def keep_lip_fold(base, body, offsets):
+    """Takes out of an expression's [offsets] what moves the inside of the upper lip
+    of the [body] down (LIP_FOLD)."""
+    low, high = LIP_FOLD
+    fold = body & ((base > low) & (base < high)).all(axis=1)
+    offsets[fold & (offsets[:, 2] < 0.0)] = 0.0
 
 
 def file_offsets(basemesh, files):
@@ -1012,6 +1028,8 @@ def sample_shapes(basemesh, rig, proxies, face_extra):
             offsets = macro_offsets(base, spec["macros"])
         if "units" in spec:
             offsets += unit_offsets(basemesh, spec["units"])
+        if "keep_fold" in spec:
+            keep_lip_fold(base, body, offsets)
         if "targets" in spec:
             offsets += target_offsets(basemesh, spec["targets"])
         if "sculpt" in spec:

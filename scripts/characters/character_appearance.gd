@@ -475,7 +475,8 @@ static func swatches(which: String) -> PackedColorArray:
 	return colors
 
 
-## Blend shape name -> weight, for every shape the sliders drive.
+## Blend shape name -> weight, for every shape the sliders drive. A nose that would go into the upper lip
+## is held up (CharacterNose).
 func shape_weights() -> Dictionary:
 	var weights := {}
 	for slider in definitions.sliders:
@@ -487,6 +488,7 @@ func shape_weights() -> Dictionary:
 		weights[LARGE_HEAD_SHAPE] = larger / (LARGE_HEAD - 1.0)
 	if is_grown():
 		weights.merge(DryadBody.shape_weights(self))
+	CharacterNose.hold_up(weights)
 	return weights
 
 
