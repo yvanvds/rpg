@@ -109,6 +109,9 @@ game yet. Each town has a page of its own:
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
   an inn; and a museum of every beehive that was ever a bad idea.
+- [Reedby](towns/reedby.md) (#499): fishers and reed cutters, who need each other's half of the lake;
+  a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
+  that was to walk three years ago, with the gnomes who are still building it.
 
 ## Factions
 

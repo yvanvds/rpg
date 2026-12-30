@@ -5,9 +5,9 @@ Which towns there are, where they lie and who lives there is in
 [Peoples and settlements](peoples-and-settlements.md#the-settlements).
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
-yet.** The people of [Honeywell](../towns/honeywell.md) are written (#491), and the first of its houses can be walked
-through (#492; [Houses](houses.md)). What is not written here is not decided; what we know to be open is
-[at the end](#still-open).
+yet.** The people of [Honeywell](../towns/honeywell.md) (#491) and [Reedby](../towns/reedby.md) (#499) are written, and
+the first of Honeywell's houses can be walked through (#492; [Houses](houses.md)). What is not written here is not
+decided; what we know to be open is [at the end](#still-open).
 
 ## A town
 
@@ -103,7 +103,7 @@ houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, link
 | `big_thing` | The one thing that one remembers the town by: `id`, `name`, `keeper` (a person who lives there), `what`, `story`, and what else it needs. |
 | `households` | See below. |
 | `ties` | Between two households: `kind` (`kin`, `friend`, `quarrel`, `works_for`, `trades_with`), `between`, the `people` and `what`. With `works_for` the first household works for the second. |
-| `beyond` | The same with another settlement. The file of that town should agree with it. |
+| `beyond` | The same with another settlement, and `trade` for `trades_with`. When that town has a file too, it names a tie of the same kind (`TownRecords.disagreements()`). |
 
 ### A household
 
@@ -114,7 +114,7 @@ houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, link
 | `came` | How many years ago the family came, at most the age of the house. |
 | `lives_from` | |
 | `people` | `id`, `name`, `age`, `race`, `about`, and where it applies `partner` and `parents` (ids, in any household). |
-| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. |
+| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. Who moved to a town with a file of its own is only in that one, since an id is used once. |
 | `house` | `called`, `kind` (`hovel`, `cottage`, `house`, `farmhouse`, `mansion`, `other`), `door`, `chimneys`, `looks`, `history`. |
 | `plot` | Where it `lies`, `near` and `far_from` (households and landmarks), its `edge`, `garden`, `yard` (what it is `for`, what it `has`) and the `state` it is in. |
 
@@ -128,7 +128,9 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
 - `for`: the people it was made for, who were alive and there, or on their way.
 - `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
   `through`: or else the older room on the same floor by which one comes in.
-- `built_of`: when it is made of something else than the rest of the town. `unfinished`: what is there so far.
+- `built_of`: when it is made of something else than the rest of the town. A house over the water has its `footing` here: piles.
+- `sized_for`: the race of the household for whose size its rooms are, such as `gnome`; with a `change`, the older room.
+- `unfinished`: what is there so far.
 - `sags`: of an `upper_floor`, the corner at which the house has come down since, when the story says so: `front_left`,
   `front_right`, `back_left` or `back_right`. `view`: of a `porch` or a `gallery`, what it was built to look at, as `yard` or the
   landmarks name it. Both may be left out.

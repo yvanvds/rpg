@@ -4,6 +4,7 @@ extends GutTest
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const HONEYWELL := "honeywell"
+const REEDBY := "reedby"
 
 
 ## A town of two households with nothing wrong in it: old Ann with her son Bo, and next door her daughter Cy with Di, who has a stair.
@@ -65,6 +66,7 @@ func test_every_town_agrees_with_itself_and_with_the_world() -> void:
 		if problems.is_empty():
 			towns.append(town)
 	assert_eq(TownRecords.shared_ids(towns), PackedStringArray(), "a person's id is used once in the world")
+	assert_eq(TownRecords.disagreements(towns), PackedStringArray(), "the towns agree on what is between them")
 
 
 func test_the_page_of_every_town_tells_of_everybody() -> void:
@@ -95,6 +97,31 @@ func test_honeywell_has_houses_for_poor_and_better_off() -> void:
 	for kind: String in ["hovel", "cottage", "farmhouse"]:
 		assert_has(kinds, kind)
 	assert_eq(races.keys(), ["human", "fairy"], "as the layout says")
+
+
+func test_reedby_lives_on_the_water_and_has_a_gnomes_house() -> void:
+	var town := TownRecords.read(REEDBY)
+	assert_between(town.households.size(), 18, 22, "about 20 households")
+	var on_piles := 0
+	var races := {}
+	var for_gnomes := {}
+	for household: Dictionary in town.households:
+		if "over the water" in household.house.history[0].get("built_of", {}).get("footing", ""):
+			on_piles += 1
+		for person: Dictionary in household.people:
+			races[person.race] = true
+		for step: Dictionary in household.house.history:
+			if step.get("sized_for", "") == "gnome":
+				for_gnomes[household.id] = true
+	assert_between(on_piles, 3, 10, "some houses stand on piles")
+	assert_eq(races.keys(), ["human", "gnome"], "as the layout says")
+	assert_eq(for_gnomes.keys(), ["tumblewick", "plum"])
+	var everyone := TownRecords.everyone(town)
+	var opinions := {}
+	for side: Dictionary in town.big_thing.sides:
+		assert_true(everyone.has(side.who) and not everyone[side.who].has("how"), "%s lives here" % side.who)
+		opinions[side.for] = true
+	assert_eq(opinions.size(), 2, "some are for the walking boat, and some against")
 
 
 func test_nobody_of_a_town_is_in_the_game_yet() -> void:
@@ -155,6 +182,8 @@ func test_each_problem_is_one_line() -> void:
 		"birch: roof_room of 28 years ago: cy_birch wasn't born": func(t: Dictionary) -> void: t.households[1].house.history[1].years_ago = 28,
 		"birch: roof_room of 5 years ago: only a floor that was put on the house sags at a corner": func(t: Dictionary) -> void: t.households[1].house.history[1].sags = "back_left",
 		"birch: wing of 4 years ago: only a porch or a gallery has a view": func(t: Dictionary) -> void: t.households[1].house.history[2].view = "well",
+		"birch: roof_room of 5 years ago: sized for a gnome, and none lives there": func(t: Dictionary) -> void:
+			t.households[1].house.history[1].sized_for = "gnome",
 		"birch: moat of 4 years ago: no kind of addition": func(t: Dictionary) -> void:
 			t.households[1].house.history[2].kind = "moat"
 			t.households[1].house.history[1].rooms[0].sleeps = ["cy_birch", "di_birch"],
@@ -178,3 +207,14 @@ func test_an_id_is_used_in_one_town() -> void:
 	var other := _town()
 	other.households.remove_at(1)
 	assert_eq(Array(TownRecords.shared_ids([_town(), other])), ["ann_ash", "bo_ash"])
+
+
+func test_two_towns_name_the_same_ties() -> void:
+	var here := _town()
+	var there := _town()
+	there.id = "farport"
+	there.beyond = [{"settlement": "ham", "kind": "trade", "what": "W."}, {"settlement": "elsewhere", "kind": "kin", "what": "W."}]
+	assert_eq(TownRecords.disagreements([here, there]), PackedStringArray(), "nothing is asked of a town without a file")
+	there.beyond[0].kind = "kin"
+	assert_eq(Array(TownRecords.disagreements([here, there])),
+		["ham names a tie of trade with farport, which doesn't", "farport names a tie of kin with ham, which doesn't"])

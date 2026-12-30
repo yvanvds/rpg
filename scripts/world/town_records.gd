@@ -65,7 +65,7 @@ const ROOM := {"type": "object", "additionalProperties": false, "required": ["id
 	"use": {"type": "string", "enum": USES}, "hearth": {"type": "boolean"}, "sleeps": TEXTS, "over": TEXT}}
 const STEP := {"type": "object", "additionalProperties": false, "required": ["kind", "years_ago", "why", "rooms"], "properties": {
 	"kind": TEXT, "years_ago": YEARS, "why": TEXT, "side": {"type": "string", "enum": SIDES}, "against": TEXT,
-	"for": TEXTS, "stair": STAIR, "through": TEXT, "unfinished": TEXT, "rooms": {"type": "array", "items": ROOM},
+	"for": TEXTS, "stair": STAIR, "through": TEXT, "unfinished": TEXT, "sized_for": TEXT, "rooms": {"type": "array", "items": ROOM},
 	"built_of": {"type": "object", "additionalProperties": TEXT}, "sags": {"type": "string", "enum": CORNERS}, "view": TEXT}}
 const HOUSE := {"type": "object", "additionalProperties": false, "required": ["called", "kind", "door", "chimneys", "looks", "history"],
 	"properties": {"called": TEXT, "kind": {"type": "string", "enum": HOUSES}, "door": TEXT, "chimneys": TEXT, "looks": TEXT,
@@ -157,6 +157,22 @@ static func shared_ids(towns: Array[Dictionary]) -> PackedStringArray:
 	return shared
 
 
+## What [param towns] say of each other that doesn't agree, one line for each: when one names a tie of a kind with
+## another of them, so does the other.
+static func disagreements(towns: Array[Dictionary]) -> PackedStringArray:
+	var said := {}
+	for town in towns:
+		said[town.id] = {}
+		for tie: Dictionary in town.beyond:
+			said[town.id]["%s with %s" % [tie.kind, tie.settlement]] = tie
+	var found := PackedStringArray()
+	for id: String in said:
+		for tie: Dictionary in said[id].values():
+			if said.has(tie.settlement) and not said[tie.settlement].has("%s with %s" % [tie.kind, id]):
+				found.append("%s names a tie of %s with %s, which doesn't" % [id, tie.kind, tie.settlement])
+	return found
+
+
 ## All that is wrong with [param town], one line for each problem.
 static func problems(town: Dictionary, around: Dictionary) -> PackedStringArray:
 	var shape := JsonSchemaLite.validate(town, TOWN)
@@ -241,6 +257,9 @@ static func _check_town(town: Dictionary, households: Dictionary, all: Dictionar
 		if entry.settlement == town.id or not around.settlements.has(entry.settlement):
 			found.append("beyond: \"%s\" is no other settlement" % entry.settlement)
 	for household: Dictionary in town.households:
+		for step: Dictionary in household.house.history:
+			if step.has("sized_for") and not household.people.any(func(person: Dictionary) -> bool: return person.race == step.sized_for):
+				found.append("%s: %s of %d years ago: sized for a %s, and none lives there" % [household.id, step.kind, step.years_ago, step.sized_for])
 		for place: String in household.plot.near + household.plot.far_from:
 			if place == household.id or not (households.has(place) or town.landmarks.has(place)):
 				found.append("%s: plot: \"%s\" is no other household and no landmark" % [household.id, place])
