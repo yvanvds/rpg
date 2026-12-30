@@ -587,7 +587,7 @@
 		"res://assets/houses/dunnock.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/fairweather.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/hobday.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
-		"res://assets/houses/lightbourne.scn": {"tool": "res://tools/generate_houses.gd", "status": "draft"},
+		"res://assets/houses/lightbourne.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/maddock.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/merrydew.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/pellow.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
