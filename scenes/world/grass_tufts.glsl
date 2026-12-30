@@ -593,9 +593,14 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	float covers = smoothstep(0.2, 0.85, grown.x + (0.3 * n.noise0.w + 0.25 * n.noise1.y) * grown.x * (1.0 - grown.x) * 2.0);
 	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * n.noise1.w + 0.1 * n.noise0.w + 0.3 * (chance2.w - 0.5));
 	// The part of the open land, which goes over into the next by chance.
-	int part = small_at(place + 40.0 * (random(cell, 10 * grid.level + 3).xy - 0.5));
+	vec2 aside_for_part = random(cell, 10 * grid.level + 3).xy - 0.5;
+	int part = small_at(place + 40.0 * aside_for_part);
 	int right_here = small_at(place);
-	if (part == 0 || small[2 * part + 1].w > 0.5 || small[2 * right_here + 1].w > 0.5) {
+	if (right_here != 0 && small[2 * right_here + 1].w > 1.5) {
+		// A field ends where it ends, but not in steps as wide as the map is fine.
+		part = small_at(place + 3.4 * aside_for_part);
+		part = part == 0 ? right_here : part;
+	} else if (part == 0 || small[2 * part + 1].w > 0.5 || small[2 * right_here + 1].w > 0.5) {
 		part = right_here;
 	}
 	float lower = small[2 * part + 1].z;

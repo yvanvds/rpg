@@ -2,7 +2,7 @@ extends Node3D
 ## A look at trees, rocks, plants and other things of nature on a bare piece of ground, by day and at night, with the game's own light, wind and player (#483;
 ## docs/design/trees-and-foliage.md, "To look at one by day and at night"). It needs no built world.
 ##
-##     godot scenes/debug/asset_look.tscn -- --show striderwood                                 # an id: of a tree, a rock, a plant, a mushroom, dead wood
+##     godot scenes/debug/asset_look.tscn -- --show striderwood                                 # an id: of a tree, a rock, a plant, a mushroom, dead wood, what stands on a field
 ##     godot scenes/debug/asset_look.tscn -- --show dewlight --show glowcap_a --hour 23         # some beside each other, at night
 ##     godot scenes/debug/asset_look.tscn -- --show oak_broad --palette elderwood --ground moss # with the leaves of a forest, on another ground
 ##     godot scenes/debug/asset_look.tscn -- --show umbrella_tree_a --rain 1                    # as it is in the rain
@@ -13,7 +13,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const USAGE := "-- --show ID [--show ID]... [--palette ID] [--ground NAME] [--wind LEVEL] [--rain 0|1] [--hour HOUR]... [--out DIR]"
 ## Where the things are, each a scene or, of the plants, a mesh.
-const FOLDERS: Array[String] = ["res://assets/trees/%s.scn", "res://assets/rocks/%s.scn", "res://assets/wonders/%s.scn", "res://assets/fallen/%s.scn", "res://assets/bridges/%s.scn", "res://assets/plants/%s.res"]
+const FOLDERS: Array[String] = ["res://assets/trees/%s.scn", "res://assets/rocks/%s.scn", "res://assets/wonders/%s.scn", "res://assets/fallen/%s.scn", "res://assets/bridges/%s.scn", "res://assets/plants/%s.res", "res://assets/farm/%s.scn"]
 const GROUND := "res://assets/ground/%s_%s.webp"
 const HOURS: Array[float] = [14.0, 19.5, 23.0]
 const NEXT_HOUR := KEY_H

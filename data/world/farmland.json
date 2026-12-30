@@ -1,0 +1,63 @@
+{
+	"_comment": "The fields round the towns (#496). What each setting means: docs/design/world-building.md, \"The farmland\". tools/worldgen/build_fields.py lays them out. A town gets fields by an entry in \"towns\".",
+	"seed": 496,
+	"fields": {"long": [58, 96], "wide": [38, 60], "merged": 0.2, "bends": [9.0, 85.0], "wavers": [2.4, 19.0], "smallest": 620, "narrowest": 11, "steepest": 12.5},
+	"off": {"road": 2.6, "water": 3.2, "tree": 1.9, "rock": 0.9, "wood": 5.0, "path": 0.55},
+	"grows": {
+		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.27], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.08], "missing": 0.35, "colours": [[1.0, 0.93, 0.8], [0.9, 0.74, 0.46]], "likes": {"level": 1.0, "dry": 0.4}, "beside": "open"},
+		"barley": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.26], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.1], "missing": 0.35, "colours": [[1.0, 0.95, 0.76], [0.9, 0.78, 0.46]], "likes": {"level": 0.7, "dry": 0.6}, "beside": "open"},
+		"flax": {"ground": "ploughed", "part": "in_crop", "rows": [0.18, 0.22], "edge": 1.3, "wavers": 0.7, "size": [0.85, 1.12], "missing": 0.3, "colours": [[1.0, 1.0, 0.95], [0.84, 1.0, 0.8]], "likes": {"level": 0.8, "by_water": 0.9}, "beside": "open"},
+		"beans": {"ground": "ploughed", "part": "in_crop", "rows": [0.28, 0.56], "edge": 1.6, "wavers": 0.3, "size": [0.82, 1.12], "missing": 0.5, "colours": [[0.96, 0.92, 0.86], [0.86, 0.94, 0.72]], "likes": {"by_town": 0.6, "level": 0.6}, "beside": "open"},
+		"cabbages": {"ground": "ploughed", "part": "in_crop", "rows": [0.6, 0.66], "edge": 1.6, "wavers": 0.24, "size": [0.75, 1.2], "missing": 0.7, "colours": [[1.12, 1.03, 0.82], [0.9, 0.98, 0.86]], "likes": {"by_town": 1.8, "level": 0.6}, "beside": "open"},
+		"clover": {"ground": "green", "part": "clover", "likes": {"level": 0.5, "sunny": 1.2, "by_town": 1.1}, "beside": "open"},
+		"hay": {"ground": "damp", "part": "hay", "likes": {"by_water": 1.4, "level": 0.3}, "beside": "open"},
+		"mown": {"ground": "green", "part": "mown", "likes": {"by_water": 0.8, "level": 0.6, "by_town": 0.3}, "beside": "open"},
+		"pasture": {"ground": "green", "part": "pasture", "likes": {"by_town": 0.2, "steep": 1.3}, "beside": "beasts"},
+		"fallow": {"ground": "fallow", "part": "fallow", "likes": {"far": 0.8}, "beside": "open"}
+	},
+	"edges": {
+		"road": {"hedge": 1.0, "fence": 0.25},
+		"town": {"fence": 1.0, "hedge": 0.6},
+		"water": {"baulk": 1.0},
+		"wild": {"hedge": 1.0, "bank": 0.5, "fence": 0.3},
+		"beasts": {"hedge": 1.0, "fence": 0.5, "ditch": 0.3},
+		"open": {"hedge": 1.0, "ditch": 0.55, "baulk": 0.3, "bank": 0.25}
+	},
+	"kinds": {
+		"hedge": {"raised": 0.32, "wide": 1.5, "bushes": true, "part": "hedge_foot", "cross": "stile"},
+		"bank": {"raised": 0.55, "wide": 1.7, "part": "hedge_foot", "cross": "gap"},
+		"ditch": {"raised": -0.75, "wide": 1.55, "ground": "damp", "part": "ditch", "cross": "plank"},
+		"fence": {"raised": 0.0, "wide": 0.6, "part": "hedge_foot", "cross": "stile"},
+		"baulk": {"raised": 0.12, "wide": 1.2, "part": "hedge_foot", "cross": "gap"}
+	},
+	"hedge": {"kinds": {"hawthorn": 1.0, "wild_rose": 0.3, "bramble": 0.24, "elder": 0.14}, "larger": 1.05, "step": 1.35, "gaps": 0.05, "trees": {"kinds": {"oak_young": 1.0, "beech_young": 0.4, "cherry_low": 0.5, "hazel": 1.2}, "every": 46}},
+	"trees": {
+		"oak_young": {"free": 0.9, "size": [0.8, 1.2]},
+		"beech_young": {"free": 0.9, "size": [0.8, 1.25]},
+		"cherry_low": {"free": 1.1, "size": [0.85, 1.1]},
+		"hazel": {"free": 2.0, "size": [0.8, 1.1]},
+		"oak_spreading": {"free": 2.4, "size": [0.85, 1.05]},
+		"apple_old": {"free": 1.3, "size": [0.9, 1.12]}
+	},
+	"lone": {"oak_spreading": 1.0, "apple_old": 0.15},
+	"gate": {"wide": 3.3, "from_corner": 7.0},
+	"fence": {"step": 2.05},
+	"paths": {"width": 2.2, "beside": 1.3, "part": "trodden", "cost": {"crop": 1.9, "beside_edge": 0.62, "edge": 15.0, "gate": 2.0, "water": 34.0, "road": 2.6, "steep": 0.14, "wood": 3.0}},
+	"towns": {
+		"honeywell": {
+			"_comment": "Bees and mead: most of its land flowers for them. Eleven cows, their hay, geese, and little grain: there is no mill, and the flour comes from Goldthorpe.",
+			"seed": 5,
+			"core": [84, 104],
+			"reach": 430,
+			"grows": {"clover": 0.27, "pasture": 0.2, "hay": 0.13, "mown": 0.07, "beans": 0.06, "barley": 0.08, "wheat": 0.05, "cabbages": 0.035, "flax": 0.045, "fallow": 0.06},
+			"paths": [
+				{"id": "back_way", "through": ["town", [-3395, 1490], "reedby"]},
+				{"id": "to_the_brook", "through": ["town", [-3345, 1283]]},
+				{"id": "over_the_brook", "through": ["town", [-3000, 1230], [-3130, 1085], [-3215, 1010]]},
+				{"id": "to_the_wood", "through": ["town", [-2860, 1425]]},
+				{"id": "round_the_clover", "through": ["town", [-3160, 1560], [-3300, 1650], [-3395, 1490]]}
+			],
+			"things": {"scarecrow": 2, "haystack": 2, "haycock": 16, "barn": 2, "trough": 2, "lone_tree": 4}
+		}
+	}
+}

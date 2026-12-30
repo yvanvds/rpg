@@ -107,8 +107,10 @@ def read_settings(kinds, forests, regions, sets, path=SETTINGS):
                 raise SettingsError(f"groves.json: {what} in {where} has no kinds")
 
     known("groves.json", settings["regions"], regions)
-    if set(regions) - set(settings["regions"]):
-        raise SettingsError(f"groves.json has no region {', '.join(sorted(set(regions) - set(settings['regions'])))}")
+    # Those that lie in the fields of the towns have no land of their own, and no trees.
+    regions = {name for name, about in regions.items() if not about["fields"]}
+    if regions - set(settings["regions"]):
+        raise SettingsError(f"groves.json has no region {', '.join(sorted(regions - set(settings['regions'])))}")
     for name, region in settings["regions"].items():
         region = settings["regions"][name] = filled(f"the region {name}", region, REGION)
         known(f"everywhere in {name}", region["everywhere"], WHAT)

@@ -31,7 +31,9 @@ decided; what we know to be open is [at the end](#still-open).
   the middle of fields; a larger town fills most of its circle.
 - **The rest** is gardens, orchards, farmland, or something large and odd.
 - **Farmland is small, irregular fields** with hedges and footpaths. Goldthorpe is
-  the exception, with open wheat.
+  the exception, with open wheat. What a town grows is in its entry in
+  [`farmland.json`](../../data/world/farmland.json), and how the fields are laid out in
+  [The farmland](world-building.md#the-farmland) (#496). So far Honeywell has them.
 
 ## The plot
 

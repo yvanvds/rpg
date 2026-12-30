@@ -35,7 +35,7 @@ SHORE_RAGGED = (45.0, 300.0, 3)  # and that of the strip along the sea
 MOST = 160  # numbers that the parts can have, with that of none: as Meadows.MAX_PARTS
 MOST_FLOWERS = 8  # kinds in one part: as MeadowField.IN_ONE_PART
 
-REGION = {"area": None, "over": False, "seed": None, "everywhere": {}, "small": {}, "parts": None}
+REGION = {"area": {}, "over": False, "seed": None, "everywhere": {}, "small": {}, "parts": None, "fields": False}
 PART = {"share": 0.0, "likes": {}, "at": [], "ring": 0.0, "grass": 1.0, "flowers": {}, "small": {}, "bushes": {}, "hedges": 0.0}
 BUSH = {"free": None, "size": None, "steep": 34.0, "high": 0.1}
 IN_PART = {"each": None, "groups": [30, 0.4, 0.1], "larger": 1.0}
@@ -64,7 +64,7 @@ def read_settings(path=SETTINGS):
             part = region["parts"][id] = filled(what, part, PART)
             if set(part["likes"]) - known:
                 raise SettingsError(f"meadows.json: {what} goes by an unknown {', '.join(sorted(set(part['likes']) - known))}")
-            if not part["share"] and not part["at"]:
+            if not part["share"] and not part["at"] and not region["fields"]:
                 raise SettingsError(f"meadows.json: {what} needs a share, or a place that it is at")
             unknown = {*part["bushes"]} - set(settings["bushes"]) | {*part["flowers"], *region["everywhere"]} - set(settings["flowers"])
             if unknown:
@@ -72,8 +72,12 @@ def read_settings(path=SETTINGS):
             if len({**region["everywhere"], **part["flowers"]}) > MOST_FLOWERS:
                 raise SettingsError(f"meadows.json: {what} has more than {MOST_FLOWERS} kinds of flowers")
             part["bushes"] = {bush: filled(f"{bush} in {what}", about, IN_PART) for bush, about in part["bushes"].items()}
-        if not any(part["share"] for part in region["parts"].values()):
+        if not region["area"] and not region["fields"]:
+            raise SettingsError(f"meadows.json: the region {name} needs area, and can't have nothing it has")
+        if not any(part["share"] for part in region["parts"].values()) and not region["fields"]:
             raise SettingsError(f"meadows.json: no part of {name} has a share")
+    # Those that lie in the fields round the towns (farmland.py) come last, for they have no area of their own.
+    settings["regions"] = dict(sorted(settings["regions"].items(), key=lambda one: one[1]["fields"]))
     unknown = set(settings["hedge"].get("kinds", {})) - set(settings["bushes"])
     if unknown:
         raise SettingsError(f"meadows.json: the hedges have an unknown {', '.join(sorted(unknown))}")
@@ -136,6 +140,8 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast, seen=Non
     if in_lake.any():
         there["by_water"] = np.maximum(there["by_water"], causes.between(ndimage.distance_transform_edt(~in_lake) * WIDE, forest_parts.BY_WATER))
     land = (height > painter.sea_level) & ~in_lake & ~of_others(parts, grid)
+    of_fields = [(name, part) for name, about in settings["regions"].items() if about.get("fields") for part in about["parts"]]
+    settings = {**settings, "regions": {name: about for name, about in settings["regions"].items() if not about.get("fields")}}
     region = Regions(settings, layout, off_coast).at(x, z)
     numbers, names, shares = np.zeros(grid.shape, np.uint8), [], {}
     fine = grids.Grid(grid.x0, grid.z0, CELL, grid.count * round(WIDE / CELL))
@@ -164,6 +170,7 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast, seen=Non
             here, lies, share = laid
             shares[name] = dict(zip(about["parts"], share))
             numbers[here] = np.where(lies > 0, lies + first, numbers[here])
+    names += of_fields
     # A place of the coarse grid is the middle of what is up to half of it away.
     index = np.minimum((np.arange(fine.count) + 1) // round(WIDE / CELL), grid.count - 1)
     numbers = numbers[np.ix_(index, index)]

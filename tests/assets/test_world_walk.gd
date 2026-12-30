@@ -190,7 +190,7 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false, with_wonders := false, with_meadows := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false, with_rocks := false, with_wonders := false, with_meadows := false, with_fields := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
@@ -201,6 +201,7 @@ func _open(at := "", world := "world", with_grass := false, with_trees := false,
 	_walk.with_rocks = with_rocks
 	_walk.with_wonders = with_wonders
 	_walk.with_meadows = with_meadows
+	_walk.with_fields = with_fields
 	add_child_autofree(_walk)
 
 
@@ -869,6 +870,49 @@ func _write_meadows(ground: String) -> void:
 	numbers.fill(1)
 	FileAccess.open(_scratch("world/meadows/parts.bin"), FileAccess.WRITE).store_buffer(numbers)
 	_write("world/meadows/meadows.json", {"ground": ground, "parts": [{"region": "goldmead", "id": "poppy_field"}], "map": {"x": -512, "z": -512, "cell": 4, "count": 256}})
+
+
+## The fields round a town (#496); what grows and stands on them is in tests/test_farmland.gd.
+func test_there_are_fields_unless_one_wants_none() -> void:
+	_write_fields("small")
+	_open("-60,40", "world", true, false, false, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_eq(_walk.farmland.crop_at(-60, 30), "wheat")
+	assert_eq(_walk.farm_things.near(_walk.player.global_position, 8.0).size(), 1)
+	assert_eq(_walk.grass.map.farm, _walk.farm_things, "no grass grows in it")
+	assert_eq(_walk.grass.crops.get_parent(), _walk.grass)
+	_walk.free()
+	_write_fields("an earlier one")
+	_open("-60,40", "world", true, false, false, false, false, true)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that they are of another ground")
+	_walk.free()
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/fields")]))
+	_open("-60,40", "world", true, false, false, false, false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.farm_things)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-fields"]))
+	assert_false(_walk.with_fields)
+	assert_eq(_walk.problem, "")
+
+
+## Wheat everywhere, and a haystack before the player.
+func _write_fields(ground: String) -> void:
+	DirAccess.make_dir_recursive_absolute(_scratch("world/fields"))
+	var sown := PackedByteArray()
+	sown.resize(2 * 128 * 128)
+	for i in sown.size():
+		sown[i] = 1 if i % 2 == 0 else 100  # The first field, and ten metres of room.
+	FileAccess.open(_scratch("world/fields/hamlet_crops.bin"), FileAccess.WRITE).store_buffer(sown)
+	var heights := PackedFloat32Array()
+	for z in 65:
+		for x in 65:
+			heights.append(_ground(-124 + 2 * x, -24 + 2 * z))
+	FileAccess.open(_scratch("world/fields/hamlet_ground.bin"), FileAccess.WRITE).store_buffer(heights.to_byte_array())
+	_write("world/fields/hamlet.json", {"id": "hamlet", "at": [-60, 40], "map": {"x": -124, "z": -24, "cell": 1, "count": 128}, "ground": {"x": -124, "z": -24, "cell": 2, "count": 65},
+			"parts": [], "fields": [{"grows": "wheat", "at": [-60, 40], "size": 16384, "way": 0.0}], "edges": [], "paths": {}, "bushes": [], "things": [{"kind": "haystack", "at": [-60, _ground(-60, 34), 34], "turn": 0.0}]})
+	_write("world/fields/fields.json", {"ground": ground, "towns": ["hamlet"]})
 
 
 ## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.

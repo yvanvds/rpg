@@ -69,6 +69,8 @@ var plants: PlantField
 var water_plants: WaterPlantField
 ## The flowers of the open land (#416), from [method bloom] on.
 var meadows: MeadowField
+## What grows on the fields round the towns, for a world with [method sow].
+var crops: CropField
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -118,6 +120,8 @@ func _init() -> void:
 	add_child(water_plants)
 	meadows = MeadowField.new()
 	add_child(meadows)
+	crops = CropField.new()
+	add_child(crops)
 
 
 func _exit_tree() -> void:
@@ -178,6 +182,12 @@ func bloom(open_land: Meadows, trees: TreeField = null, layout := {}, caves: Arr
 	_set_quality()
 
 
+## Has what is sown on the fields of [param farmland].
+func sow(farmland: Farmland) -> void:
+	crops.sow(farmland)
+	_set_quality()
+
+
 ## Has none of the plants in the settlements of [param layout], but for those round its water, nor before the mouths of [param caves].
 ## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade, and so has one that is itself a meadow, as Poppy Ring.
 ## One whose middle lies on a common of its own (#442) has what grows there, so that nobody sees how far its houses may stand.
@@ -233,6 +243,7 @@ func _process(delta: float) -> void:
 		plants.fill(numbers, _camera.global_position, _feet(), _seed)
 		water_plants.fill(numbers, _camera.global_position, _feet(), _seed)
 		meadows.fill(numbers, _camera.global_position, _feet(), _seed)
+		crops.fill(numbers, _camera.global_position, _feet(), _seed)
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,
@@ -264,6 +275,7 @@ func _set_quality() -> void:
 	plants.stop()
 	water_plants.stop()
 	meadows.stop()
+	crops.stop()
 	if not is_visible_in_tree():
 		_colour_ground(GroundMix.AFAR, 0.0)
 		return
@@ -294,6 +306,7 @@ func _make_lists() -> void:
 	plants.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"plants"))
 	water_plants.start(_terrain, map, _waters, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"water"))
 	meadows.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"meadow"))
+	crops.start(_terrain, quality, maps[3], FIELD_BYTES)
 
 
 ## The grids to go through: for each [the first cell's x and z, cells on a side, pitch, level].

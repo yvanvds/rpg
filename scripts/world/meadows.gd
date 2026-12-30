@@ -80,7 +80,12 @@ func region_of(number: int) -> String:
 
 ## Whether the part of that number lies where someone chose it to, and so has a sharp edge, and may lie in a settlement.
 func is_by_hand(number: int, given := read()) -> bool:
-	return not settings_of(number, given).get("at", []).is_empty()
+	return not settings_of(number, given).get("at", []).is_empty() or is_field(number, given)
+
+
+## Whether it lies in the fields round a town ([Farmland]): also on the land of that town.
+func is_field(number: int, given := read()) -> bool:
+	return given.get("regions", {}).get(region_of(number), {}).get("fields", false)
 
 
 ## What [constant PATH] says of the part of that number, with what grows in all parts of its region; nothing if it has no such one any more.
@@ -104,7 +109,7 @@ func small(given := read()) -> PackedVector4Array:
 		found[2 * number] = some[0]
 		found[2 * number + 1] = some[1]
 		found[2 * number + 1].z = part.get("grass", 1.0)
-		found[2 * number + 1].w = float(is_by_hand(number, given))
+		found[2 * number + 1].w = 2.0 if is_field(number, given) else float(is_by_hand(number, given))
 	return found
 
 

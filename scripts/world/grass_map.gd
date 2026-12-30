@@ -73,13 +73,21 @@ var parts: ForestParts:
 		parts = value
 		_grazed = value.grazed() if value != null else PackedByteArray()
 ## The parts of the open land (#416), or null.
-var meadows: Meadows
+var meadows: Meadows:
+	set(value):
+		meadows = value
+		_farmed.fill(0)
+		var given := Meadows.read() if value != null else {}
+		for number in range(1, value.count() + 1 if value != null else 0):
+			_farmed[number] = int(value.is_field(number, given))
 ## The dead wood and the boulders there (#400), or null.
 var fallen: FallenField
 ## The rocks outside the forests (#417), or null.
 var rocks: RockField
 ## The mushrooms, the crystals and the ice (#419), or null.
 var wonders: WonderField
+## What stands on the fields (#496), or null.
+var farm: FarmThings
 ## What kind of shore is where (#418), or null for no water plants: set before the first block is worked out.
 var shores: Shores
 ## Which blocks are to be worked out still.
@@ -101,6 +109,8 @@ var _above := PackedVector2Array()
 var _roads := PackedFloat32Array()
 ## 1 for each number of a part of a forest where the grass is short ([method ForestParts.grazed]).
 var _grazed := PackedByteArray()
+## Of each number of a part of the open land whether it lies in the fields of a town: there it may flower on the land of the town, too.
+var _farmed := PackedByteArray()
 var _patches := FastNoiseLite.new()
 var _regions := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
@@ -121,6 +131,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
 ## [param water] may be null where there is none.
 func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := GroundMix.read()) -> void:
+	_farmed.resize(Meadows.MAX_PARTS)
 	_terrain = terrain
 	_water = water
 	if water != null and is_finite(water.sea_level):
@@ -269,7 +280,7 @@ class _Begun:
 	var outlines: Array[PackedVector2Array] = []
 	var circles: Array[Vector3] = []
 	var open_circles: Array[Vector3] = []
-	## And what of [member GrassMap.fallen], [member GrassMap.rocks] and [member GrassMap.wonders] lies there, as [method FallenField.lying_in] has it.
+	## And what of [member GrassMap.fallen], [member GrassMap.rocks], [member GrassMap.farm] and [member GrassMap.wonders] lies there, as [method FallenField.lying_in] has it.
 	var lying: Array[PackedVector2Array] = []
 	## And where people walk round their beds, as [method WonderField.trodden_in] has it: there is no grass either (#450).
 	var trodden: Array[PackedVector2Array] = []
@@ -319,6 +330,8 @@ func _begin(block: Vector2i) -> _Begun:
 		begun.lying = fallen.lying_in(area)
 	if rocks != null:
 		begun.lying.append_array(rocks.lying_in(area))
+	if farm != null:
+		begun.lying.append_array(farm.lying_in(area))
 	if wonders != null:
 		begun.lying.append_array(wonders.lying_in(area))
 		begun.trodden = wonders.trodden_in(area)
@@ -427,7 +440,8 @@ func _grow(begun: _Begun, z: int) -> void:
 		var is_on := func(piece: PackedVector2Array) -> bool:
 			return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x
 		var in_circle := func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z
-		gathers[at + 2] = 0 if (begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
+		var number := meadows.number_at(place.x, place.z) if meadows != null else 0
+		gathers[at + 2] = 0 if _farmed[number] == 0 and (begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
 				or begun.circles.any(in_circle)) and not begun.open_circles.any(in_circle) \
 				or begun.lying.any(is_on) or begun.trodden.any(is_on) else 255
 		if begun.trodden.any(is_on):
@@ -437,7 +451,6 @@ func _grow(begun: _Begun, z: int) -> void:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)
 			grazed = _grazed[gathers[at + 3]] == 1
 		if meadows != null and gathers[at + 3] == 0:
-			var number := meadows.number_at(place.x, place.z)
 			gathers[at + 3] = OPEN_LAND + number if number > 0 else 0
 		var above: Vector2 = _above[base if blend < 0.5 else upper]
 		if above.y > above.x:

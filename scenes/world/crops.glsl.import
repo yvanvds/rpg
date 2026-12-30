@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://yylp58gw44k5"
+path="res://.godot/imported/crops.glsl-c6c575981aa2e3ee008f0e1eb9393413.res"
+
+[deps]
+
+source_file="res://scenes/world/crops.glsl"
+dest_files=["res://.godot/imported/crops.glsl-c6c575981aa2e3ee008f0e1eb9393413.res"]
+
+[params]
+

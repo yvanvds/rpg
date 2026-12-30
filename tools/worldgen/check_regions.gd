@@ -69,6 +69,7 @@ func _check(world: String, facts: Dictionary, ground: Dictionary) -> void:
 		_problems.append("there are %d regions, not %d" % [terrain.data.get_region_count(), facts.regions])
 
 	var spacing: float = facts.spacing
+	var dug := _dug(world)
 	var size := int(facts.region_size)
 	var step := roundi(ground.tile / spacing)  # Vertices along a tile, less its last.
 	var across := roundi(ground.size / ground.tile)
@@ -91,7 +92,7 @@ func _check(world: String, facts: Dictionary, ground: Dictionary) -> void:
 					var at := Vector3((first.x + x) * spacing, 0, (first.y + z) * spacing)
 					if not terrain.data.has_regionp(at):
 						continue
-					var height := heights[z * (step + 1) + x]
+					var height := heights[z * (step + 1) + x] + _dug_at(dug, at)
 					var off := absf(terrain.data.get_surface_height(at) - height)
 					checked += 1
 					# Not a number, in a hole, is worse than anything.
@@ -120,6 +121,30 @@ func _check_regions(terrain: Terrain3D, tile: String, heights: PackedFloat32Arra
 			if terrain.data.has_region(place) != (highest >= deep):
 				_problems.append("region %s, in tile %s, %s, and its highest ground is at %.1f m" % [place, tile,
 						"is missing" if highest >= deep else "is there", highest])
+
+
+## What build_fields.py dug and raised round the towns (#496), for each its map and by how much.
+func _dug(world: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var farmland := Farmland.open(world)
+	for farm: Dictionary in farmland.farms if farmland != null else []:
+		var bytes := FileAccess.get_file_as_bytes(world.path_join("fields/%s_dug.bin" % farm.id))
+		if bytes.size() != int(farm.ground.count) ** 2 * 4:
+			_problems.append("what is dug round %s is not whole" % farm.id)
+			continue
+		found.append({"map": farm.ground, "much": bytes.to_float32_array()})
+	return found
+
+
+## How much the ground is raised at a vertex.
+static func _dug_at(dug: Array[Dictionary], at: Vector3) -> float:
+	var much := 0.0
+	for one in dug:
+		var column := roundi((at.x - one.map.x) / one.map.cell)
+		var row := roundi((at.z - one.map.z) / one.map.cell)
+		if mini(column, row) >= 0 and maxi(column, row) < int(one.map.count):
+			much += one.much[row * int(one.map.count) + column]
+	return much
 
 
 static func _shares(names: Array, counts: PackedInt64Array) -> String:

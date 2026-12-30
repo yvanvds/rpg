@@ -854,6 +854,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and
 | `build_regions.py` | 39 s | 5 s | 10 s | the same |
 | `build_rocks.py` | 97 s | 8 s | 13 s | the same |
 | `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
+| `build_fields.py` (#496) | 28 s, with Honeywell alone | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
 | `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
 
 Measured once, on 2026-12-30, on the owner's machine with other work on 4 to 8 of its 24 cores. `x3z3` has the most trees of all, 100,000 of the Elderwood. In #483 the build of all became faster too: the trees took 676 s before it and the seven tools after the ground 30 minutes, with more other work going on,
@@ -3030,7 +3031,7 @@ Flowers and bushes of the open land (#416). Which kinds there are, and what each
 in each a few kinds dominate. Between a third and a half of each region is a plain part, with next to nothing.
 
 [`tools/worldgen/build_meadows.py`](../../tools/worldgen/build_meadows.py) lays out the parts and places the bushes, by [`meadows.json`](../../data/world/meadows.json), and writes `world_build/meadows/`: the map of the parts
-(`meadows.jpg` is a picture of it) and the bushes. Run it last, after the trees, the rocks and the wonders, and again when one of those, the ground, the water, the roads or the settlements changes.
+(`meadows.jpg` is a picture of it) and the bushes. Run it last, after the trees, the rocks, the wonders and [the fields](#the-farmland), and again when one of those, the ground, the water, the roads or the settlements changes.
 It needs the bushes imported (`godot --headless --import`).
 
 - **The land decides**: each region's parts are laid out [as those of a forest](#the-parts-of-a-forest), by what they like (`high`, `ridge`, `south`, `wet`, `level`, `by_road`, `by_sea` and so on). A place is in the region whose area is nearest, but
@@ -3038,7 +3039,7 @@ It needs the bushes imported (`godot --headless --import`).
   water too: round the larger ones the land can be of a part that likes `by_water`.
 - **By hand** are only Poppy Ring, Snow Cup, Tansyfield and the Foam Garden. They have a sharp edge, and flowers also where the layout has a grove.
 - **The bushes** are drawn [as the trees are](#the-trees), by a `TreeField` of their own. They keep clear of roads, water, settlements, caves, trees, rocks and each other, and stand in groups, whose place hangs on the noise and never on their number.
-  **Hedges** go along both sides of the roads, in the parts that have `hedges`, with gaps.
+  **Hedges** go along both sides of the roads, in the parts that have `hedges`, with gaps, and between [the fields](#the-farmland).
 - **The GPU lists the flowers each frame**, as [the undergrowth](#the-undergrowth): [`MeadowField`](../../scripts/world/meadow_field.gd), and the version `meadow` of [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl), in three grids: a cell each
   metre up to 170 m away, each 50 cm up to 150 m and each 30 cm up to 110 m. They shrink away with their distance, so none pops up. There are few under the crown of a tree. The parts go over into each other over some 30 m to both sides (#440).
 - **The grass goes by the part too**: how many small flowers it has, in which of six colours, and how high it is, so that low flowers such as clover don't drown in it.
@@ -3072,7 +3073,7 @@ a heather moor, and scabious on the slope.
 
 | Region | A place in each part |
 | - | - |
-| Goldmead | plain `-3080,1604`, poppies `-5104,3728`, clover `-2616,2348`, buttercups `-5132,2252`, hedge lanes `-4668,1024` (`90`) |
+| Goldmead | plain `-2988,1744`, poppies `-5104,3728`, clover `-2616,2348`, buttercups `-5132,2252`, hedge lanes `-4668,1024` (`90`) |
 | Brook Hills | plain `396,1120`, heather `-2128,204` (`60`), gorse `-236,1744`, bramble hollow `-92,512`, scabious `-988,1672` |
 | Moss vale | plain `-1528,-176`, bluewick `344,280`, daisies `844,-1232`, wet meadow `580,-748`, roses `40,-144`, moonberries `470,-815` |
 | Long Acres | plain `1184,1436`, cornflowers `2252,-716`, sunthread `952,2164`, yarrow `756,1868`, hedge lanes `1451,1845` (`117`) |
@@ -3108,6 +3109,80 @@ of the cores busy. "The owner's" are Medium with the owner's effects.
 
 [`tests/test_meadows.gd`](../../tests/test_meadows.gd) has a small ground of its own, with two parts and a ring; where flowers stand it sees only with a display (`xvfb-run`, without `--headless`).
 [`tests/assets/test_worldgen_meadows.gd`](../../tests/assets/test_worldgen_meadows.gd) tests the tool on a made-up kilometre.
+
+### The farmland
+
+The fields round a town (#496): small and irregular, with hedges, ditches and gates between them, footpaths over stiles and planks, and what a farmer leaves standing. The first town that has them is Honeywell. What a town
+looks like, and why its fields are small, is in [Towns](towns.md#its-land).
+
+[`tools/worldgen/build_fields.py`](../../tools/worldgen/build_fields.py) lays them out ([`farmland.py`](../../tools/worldgen/farmland.py)) by [`farmland.json`](../../data/world/farmland.json), and writes `world_build/fields/`. **`<town>.jpg` there is the map of the fields**: look at that first.
+`--only x2z4` does only the towns with fields or footpaths in that tile.
+
+- **When to run it**: after the ground, the trees, the groves, the rocks and the wonders, for the fields go round all of those; and then `build_regions.py` and `build_meadows.py`, in that order, which take what it found: the ploughed ground, the ditches and the paths, and what flowers there, with the hedges. So run the three
+  of them after a change to `farmland.json`, and after one to anything before them. For a try, all three with `--only` for the same tiles.
+- **A town gets fields by an entry in `towns`**, and no other way. A town without one has none.
+- **Nothing that was there moves.** No tree, rock, road or water is touched, the land stays in its shape but for ditches and banks, and a field ends where one of those is in the way, or where it gets too steep. A row of trees that stood there becomes a border.
+- **How they get their shape**: places in rows, each off its row and turned a little, and every bit of land goes to the nearest; the lines bend. Some two are made one, and what is too narrow to turn a plough on is left rough. What grows where goes by what it likes and by its neighbours, so that two of a kind seldom lie side by side.
+- **What lies between two** goes by both, with the greediest first: cattle need a hedge or a fence, the town has fences, water has only a strip of grass. A hedge stands on a low bank, and a ditch is dug in the ground itself.
+- **The footpaths** go the easiest way between their points, and rather along a border than through what grows. They cross a hedge or a fence by a stile, a ditch by a plank and a brook by a bridge; these are walked without jumping. The grass beside a path is trodden short, so that one sees where it goes on.
+
+**In the game**, [`Farmland`](../../scripts/world/farmland.gd) reads it:
+
+- **What grows in rows** is drawn by [`CropField`](../../scripts/world/crop_field.gd), as [the flowers](#the-meadows) are: the GPU lists it each frame ([`crops.glsl`](../../scenes/world/crops.glsl)). It has three grids: tufts up to 32 m away, pieces of a row of 1.1 m up to 125 m, and pieces of 3.4 m up to 520 m. One walks through it and it bends aside, as the tall
+  grass does. Only the fields of the nearest town are drawn, within 1100 m of its middle.
+- **What does not grow in rows** (clover, hay, pasture, fallow land) are parts of the meadows: the region `farmland` in `meadows.json`, which has no area of its own.
+- **What stands there** is drawn by [`FarmThings`](../../scripts/world/farm_things.gd), as [the rocks](#the-rocks) are, and is solid near the player: hurdles, gates, stiles, planks, bridges, haystacks, haycocks, barns, troughs and scarecrows. They follow the slope.
+- **`Farmland.crop_at(x, z)`** tells what is sown at a place.
+
+| In `farmland.json` | What it does |
+| - | - |
+| `fields` | how `long` and `wide` they are, in metres, from and to; how many are `merged` with another; how far a border `bends` and `wavers`, and over how many metres; the `smallest`, in square metres, the `narrowest`, in metres, and the `steepest`, in degrees |
+| `off` | metres that a field, or what grows on it, stays off a `road`, `water`, a `tree`, a `rock`, a `wood` and a `path` |
+| `grows` | what can grow on a field: its `ground` (`ploughed`, `green`, `damp` or `fallow`), its `part` of the meadows, what it `likes` (`level`, `steep`, `dry`, `sunny`, `by_water`, `by_town`, `far`), and what goes round it (`beside`: a name in `edges`) |
+| of those that are ploughed: `rows` | metres from plant to plant in a row, and from row to row; at least 0.18 |
+| `edge`, `wavers` | metres of thinner growth along the rim, and how far a row wavers |
+| `size`, `missing`, `colours` | from and to how large they are; how much is missing where the ground is poor; and the two tints between which it varies |
+| `edges` | for each neighbour (`road`, `town`, `water`, `wild`, or a `beside`) how likely each kind of border is |
+| `kinds` | each border: how much it is `raised` (or dug, below 0) and how `wide`, whether it has `bushes`, its `part`, and how a path gets over it (`cross`: `stile`, `plank` or `gap`) |
+| `hedge` | of which bushes, how much `larger` than elsewhere, metres from one to the next (`step`), how many are missing (`gaps`), and the `trees` in it, one `every` so many metres |
+| `trees`, `lone` | the trees of the hedges with the room they need and their `size`, and which of them stand alone in a field |
+| `gate`, `fence` | how wide a gate is and how far `from_corner`; how long a hurdle is |
+| `paths` | how `wide` they are, metres of short grass `beside` them, of which `part`, and what each kind of land costs one who seeks the easiest way |
+| of a town: `core`, `reach` | metres from its middle up to where the houses and gardens come, from and to; and how far its fields go |
+| `grows`, `things` | which share of its land has what; and how many scarecrows, haystacks, haycocks, barns, troughs and lone trees |
+| `paths` | each footpath with an `id` and the points it goes `through`: `x, z`, `"town"` for the edge of the core, or another town for its nearest road |
+
+What a crop looks like (`edge`, `wavers`, `size`, `missing`, `colours`) and its `rows` are read by the game: after a change to those nothing has to be built. The models come from [`tools/generate_crops.gd`](../../tools/generate_crops.gd) and
+[`tools/generate_farm_things.gd`](../../tools/generate_farm_things.gd), their textures from `tools/generate_crop_textures.py` and `tools/generate_farm_textures.py`. A crop needs four meshes, for farther and farther away, and `CropField.MAX_CROPS` counts them.
+
+**To look at them**: `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, and `--no-fields` for a walk without.
+
+| Place | What is there |
+| - | - |
+| `-3365,1455` (`70`) | the back way into Honeywell, between clover and beans, to a stile. It begins at `-3915,1694`, on the road to Reedby, and goes over a bridge |
+| `-3035,1519` (`90`) | in the wheat |
+| `-3056,1380` (`20`) | cabbages, with the fields up to the wood |
+| `-3240,1420` (`250`) | beans |
+| `-3300,1650` (`20`) | the brook, with a hedge |
+| `-3060,1185` (`55`) | a bridge and a stile on the path over the brook |
+
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_fields.gd` sends the real player along every footpath, in both directions, in 4.5 minutes. Run it when the fields, the ground or a model of a stile changed.
+[`tests/test_farmland.gd`](../../tests/test_farmland.gd) has one field and a few things of its own; [`tests/assets/test_worldgen_fields.gd`](../../tests/assets/test_worldgen_fields.gd) lays fields out on a made-up kilometre.
+
+#### What the farmland costs
+
+The GPU, in ms, on the owner's laptop (RTX 5070 Laptop, 2026-12-30), with `tools/render_forest.gd --time 1 --fields 0`: three turns without the crops and what stands on the fields, and three with them. No other render ran, but other work kept some of the cores busy.
+"The owner's" are Medium with the owner's effects.
+
+| Where | Medium, 1920 × 1080 | The owner's, 2560 × 1440 |
+| - | - | - |
+| Cabbages, `-3056,1380` (`20`) | 6.3 to 6.2 | 18.1 to 16.5 |
+| In the wheat, `-3035,1519` (`90`) | 6.7 to 7.4 | 16.9 to 15.0 |
+| In the beans, `-3240,1420` (`250`) | 4.9 to 3.9 | 17.0 to 11.2 |
+| The back way, `-3365,1455` (`70`) | 7.4 to 7.6 | 19.6 to 20.6 |
+
+- **A field costs at most a millisecond, and mostly less than none**: what grows on it hides the ground and what is behind it. On Medium the GPU had little to do, so its clock may have been low, and those numbers are only a rough guide.
+- **Of the CPU** no difference was found between a walk with the fields and one without: 12 to 23 ms both ways, which other work on the machine decided.
 
 ### Tracks in snow and sand
 
