@@ -76,9 +76,7 @@ func _ready() -> void:
 	process_priority = 10
 	if clock == null:
 		clock = get_node_or_null(^"/root/GameClock")
-	# A house that was built before #493 has them on the layer of the characters.
-	if has_node(^"Panes"):
-		(get_node(^"Panes") as MeshInstance3D).layers = PANES_LAYER
+	leave_outside(self)
 	for node: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if node.layers == RENDER_LAYER:
 			_lit.append(node)
@@ -96,6 +94,14 @@ func light_by(look: WorldEnvironment, cycle: SunCycle, who: Node3D, before := un
 	_fills.assign(before.fills)
 	var sky := look.environment
 	_outside = Color(sky.ambient_light_color.srgb_to_linear() * sky.ambient_light_energy, 1.0).linear_to_srgb()
+
+
+## Has the light of the rooms leave out all in [param part] of a house that has no layer of its own: it is outside, or shines by itself. The Hobdays' house was built without that layer for its walls and panes (#492),
+## and what grows or turns on a roof never has it.
+static func leave_outside(part: Node) -> void:
+	for node: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
+		if node.layers == 1:
+			node.layers = OUTER_LAYER
 
 
 ## How strong the lights of [param look] are that no roof stops, while nobody is under one.

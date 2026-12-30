@@ -159,8 +159,8 @@ static func _all_of(one: House) -> AABB:
 	return one.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box))
 
 
-## Leaves only the house that the player is in or nearest to the probes of its rooms, which are for who stands in them. Godot has room for 64, and stops with a crash when more
-## than that are in the world and were drawn; all houses together have more. Each keeps the one that its rooms have their light from, as one sees them through the windows.
+## Leaves only the house that the player is in or nearest to the probes of its rooms, which are for who stands in them: Godot has room for 64, and stops with a crash past that ([member House.lights_who_is_in]).
+## All houses together have more. Each keeps the one that its rooms have their light from, as one sees them through the windows.
 func _process(_delta: float) -> void:
 	if houses.size() < 2:
 		return
@@ -177,10 +177,7 @@ func _process(_delta: float) -> void:
 		return
 	_nearest = nearest
 	for one in houses:
-		for probe: ReflectionProbe in one.find_children("*", "ReflectionProbe", false, false):
-			probe.visible = one == nearest or probe.reflection_mask == House.RENDER_LAYER
-			# One that is only hidden keeps its place among the 64 from the first time it was drawn: it has to be out of the world.
-			RenderingServer.instance_set_scenario(probe.get_instance(), get_world_3d().scenario if probe.visible else RID())
+		one.lights_who_is_in = one == nearest
 
 
 ## [where one stands, and the way one looks] for the [param place], a room or a side of the house; [] when there is none.

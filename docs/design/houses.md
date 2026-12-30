@@ -286,7 +286,7 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **The sun itself** shines in through the windows as everywhere, with its shadows.
 - **Who stands in a room** gets the light of that room, by a probe for each.
 - **Godot has room for 64 of those probes**, counting every one that was drawn and is still in the world, and crashes when more are needed. Hiding one doesn't give its place back, only taking it out of the world does.
-  Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms; the others keep the one that lights their rooms as seen through the windows.
+  Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms (`House.lights_who_is_in`); the others keep the one that lights their rooms as seen through the windows.
 - **What no roof stops**, such as the lights that fill in the shadows outside, goes out while the player is inside, so far as the
   room is darker than outside.
 - **A fire** ([`HearthFire`](../../scripts/world/hearth_fire.gd)) flickers and throws moving shadows, and its chimney smokes.
@@ -307,15 +307,15 @@ the generator knows nothing of it.
 |---|---|---|
 | everywhere | the walls and roof from afar, the panes, the dark behind them, and the smoke | 19,000 |
 | within 85 | instead, all of its outside, with levels of detail | 120,000 |
-| within 34, or 64 through an open door | also the rooms, the doors, the fires and their light | 111,000 more |
+| within 34, or 64 through an open door or over the counter of a shop | also the rooms, the doors, the fires and their light | 111,000 more |
 
 - **It is read long before one sees it**, by other threads: its outside from 120 m on, its rooms from 64 m. What is solid comes in blocks of 4 m, one a frame. Who is put down inside has it at once.
 - **From afar** it is the same house with a sixth of the triangles: every surface goes as coarse as 0.46 m allows by Godot's own measure, and what faces nearly the same way at one place is one corner.
 - **The panes hide that there are no rooms**: from 30 m on they are dark, and in the evening those of a room with a fire glow, as much as that fire lights it.
 - **A door to outside is lit on its outer side as the outside is**, near by and from afar, and no light of the rooms falls there. With the material of the rooms, as `generate_houses.gd` makes it, it turned brighter at once where the real doors came, and the shutters beside it didn't.
-- **It is dark behind the panes and the doors** while there are no rooms. The sky shone through the house in gaps narrower than a pixel, beside the bars and the leaves of the doors, and flickered as one walked.
+- **It is dark behind the panes and the doors** while there are no rooms. The sky shone through the house in gaps narrower than a pixel, beside the bars and the leaves of the doors, and flickered as one walked. That dark stays under the ceilings, so it never comes out through a roof, and behind an open counter it is as light as the day.
 - **A shader clamps what the corners of a mesh say.** With MSAA a pixel at the edge of a triangle can be reckoned just outside of it, and gets a value past any corner's. On thin timbers that gave black and bright specks that flickered in the same way.
-- **On a slope** the stones of its walls go on into the ground, and there are more steps before its doors, 0.19 m high.
+- **On a slope** the stones of its walls go on into the ground, and there are more steps before its doors, 0.19 m high. A ramp before a wide door gets stones at its sides.
 
 ## The camera
 

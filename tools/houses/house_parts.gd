@@ -27,8 +27,20 @@ const GLOWS := 9.0
 const OVER_WINDOWS := 0.15
 ## And how far within its walls.
 const BEHIND_DOORS := 0.3
-## How far the sides of the opening of a door go out and in from its middle.
-const JAMB := Vector2(0.1, 0.3)
+## And how far under what is over it: under a roof the walls of a room are low, and the higher the farther in.
+const UNDER_CEILING := 0.06
+## Metres on a side of the squares in which that is looked up, and between two places where it is.
+const CEILING_CELL := 0.5
+const CEILING_STEP := 0.3
+## What looks down by so much is over a room, and higher over its floor than this.
+const LOOKS_DOWN := -0.2
+const HEAD := 0.4
+## How far beside the leaf of a door it is dark behind it, and how deep.
+const BEHIND_LEAF := Vector2(0.03, 0.2)
+## The sides of its opening that one sees before the leaf: how far from the leaf's edge they can be, and how far out.
+const REVEAL := Vector2(0.08, 0.5)
+## Who has this in a room sells from it through an opening without a pane.
+const COUNTER := "counter"
 ## How open to the sky a door is that is shut, as seen from outside.
 const DOOR_OPEN := 0.8
 ## A triangle of a door faces outwards, or inwards, when it does so by this much; what faces aside goes with the side that it is on.
@@ -41,6 +53,8 @@ const INDOORS: Array[String] = ["Inside", "BarsInside", "Doors", "Fires", "Body"
 const OUTDOORS: Array[String] = ["Outside", "BarsOutside", "Panes", "Smoke"]
 ## What is solid is in blocks of so many metres, for all of it at once would take a frame too long.
 const BLOCK := 4.0
+## But what is so near to a door is in one block: over a sill of which the two sides are in different ones the feet stick.
+const ROUND_DOOR := 1.2
 ## The lowest of the house's own footing: where the lines of its walls are; and how low its own stones go.
 const DEEPEST := -0.9
 const OWN_STONES := -0.33
@@ -49,6 +63,10 @@ const INTO_GROUND := 0.16
 ## A step to a door: how high, how deep and how wide it is. The lowest of the house's own is this high.
 const STEP := Vector3(0.19, 0.36, 2.0)
 const OWN_STEP := 0.17
+## The ramp before a door of two leaves: how much wider than those it is, how long, and how high at the door and at its foot. Its sides get stones where the ground is lower than this.
+const RAMP := Vector2(0.56, 1.6)
+const RAMP_HIGH := Vector2(0.32, -0.05)
+const RAMP_SIDE := -0.05
 ## What the ground may be lower than the foot of a step before there is another.
 const STEP_OVER := 0.24
 
@@ -56,7 +74,7 @@ const STEP_OVER := 0.24
 # -- What the world has to know --------------------------------------------------
 
 ## Of a house: "outline", where it stands on the ground, polygons of [x, z]; "rooms" and "stairs", as [House] has them; "exits", of each door to outside where one steps off ("at") and the "way" from there; "lines",
-## the foot of its walls, each a list of [x, z] with their "way" out; and "smokes", whether there is a chimney.
+## the foot of its walls, each a list of [x, z] with their "way" out; "hearths", when they burn; and "is_open", whether one looks into a room without a pane.
 static func measure(house: House) -> Dictionary:
 	var mask := _stands_on(house)
 	var outline := []
@@ -73,10 +91,18 @@ static func measure(house: House) -> Dictionary:
 		var at := Vector2(from.x, from.z)
 		if from.y > UPSTAIRS:
 			# One steps off where the stair to it begins; the house has that itself.
-			for stair: Dictionary in _outside_stairs(house):
-				if stair.to in door.leads:
+			for stair in house.outside_stairs:
+				# The door that it goes up to: a room can have another one upstairs, onto a gallery.
+				if stair.to in door.leads and not house.doors().any(func(other: HouseDoor) -> bool: return stair.to in other.leads and "" in other.leads and other.position.distance_to(stair.top) < door.position.distance_to(stair.top)):
 					var down := Vector2(stair.foot.x - stair.top.x, stair.foot.z - stair.top.z).normalized()
-					exits.append({"into": stair.to, "door": _three(from), "at": _two(Vector2(stair.foot.x, stair.foot.z)), "way": _two(down), "is_front": door.called == "Front door", "up": _three(stair.top)})
+					# Its foot is a step before it: the lowest of it is where it is solid.
+					var lowest := Vector2(stair.foot.x, stair.foot.z)
+					for i in 15:
+						var there := Vector2i(((lowest - down * 0.1 - corner) / CELL).floor())
+						if Rect2i(Vector2i.ZERO, bits.get_size()).has_point(there) and bits.get_bitv(there):
+							break
+						lowest -= down * 0.1
+					exits.append({"into": stair.to, "door": _three(from), "at": _two(lowest), "way": _two(down), "is_front": door.called == "Front door", "up": _three(stair.top)})
 			continue
 		var last := 0.0
 		for i in 60:
@@ -84,17 +110,18 @@ static func measure(house: House) -> Dictionary:
 			if Rect2i(Vector2i.ZERO, bits.get_size()).has_point(there) and bits.get_bitv(there):
 				last = i * 0.1
 		exits.append({"into": door.leads[1] if door.leads[0] == "" else door.leads[0], "door": _three(from), "at": _two(at + way * last), "way": _two(way), "is_front": door.called == "Front door"})
+		if door.has_node(^"Other"):
+			exits[-1].ramp = snappedf(door.size.x + RAMP.x, 0.001)
 	return {"outline": outline, "exits": exits, "lines": _lines(house),
 			"rooms": house.rooms.map(func(room: Dictionary) -> Dictionary: return {"id": room.id, "name": room.name, "floor": snappedf(room.stands.y, 0.001), "high": snappedf(room.box.size.y, 0.001),
 					"outline": _numbers(Array(room.outline)), "stands": _three(room.stands)}),
 			"stairs": house.stairs.map(func(stair: Dictionary) -> Dictionary: return {"from": stair.from, "to": stair.to, "foot": _three(stair.foot), "top": _three(stair.top)}),
-			"hearths": house.hearths, "size": _two(Vector2(bits.get_size()) * CELL)}
+			"is_open": house.rooms.any(_is_open), "hearths": house.hearths, "size": _two(Vector2(bits.get_size()) * CELL)}
 
 
-## Each with where it leads "to", its "foot" and its "top"; most houses have none.
-static func _outside_stairs(house: House) -> Array:
-	var stairs: Variant = house.get(&"outside_stairs")
-	return stairs if stairs is Array else []
+## Whether one looks into that [param room] without a pane.
+static func _is_open(room: Dictionary) -> bool:
+	return room.get("furniture", []).any(func(thing: Dictionary) -> bool: return thing.for == COUNTER)
 
 
 static func _two(at: Vector2) -> Array:
@@ -223,6 +250,7 @@ static func outside(house: House) -> Node3D:
 			all = some
 		else:
 			_hang(some, all)
+	House.leave_outside(root)
 	return root
 
 
@@ -251,6 +279,7 @@ static func afar(house: House) -> Node3D:
 		var own := node.duplicate()
 		root.add_child(own)
 		_give(own, root)
+	House.leave_outside(root)
 	return root
 
 
@@ -322,8 +351,14 @@ static func inside(house: House) -> House:
 	house.add_child(bodies)
 	bodies.owner = house
 	var blocks: Dictionary[Vector3i, PackedVector3Array] = {}
+	var sills := house.doors().map(func(door: HouseDoor) -> Vector3: return door.position + (door.get_node(^"Use") as Node3D).position)
 	for i in range(0, faces.size(), 3):
-		var block := Vector3i(((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0 / BLOCK).floor())
+		var at := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		for sill: Vector3 in sills:
+			if at.distance_to(sill) < ROUND_DOOR:
+				at = sill
+				break
+		var block := Vector3i((at / BLOCK).floor())
 		var some := blocks.get(block, PackedVector3Array()) as PackedVector3Array
 		some.append_array(faces.slice(i, i + 3))
 		blocks[block] = some
@@ -442,10 +477,16 @@ static func _coarse(arrays: Array) -> Array:
 	for level in levels.get_surface_lod_count(0):
 		if levels.get_surface_lod_size(0, level) <= FAR_OFF:
 			indices = levels.get_surface_lod_indices(0, level)
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return _used(arrays)
+
+
+## The same surface without the vertices that none of its triangles has.
+static func _used(arrays: Array) -> Array:
 	var known: Dictionary[int, int] = {}
 	var used := PackedInt32Array()
 	var now := PackedInt32Array()
-	for index in indices:
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		if not known.has(index):
 			known[index] = used.size()
 			used.append(index)
@@ -467,10 +508,59 @@ static func _together(surfaces: Array) -> Array:
 	return made
 
 
-## The leaves of its doors to outside, shut, as they are seen from there: the colour that they are painted in -> those of that colour.
+## Which way one goes out by [param door].
+static func _out_of(door: HouseDoor) -> Vector3:
+	return door.way.normalized() * (-1.0 if door.leads[0] == "" else 1.0)
+
+
+## The middle of the foot of [param door] to outside, where its leaf is shut.
+static func _behind(door: HouseDoor) -> Vector3:
+	var leaf := door.get_node(^"Leaf") as Node3D
+	var from := door.position + (door.get_node(^"Use") as Node3D).position
+	return from + _out_of(door) * (door.transform * leaf.transform * (leaf.get_node(^"Shape") as Node3D).position - from).dot(_out_of(door))
+
+
+## The sides of the opening of [param door], as far as one sees them from outside before its leaf: material -> surfaces, made of what the outside is made of. They are of the rooms, which are not there from afar.
+static func _reveal(house: House, door: HouseDoor) -> Dictionary:
+	var found := {}
+	if not house.has_node(^"Inside"):
+		return found
+	var mesh := (house.get_node(^"Inside") as MeshInstance3D).mesh
+	var out := _out_of(door)
+	var along := out.cross(UP)
+	var from := _behind(door)
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for i in range(0, indices.size(), 3):
+			var at := (corners[indices[i]] + corners[indices[i + 1]] + corners[indices[i + 2]]) / 3.0 - from
+			var away := at.dot(out)
+			if away < 0.0 or away > REVEAL.y or at.y < -REVEAL.x or at.y > door.size.y + REVEAL.x or absf(at.dot(along)) > door.size.x / 2.0 + REVEAL.x or normals[indices[i]].dot(out) < -0.5:
+				continue
+			kept.append_array(indices.slice(i, i + 3))
+		if kept.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = kept
+		for i in corners.size():
+			arrays[Mesh.ARRAY_COLOR][i].r = DOOR_OPEN
+			arrays[Mesh.ARRAY_COLOR][i].g = 0.0
+		var path := MATERIAL % mesh.surface_get_material(surface).resource_path.get_file().get_basename().replace("inside_", "outside_")
+		found[load(path) if ResourceLoader.exists(path) else mesh.surface_get_material(surface)] = _used(arrays)
+	return found
+
+
+## The leaves of its doors to outside, shut, as they are seen from there, with the sides of their openings: the colour that they are painted in -> those of that colour.
 static func _leaves(house: House) -> Dictionary[Variant, ArrayMesh]:
 	var by_paint: Dictionary[Variant, Dictionary] = {}
 	for door in house.doors():
+		if "" in door.leads:
+			var own: Dictionary = by_paint.get_or_add((door.get_node(^"Leaf/Mesh") as MeshInstance3D).get_instance_shader_parameter(&"paint"), {})
+			var sides := _reveal(house, door)
+			for material: Material in sides:
+				own.get_or_add(material, []).append(sides[material])
 		for called in LEAVES if "" in door.leads else []:
 			var leaf := door.get_node_or_null(called) as Node3D
 			if leaf == null:
@@ -494,7 +584,7 @@ static func _leaves(house: House) -> Dictionary[Variant, ArrayMesh]:
 ## likes: it goes by where the boards are, which is where the leaf is solid.
 static func _sides(door: HouseDoor, leaf: Node3D) -> Array[ArrayMesh]:
 	var mesh := (leaf.get_node(^"Mesh") as MeshInstance3D).mesh
-	var out := (door.basis * leaf.basis).inverse() * (door.way.normalized() * (-1.0 if door.leads[0] == "" else 1.0))
+	var out := (door.basis * leaf.basis).inverse() * _out_of(door)
 	var middle := (leaf.get_node(^"Shape") as Node3D).position.dot(out)
 	var sides: Array[Dictionary] = [{}, {}]
 	for surface in mesh.get_surface_count():
@@ -559,7 +649,7 @@ static func _add_panes(root: Node, house: House) -> void:
 
 
 ## What one sees through its windows, and past the edges of its panes and its doors, while its rooms are not there: the walls of the rooms, dark and seen from without. Else the sky shines there right through
-## the house, and as one walks it twinkles in every small gap.
+## the house, and as one walks it twinkles in every small gap. Under a roof they go only as high as the slope there, with that over them. A room that one looks into without a pane knows in green how light it is.
 static func _add_dark(root: Node, house: House) -> void:
 	var openings := PackedVector3Array()
 	if house.has_node(^"Panes"):
@@ -572,7 +662,9 @@ static func _add_dark(root: Node, house: House) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var over := _ceilings(house)
 	for room in house.rooms:
+		var color := Color(clampf(float(room.firelight) * GLOWS, 0.0, 1.0), float(room.daylight) if _is_open(room) else 0.0, 0.0)
 		var box := (room.box as AABB).grow(0.5)
 		var top := -INF
 		for at in openings:
@@ -587,29 +679,58 @@ static func _add_dark(root: Node, house: House) -> void:
 			continue
 		var outline := insets[0]
 		var turned := 1.0 if Geometry2D.is_polygon_clockwise(outline) else -1.0
+		# How high it is there, at most up to the top.
+		var high := func(at: Vector2) -> float: return clampf(_over(over, at, low + HEAD, room.box.end.y + 0.1) - UNDER_CEILING, low, top)
+		var is_low := false
 		for i in outline.size():
-			var a := outline[i - 1]
-			var b := outline[i]
-			var way := (b - a).orthogonal().normalized() * turned
-			var corners := [Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y)]
-			for k: int in ([0, 1, 2, 0, 2, 3] if turned < 0.0 else [0, 2, 1, 0, 3, 2]):
-				vertices.append(corners[k])
-				normals.append(Vector3(way.x, 0.0, way.y))
-				colors.append(Color(clampf(float(room.firelight) * GLOWS, 0.0, 1.0), 0.0, 0.0))
-	# The sides of the openings of its doors, which are of the rooms too: from aside one would see that light past the leaf.
+			var way := (outline[i] - outline[i - 1]).orthogonal().normalized() * turned
+			var steps := ceili(outline[i].distance_to(outline[i - 1]) / CEILING_STEP)
+			for step in steps:
+				var a := outline[i - 1].lerp(outline[i], float(step) / steps)
+				var b := outline[i - 1].lerp(outline[i], (step + 1.0) / steps)
+				var tops := Vector2(high.call(a), high.call(b))
+				is_low = is_low or minf(tops.x, tops.y) < top
+				var corners := [Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, tops.y, b.y), Vector3(a.x, tops.x, a.y)]
+				for k: int in ([0, 1, 2, 0, 2, 3] if turned < 0.0 else [0, 2, 1, 0, 3, 2]):
+					vertices.append(corners[k])
+					normals.append(Vector3(way.x, 0.0, way.y))
+					colors.append(color)
+		if not is_low:
+			continue
+		var from := Vector2i((Vector2(box.position.x, box.position.z) / CEILING_CELL).floor())
+		var to := Vector2i((Vector2(box.end.x, box.end.z) / CEILING_CELL).floor())
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				var square := PackedVector2Array([Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)])
+				for i in 4:
+					square[i] *= CEILING_CELL
+				for piece in Geometry2D.intersect_polygons(square, outline):
+					for i in range(1, piece.size() - 1):
+						for at: Vector2 in [piece[0], piece[i], piece[i + 1]]:
+							vertices.append(Vector3(at.x, high.call(at), at.y))
+							normals.append(UP)
+							colors.append(color)
+	# And beside and behind the leaves of its doors: one would see that light past them, or that of the fires.
 	for door in house.doors():
 		if not "" in door.leads:
 			continue
-		var from := door.position + (door.get_node(^"Use") as Node3D).position
-		var into := door.way.normalized() * (1.0 if door.leads[0] == "" else -1.0)
+		var from := _behind(door)
+		var into := -_out_of(door)
 		var along := into.cross(UP)
 		for side: float in [-1.0, 1.0]:
-			var edge := from + along * side * (door.size.x / 2.0 + 0.01)
-			var corners := [edge - into * JAMB.x, edge + into * JAMB.y, edge + into * JAMB.y + UP * door.size.y, edge - into * JAMB.x + UP * door.size.y]
+			var edge := from + along * side * (door.size.x / 2.0 + BEHIND_LEAF.x)
+			var corners := [edge, edge + into * BEHIND_LEAF.y, edge + into * BEHIND_LEAF.y + UP * door.size.y, edge + UP * door.size.y]
 			for k: int in [0, 1, 2, 0, 2, 3]:
 				vertices.append(corners[k])
 				normals.append(-along * side)
 				colors.append(Color.BLACK)
+		var half := along * (door.size.x / 2.0 + BEHIND_LEAF.x)
+		var back := from + into * BEHIND_LEAF.y
+		var behind := [back - half, back + half, back + half + UP * door.size.y, back - half + UP * door.size.y]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			vertices.append(behind[k])
+			normals.append(-into)
+			colors.append(Color.BLACK)
 	if vertices.is_empty():
 		return
 	var arrays := []
@@ -621,6 +742,44 @@ static func _add_dark(root: Node, house: House) -> void:
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	made.surface_set_material(0, load(MATERIAL % "dark"))
 	_add(root, "Dark", made, house.get_node(^"Outside")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## What is over the rooms: the triangles of the inside that look down, by the squares that they reach into.
+static func _ceilings(house: House) -> Dictionary[Vector2i, PackedVector3Array]:
+	var found: Dictionary[Vector2i, PackedVector3Array] = {}
+	if not house.has_node(^"Inside"):
+		return found
+	var mesh := (house.get_node(^"Inside") as MeshInstance3D).mesh
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, indices.size(), 3):
+			if normals[indices[i]].y > LOOKS_DOWN:
+				continue
+			var three := PackedVector3Array([corners[indices[i]], corners[indices[i + 1]], corners[indices[i + 2]]])
+			var low := three[0].min(three[1]).min(three[2]) / CEILING_CELL
+			var high := three[0].max(three[1]).max(three[2]) / CEILING_CELL
+			for x in range(floori(low.x), floori(high.x) + 1):
+				for z in range(floori(low.z), floori(high.z) + 1):
+					var some := found.get(Vector2i(x, z), PackedVector3Array()) as PackedVector3Array
+					some.append_array(three)
+					found[Vector2i(x, z)] = some
+	return found
+
+
+## How high the highest of [param ceilings] is over [param at] between those heights; [param low] where there is none, and [param high] where nothing is known of any.
+static func _over(ceilings: Dictionary[Vector2i, PackedVector3Array], at: Vector2, low: float, high: float) -> float:
+	if ceilings.is_empty():
+		return high
+	var three := ceilings.get(Vector2i((at / CEILING_CELL).floor()), PackedVector3Array()) as PackedVector3Array
+	var found := low
+	for i in range(0, three.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, low, at.y), UP, three[i], three[i + 1], three[i + 2])
+		if hit != null and hit.y < high:
+			found = maxf(found, hit.y)
+	return found
 
 
 # -- What it stands on ------------------------------------------------------------
@@ -635,6 +794,10 @@ static func foot(facts: Dictionary, ground: Callable, seed_number: int) -> Node3
 		_add_stones(skin, _points(part.line), _point(part.way), ground)
 	for exit: Dictionary in facts.exits:
 		_add_steps(root, skin, exit, ground)
+		for side: float in [-1.0, 1.0] if exit.has("ramp") else []:
+			var out := _point(exit.way)
+			var end := _point(exit.at) + out.orthogonal() * side * float(exit.ramp) / 2.0
+			_add_stones(skin, PackedVector2Array([end - out * RAMP.y, end]), out.orthogonal() * side, ground, RAMP_SIDE, func(s: float) -> float: return lerpf(RAMP_HIGH.x, RAMP_HIGH.y, clampf(s / RAMP.y, 0.0, 1.0)))
 	if not skin.surfaces.is_empty():
 		var mesh := ImporterMesh.new()
 		for name in skin.surfaces:
@@ -659,7 +822,8 @@ static func _points(line: Array) -> PackedVector2Array:
 	return PackedVector2Array(line.map(_point))
 
 
-static func _add_stones(skin: HouseSkin, line: PackedVector2Array, way: Vector2, ground: Callable) -> void:
+## Stones along [param line], which look [param way], where the ground is lower than [param from]: from [param top] of how far one is along it, else from there, down to the ground.
+static func _add_stones(skin: HouseSkin, line: PackedVector2Array, way: Vector2, ground: Callable, from := OWN_STONES, top := Callable()) -> void:
 	var starts := PackedFloat32Array([0.0])
 	for i in range(1, line.size()):
 		starts.append(starts[-1] + line[i].distance_to(line[i - 1]))
@@ -667,20 +831,20 @@ static func _add_stones(skin: HouseSkin, line: PackedVector2Array, way: Vector2,
 		var i := clampi(starts.bsearch(s) - 1, 0, line.size() - 2)
 		return line[i].lerp(line[i + 1], (s - starts[i]) / (starts[i + 1] - starts[i]))
 	# How low it has to go, over all of it.
-	var lowest := OWN_STONES
+	var lowest := from
 	for i in ceili(starts[-1] / 0.25) + 1:
 		var at: Vector2 = on.call(minf(i * 0.25, starts[-1]))
 		lowest = minf(lowest, ground.call(at + way * 0.1) - INTO_GROUND)
-	if lowest > OWN_STONES - INTO_GROUND:
+	if lowest > from - INTO_GROUND:
 		return
 	var laid: Array[PackedVector2Array] = []
-	for stone in HouseStones.lay(Vector2(0.0, starts[-1]), lowest, func(_s: float) -> float: return OWN_STONES, [], Vector2(0.36, 0.21), 0.018, skin.rng):
-		var top := -INF
+	for stone in HouseStones.lay(Vector2(0.0, starts[-1]), lowest, top if top.is_valid() else func(_s: float) -> float: return from, [], Vector2(0.36, 0.21), 0.018, skin.rng):
+		var highest := -INF
 		var middle := 0.0
 		for point in stone:
-			top = maxf(top, point.y)
+			highest = maxf(highest, point.y)
 			middle += point.x / stone.size()
-		if top > ground.call(on.call(middle) + way * 0.05) - 0.05:
+		if highest > ground.call(on.call(middle) + way * 0.05) - 0.05:
 			laid.append(stone)
 	if laid.is_empty():
 		return
@@ -698,15 +862,16 @@ static func _add_steps(root: Node3D, skin: HouseSkin, exit: Dictionary, ground: 
 	var out := Vector3(way.x, 0.0, way.y)
 	var turned := Basis(along, UP, along.cross(UP))
 	var from := Vector3(edge.x, 0.0, edge.y)
+	var wide: float = exit.get("ramp", STEP.z)
 	# Under the house's own steps, that end over the ground there.
 	if ground.call(edge - way * 0.3) < -0.3:
 		for deep: float in [0.28, 0.72]:
-			_pile(root, skin, from - out * deep, turned, Vector2(STEP.z - 0.1, 0.46), -0.3, ground, false)
+			_pile(root, skin, from - out * deep, turned, Vector2(wide - 0.1, 0.46), -0.3, ground, false)
 	var high := OWN_STEP
 	var gone := 0.0
 	while high - ground.call(edge + way * (gone + 0.05)) > STEP_OVER and gone < 6.0:
 		high -= STEP.x
-		_pile(root, skin, from + out * (gone + STEP.y / 2.0), turned, Vector2(STEP.z + 0.3 * gone, STEP.y + 0.05), high, ground, true)
+		_pile(root, skin, from + out * (gone + STEP.y / 2.0), turned, Vector2(wide + 0.3 * gone, STEP.y + 0.05), high, ground, true)
 		gone += STEP.y
 
 

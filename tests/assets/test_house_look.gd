@@ -97,17 +97,16 @@ func test_all_houses_stand_along_a_lane() -> void:
 	assert_lt(absf(player.global_position.x - sallow.position.x), 12.0)
 
 
-## Godot crashes with more than 64 of them in view.
+## Godot crashes with more than 64 of them, also when they are hidden.
 func test_only_the_house_that_one_is_at_has_the_probes_of_its_rooms() -> void:
 	var look := _open("--house all")
 	var player: Player = look.get_node(^"Player")
 	for one: House in look.houses:
 		player.global_position = one.middle_of(one.rooms[0].id)
 		look._process(0.0)
-		var shown: Array = look.houses.map(func(house: House) -> int:
-			return house.find_children("*", "ReflectionProbe", false, false).filter(func(probe: ReflectionProbe) -> bool: return probe.visible).size())
-		assert_eq(shown[look.houses.find(one)], one.rooms.size() + 1, one.name)
-		assert_lt(shown.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 40, "in all, at %s" % one.name)
+		var there: Array = look.houses.map(func(house: House) -> int: return house.find_children("*", "ReflectionProbe", true, false).size())
+		assert_eq(there[look.houses.find(one)], one.rooms.size() + 1, one.name)
+		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 40, "in all, at %s" % one.name)
 
 
 func test_the_ground_is_dug_out_for_a_cellar() -> void:

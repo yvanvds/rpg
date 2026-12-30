@@ -185,6 +185,18 @@ func test_the_foot_goes_as_far_down_as_the_ground() -> void:
 
 
 ## Of the ground round a house, straight between its places.
+## Before a door of two leaves there is a ramp, with flat sides that were never meant to be seen.
+func test_a_ramp_gets_stones_at_its_sides() -> void:
+	var facts := {"lines": [], "exits": [{"at": [0.0, 1.7], "way": [0.0, 1.0], "ramp": 2.8}]}
+	assert_null(HouseParts.foot(facts, func(_at: Vector2) -> float: return 0.0, 1), "on level ground they are in it")
+	var foot: Node3D = autofree(HouseParts.foot(facts, func(_at: Vector2) -> float: return -0.6, 1))
+	var box := (foot.get_node(^"Stones") as MeshInstance3D).mesh.get_aabb()
+	assert_almost_eq(box.position.z, 0.1, 0.1, "from the wall on")
+	assert_between(box.end.y, 0.15, 0.4, "as high as the ramp is there")
+	assert_lt(box.position.y, -0.6)
+	assert_gt(box.size.x, 2.8, "and the steps before it are as wide")
+
+
 func test_the_ground_is_read_between_its_places() -> void:
 	var ground := {"x": -1.0, "z": -1.0, "cell": 1.0, "count": 3, "heights": [0, 1, 2, 0, 1, 2, 0, 1, 2]}
 	assert_almost_eq(Finish.height_in(Vector2(0.25, 0.4), ground), 1.25, 0.001)
@@ -302,6 +314,9 @@ func test_every_leaf_of_a_door_has_an_outer_side() -> void:
 	var far_ones := from_afar.get_node(^"Walls").get_children()
 	assert_eq(far_ones.map(func(node: Node) -> Variant: return node.get_instance_shader_parameter(&"paint")), [Color.BLUE], "from afar too")
 	assert_true(from_afar.has_node(^"Sign"), "what else is outside is there from afar")
+	for part: Node3D in [from_afar, outside]:
+		for node: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
+			assert_eq(node.layers, House.OUTER_LAYER, "the light of the rooms leaves out %s" % node.name)
 
 	var rooms: House = autofree(HouseParts.inside(house))
 	assert_false(rooms.has_node(^"Sign"), "and once")
@@ -315,3 +330,61 @@ func test_every_leaf_of_a_door_has_an_outer_side() -> void:
 		var inner: Array = _seen((leaf.get_node(^"Mesh") as MeshInstance3D).mesh)
 		assert_eq(inner[0], 0, "%s: the side of the room has none of it" % path)
 		assert_gt(inner[1], 0)
+
+
+## Seen from afar the rooms are not there, but dark walls are, and they may not come through a roof that is lower than the windows. The sides of a door's opening are of the rooms too.
+func test_from_afar_nothing_of_the_rooms_sticks_out() -> void:
+	var house: House = autofree(_house_with_doors())
+	var inside := MeshInstance3D.new()
+	inside.name = "Inside"
+	inside.mesh = ArrayMesh.new()
+	# A roof that comes down to 1 m on the left, from 5 m on the right; and the side of the opening of the door "Raised", with a post behind the leaf.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3(0.4, -0.9, 0.0))
+	tool.set_color(Color.WHITE)
+	tool.set_uv2(Vector2.ZERO)
+	for at: Vector3 in [Vector3(-4, 1, -4), Vector3(4, 5, -4), Vector3(4, 5, 0), Vector3(-4, 1, -4), Vector3(4, 5, 0), Vector3(-4, 1, 0)]:
+		tool.add_vertex(at)
+	tool.index()
+	var roof := tool.commit_to_arrays()
+	(inside.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, roof)
+	inside.mesh.surface_set_material(0, load("res://assets/houses/inside_boards.tres"))
+	_box_into(inside.mesh, "inside_timber", [AABB(Vector3(1.96, 0.4, 0.05), Vector3(0.02, 2.4, 0.2)), AABB(Vector3(1.96, 0.4, -0.5), Vector3(0.02, 2.4, 0.2))])
+	house.add_child(inside)
+	house.rooms = [{"id": "hall", "box": AABB(Vector3(-4, 0.4, -4), Vector3(8, 4.0, 4)), "outline": PackedVector2Array([Vector2(-4, -4), Vector2(4, -4), Vector2(4, 0), Vector2(-4, 0)]), "firelight": 0.0, "daylight": 0.5}]
+	for door in house.doors():
+		door.size = Vector3(1.1, 2.4, 0.06)
+		(door.get_node(^"Use") as Node3D).position.x = 0.55
+	var from_afar: Node3D = autofree(HouseParts.afar(house))
+	var dark := (from_afar.get_node(^"Dark") as MeshInstance3D).mesh.get_faces()
+	assert_gt(dark.size(), 100)
+	var highest := -INF
+	for at in dark:
+		if at.y > 3.0 + at.x * 0.5 and absf(at.z) > 0.25:
+			fail_test("it is under the roof, not at %s" % at)
+			return
+		highest = maxf(highest, at.y)
+	assert_gt(highest, 2.7, "and as high as the doors, where there is room")
+	var outside: Node3D = autofree(HouseParts.outside(house))
+	var sides := outside.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool:
+		return range(node.mesh.get_surface_count()).any(func(i: int) -> bool: return node.mesh.surface_get_material(i).resource_path.ends_with("outside_timber.tres")))
+	assert_eq(sides.size(), 1, "one sees the side of its opening")
+	assert_eq(sides[0].get_instance_shader_parameter(&"paint"), Color.BLUE, "that of its own door")
+	assert_almost_eq((sides[0].mesh as Mesh).get_aabb().position.z, -0.03, 0.05, "and not what is behind the leaf")
+
+
+## A room upstairs can have a door to the stair outside, and one onto a gallery.
+func test_a_stair_outside_goes_to_one_door() -> void:
+	var house := _house_with_doors()
+	for door in house.doors():
+		door.position.y = 3.4
+		(door.get_node(^"Use") as Node3D).position.x = 0.55
+	assert_eq(HouseParts.measure(house).exits, [], "one doesn't get there")
+	house.outside_stairs = [{"to": "hall", "foot": Vector3(3.4, 0.0, 0.7), "top": Vector3(3.4, 3.4, -3.0)}]
+	var exits: Array = HouseParts.measure(house).exits
+	house.free()
+	assert_eq(exits.size(), 1)
+	assert_almost_eq(float(exits[0].at[0]), 3.4, 0.01)
+	assert_between(float(exits[0].at[1]), -0.15, 0.3, "where the lowest of what is solid is, not a step before it")
+	assert_almost_eq(float(exits[0].door[0]), 2.55, 0.01, "the nearest to its top")

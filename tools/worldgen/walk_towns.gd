@@ -9,6 +9,8 @@ extends SceneTree
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const REACH := 0.35  # Metres to a point at which one goes on to the next.
+const AT_LADDER := 0.2  # The same before a stair that is as narrow as a ladder,
+const LADDER := 3.6  # which is one that goes up over fewer metres than this.
 const BEFORE := 0.8  # Metres before and behind a door from which one goes through.
 const FROM := 70.0  # Metres from the front door from which one comes, where there is nothing in the way: past what is loaded near by (TownHouse).
 const LEAST := 7.0  # And from any other.
@@ -130,11 +132,15 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 	for stair in house.stairs:
 		if not problem.is_empty() or stair.from != exit.into:
 			continue
-		var up: Array[Vector3] = [stair.foot, stair.top, Vector3(stair.top.x, stair.top.y, house.to_local(house.middle_of(stair.to)).z), house.to_local(house.middle_of(stair.to))]
+		var reach := AT_LADDER if Vector2(stair.foot.x - stair.top.x, stair.foot.z - stair.top.z).length() < LADDER else REACH
+		# From its top first aside: straight to the middle of the room one could step into the stairwell.
+		var middle := house.to_local(house.middle_of(stair.to))
+		var aside := Vector3(stair.top.z - stair.foot.z, 0.0, stair.foot.x - stair.top.x).normalized()
+		var up: Array[Vector3] = [stair.foot, stair.top, stair.top + aside * aside.dot(middle - stair.top), middle]
 		for on in 2:
 			for at in up:
 				if problem.is_empty():
-					problem = await _walk_to(house.to_global(at))
+					problem = await _walk_to(house.to_global(at), reach if at == [stair.foot, stair.top][on] else REACH)
 			if problem.is_empty() and on == 0 and absf(GroundHeight.floor_under(_walk.terrain, _player.global_position) - _player.global_position.y) > 0.15:
 				problem = "at %s the floor should be at %.2f" % [_player.global_position, GroundHeight.floor_under(_walk.terrain, _player.global_position)]
 			up.reverse()
@@ -187,7 +193,7 @@ func _go_through(house: House, door: HouseDoor, with_it: bool) -> String:
 	return problem if not problem.is_empty() else await _walk_to(door.threshold() + way * BEFORE)
 
 
-func _walk_to(point: Vector3) -> String:
+func _walk_to(point: Vector3, reach := REACH) -> String:
 	var before := _player.global_position.y
 	var nearest := INF
 	var since := 0
@@ -196,7 +202,7 @@ func _walk_to(point: Vector3) -> String:
 	while problem.is_empty():
 		var to := point - _player.global_position
 		to.y = 0.0
-		if to.length() < REACH:
+		if to.length() < reach:
 			break
 		if to.length() < nearest - 0.05:
 			nearest = to.length()

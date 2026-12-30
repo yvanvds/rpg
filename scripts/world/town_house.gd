@@ -332,8 +332,10 @@ func _show_leaves() -> void:
 		(_outside.get_node(^"Leaves") as Node3D).visible = house == null or not house.visible
 
 
-## Whether one can look in through a door.
+## Whether one can look in through a door, or where a shop sells from.
 func _is_open() -> bool:
+	if kind.facts.get("is_open", false):
+		return true
 	for door in house.doors():
 		if door.is_open and "" in door.leads:
 			return true

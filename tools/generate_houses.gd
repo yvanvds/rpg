@@ -23,8 +23,6 @@ const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
 	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED,
 }
-## The render layer of what one sees from outside. The probes of the rooms leave it out (#493): a round wall stands within the box of the room behind it, and would have that room's light.
-const OUTER_LAYER := 1 << 16
 const UNPAINTED := Color(0.42, 0.31, 0.21)
 ## How large the flames of a candle are against those of a hearth, and how strong its light.
 const CANDLE := Vector2(0.24, 0.3)
@@ -129,7 +127,7 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 	root.name = String(house.get("called", "House")).to_pascal_case().validate_node_name()
 	root.hearths = data.get("hearths", "evening")
 	var paint := paint_of(house)
-	for part: Array in [["Outside", "outside/", OUTER_LAYER], ["Inside", "inside/", House.RENDER_LAYER], ["BarsOutside", "outside/", OUTER_LAYER], ["BarsInside", "inside/", House.RENDER_LAYER], ["Panes", "glass/", House.PANES_LAYER]]:
+	for part: Array in [["Outside", "outside/", House.OUTER_LAYER], ["Inside", "inside/", House.RENDER_LAYER], ["BarsOutside", "outside/", House.OUTER_LAYER], ["BarsInside", "inside/", House.RENDER_LAYER], ["Panes", "glass/", House.PANES_LAYER]]:
 		var has_bars := (part[0] as String).begins_with("Bars")
 		var mesh := _mesh(shape.skin, part[1], Vector3.ZERO, has_bars)
 		if mesh.get_surface_count() == 0:
