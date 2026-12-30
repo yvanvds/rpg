@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/lamp_knot.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/pale_bark_albedo.webp" id="2_albedo_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/tint = Color(1, 0.95, 0.84, 1)
+shader_parameter/glow_color = Color(1, 0.74, 0.4, 1)
+shader_parameter/glow_strength = 9.0
+shader_parameter/trace = 0.0
+shader_parameter/by_day = 1.0

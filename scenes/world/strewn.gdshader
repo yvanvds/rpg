@@ -46,11 +46,12 @@ void fragment() {
 	colour = max(colour, vec3(0.005));
 	vec3 ground = textureLod(ground_albedo, vec3(0.5, 0.5, v_own.x), 16.0).rgb;
 	float dusty = 1.0 - smoothstep(0.35 * v_colour.a, v_colour.a + 0.01, about.w + 0.25 * grain);
-	ALBEDO = mix(colour, ground, 0.65 * dusty) * mix(1.0, 0.66, rain_state.x);
+	float wet = rain_state.x > 0.0 ? rain_state.x * rain_reaches(v_place.xz) : 0.0;
+	ALBEDO = mix(colour, ground, 0.65 * dusty) * mix(1.0, 0.66, wet);
 	// In the corner between it and the ground there is less light.
 	AO = about.y * mix(0.5, 1.0, smoothstep(0.0, 0.35, about.w));
 	AO_LIGHT_AFFECT = 0.6;
-	ROUGHNESS = mix(0.85, 0.5, rain_state.x);
+	ROUGHNESS = mix(0.85, 0.5, wet);
 	SPECULAR = 0.3;
 	if (dust_lies > 0.0) {
 		EMISSION = dust_glow(v_place.xz, length(fwidth(v_place.xz)), facing.y);

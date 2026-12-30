@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/fallen.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_crumbs_albedo.webp" id="2_albedo_texture"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_crumbs_normal.webp" id="3_normal_texture"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="4_moss_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/normal_texture = ExtResource("3_normal_texture")
+shader_parameter/moss_texture = ExtResource("4_moss_texture")
+shader_parameter/moss_takes = 0.0
+shader_parameter/earth = Color(0.3, 0.29, 0.28, 1)
+shader_parameter/earth_up_to = 0.02
+shader_parameter/tint = Color(1.5, 1.8, 2.35, 1)

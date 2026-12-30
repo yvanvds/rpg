@@ -195,6 +195,52 @@ room, and gossip). *Secrets:* the tavern is deep in debt, she knows Brannoc is
 buying the council's drinks, and she has half-promised the Company her vote
 without telling Elowen. Tavern most of the day, the well in the afternoon.
 
+### The burning bush
+
+**The Burning Bush** (`burning_bush`,
+[`data/voices/burning_bush.json`](../data/voices/burning_bush.json)): a thorn bush, 411, in
+everlasting flames, on a rise in the Ochre Waste between Hare Wells and Long
+Shadow. Travellers call the place The Fire That Was Left On, which it finds an
+insult. It is no spirit, no god and no mage speaking from afar: the bush itself is
+conscious, and proud of it. Mortals burn up so quickly.
+
+*What it tells*: the Great Kindling. The greatest mages of the realm burned nine
+nights of spells on that rise, to kindle one mind that would outlast every king,
+and the forest that stood there drew back out of respect. The number of mages
+differs each time.
+
+*What happened*: a tired travelling mage, Wendel Tarbuck, hated getting up at night
+to put wood on. He muttered a spell over the nearest thorn bush, slept, made his tea
+on it in the morning, said "bit smoky", and walked on. He never knew that it had
+woken up, and it has never heard another word from its maker. It tells this only to
+someone it has come to trust.
+
+It has stood by the caravan ways for four centuries: it has seen much, heard more,
+since people talk freely when they think that only a fire is listening, and gets the
+rest wrong with great certainty (the sea is a well that somebody forgot to cover).
+Its sore spot is that it can't go anywhere. Whoever points that out, or walks off
+while it speaks, has won, and it knows. Who stays or comes back matters more to it
+than it will admit. How it behaves is in
+[NPCs](design/npcs.md#the-burning-bush).
+
+### The Nearly Garden
+
+**Hesper Dillwater**, a human mage, and **Odo Wrenlock**, a gnome tinkerer of the
+Honourable Guild, wanted to grow what every traveller needs: a light, a roof, a
+sign, water, tea. For eleven years they tried it out behind low walls by the Brook
+Hills, out of sight of the road, so that nobody would see it before it was finished. He built,
+she grew, and both wrote on the labels. They never agreed on whose name
+came first on the gate, so it has two plates, nor on anything else but that it was the other's
+fault. One day each of them left, sure that the other would stay to clear up.
+
+Others bred better ones since, and those stand by the roads. The garden
+(`nearly_garden` in [`data/world/wonders.json`](../data/world/wonders.json)) is
+still there, and still does everything the wrong way
+([what stands in it](design/nature.md#the-nearly-garden)). One thing came out just
+as they meant it: a bed that weeds itself. They looked at it, saw that nothing
+happened, and wrote on its label that it does nothing. It was the only thing they ever both signed.
+Nobody in the game tells of them yet.
+
 ## The law
 
 The village council keeps the law in Mossbrook: **Marta** and **Fizzwick**, who

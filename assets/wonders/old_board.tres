@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/fallen.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/quiver_albedo.webp" id="2_albedo_texture"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/quiver_normal.webp" id="3_normal_texture"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="4_moss_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/normal_texture = ExtResource("3_normal_texture")
+shader_parameter/moss_texture = ExtResource("4_moss_texture")
+shader_parameter/moss_takes = 0.75
+shader_parameter/moss_tint = Color(0.62, 0.64, 0.45, 1)
+shader_parameter/earth = Color(0.24, 0.19, 0.13, 1)
+shader_parameter/earth_up_to = 0.1
+shader_parameter/tint = Color(0.62, 0.56, 0.5, 1)

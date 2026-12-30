@@ -1,7 +1,7 @@
 class_name WonderField
 extends RockField
 ## The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"), and what grows and stands in the desert (#415,
-## "The Ochre Waste"), which tools/worldgen/build_wonders.py placed by data/world/wonders.json.
+## "The Ochre Waste"), the guard trees (#460) the trees by the roads (#463) and what stands at the resting places (#465), which tools/worldgen/build_wonders.py placed by data/world/wonders.json.
 ##
 ## They are listed, drawn and solid as the rocks are; the small mushrooms, the flowers and the bushes are not solid, and one walks through them. What glows is seen from farther away than its size would have it,
 ## and those nearest to the camera light the ground round them at night, a few at a time ([constant LIGHTS]).
@@ -47,6 +47,16 @@ const GARDEN_TREES: Array[String] = ["garden_fig", "garden_pomegranate"]
 ## The names of the guard trees begin so (#460); and so many metres inside its ring the grass begins, thin and torn.
 const GUARD := "guard_tree_"
 const RIM := 0.7
+## Metres round the trunk of an umbrella tree (#463) in which no grass grows: that is where one waits for the rain to stop.
+const WAITED := 1.7
+## What is overgrown in the Nearly Garden (#466): the grass keeps off none of it, but for the stones of the path, so many metres to either side.
+const OVERGROWN: Array[String] = ["failed_bed_", "failed_path"]
+const PATH := "failed_path"
+const PATH_WIDE := 0.5
+## The one bed there in which nothing grows that was not sown: it is narrower than what grass keeps off elsewhere.
+const TIDY := "unnoticed_bed"
+## So many metres inside the ring of trodden ground of a resting place (#465) the grass begins, thin.
+const FRAYS := 0.5
 ## Seconds after which one looks anew which are nearest.
 const LOOKS_ANEW := 0.3
 
@@ -55,6 +65,17 @@ var trees := ""
 
 ## The guard trees (#460), which move and so are not listed: each draws itself. The landmarks of the built wonders say of each what it guards.
 var guards: Array[GuardTree] = []
+
+## The signpost trees and the umbrella trees (#463), which draw themselves too. Those that people put there by hand and those at the forks: the built wonders say in "signs" what each says.
+var signposts: Array[SignTree] = []
+var umbrellas: Array[UmbrellaTree] = []
+## What of the resting places moves (#465): the bed bushes, the kettle gourds and the weathervane thistles. Each has the id of its place: [method rest_plant].
+var rest_plants: Array[RestPlant] = []
+## The resting places, as the built wonders say: of each its "id", "at", its "ring" of trodden ground, and its "pieces" that move, each a "kind", an "at" and how that is.
+var rests: Array = []
+## What the built wonders say of the signpost trees, and which umbrella trees open when it is dry.
+var _signs: Array = []
+var _dry: Array = []
 
 ## The light of the burning bush, or null where there is none; its [member FireLight.burns] is that of the flames too.
 var fire: FireLight
@@ -89,6 +110,9 @@ static func open(world: String) -> WonderField:
 		field.free()
 		return null
 	field.trees = facts.trees
+	field._signs = facts.get("signs", [])
+	field._dry = facts.get("dry", [])
+	field.rests = facts.get("rests", [])
 	return field
 
 
@@ -114,10 +138,33 @@ func of_kind(id: String, place: Vector3, reach: float) -> PackedInt32Array:
 	return PackedInt32Array(Array(near(place, reach)).filter(func(piece: int) -> bool: return kind_of(piece) == id))
 
 
+## The number of the bush that burns, or -1 where there is none.
+func burning_bush() -> int:
+	var kind := _kinds.find(BURNING_BUSH)
+	return _ranges[kind].x if kind >= 0 else -1
+
+
 ## The numbers of the water trees with a tap whose tap is within [param reach] metres of [param place].
 func taps_near(place: Vector3, reach: float) -> PackedInt32Array:
 	return PackedInt32Array(Array(near(place, reach + 2.0 * TAP.z)).filter(func(piece: int) -> bool:
 		return kind_of(piece).begins_with(WATER_TREE) and kind_of(piece) != WITHOUT_TAP and place.distance_to(transform_of(piece) * TAP) < reach))
+
+
+## The plants of a resting place that begin so ([constant BedBush.BEGINS] and so on) within [param reach] metres of [param place], the nearest first: to lie down in a bush, or to have tea.
+func rest_plants_near(begins: String, place: Vector3, reach: float) -> Array[RestPlant]:
+	_load()
+	var found := rest_plants.filter(func(plant: RestPlant) -> bool: return plant.kind.begins_with(begins) and plant.position.distance_to(place) < reach)
+	found.sort_custom(func(a: RestPlant, b: RestPlant) -> bool: return a.position.distance_squared_to(place) < b.position.distance_squared_to(place))
+	return found
+
+
+## The one that begins so with that [param id], as a saved game or a quest knows it; or null.
+func rest_plant(begins: String, id: String) -> RestPlant:
+	_load()
+	for plant in rest_plants:
+		if plant.id == id and plant.kind.begins_with(begins):
+			return plant
+	return null
 
 
 ## How many lights shine now.
@@ -137,6 +184,11 @@ func _load() -> void:
 		if _kinds[kind].begins_with(GUARD):
 			_plant_guards(kind)
 			continue
+		if _kinds[kind].begins_with(SignTree.BEGINS) or _kinds[kind].begins_with(UmbrellaTree.BEGINS):
+			_plant_by_roads(kind)
+			continue
+		if RestPlant.is_one(_kinds[kind]):
+			_plant_at_rests(kind)
 		var glow := glow_of(_levels[kind][0])
 		if glow.is_empty():
 			continue
@@ -169,6 +221,47 @@ func _plant_guards(kind: int) -> void:
 		guards.append(tree)
 
 
+## Has the signpost trees or the umbrella trees of that kind stand there.
+func _plant_by_roads(kind: int) -> void:
+	var at := func(one: Dictionary, stands: Transform3D) -> bool: return Vector2(one.at[0], one.at[1]).distance_to(Vector2(stands.origin.x, stands.origin.z)) < 0.5
+	for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
+		var stands := transform_of(piece)
+		if _kinds[kind].begins_with(UmbrellaTree.BEGINS):
+			var tree := UmbrellaTree.of(_kinds[kind], stands, UmbrellaTree.DRY if _dry.any(at.bind(stands)) else UmbrellaTree.RAIN)
+			tree.camera = _camera
+			tree.quality = quality
+			add_child(tree)
+			umbrellas.append(tree)
+			continue
+		var says := _signs.filter(at.bind(stands))
+		var sign_tree := SignTree.of(_kinds[kind], stands, says[0].arms if not says.is_empty() else [])
+		sign_tree.quality = quality
+		add_child(sign_tree)
+		signposts.append(sign_tree)
+
+
+## Has the plants of that kind stand at their resting places.
+func _plant_at_rests(kind: int) -> void:
+	for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
+		var stands := transform_of(piece)
+		var how := {}
+		var id := ""
+		for rest: Dictionary in rests:
+			for one: Dictionary in rest.pieces:
+				if one.kind == _kinds[kind] and Vector2(one.at[0], one.at[1]).distance_to(Vector2(stands.origin.x, stands.origin.z)) < 0.5:
+					how = one
+					id = rest.id
+		var plant := RestPlant.of(_kinds[kind], stands, how)
+		var others := rest_plants.filter(func(other: RestPlant) -> bool: return other.get_script() == plant.get_script() and (other.id == id or other.id.begins_with(id + "_") and other.id.trim_prefix(id + "_").is_valid_int()))
+		plant.id = id if others.is_empty() else "%s_%d" % [id, others.size() + 1]
+		plant.camera = _camera
+		plant.quality = quality
+		if plant is BedBush:
+			(plant as BedBush).walker = walker
+		add_child(plant)
+		rest_plants.append(plant)
+
+
 ## Adds a shine at that place to the site that is there, or makes one.
 func _add_to_site(at: Vector3, colour: Color) -> void:
 	var square := Vector2i((Vector2(at.x, at.z) / LIT_WITHIN).floor())
@@ -196,15 +289,15 @@ func _gone(kind: int) -> float:
 	return maxf(gone * GLOWS_FARTHER, GLOWS_LEAST) if not glow_of(_levels[kind][0]).is_empty() else gone
 
 
-## On every setting all of them: a ring with gaps is none. But not the guard trees, which draw themselves.
+## On every setting all of them: a ring with gaps is none. But not those that draw themselves.
 func _share(kind: int) -> float:
-	return 0.0 if _kinds[kind].begins_with(GUARD) else 1.0
+	return 0.0 if RestPlant.is_one(_kinds[kind]) or [GUARD, SignTree.BEGINS, UmbrellaTree.BEGINS].any(func(begins: String) -> bool: return _kinds[kind].begins_with(begins)) else 1.0
 
 
 func _set_quality() -> void:
 	super()
-	for tree in guards:
-		tree.quality = quality
+	for tree: Node3D in guards + signposts + umbrellas + rest_plants:
+		tree.set(&"quality", quality)
 
 
 func begin_for(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
@@ -212,11 +305,21 @@ func begin_for(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 	for tree in guards:
 		tree.walker = who
 		tree.camera = camera
+	for tree in umbrellas:
+		tree.camera = camera
+	for plant in rest_plants:
+		plant.camera = camera
+		if plant is BedBush:
+			(plant as BedBush).walker = who
 
 
 func set_camera(camera: Camera3D) -> void:
 	super(camera)
+	for plant in rest_plants:
+		plant.camera = camera
 	for tree in guards:
+		tree.camera = camera
+	for tree in umbrellas:
 		tree.camera = camera
 
 
@@ -288,19 +391,33 @@ func _shine_at(light: int, site: int) -> void:
 
 ## As [method FallenField.lying_in], and round the small mushrooms too.
 func lying_in(area: Rect2) -> Array[PackedVector2Array]:
-	var found := super(area)
+	_load()
+	var found: Array[PackedVector2Array] = []
+	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
+		var kind := _number_of_kind(piece)
+		var box := _boxes[kind]
+		if not _shapes[kind].is_empty() and (_kinds[kind] == TIDY or _keeps_free(minf(box.size.x, box.size.z) / 2.0 * _pieces[piece * NUMBERS + 3])) and not _is_overgrown(kind):
+			found.append(_line_of(piece))
 	for piece in near(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
-		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket"):
+		if _shapes[kind].is_empty() and not _kinds[kind].begins_with("bracket") and not _is_overgrown(kind):
 			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
 			found.append(PackedVector2Array([at, at, Vector2(KEEPS_PLANTS_OFF * _reaches[kind] * _pieces[piece * NUMBERS + 3], 0.0)]))
 	return found
 
 
-## Where people walk and no grass grows, in [param area]: round what is kept in a garden, and in the ring that a guard tree beats bare. As [method FallenField.lying_in] has it.
+func _is_overgrown(kind: int) -> bool:
+	return OVERGROWN.any(func(begins: String) -> bool: return _kinds[kind].begins_with(begins))
+
+
+## Where people walk and no grass grows, in [param area]: round what is kept in a garden, in the ring that a guard tree beats bare, under an umbrella tree, and where people rest. As [method FallenField.lying_in] has it.
 func trodden_in(area: Rect2) -> Array[PackedVector2Array]:
 	_load()
 	var found: Array[PackedVector2Array] = []
+	for rest: Dictionary in rests:
+		var middle := Vector2(rest.at[0], rest.at[1])
+		if area.grow(rest.ring).has_point(middle):
+			found.append(PackedVector2Array([middle, middle, Vector2(rest.ring - FRAYS, 0.0)]))
 	for piece in _reaching(Vector3(area.get_center().x, 0.0, area.get_center().y), area.size.length() / 2.0):
 		var kind := _number_of_kind(piece)
 		if _kinds[kind].begins_with(GUARD):
@@ -308,6 +425,15 @@ func trodden_in(area: Rect2) -> Array[PackedVector2Array]:
 			for tree in guards:
 				if Vector2(tree.position.x, tree.position.z).distance_to(at) < 0.1:
 					found.append(PackedVector2Array([at, at, Vector2(tree.reach - RIM, 0.0)]))
+			continue
+		if _kinds[kind].begins_with(UmbrellaTree.BEGINS):
+			var at := Vector2(_pieces[piece * NUMBERS], _pieces[piece * NUMBERS + 2])
+			found.append(PackedVector2Array([at, at, Vector2(WAITED, 0.0)]))
+			continue
+		if _kinds[kind] == PATH:
+			var path := _line_of(piece)
+			path[2].x = PATH_WIDE
+			found.append(path)
 			continue
 		if not _kinds[kind].begins_with(GARDEN) or _kinds[kind] in GARDEN_TREES:
 			continue

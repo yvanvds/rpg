@@ -49,7 +49,9 @@ import grids  # noqa: E402
 import guards  # noqa: E402
 import meadows  # noqa: E402
 import paint  # noqa: E402
+import rests  # noqa: E402
 import roads  # noqa: E402
+import signposts  # noqa: E402
 import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
@@ -230,10 +232,14 @@ def between(world, ground, found, trees, near=None):
         for circles, much in build_wonders.circles_of_rocks(world, what, settings, near):
             at.append(circles)
             wide.append(much)
-    # Nor in the ring that a guard tree beats bare.
-    rings = guards.rings()
+    # Nor in the ring that a guard tree beats bare, or where people rest.
+    rings = np.concatenate([guards.rings(), rests.rings()])
     at.append(rings[:, :2])
     wide.append(rings[:, 2])
+    # Nor before a signpost tree, or under an umbrella tree.
+    places, much = signposts.off_bushes(world, some_tiles.read_json(wonders.SIZES))
+    at.append(places)
+    wide.append(much)
     at, wide = np.concatenate(at), np.concatenate(wide)
     good = np.ones(len(found), bool)
     if not len(at) or not len(found):

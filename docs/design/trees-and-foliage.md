@@ -236,10 +236,10 @@ Made in #459 (draft). They stand in the desert, so they are wonders, [as all tha
 - **The tap is on the side of z**, and the bands follow the bark. The metal is the brass, copper and iron of [the cogwoods](#the-trees-that-arent-of-this-earth), but rubbed brighter (`water_brass.tres`), since it is in use. From afar the bands, the gauge and the bucket say what it is.
 - **The wet spot** is a box in which [`wet_ground.gdshader`](../../scenes/world/wet_ground.gdshader) darkens what lies there, so it follows any ground. It fades between 35 and 60 m.
 - **To let one drink there**, later: `WonderField.taps_near(place, reach)` has the water trees whose tap is that near, and `TAP` is where the water comes out. Nothing of the trees has to change.
-- **The flames** are cards along the stems that turn to the camera ([`bush_fire.gdshader`](../../scenes/world/bush_fire.gdshader)). Noise goes up through each and eats a tongue out of it, from three clouds at speeds that never come together again, so it has no loop. A few sparks go up, and there is no smoke. The leaves among them are real leaves, and stay green.
+- **The flames** are cards along the stems that turn to the camera ([`bush_fire.gdshader`](../../scenes/world/bush_fire.gdshader)). Noise goes up through each and eats a tongue out of it, from three clouds at speeds that never come together again, so it has no loop. A few sparks go up, and there is no smoke. They are drawn after the water, or the sea on the horizon would cut a strip out of them (#462). The leaves among them are real leaves, and stay green.
 - **Its light** is its own, a [`FireLight`](../../scripts/world/fire_light.gd): it flickers by noise, moves a little with the flames, and throws the shadows of who stands there. The small scene to look at one asset has it too.
 - **From afar**, at night, it is a small light with a shine over it that never becomes smaller than some pixels (`afar` and `least` in `halo.gdshader`): one sees it from 1.6 km off.
-- **To let it answer**, later (#462): `WonderField.fire.burns` has the flames and the light rise and sink together, 1 being as it is by itself. `WonderField.of_kind("burning_bush", place, reach)` says whether it is near.
+- **It answers** [when one talks to it](npcs.md#the-burning-bush) (#462): `WonderField.fire.burns` has the flames and the light rise and sink together, 1 being as it is by itself. `WonderField.of_kind("burning_bush", place, reach)` says whether it is near.
 - **It is solid as one steep cap** and not as its twigs, between which one would get caught.
 
 [`tests/test_water_trees.gd`](../../tests/test_water_trees.gd) has the player walk up to each tap and into the bush from all sides, and looks at the fire; [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has them stand on the trees and walk against them.
@@ -286,6 +286,64 @@ A [bridge willow](nature.md#trees-that-mages-made) (#464) is three things: two t
 
 After a change to the shape: `godot --headless -s tools/generate_root_bridges.gd -- --only tarnhold_roots`, look at it with `scenes/debug/asset_look.tscn` and in the world, and walk over all of them with
 [`tools/worldgen/walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd).
+
+### The trees by the roads
+
+Made in #463 (draft): [signpost trees and umbrella trees](nature.md#trees-that-mages-made). They are wonders too: [`tools/roadside_shapes.gd`](../../tools/roadside_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+**A signpost tree** is put together in the game by [`SignTree`](../../scripts/world/sign_tree.gd), of a trunk and one branch for each name:
+
+- **The trunks** are `signpost_a`, `signpost_b` and `signpost_c`, some 5.3 m high with their twigs, and `signpost_old`, twice as thick and crooked, for the stubborn one. Each has room for five branches, the lowest above the heads of who passes.
+- **The branches** are `signpost_arm_a`, `_b` and `_c`, with 0.8, 1.1 and 1.45 m of flat wood; a name gets the shortest on which it fits, and is made a little smaller when it fits on none. `signpost_arm_old` is large and crooked.
+- **The names** are letters on both sides of the wood (`Label3D`, in EB Garamond, 15.5 cm for a capital), thickened a little: or the thin strokes are gone from a few metres. One reads them from more than 5 m by day and at dusk, and hardly at night. They are lit as the wood is, so no name glows.
+- **Only the trunk is solid.** So nobody is stopped by a branch, in flight either.
+
+**An umbrella tree**, `umbrella_tree_a` (5.1 m), `_b` (6.1 m, the widest, with a roof of 3.75 m to each side) and `_c` (4.7 m, bent), is one mesh with leaves that a shader folds ([`umbrella_leaf.gdshader`](../../scenes/world/umbrella_leaf.gdshader)), and [`UmbrellaTree`](../../scripts/world/umbrella_tree.gd) says how far:
+
+- **It goes by the weather of the game.** When it begins to rain it waits 1 to 7.5 s and opens in 6 to 9 s, each tree its own, so two beside each other never do it together. 35 to 90 s after the rain it folds, in 9 to 13 s. Who comes while it rains finds it open.
+- **Under an open one it is dry.** Its roof is solid to what looks up for rain and to nothing else, so no drop falls below it and the player doesn't get wet there; one bumps into no leaf. The four nearest tell the shaders of the ground, the grass and what lies on it (`dry_spots`, in [`rain.gdshaderinc`](../../scenes/shaders/rain.gdshaderinc)) where it stays dry. The ground turns dry there within some 12 s; the player's own wet skin dries as anywhere.
+- **`"opens": "dry"`** makes one that does it the other way round, for [who puts it down](world-building.md#the-trees-by-the-roads).
+- `UmbrellaTree.turned` says that one begins to open or to fold, for a sound later.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows both: `--show signpost_a` has some names, and **R** (or `--rain 1`) opens an umbrella tree. [`tests/test_roadside_trees.gd`](../../tests/test_roadside_trees.gd) has the player walk against them, stand under a roof in the rain, and wait for it to fold.
+
+### The resting places
+
+Made in #465 (draft): the [plants of the resting places](nature.md#plants-of-the-resting-places) and what travellers left there. They are wonders too: [`tools/rest_shapes.gd`](../../tools/rest_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it. The three plants move, so each is a node of its own in the game, a [`RestPlant`](../../scripts/world/rest_plant.gd); a part that
+moves by itself, such as a lid or a bell, is a node in its scene.
+
+**A bed bush**, `bed_bush_a`, `_b` (with a high back) and `_c` (long, low, with a few flowers), is a soft hull of moss and down under some 2,300 cards of leaves. [`bed_bush.gdshaderinc`](../../scenes/world/bed_bush.gdshaderinc) moves both, and [`BedBush`](../../scripts/world/bed_bush.gd) says how far:
+
+- **It closes** in 1.7 s round who steps into the hollow, and opens in 1.3 s when they leave. In three of ten times it lets go 0.45 to 0.85 s late.
+- **It holds nobody.** Only the low cushion in the hollow is solid. In its rim the player goes at 0.62 of their speed, and at 0.3 as long as it is late: so to leave it takes less than a second longer than on open ground, on every side. Leaves right before the camera are not drawn, and nothing stops the camera.
+- **Who saved in it** wakes up in it, closed in as they were.
+- **For sleeping**: `guest` is who is in it, `entered` and `left` are signals, and `bed()` says where one lies.
+
+**A kettle gourd**, `kettle_gourd_a` (on three legs), `_b` (a bottle gourd on a crook) and `_c` (wide, between two posts, with a copper patch), is a skin with its colours in the mesh and [metal](#the-trees-that-mages-made) as the taps of the water trees have. [`KettleGourd`](../../scripts/world/kettle_gourd.gd) has its lid rattle; the
+steam is a few cards that a shader sends up ([`steam.gdshader`](../../scenes/world/steam.gdshader)). `"boils": "over"` gives it a hopping lid, more steam, and froth down its sides. For tea, `tap()` is where that comes out.
+
+**A weathervane thistle**, `wind_thistle_a`, `_b` (tall, with three heads that never opened) and `_c` (low and crooked), has a head with a blend shape `closed`. [`WindThistle`](../../scripts/world/wind_thistle.gd) turns it with the one [wind](wind.md), and asks the weather what comes in 0.65 hours of the game, 39 s (`Weather.ahead`). It
+closes in 4.2 s and the bell rings for 9 s; 12 to 40 s after the rain it opens. When one sets the weather by hand it closes at once, before the clouds are there. `WindThistle.rang` is for the sound, later.
+
+**What travellers left**: `rest_log`, `rest_stumps`, `rest_stone`, `old_fire_a` and `old_fire_b` (with a stick for a pot), put together from the dead wood and the rocks that there were. They don't move.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows them all; there **R** closes a thistle, and one can step into a bush. [`tests/test_resting_places.gd`](../../tests/test_resting_places.gd) has the player walk into the bushes and out on every side, save in one, and look round, and waits for rain with the thistles.
+
+### The Nearly Garden
+
+Made in #466 (draft): what stands in [the garden of a mage and a tinkerer](nature.md#the-nearly-garden) that nearly worked. Wonders too: [`tools/failed_shapes.gd`](../../tools/failed_shapes.gd) has their shapes, and `generate_wonders.gd` makes them. No tree kind and no texture came with them: bark, leaves, stone and metal are those that
+there were, some in a colour of their own.
+
+- **What already could do it** is only told to: the umbrella tree `"opens": "dry"`, the kettle gourd `"boils": "over"`, with a crust of lime (`failed_crust`) below it. The signpost is `signpost_a`, with a branch of its own, `signpost_arm_self`, which turns round over its name and points at its own trunk.
+- **The lamp tree**, `failed_lamp`, is a [`DayLamp`](../../scripts/world/day_lamp.gd): the knot of the [lamp trees](#the-trees-that-mages-made) with `by_day` set in its shaders, and a light of its own, because the lights of the others come on at dusk.
+- **The water tree**, `failed_water_tree`, is one of the desert's with its tap bent upwards. The bubbles are a few cards that a shader sends up ([`bubbles.gdshader`](../../scenes/world/bubbles.gdshader)).
+- **The hedge**, `failed_hedge_a` (swan and snail), `_b` (hare with antlers) and `_c` (hound with two heads), is a dense hull with cards of leaves. At `a` and `c` stand shears, which [`WildHedge`](../../scripts/world/wild_hedge.gd) moves: every 3 to 9 s they swing round, wait, and snip one to four times, and clippings fall. They hurt nobody and
+  stop nobody. `WildHedge.snips` counts them, for a sound later.
+- **The labels**, `failed_label`, and the two plates of the gate, `failed_gate`, are [`BrassLabel`](../../scripts/world/brass_label.gd)s: what is on each comes from the place's `"says"`, as large as fits.
+- **The rest** is `failed_wall_a` to `_c`, `failed_glasshouse`, `failed_bed_a` to `_c`, `failed_path`, `failed_seats`, and `unnoticed_bed`. The game keeps the grass off that one bed and the stones of the path, and off none of the others (`WonderField.TIDY`, `OVERGROWN`, `PATH`).
+- **Each is solid as a simple body**, not as every leaf of it: one walks into the glasshouse by its door, and round the hedge. [`tests/test_nearly_garden.gd`](../../tests/test_nearly_garden.gd) has the player do that, and try to get away from sixty points between the walls.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows them all: `--show failed_lamp`, and so on.
 
 ## The trees of the Elderwood
 
@@ -609,6 +667,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.t
 
 - **Walk round it** as in the game. **H** goes on to the next hour (14, 19.5 and 23, or those given), **V** to the next wind.
 - **`--palette`** gives the leaves the colours of [a forest](#leaf-colours); **`--ground`** is a texture of `assets/ground/`, such as `moss`, `leaves_large`, `desert_gravel` or `snow_soft` (`soil_turf` if not given).
+- **`--rain 1`** or **R** lets an umbrella tree and a weathervane thistle feel rain; none is seen to fall.
 - **What glows does so as in the game**, with the light that it throws on the ground and on the player.
 - **What it does not show**: other trees round it and the shade of a forest, a slope, how it looks from far away, and how often one meets it. For that, [try it on a few tiles of the world](world-building.md#a-few-tiles-at-a-time).
 

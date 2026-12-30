@@ -135,7 +135,7 @@ void vertex() {
 	float sun_part = 1.0 / (1.0 + 0.6 * cloud_state.w);
 	v_colour *= mix(1.0, cloud_light_from_here(foot_at), sun_part);
 	// Darker when it is wet, as the ground.
-	v_colour *= 1.0 - 0.3 * rain_state.x;
+	v_colour *= rain_state.x > 0.0 ? 1.0 - 0.3 * rain_state.x * rain_reaches(foot_at.xz) : 1.0;
 	// Dust lies on the tips of some blades.
 	float dusted = fract(blade * 13.7 + 5.0 * chance);
 	v_dust = dust_lies > 0.0 ? dust_shine(fract(dusted * 31.0)) * step(dusted, 0.3 * dust_lies) * smoothstep(0.65, 1.0, t) * 0.45 * near : vec3(0.0);

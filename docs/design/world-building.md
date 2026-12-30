@@ -2396,6 +2396,102 @@ Each is a place [in the walk](#a-walk-on-the-continent) by that id: one then sta
 
 So a limb hides more than it costs. In [the small scene](trees-and-foliage.md#to-look-at-one-by-day-and-at-night), where it hides nothing, the tree takes 0.2 ms and the dust 0.3 ms on Medium. Its movement takes about 0.1 ms of the processor, for the one or two that are near.
 
+### The trees by the roads
+
+[Signpost trees and umbrella trees](trees-and-foliage.md#the-trees-by-the-roads) (#463) are put down by `build_wonders.py`, so it runs again after a change to the roads or to the settlements, and `build_meadows.py` after it: no bush grows within 3.2 m of a signpost, or under the roof of an umbrella tree.
+
+**A signpost tree at every fork** where three roads or more meet, a deer path not counted: sixty, with 209 names. [`signposts.py`](../../tools/worldgen/signposts.py) works out where each stands and what it says:
+
+- **None of the names is written down.** They follow from the built roads and the layout: along each road the nearest city, town or camp to which that road is the best way, and along the main roads the next city too, up to five.
+- **It stands** beside the roads, 1.5 to 11 m from the middle of the fork, clear of trunks, rocks, water and the lamp trees. Where there is no room the build prints `NO ROOM`, and where a road leads nowhere that another one doesn't `NO NAME` (one road each at `fork_22`, `fork_64` and `fork_65`).
+- **It tells the truth**: `check_wonders.py` works out anew, from the roads alone, whether each branch points along a road and whether that road goes to what it says, by a way that is at most a quarter longer than the best one. It fails when one lies.
+
+**By hand** they are pieces of a place in [`wonders.json`](../../data/world/wonders.json), as all others:
+
+| Key of the piece | What it is |
+| - | - |
+| `"signs"`, of a signpost | what it says. `"roads": true` gives it the names of the fork within 20 m of it, whose own tree then stays away; `"arms"` is a list of others, and either can be left out |
+| `"says"` and `"points"`, of an arm | the name, and the way it points in degrees from north over east. Nobody checks those: a tree can be wrong, and all its branches can point the same way |
+| `"arm"` and `"letters"`, of an arm | if need be the branch, such as `signpost_arm_old`, and how high its capitals are, in metres |
+| `"opens"`, of an umbrella tree | `"rain"`, or `"dry"` for one that opens when it doesn't rain |
+
+**The Stubborn Signpost** (`stubborn_signpost`, at `fork_14`) has the three true names of its fork, and points across the fields to Applewick, which burned down long ago.
+
+**The umbrella trees** stand at ten places by the roads, twelve in all:
+
+| Id and name | Where | Trees |
+| - | - | - |
+| `dripless`, The Dripless Halt | `-85,2462` | b |
+| `dry_company`, Dry Company | `1766,355` | b and c |
+| `late_opener`, The Late Opener | `1096,-2261` | a |
+| `cobblers_rest`, Cobbler's Rest | `2330,-987` | a |
+| `mossbrook_roof`, The Halfway Roof | `-1932,-917` | b |
+| `heronby_shade`, The Folded One | `-3214,-1110` | a |
+| `two_pedlars`, The Two Pedlars | `-5125,994` | c and a |
+| `withy_roof`, Withy Roof | `-2973,2457` | b |
+| `mule_umbrella`, The Mule's Umbrella | `934,4626` | a |
+| `last_dry_spot`, The Last Dry Spot | `1760,5918` | c |
+
+These eleven are places [in the walk](#a-walk-on-the-continent); the signposts at the other forks are not. To look at them in the game:
+
+```sh
+godot scenes/world/continent.tscn -- --at=2641,183.5 --look=203 --hour=14                  # the stubborn one
+godot scenes/world/continent.tscn -- --at=2968,-1089 --look=190 --hour=14                  # an ordinary one
+godot scenes/world/continent.tscn -- --at=2330,-998 --look=181 --hour=14 --weather=rain    # an umbrella tree: it is open when one comes; U changes the weather
+godot scenes/world/continent.tscn -- --at=1768,356.5 --look=300 --hour=14 --weather=rain   # under the roof of the first of two
+```
+
+**What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30): one signpost with four names, near by, 9.0 → 8.7 ms on Medium at 1920 × 1080 and 26.7 → 26.6 ms on the owner's settings at 2560 × 1440; two open umbrella trees above one, in the rain, 8.3 → 8.3 ms (the GPU was at work for only half of that time, so this one is not exact) and 26.6 → 26.9 ms. Nothing had to move for them.
+
+### The resting places
+
+Sixteen [resting places](nature.md#plants-of-the-resting-places) (#465) lie by the roads and tracks, each put there by hand in [`data/world/resting_places.json`](../../data/world/resting_places.json); [what stands there](trees-and-foliage.md#the-resting-places) are wonders. Each has a bed bush, a kettle gourd or a weathervane thistle, or two of those, with something to sit on and the ash of a fire:
+
+| Id and name | Where | What it has | To look at it in the game |
+| - | - | - | - |
+| `dripless_rest`, The Coachmen's Bed | beside `dripless` | bed a, gourd b; log | `--at=-89.1,2467.3 --look=347` |
+| `second_opinion`, Second Opinion | beside `late_opener` | thistle b; stumps | `--at=1089.6,-2267.8 --look=96` |
+| `cobblers_tea`, The Cobbler's Kettle | beside `cobblers_rest` | gourd a; stone | `--at=2335.8,-992.1 --look=178` |
+| `halfway_bed`, Halfway to Bed | beside `mossbrook_roof` | bed b, thistle c; stumps | `--at=-1924.1,-921.9 --look=192` |
+| `withy_kettle`, The Patched Kettle | beside `withy_roof` | gourd c; stumps | `--at=-2974.9,2463.3 --look=76` |
+| `mules_bed`, The Mule's Bed | beside `mule_umbrella` | bed c; log | `--at=941.6,4628.5 --look=337` |
+| `last_warning`, The Last Warning | beside `last_dry_spot` | thistle a, gourd b; stone | `--at=1758.8,5926.4 --look=320` |
+| `snowmelt_kettle`, Snowmelt | in the snow, by the path to Underfrost | gourd c; log | `--at=2497.1,-5196.9 --look=320` |
+| `saltgarth_watch`, The Saltgarth Watch | by the sea, east of Saltgarth | gourd a, thistle b; stone | `--at=-535.6,-6825.1 --look=28` |
+| `five_more_minutes`, Five More Minutes | in the wood between Mossgill and Coldford | bed b; stumps | `--at=704.8,-3433.5 --look=186` |
+| `trailside_down`, Trailside Down | by the coast trail west of Evenbough | bed a, thistle a; stone | `--at=-6130.3,-1332.5 --look=312` |
+| `gale_and_kettle`, The Gale and Kettle | the east coast road north of Washford | gourd b, thistle c; log | `--at=6518.6,-755.2 --look=116` |
+| `the_optimist`, The Optimist | the Ochre Waste, south-west of Sandglass | thistle c; stone | `--at=4141.4,4216.9 --look=180` |
+| `tollmans_nap`, The Tollman's Nap | the cobbled road from Barleymoot to Cogwater | bed c, gourd a; stumps | `--at=1588.9,2950.5 --look=148` |
+| `lapwing_lodging`, Lapwing Lodging | the poppy fields north of Lapwing Green | bed b, gourd c; log | `--at=-3989.5,3168.9 --look=180` |
+| `two_opinions`, The Two Prophets | between Sedgeford and Sedgemouth | thistle a, thistle b; stumps | `--at=-4464.6,5049.1 --look=108` |
+
+Start with `godot scenes/world/continent.tscn --` and what the table says, and if need be `--hour=22` or `--weather=clear`. **U** goes on to the next weather, after clear, wind and mist rain: a thistle then closes, and rings, before the first drops.
+
+- **The file** says of each its `id`, `name` and `why` (a line of its story), where it `lies` (x, z and the way in which one looks who comes from the road), how many metres round that the ground is `trodden`, and its `pieces`, each with its `at`, metres to the right and ahead, and its `way`: 0 has the front of a bed or a gourd towards the road.
+- **[`rests.py`](../../tools/worldgen/rests.py) reads it**, for three builders. `build_wonders.py` puts them down. `build_regions.py` paints the trodden ground bare. `build_meadows.py` keeps the bushes out.
+- **Where one piece has no room**, between trees, rocks, roads, water and settlements, `build_wonders.py` prints `NO ROOM` and leaves that whole place out, and `check_wonders.py` fails.
+- **The game finds them by id**: `WonderField.rest_plant(BedBush.BEGINS, "mules_bed")`, or the nearest with `rest_plants_near()`. The second of a kind at one place has `_2` after its id. The built world lists them under `rests`.
+- **A gourd can stand anywhere**: as a piece of a place in `wonders.json` it has the id of that place, and `"boils": "over"` there makes it one that has boiled over for years.
+
+**Nothing had to move or go for them.** **What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30), at `dripless_rest` with its bush and its gourd: in the bush 9.3 → 8.7 ms on Medium at 1920 × 1080; before it 8.8 → 8.9 ms (the GPU was at work for only half of that time, so this one is not exact), and before it 35.1 → 34.8 ms on the owner's settings at 2560 × 1440 (turns between 30 and 36 ms, because other work ran beside it). In the bush that was not measured on those settings.
+
+### The Nearly Garden
+
+[The garden of a mage and a tinkerer](nature.md#the-nearly-garden) (#466) is one place of `wonders.json`, `nearly_garden`, laid out by hand: some 25 × 18 m, with its gate to the south, at -272, 2064. [What stands in it](trees-and-foliage.md#the-nearly-garden) are wonders. It is in the walk's list (`--at nearly_garden`).
+
+- **One doesn't see it from a main road.** The nearest road, a main one, passes at 320 m, behind a hill. Over the ground alone, without the trees between, the nearest point of one from which any of it is in sight lies 1,660 m away, and there its highest tree is a few pixels.
+- **`"says"`** is a key of its pieces that have plates of brass: a list, with a text for each plate, one for a `failed_label` and two for the `failed_gate`, and `\n` for a new line. `build_wonders.py` stops when their number is wrong. Such a piece can stand at any other place too.
+- **The game finds its pieces by id**, as those of the resting places: `WonderField.rest_plant(WildHedge.BEGINS, "nearly_garden")`.
+
+```sh
+godot scenes/world/continent.tscn -- --at=-272,2079 --look=0 --hour=14        # before the gate; --hour=22 for the lamp
+godot scenes/world/continent.tscn -- --at=-271.5,2066 --look=325 --hour=14    # inside: the gourd, the water tree, the hedge
+godot scenes/world/continent.tscn -- --at=-266.5,2069.5 --look=95 --hour=14   # under the umbrella tree, before the bed that nobody noticed; U changes the weather
+```
+
+**What it costs**: nothing that was measured. GPU time of a frame without → with all wonders in sight, by turns, on the owner's laptop (2026-12-30): before the gate 9.2 → 8.2 ms on Medium at 1920 × 1080 and 25.3 → 25.2 ms on the owner's settings at 2560 × 1440; inside 7.4 → 7.0 ms and 23.8 → 21.4 ms. That it is less with them was not looked into; it may be that they hide some of the leaves and grass behind them.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
@@ -3413,6 +3509,7 @@ starting the game; towns and NPCs come back later.
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
   places, **G** hides the grass, **V** sets [the wind](wind.md), and **K**, **L** and **O** set [the clouds, the sun and the rest of the sky](sky-and-weather.md#to-look-at-it), and **U** the weather. In flight a panel says so; on foot nothing of it shows.
+- **`--at=PLACE` or `--at=X,Z`, and `--look=DEGREES`** (from north over east) say where a new game starts, to look at something in it (#463): `godot scenes/world/continent.tscn -- --at=dry_company --hour=19`.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.
@@ -3933,6 +4030,10 @@ as one line naming the file.
   - `petition`, which `banish` needs: how a banished player pleads to come back,
     `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
     schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
+- `data/voices/<id>.json`: what talks and is no resident, now only
+  [the burning bush](npcs.md#the-burning-bush) (#462). An NPC's fields without `faction`, `relationships`, `schedule`,
+  `inventory` and `body`, and with `calls`: the lines that it says by itself, in lists that
+  are all required (`VOICE_CALLS` in `scripts/world/world_data.gd`).
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf, dwarf, gnome and goblin, and the rest of the race list is an
   [open question](../DESIGN.md#open-questions)), `age`, `role`, `faction` (an id, or

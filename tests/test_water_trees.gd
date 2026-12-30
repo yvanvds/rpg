@@ -116,6 +116,8 @@ func test_the_fire_lights_the_ground_at_night_and_is_never_still() -> void:
 func test_the_flames_and_their_light_rise_and_sink_together() -> void:
 	var fire := _field.fire
 	var flames := fire._flames
+	for water: String in ["sea", "water", "brook"]:
+		assert_gt(flames.render_priority, (load("res://scenes/world/%s_material.tres" % water) as Material).render_priority, "the %s behind them hides nothing of them" % water)
 	fire.burns = 0.0
 	await wait_process_frames(2)
 	assert_eq(fire.light_energy, 0.0)

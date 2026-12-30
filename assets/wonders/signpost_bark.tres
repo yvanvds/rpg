@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/living_roots.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/willow_bark_albedo.webp" id="2_bark"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/willow_bark_normal.webp" id="3_normal"]
+[ext_resource type="Texture2D" path="res://assets/trees/textures/pale_bark_albedo.webp" id="4_worn"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="5_moss"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_bark")
+shader_parameter/normal_texture = ExtResource("3_normal")
+shader_parameter/worn_texture = ExtResource("4_worn")
+shader_parameter/moss_texture = ExtResource("5_moss")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/worn_tint = Color(1.12, 0.98, 0.76, 1)
+shader_parameter/moss_tint = Color(0.5, 0.66, 0.52, 1)
+shader_parameter/moss_everywhere = 0.16
+shader_parameter/moss_on_top = 0.62

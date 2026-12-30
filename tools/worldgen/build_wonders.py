@@ -42,7 +42,10 @@ import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import glades  # noqa: E402
 import grids  # noqa: E402
+import rests  # noqa: E402
+import roads  # noqa: E402
 import rocks  # noqa: E402
+import signposts  # noqa: E402
 import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import wonders  # noqa: E402
@@ -270,14 +273,27 @@ def build(world, layout, caves, forests, jobs, what, what_fell, godot, only=None
     def land_at(x, z):
         return builder.land(grids.Grid(round(x / pixel) * pixel - 64.0, round(z / pixel) * pixel - 64.0, pixel, round(128.0 / pixel) + 1))
 
+    def is_built(x, z):
+        return not np.isnan(builder.tiles.read(grids.Grid(round(x / pixel) * pixel - 64.0, round(z / pixel) * pixel - 64.0, pixel, round(128.0 / pixel) + 1))).any()
+
     if not np.isnan(builder.tiles.read(grids.Grid(-builder.tiles.size / 2, -builder.tiles.size / 2, builder.tiles.side / 2, 2 * builder.tiles.across + 1))).all():
         # In a part of the world there are only those that are on it.
-        def is_there(place):
-            x, z = (round(some / pixel) * pixel - 64.0 for some in place["pieces"][0]["at"])
-            return not np.isnan(builder.tiles.read(grids.Grid(x, z, pixel, round(128.0 / pixel) + 1))).any()
-        settings["places"] = [place for place in settings["places"] if is_there(place)]
+        settings["places"] = [place for place in settings["places"] if is_built(*place["pieces"][0]["at"])]
     # Those that are so far off that they are in no one's way are not looked at.
-    builder.landmarks = wonders.places(settings, land_at, builder.can_lie, near=lambda x, z: some is None or some.have(x, z, build_rocks.PIECE * pixel))
+    def near(x, z):
+        return some is None or some.have(x, z, build_rocks.PIECE * pixel)
+
+    builder.landmarks = wonders.places(settings, land_at, builder.can_lie, near=near)
+    of_roads = signposts.Roads(roads.read(os.path.join(world, "ground")), builder.layout)
+    by_hand = signposts.by_hand(settings, of_roads)
+    signs = [says for _, says in by_hand]
+    dry = [{"id": place["id"], "at": piece["at"]} for place in settings["places"] for piece in place["pieces"] if piece["opens"] == "dry"]
+    resting = rests.known(settings["places"])
+    for place, piece, says in signposts.at_forks(builder, settings, of_roads, land_at, near, is_built, [piece["at"] for piece, _ in by_hand]):
+        settings["places"].append(place)
+        builder.landmarks.append((-len(settings["places"]), (0, 0), [piece]))
+        signs.append(says)
+    say(f"{len(signs)} signpost trees, with {sum(len(one['arms']) for one in signs)} names")
     out = os.path.join(world, "wonders")
     names = list(settings["kinds"])
     kinds, numbers = build_rocks.everything(builder, jobs, say, some)
@@ -292,16 +308,16 @@ def build(world, layout, caves, forests, jobs, what, what_fell, godot, only=None
         os.makedirs(out)
     seen = []
     for place in settings["places"]:
-        if place.get("left_out"):
+        if place.get("left_out") or place.get("is_sign"):
             continue
         at = place["pieces"][0]["at"]
         seen.append({"id": place["id"], "name": place["name"], **({"why": place["why"]} if place["why"] else {}), **({"guards": place["guards"], "strikes": place["ring"]} if place["ring"] else {}), "kind": place["pieces"][0]["kind"], "at": at, "from": place["from"],
                      "look": round(float(np.degrees(np.arctan2(at[0] - place["from"][0], place["from"][1] - at[1]))) % 360.0, 1)})
     if some is not None:
-        seen = some_tiles.listed_in(some, seen, before["landmarks"])
+        seen, signs, dry, resting = (some_tiles.listed_in(some, now, before.get(what, [])) for what, now in (("landmarks", seen), ("signs", signs), ("dry", dry), ("rests", resting)))
     squares.write(os.path.join(out, "wonders.bin"))
     with open(os.path.join(out, "wonders.json"), "w", encoding="utf-8") as f:
-        json.dump({"ground": builder.ground["input"], "trees": signature(world), "cell": CELL, "count": len(squares), "squares": len(squares.table), "kinds": names, "landmarks": seen}, f, indent=1)
+        json.dump({"ground": builder.ground["input"], "trees": signature(world), "cell": CELL, "count": len(squares), "squares": len(squares.table), "kinds": names, "landmarks": seen, "signs": signs, "dry": dry, "rests": resting}, f, indent=1)
         f.write("\n")
     say(f"written to {out}{f', those of {some} anew' if some else ''}: {len(squares)} in {len(np.unique(squares.table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'wonders.bin')) / 1e6:.1f} MB")
     return 0

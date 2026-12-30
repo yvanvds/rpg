@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/desert_leaf.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/plants/textures/plants.webp" id="2_albedo_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/tint = Color(0.85, 0.95, 0.7, 1)
+shader_parameter/tint_other = Color(1, 0.97, 0.62, 1)
+shader_parameter/backlight_strength = 0.4
+shader_parameter/roughness = 0.7
+shader_parameter/last_mip = 4.0

@@ -213,7 +213,7 @@ TOOLS = {
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json", "data/world/root_bridges.json",
                   # What finished.py and finish_trees.gd write for, and by.
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json",
-                  "scripts/world/wonder_field.gd", "scripts/world/guard_tree.gd", "data/world/wonders.json", "data/world/guard_trees.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json"],
+                  "scripts/world/wonder_field.gd", "scripts/world/guard_tree.gd", "scripts/world/sign_tree.gd", "scripts/world/umbrella_tree.gd", "scripts/world/rest_plant.gd", "scripts/world/bed_bush.gd", "scripts/world/kettle_gourd.gd", "scripts/world/wind_thistle.gd", "scripts/world/day_lamp.gd", "scripts/world/wild_hedge.gd", "scripts/world/brass_label.gd", "data/world/wonders.json", "data/world/guard_trees.json", "data/world/resting_places.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -221,7 +221,7 @@ TOOLS = {
     },
     "asset_look": {
         "tests": ["test_asset_look.gd"],
-        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/lamp_glow.gd", "scenes/world/lamp_*.gdshader*", "scripts/world/wonder_field.gd", "scripts/world/fire_light.gd", "scenes/world/bush_fire.gdshader", "scripts/world/guard_tree.gd", "scripts/world/guard_dust.gd", "scenes/world/guard_*.gdshader",
+        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/lamp_glow.gd", "scenes/world/lamp_*.gdshader*", "scripts/world/wonder_field.gd", "scripts/world/fire_light.gd", "scenes/world/bush_fire.gdshader", "scripts/world/guard_tree.gd", "scripts/world/sign_tree.gd", "scripts/world/umbrella_tree.gd", "scripts/world/rest_plant.gd", "scripts/world/bed_bush.gd", "scripts/world/kettle_gourd.gd", "scripts/world/wind_thistle.gd", "scripts/world/day_lamp.gd", "scripts/world/wild_hedge.gd", "scripts/world/brass_label.gd", "scenes/world/umbrella_leaf.gdshader", "scenes/world/bed_*.gdshader*", "scenes/world/made_plant.gdshader", "scenes/world/steam.gdshader", "scenes/world/bubbles.gdshader", "scripts/world/guard_dust.gd", "scenes/world/guard_*.gdshader",
                   "scripts/world/procedural_tree.gd", "tools/worldgen/built_regions.gd"],
     },
     "world_walk": {
@@ -272,6 +272,9 @@ WITHOUT_TESTS = [
     "tools/desert_shapes.gd",
     "tools/mage_shapes.gd",
     "tools/guard_shapes.gd",
+    "tools/roadside_shapes.gd",
+    "tools/rest_shapes.gd",
+    "tools/failed_shapes.gd",
     "tools/garden_shapes.gd",
     "tools/generate_desert_textures.py",
     "tools/generate_fallen.gd",
@@ -345,7 +348,11 @@ SECONDS = {
     "tests/test_wonders_solid.gd": 73,
     "tests/test_gardens_solid.gd": 13,
     "tests/test_water_trees.gd": 12,
+    "tests/test_talking_bush_continent.gd": 28,
     "tests/test_guard_trees.gd": 33,
+    "tests/test_roadside_trees.gd": 60,
+    "tests/test_resting_places.gd": 40,
+    "tests/test_nearly_garden.gd": 25,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 5,
     "tests/test_dryads.gd": 6,

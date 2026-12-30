@@ -26,6 +26,8 @@ global uniform float wind_bends;
 varying flat vec4 copy;
 varying flat float chance;
 varying float mirrored;
+// Which way the leaf itself faces, whatever its normals say.
+varying vec3 flat_side;
 
 void vertex() {
 	copy = INSTANCE_CUSTOM.x > 0.0 ? INSTANCE_CUSTOM : vec4(0.95, 0.0, 0.0, 0.5);
@@ -51,6 +53,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 	// Both sides have the light of its outside.
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+	flat_side = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	ROUGHNESS = roughness;
 	mirrored = mirror;
 	SPECULAR = mirrored;
@@ -64,6 +67,7 @@ void light() {
 	DIFFUSE_LIGHT += comes * painterly_lit(n_dot_l, reach);
 	DIFFUSE_LIGHT += comes * backlight_color.rgb * backlight_strength * clamp(0.25 - n_dot_l, 0.0, 1.0);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
-	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)
+	// Only when the light is on the side that one sees: or a leaf against the sun is white.
+	SPECULAR_LIGHT += smoothstep(0.0, 0.1, dot(flat_side, LIGHT) * dot(flat_side, VIEW)) * light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)
 			* painterly_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.16 * mirrored * mirrored));
 }

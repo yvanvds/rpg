@@ -40,6 +40,37 @@ layout_mode = 2
 theme_type_variation = &"PromptName"
 horizontal_alignment = 1
 
+[node name="Caption" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_type_variation = &"Toast"
+
+[node name="Column" type="VBoxContainer" parent="Screen/Caption"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"FlushColumn"
+
+[node name="CaptionName" type="Label" parent="Screen/Caption/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PromptName"
+horizontal_alignment = 1
+
+[node name="CaptionText" type="Label" parent="Screen/Caption/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BodyLG"
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="ToastLayer" type="CanvasLayer" parent="."]
 layer = 20
 

@@ -6,6 +6,9 @@ extends OmniLight3D
 ## [member burns] has the flames and the light rise and sink together: for what the bush feels, once it talks (#462).
 
 const FIRE := preload("res://scenes/world/bush_fire.gdshader")
+const HALO := preload("res://scenes/world/halo.gdshader")
+## The flames and their shine are drawn after the water, or the sea on the horizon hides what is before it; and before the low clouds.
+const AFTER_WATER := 3
 ## Metres above its foot, how far it reaches, and how strong it is, for a bush of size 1.
 const HIGH := 2.0
 const REACH := 17.0
@@ -36,16 +39,21 @@ var _time := 0.0
 
 ## The light of a thing with that [param mesh], that stands at [param stands]; or null when there is no fire in it.
 static func of(mesh: Mesh, stands := Transform3D.IDENTITY) -> FireLight:
+	var flames: ShaderMaterial
 	for surface in mesh.get_surface_count():
 		var material := mesh.surface_get_material(surface) as ShaderMaterial
-		if material != null and material.shader == FIRE:
-			var light := FireLight.new()
-			light._flames = material
-			light._foot = stands.origin
-			light._size = stands.basis.get_scale().y
-			light._set_up()
-			return light
-	return null
+		if material != null and material.shader in [FIRE, HALO]:
+			material.render_priority = AFTER_WATER
+			if material.shader == FIRE:
+				flames = material
+	if flames == null:
+		return null
+	var light := FireLight.new()
+	light._flames = flames
+	light._foot = stands.origin
+	light._size = stands.basis.get_scale().y
+	light._set_up()
+	return light
 
 
 func _set_up() -> void:

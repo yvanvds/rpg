@@ -3,6 +3,20 @@
 
 // How wet the ground is, and how hard it rains now, both 0 to 1.
 global uniform vec4 rain_state;
+// Where something keeps the rain off (#463), at most four places: of each x, z, how far it goes, in metres, and how dry it is there, 0 to 1. UmbrellaTree says it.
+global uniform mat4 dry_spots;
+
+// How much of the rain comes down at [at], x and z in the world: 1, and 0 where it stays dry.
+float rain_reaches(vec2 at) {
+	float reaches = 1.0;
+	for (int i = 0; i < 4; i++) {
+		vec4 spot = dry_spots[i];
+		if (spot.w > 0.0) {
+			reaches *= 1.0 - spot.w * smoothstep(spot.z, 0.72 * spot.z, distance(at, spot.xy) + 0.2 * sin(3.1 * at.x) * sin(2.7 * at.y));
+		}
+	}
+	return reaches;
+}
 
 vec3 rain_lot(vec3 cell) {
 	vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));

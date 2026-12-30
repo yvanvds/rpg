@@ -162,6 +162,7 @@ camera eases in** (#329; the owner's decision of 2026-12-25).
 - **Nothing waits for it.** The panel is there at once. The camera goes at once to where it has to be
   when the player has arrived, so both are one movement. Closing the talk ends the step, and the
   player has the controls.
+- **An NPC can ask for more room** (`Npc.get_talk_distance`): the [burning bush](npcs.md#the-burning-bush) for 2.7 m.
 - **It belongs to the close view**: there is none with the setting off, nor at a hearing.
 
 `TalkStep` decides where it goes, and the player walks.

@@ -364,6 +364,8 @@ func _ask(player_message: String, on_speech: Callable, on_mood: Callable, stall 
 		without.assign(registry.type_names().filter(func(type: String) -> bool: return not type in allowed))
 	if stall != "":
 		without.append(NpcActionRegistry.LOOKUP)
+	if registry.hooks != null:
+		without.append_array(registry.hooks.impossible_actions(npc))
 	_matter = _heard_matter()
 	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}, _matter) \
 			if events != null else ""
@@ -637,6 +639,12 @@ func _fall_back(turn: NpcTurnResult, why: String) -> NpcTurnResult:
 ## the memory.
 func note(text: String) -> void:
 	_remember("player", text)
+
+
+## Adds a line that the NPC said before the player did ([method Npc.get_opening_line]) to the
+## conversation it sees; not to the memory, for nobody may have answered it.
+func has_said(text: String) -> void:
+	_remember("npc", text)
 
 
 func _remember(speaker: String, text: String, name := "") -> void:

@@ -17,6 +17,11 @@ extends Node
 ## - `npcs/<id>.json`: one NPC sheet each. Its relationships may name the
 ##   NPCs it is tied to, as kin or a friend, and a village its neighbours:
 ##   the ways news travels (WorldEvents).
+## - `voices/<id>.json`: the sheet of each thing that talks and is nobody of a
+##   village, such as the burning bush (TalkingBush, #462). It has no
+##   schedule, no goods and no faction, and "calls": what it says by itself.
+##   [method get_npc] finds it as it does an NPC, but it is not in
+##   [member npcs]: it has no part in the news, the law and the quests.
 ## - `items/base_types.json`: the base item types (each with its stock mesh,
 ##   icon and default tint, and for gear the slot it is worn in and its
 ##   gear piece), the usage hints and the stat keys.
@@ -125,6 +130,14 @@ const NPC_FIELDS := {
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
 	"body?": "dict", "resting_mood?": "text",
 }
+## The fields of a voice's sheet: an NPC's, without those of someone who lives in a village.
+const VOICE_FIELDS := {
+	"id": "text", "name": "text", "race": "text", "age": "age", "role": "text",
+	"appearance": "text", "personality": "text", "speech_style": "text", "backstory": "text",
+	"secrets": "names", "goals": "texts", "knows": "texts", "scopes": "dict", "calls": "dict",
+}
+## When a voice says something by itself: the lists of its "calls", each with one line at least (TalkingBush).
+const VOICE_CALLS: Array[String] = ["first", "near", "known", "fond", "wary", "back", "leaving", "cut", "gone"]
 ## The fields an NPC's "body" may have: CharacterAppearance.to_dict's, and
 ## "equipment". "hair", "beard", "hair_color" and "equipment" may be left
 ## out.
@@ -167,6 +180,8 @@ var villages: Dictionary = {}
 var places: Dictionary = {}
 ## id -> NPC sheet, in file-name order.
 var npcs: Dictionary = {}
+## id -> the sheet of a voice, in file-name order.
+var voices: Dictionary = {}
 ## id -> base item type, in file order.
 var base_types: Dictionary = {}
 ## Usage hint -> what it means (items/base_types.json "usages").
@@ -211,6 +226,7 @@ func load_dir(dir: String) -> PackedStringArray:
 	villages = {}
 	places = {}
 	npcs = {}
+	voices = {}
 	base_types = {}
 	usages = {}
 	stats = {}
@@ -255,6 +271,13 @@ func load_dir(dir: String) -> PackedStringArray:
 		if npc is Dictionary and _check_fields(file, npc, NPC_FIELDS) and _check_id(file, npc, "NPC", true):
 			npcs[npc.id] = npc
 			sheets[npc.id] = file
+	# A world without any has no folder for them.
+	for file in _json_files("voices") if DirAccess.dir_exists_absolute(data_dir.path_join("voices")) else PackedStringArray():
+		var voice: Variant = _read_json(file)
+		if voice is Dictionary and _check_fields(file, voice, VOICE_FIELDS) and _check_id(file, voice, "NPC", true):
+			voices[voice.id] = voice
+			_check_scopes(file, voice)
+			_check_calls(file, voice.calls)
 	# References are checked once every village and NPC is known.
 	for id in villages:
 		for other in villages[id].get("neighbours", []):
@@ -268,9 +291,9 @@ func load_dir(dir: String) -> PackedStringArray:
 	return errors
 
 
-## The NPC sheet for [param id], or {} if there is none.
+## The sheet of the NPC or the voice [param id], or {} if there is none.
 func get_npc(id: String) -> Dictionary:
-	return npcs.get(id, {})
+	return npcs.get(id, voices.get(id, {}))
 
 
 func get_faction(id: String) -> Dictionary:
@@ -601,16 +624,30 @@ func _check_petition(where: String, village: Dictionary) -> void:
 		errors.append("%s: the go-between \"%s\" never goes to \"%s\"" % [where, id, petition.place])
 
 
+func _check_scopes(file: String, sheet: Dictionary) -> void:
+	for scope in sheet.scopes:
+		if not scopes.has(scope):
+			errors.append("%s: \"scopes\" names unknown scope \"%s\"" % [file, scope])
+		if not sheet.scopes[scope] in SCOPE_DEPTHS:
+			errors.append("%s: \"scopes.%s\" must be one of %s" % [file, scope, ", ".join(SCOPE_DEPTHS)])
+
+
+func _check_calls(file: String, calls: Dictionary) -> void:
+	for call_name in VOICE_CALLS:
+		var problem := _kind_problem(calls.get(call_name), "texts")
+		if problem != "":
+			errors.append("%s: \"calls.%s\" %s" % [file, call_name, problem])
+	for call_name in calls:
+		if not call_name in VOICE_CALLS:
+			errors.append("%s: \"calls\" has unknown key \"%s\" (expected one of %s)" % [file, call_name, ", ".join(VOICE_CALLS)])
+
+
 func _check_npc_refs(file: String, npc: Dictionary) -> void:
 	var faction := str(npc.get("faction", ""))
 	if faction != "" and not factions.has(faction):
 		errors.append("%s: \"faction\" names unknown faction \"%s\"" % [file, faction])
 
-	for scope in npc.scopes:
-		if not scopes.has(scope):
-			errors.append("%s: \"scopes\" names unknown scope \"%s\"" % [file, scope])
-		if not npc.scopes[scope] in SCOPE_DEPTHS:
-			errors.append("%s: \"scopes.%s\" must be one of %s" % [file, scope, ", ".join(SCOPE_DEPTHS)])
+	_check_scopes(file, npc)
 
 	var rel: Dictionary = npc.relationships
 	for key in rel:

@@ -26,7 +26,9 @@ extends Node
 ## once.
 ##
 ## What a save holds for a system that isn't there (the village's NPCs and
-## quests, on the continent) goes into the next save as it was.
+## quests, on the continent) goes into the next save as it was; so does an entry
+## of a directory that the system there now doesn't have (their memories, beside
+## that of the burning bush).
 ##
 ## [b]Atomic saves.[/b] A save is written whole into
 ## [code]<slot>.tmp/[/code], then swapped in: the old slot is renamed to
@@ -203,7 +205,7 @@ func collect() -> Dictionary:
 	for directory in _directories:
 		var fn: Callable = _directories[directory].save
 		if fn.is_valid():
-			dirs[directory] = fn.call()
+			dirs[directory] = dirs.get(directory, {}).merged(fn.call(), true)
 	return {
 		"meta": {
 			"save_version": SAVE_VERSION,

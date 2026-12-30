@@ -93,3 +93,46 @@ func test_a_guard_tree_wakes_for_the_player() -> void:
 	player.global_position = tree.global_position + Vector3(0, 0, tree.reach + 3.0)
 	await wait_process_frames(3)
 	assert_true(tree.awake)
+
+
+## A signpost tree has names there, and an umbrella tree opens with the key for the rain (#463).
+func test_the_trees_by_the_roads_do_what_they_do_in_the_game() -> void:
+	var look := _open("--show signpost_b --show umbrella_tree_c")
+	assert_eq(look.problem, "")
+	assert_gt((look.shown.signpost_b as SignTree).says.size(), 2)
+	var tree := look.shown.umbrella_tree_c as UmbrellaTree
+	await wait_process_frames(3)
+	assert_eq(tree.open, 0.0)
+	assert_eq(tree.rain(), 0.0)
+	var rains := InputEventKey.new()
+	rains.keycode = KEY_R
+	rains.pressed = true
+	look._unhandled_key_input(rains)
+	assert_eq(tree.rain(), 1.0)
+	look = _open("--show umbrella_tree_c --rain 1")
+	await wait_process_frames(3)
+	assert_eq((look.shown.umbrella_tree_c as UmbrellaTree).open, 1.0)
+
+
+## At the resting places (#465) a thistle closes with that key too, a gourd has its light, and a bed bush closes round the player.
+func test_what_stands_at_a_resting_place_does_what_it_does_in_the_game() -> void:
+	var look := _open("--show wind_thistle_b --show kettle_gourd_a --show bed_bush_c --rain 1")
+	assert_eq(look.problem, "")
+	await wait_process_frames(3)
+	assert_eq((look.shown.wind_thistle_b as WindThistle).closed, 1.0)
+	assert_gt(look.shown.kettle_gourd_a.find_children("*", "OmniLight3D", true, false).size(), 0)
+	var bed := look.shown.bed_bush_c as BedBush
+	(look.get_node(^"Player") as Player).global_position = bed.global_position + Vector3.UP * 0.1
+	await wait_physics_frames(3)
+	assert_not_null(bed.guest)
+
+
+## And what is in the Nearly Garden (#466): the lamp shines by day, one of the hedges cuts itself, and a label has something on it.
+func test_what_failed_does_so_here_too() -> void:
+	var look := _open("--show failed_lamp --show failed_hedge_a --show failed_label --hour 13")
+	assert_eq(look.problem, "")
+	await wait_process_frames(3)
+	assert_gt((look.shown.failed_lamp as DayLamp).lit(), 0.9)
+	assert_eq(look.shown.failed_lamp.find_children("*", "OmniLight3D", true, false).size(), 1)
+	assert_true((look.shown.failed_hedge_a as WildHedge).cuts)
+	assert_eq((look.shown.failed_label as BrassLabel).says[0], look.PLATES[0])

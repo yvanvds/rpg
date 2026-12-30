@@ -69,6 +69,12 @@ func quest_action_available(_npc: Dictionary, type: String) -> bool:
 	return type == "offer_quest"
 
 
+## The types of the actions that [param npc] can never do, whatever the world is like: its prompt
+## leaves them out.
+func impossible_actions(_npc: Dictionary) -> Array[String]:
+	return []
+
+
 ## The ids of the other NPCs within earshot of [param npc].
 func bystanders(_npc: Dictionary) -> Array[String]:
 	return []

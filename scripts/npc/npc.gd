@@ -175,7 +175,8 @@ var _look_round_in := 0.0
 ## Seconds until the NPC's face at rest is looked up again.
 var _rest_check_in := 0.0
 
-@onready var agent: NavigationAgent3D = $NavigationAgent3D
+## Null for one that never walks (TalkingBush).
+@onready var agent: NavigationAgent3D = get_node_or_null(^"NavigationAgent3D")
 @onready var interactable: Interactable = $Interactable
 ## The name and role over the NPC's head.
 @onready var nameplate: NpcNameplate = $Nameplate
@@ -267,6 +268,35 @@ func eye_position() -> Vector3:
 ## Half the height of the NPC's head, in metres (Gaze.head_radius_of).
 func head_radius() -> float:
 	return Gaze.head_radius_of(_visual.get_child(0))
+
+
+## How near the player steps up to it to talk, in metres from middle to middle (TalkStep); 0
+## for as near as people stand.
+func get_talk_distance() -> float:
+	return 0.0
+
+
+## The colliders that are its own, which are not in the way of a look at it (TalkCamera).
+func get_bodies() -> Array[CollisionObject3D]:
+	return [self]
+
+
+## What its actions are checked and applied through: those of the NpcSpawner, its parent
+## (untyped: naming it would make a preload cycle through scenes/npc/npc.tscn), or null.
+func get_world_hooks() -> NpcWorldHooks:
+	return get_parent().get("world_hooks") as NpcWorldHooks
+
+
+## What it had said to the player as a conversation opens, for the panel and its brain; "" for
+## nothing. Mossbrook's people wait to be spoken to.
+func get_opening_line() -> String:
+	return ""
+
+
+## The player closed the conversation, and not the NPC; with [param in_mid_speech] before its
+## answer was all there. Called before [method end_talk].
+func left_by_player(_in_mid_speech: bool) -> void:
+	pass
 
 
 ## The distance to the player in metres, or INF when there is no player.

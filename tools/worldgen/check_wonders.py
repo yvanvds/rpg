@@ -25,6 +25,9 @@ import build_trees  # noqa: E402
 import build_wonders  # noqa: E402
 import check_rocks  # noqa: E402
 import fallen  # noqa: E402
+import roads  # noqa: E402
+import signposts  # noqa: E402
+import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import wonders  # noqa: E402
 
@@ -48,6 +51,10 @@ def check(world, layout, caves, forests, what, what_fell, godot):
     pieces.check_place(np.zeros(len(pieces.x), bool))
     pieces.none(pieces.any_of(~builder.is_between(*pieces.circles.T, pieces.wide, but=0.02)), "stand in a tree, a trunk or a rock")
     pieces.none(pieces.any_of(builder.in_pool(*pieces.circles.T, pieces.wide - 0.02)), "stand in black water")
+    roofs = {name: size["roof"] for name, size in some_tiles.read_json(wonders.SIZES).items() if "roof" in size}
+    for i in np.flatnonzero(np.isin(np.array(names)[pieces.kind], list(roofs))):
+        if not builder.is_between(pieces.x[i:i + 1], pieces.z[i:i + 1], 0.8 * roofs[names[pieces.kind[i]]])[0]:
+            pieces.problems.append(f"an {names[pieces.kind[i]]} has a tree or a rock under its roof, at {pieces.x[i]:.0f}, {pieces.z[i]:.0f}")
     snowy = np.zeros(len(pieces.x))
     ice = np.flatnonzero(np.array([name.startswith("ice_") for name in names])[pieces.kind])
     for i in ice:
@@ -81,9 +88,13 @@ def check(world, layout, caves, forests, what, what_fell, godot):
         some = (builder.regions.at(x, z, one["over"]) == number) & np.isin(np.array(names)[kind], list(its_own))
         if some.any():
             print(f"  {name}: {int(some.sum())}; " + ", ".join(f"{count} {names[one]}" for one, count in enumerate(np.bincount(kind[some], minlength=len(names))) if count))
+    of_roads = signposts.Roads(roads.read(os.path.join(world, "ground")), builder.layout)
+    problems += signposts.lies(facts["signs"], of_roads)
+    bare = [f"{node} at {x:.0f}, {z:.0f}" for node, (x, z) in of_roads.forks().items() if not any(np.hypot(one["at"][0] - x, one["at"][1] - z) < signposts.OF_FORK for one in facts["signs"])]
+    print(f"{len(facts['signs'])} signpost trees with {sum(len(one['arms']) for one in facts['signs'])} names" + (f"; none at {', '.join(bare)}" if bare else ""))
     if len(facts["landmarks"]) != len(settings["places"]):
         there = {place["id"] for place in facts["landmarks"]}
-        problems.append(f"not all places of wonders.json and guard_trees.json are there, but for {', '.join(place['id'] for place in settings['places'] if place['id'] not in there)}")
+        problems.append(f"not all places of wonders.json, guard_trees.json and resting_places.json are there, but for {', '.join(place['id'] for place in settings['places'] if place['id'] not in there)}")
     return problems
 
 

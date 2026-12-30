@@ -36,6 +36,7 @@ import forest_parts
 import glades
 import grids
 import guards
+import rests
 import ribbons
 import roads
 import runoff
@@ -165,7 +166,8 @@ class Painter:
             here = (biome == self.biomes.index("lake")) & (features == numbers[lake["id"]])
             self.lake_level[ndimage.binary_dilation(here, iterations=LAKE_NEAR)] = lake["level"]
         # What the guard trees beat bare.
-        self.rings = guards.rings() if with_parts else []
+        # What a guard tree beats bare, and where people rest.
+        self.rings = np.concatenate([guards.rings(), rests.rings()]) if with_parts else []
         # And the small ones, to the metre.
         self.small_lakes = small_lakes.Built(os.path.join(folder, "ground"), water)
         self.small_kinds = [lake["ground"] for lake in self.small_lakes.lakes]
