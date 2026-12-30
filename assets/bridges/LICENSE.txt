@@ -1,0 +1,10 @@
+The bridges of living roots, and their materials.
+
+Made for this project by tools/generate_root_bridges.gd. Their textures are
+those of assets/trees/ and assets/ground/, which have their own licences there.
+
+License (see CREDITS.md):
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The full text is in LICENSES/CC-BY-NC-SA-4.0.txt; see also LICENSING.md.

@@ -12,12 +12,16 @@ extends RefCounted
 ## - [code]coil[/code]: a trunk wound like a corkscrew (#456), with the generator's tree on its end, which begins [code]lift[/code] metres up. It is [code]thick[/code] at its foot (its radius), and goes
 ##   round [code]by[/code] metres from its middle, once every [code]each[/code] metres, [code]way[/code] 1 for one side and -1 for the other. It stands [code]depth[/code] deep in the ground, with [code]cords[/code]
 ##   that are wound round it, and as many [code]toes[/code].
+## - [code]lamp[/code]: a lamp tree (#458): on the tip of the trunk a smooth knot of [code]material[/code], [code]size[/code] metres from its middle to its side, and so many [code]arms[/code] of
+##   wood, [code]thick[/code] at their foot (the radius), that go [code]wide[/code] metres out and close again over it, [code]high[/code] metres above their foot, turned [code]twist[/code] degrees on their way.
+##   [code]gapes[/code] is how far they stay open above, 0 to 1, and which share of them broke off is [code]broken[/code].
 
 const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
 
 const LEGS_KEYS: Array[String] = ["lift", "depth", "under", "rises", "each"]
 const LEG_KEYS: Array[String] = ["turn", "reach", "thick", "knee", "out", "down", "bend", "toes"]
 const COIL_KEYS: Array[String] = ["lift", "depth", "thick", "by", "each", "way", "cords", "toes"]
+const LAMP_KEYS: Array[String] = ["material", "size", "arms", "thick", "wide", "high", "twist", "gapes", "broken"]
 const SHIMMER_KEYS: Array[String] = ["material"]
 const DROP_KEYS: Array[String] = ["material", "count", "size"]
 ## The rows along a leg and the sides round it in each LOD.
@@ -25,6 +29,11 @@ const LEG_ROWS: Array[int] = [26, 14, 8]
 const LEG_SIDES: Array[int] = [14, 9, 6]
 ## The rows on each turn of a coil in each LOD.
 const COIL_ROWS: Array[int] = [16, 11, 7]
+## The rows along an arm of a lamp tree in each LOD, the sides round it, and the rows and the sides of the knot.
+const ARM_ROWS: Array[int] = [14, 9, 6]
+const ARM_SIDES: Array[int] = [7, 5, 3]
+const KNOT_ROWS: Array[int] = [14, 9, 6]
+const KNOT_SIDES: Array[int] = [20, 12, 8]
 ## The arch of the shimmer: so many rows from its top to the ground.
 const ARCH_ROWS := 14
 const ACROSS := 6
@@ -412,3 +421,84 @@ static func drops(how: Dictionary, bark: Array, tubes: Array[Dictionary], chance
 		arrays[Mesh.ARRAY_INDEX] = indices
 		found.append(arrays)
 	return found
+
+
+## Gives [param tree] its [param lamp]: the arms in its bark, in every LOD. [param tube] is its trunk in the [param bark] of LOD0. Returns the arrays of the knot in each LOD.
+static func add_lamp(tree: Node3D, lamp: Dictionary, chance_seed: int, density: float, bark: Array, tube: Dictionary, change_surface: Callable) -> Array[Array]:
+	var tip := _ring(bark, tube, tube.rings - 2)
+	var below := _ring(bark, tube, tube.rings - 3)
+	var knots: Array[Array] = []
+	var up: Vector3 = ((tip.middle as Vector3) - (below.middle as Vector3)).normalized().slerp(Vector3.UP, 0.6)
+	for lod in ARM_ROWS.size():
+		var arms := _joined(_arms(lamp, tip, up, chance_seed, density, ARM_ROWS[lod], ARM_SIDES[lod]))
+		change_surface.call(tree, lod, "bark", func(arrays: Array) -> Array: return _joined([arrays, arms]))
+		knots.append(_knot(lamp, tip, up, chance_seed, KNOT_ROWS[lod], KNOT_SIDES[lod]))
+	return knots
+
+
+## The arms of a [param lamp] on the [param tip] of its trunk, and the collar that they grow out of.
+static func _arms(lamp: Dictionary, tip: Dictionary, up: Vector3, chance_seed: int, density: float, rows: int, sides: int) -> Array:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed + 458
+	var size: float = lamp.size
+	var foot: Vector3 = tip.middle
+	var side := up.cross(Vector3.FORWARD).normalized()
+	# The trunk swells below the knot, as wood does round what it holds.
+	var pieces := [_swept(PackedVector3Array([foot - up * 1.3 * size, foot - up * 0.7 * size, foot - up * 0.2 * size, foot + up * 0.12 * size, foot + up * 0.3 * size]),
+			PackedFloat32Array([0.9 * tip.wide, 1.25 * tip.wide, maxf(1.9 * tip.wide, 0.5 * size), maxf(1.8 * tip.wide, 0.5 * size), 0.02]), sides + 2, density, chance_seed)]
+	for arm in int(lamp.arms):
+		var turn: float = TAU * (arm + chance.randf_range(-0.14, 0.14)) / lamp.arms
+		var wide: float = lamp.wide * chance.randf_range(0.9, 1.12)
+		var high: float = lamp.high * chance.randf_range(0.9, 1.14)
+		var ends := chance.randf_range(0.35, 0.6) if chance.randf() < lamp.broken else 1.0
+		var line := PackedVector3Array()
+		var thick := PackedFloat32Array()
+		for row in rows + 1:
+			var t: float = ends * row / rows
+			# Out from below the knot, up past it, and in again over it.
+			var out := wide * pow(sin(PI * minf(0.12 + 0.88 * t, 1.0)), 0.75) * lerpf(1.0, 0.92, t)
+			out = maxf(out, wide * lerpf(0.1, 0.75, lamp.gapes) * smoothstep(0.5, 1.0, t))
+			var round_it := side.rotated(up, turn + deg_to_rad(lamp.twist) * t)
+			line.append(foot + round_it * out + up * (high * t - 0.35 * size * (1.0 - t)))
+			thick.append(lamp.thick * lerpf(1.0, 0.24, pow(t, 0.8)) * (1.0 + 0.12 * sin(t * 13.0 + 2.0 * arm)))
+		thick[-1] = 0.004 if ends == 1.0 else 0.6 * thick[-1]
+		pieces.append(_swept(line, thick, sides, density, chance_seed + 17 * arm))
+		# A small twig that did not close.
+		for twig in 1 if ends == 1.0 else 0:
+			var at := clampi(roundi(rows * chance.randf_range(0.35, 0.75)), 1, rows - 1)
+			var way := (line[at + 1] - line[at - 1]).normalized().slerp((line[at] - foot).slide(up).normalized().rotated(up, chance.randf_range(-0.8, 0.8)), 0.42)
+			var long := chance.randf_range(0.09, 0.2)
+			var twig_line := PackedVector3Array()
+			var twig_thick := PackedFloat32Array()
+			for row in 4:
+				twig_line.append(line[at] + way * long * row / 3.0 + up * 0.05 * pow(row / 3.0, 2.0))
+				twig_thick.append(thick[at] * lerpf(0.6, 0.12, row / 3.0))
+			pieces.append(_swept(twig_line, twig_thick, maxi(sides - 2, 3), density, chance_seed + 17 * arm + twig))
+	return pieces
+
+
+## The knot of a [param lamp]: round, a little higher than wide, with shallow furrows that wind up it. Its UV goes round it once and up it once.
+static func _knot(lamp: Dictionary, tip: Dictionary, up: Vector3, chance_seed: int, rows: int, sides: int) -> Array:
+	var uneven := FastNoiseLite.new()
+	uneven.seed = chance_seed
+	uneven.frequency = 0.9
+	var size: float = lamp.size
+	var middle: Vector3 = tip.middle + up * 1.12 * size
+	var side := up.cross(Vector3.FORWARD).normalized()
+	var other := up.cross(side)
+	var places := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for row in rows + 1:
+		var tall := PI * row / rows
+		for column in sides + 1:
+			var turn := TAU * (column % sides) / sides
+			var out := (side * cos(turn) + other * sin(turn)) * sin(tall) - up * cos(tall)
+			var furrow := 0.035 * sin(5.0 * turn + 3.0 * tall) * sin(tall)
+			places.append(middle + out * size * (1.0 + furrow + 0.16 * uneven.get_noise_3dv(out * 1.3)) + up * (out.dot(up) * 0.16 * size))
+			uvs.append(Vector2(float(column) / sides, 1.0 - float(row) / rows))
+	for row in rows:
+		for column in sides:
+			var a := row * (sides + 1) + column
+			indices.append_array([a, a + sides + 1, a + sides + 2, a, a + sides + 2, a + 1])
+	return _surface(places, uvs, indices)

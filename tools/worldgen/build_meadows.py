@@ -46,6 +46,7 @@ import fallen  # noqa: E402
 import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
+import guards  # noqa: E402
 import meadows  # noqa: E402
 import paint  # noqa: E402
 import roads  # noqa: E402
@@ -229,6 +230,10 @@ def between(world, ground, found, trees, near=None):
         for circles, much in build_wonders.circles_of_rocks(world, what, settings, near):
             at.append(circles)
             wide.append(much)
+    # Nor in the ring that a guard tree beats bare.
+    rings = guards.rings()
+    at.append(rings[:, :2])
+    wide.append(rings[:, 2])
     at, wide = np.concatenate(at), np.concatenate(wide)
     good = np.ones(len(found), bool)
     if not len(at) or not len(found):

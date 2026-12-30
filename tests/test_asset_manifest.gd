@@ -31,6 +31,7 @@ const GENERATED_DIRS: Array[String] = [
 	"res://assets/characters/base_body/",
 	"res://assets/characters/dryad/",
 	"res://assets/characters/animations/",
+	"res://assets/bridges/",
 	"res://assets/trees/",
 	"res://assets/plants/",
 	"res://assets/fallen/",

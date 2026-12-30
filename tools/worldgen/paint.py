@@ -35,6 +35,7 @@ import courses
 import forest_parts
 import glades
 import grids
+import guards
 import ribbons
 import roads
 import runoff
@@ -88,6 +89,8 @@ RILL_STONES, RILL_EARTH = 0.6, 0.8
 # By how far across the water a place is, as beds.py has it: up to the first there may be an edge between it and the next, and
 # below the second there is none.
 EDGE_SHOWS, UNDER_WATER = 5.9, -0.85
+# How much of the ring of a guard tree (#460) is bare earth, and what lies there: no turf grows where it is as dry and as swept as this.
+BEATEN, BEATEN_LOOK = 0.97, {"loose": -1.0, "stones": 0.35, "damp": -1.0}
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
 # What each surface of roads.py is painted as.
 ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path", "mountain_path": "mountain_path"}
@@ -161,6 +164,8 @@ class Painter:
         for lake in water["lakes"]:
             here = (biome == self.biomes.index("lake")) & (features == numbers[lake["id"]])
             self.lake_level[ndimage.binary_dilation(here, iterations=LAKE_NEAR)] = lake["level"]
+        # What the guard trees beat bare.
+        self.rings = guards.rings() if with_parts else []
         # And the small ones, to the metre.
         self.small_lakes = small_lakes.Built(os.path.join(folder, "ground"), water)
         self.small_kinds = [lake["ground"] for lake in self.small_lakes.lakes]
@@ -266,6 +271,10 @@ class Painter:
             ground = np.where((nearer | (ground < 0)) & (away <= half + BESIDE_ROAD), number, ground)
         return across, ground
 
+    def _beaten(self, x, z):
+        """How much of the ground there a guard tree has beaten bare, 0 to 1."""
+        return guards.beaten(self.rings, x, z, lambda channel, wavelength, octaves: fractal(x, z, self.seed, channel, wavelength, octaves))
+
     def _rills(self, grid):
         """How much each place is a rill, 0 to 1."""
         # With what lies round it, for a rill is wider than the one line of pixels in which it runs.
@@ -342,6 +351,7 @@ class Painter:
         lay("scree", smoothstep(there["cliff_foot"] * (1.3 + 1.8 * noise("scree", 30.0, 4))))
         lay("rock", _between(slope + rough - causes.sum_of(there, self.settings, "steep"), STEEP))
         lay("snow", smoothstep((ragged + causes.sum_of(there, self.settings, "snow") - self.snow_above) / LINE_EDGE[1] + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
+        lay("earth", BEATEN * self._beaten(x, z))
         # The brooks and the rills. Snow lies over the smallest.
         edge, by_river, width, level, bend, spring, fits, by_brook = self._water_at(grid, height)
         across = np.where(np.abs(by_river) < np.abs(across), by_river, across)
@@ -471,6 +481,9 @@ class Painter:
         base = order[0].astype(np.uint32)
         overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
         look = self.look(grid, there, wets)
+        beaten = self._beaten(x, z)
+        for name, much in BEATEN_LOOK.items():
+            look[name] = (look[name] + beaten * (much - look[name])).astype(look[name].dtype)
         # On a path in the mountains the loose stuff is the snow that lies there: it covers the path as much.
         look["loose"] = np.where(on & (road == NUMBER["mountain_path"]), snow, look["loose"]).astype(look["loose"].dtype)
         # In the bits in which Terrain3D has the turn and the size of a texture, which our shader

@@ -79,6 +79,8 @@ var parts: ForestParts
 var hollows: HollowTrees
 ## What the glowing ones light (#410).
 var embers: EmberLights
+## The shine of the lamp trees (#458), or null where there are none.
+var lamps: LampGlow
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -104,7 +106,7 @@ var _own_leaves := PackedVector3Array()
 var _glows := PackedVector3Array()
 ## Of each kind, 1 when what glows on it is moss, which one sees by day too (#413).
 var _mossy := PackedFloat32Array()
-## Of each kind, 1 when what glows on it are drops, which do so only after dark (#455).
+## Of each kind, 1 when what glows on it are drops, which do so only after dark (#455), and 2 when it is a lamp tree (#458).
 var _dewy := PackedFloat32Array()
 ## Of each kind: the corners of its trunk; or, of one that is solid as it is drawn, its faces.
 var _trunks: Array[PackedVector3Array] = []
@@ -237,6 +239,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 	if who != null:
 		# Before the walker's own step.
 		process_physics_priority = who.process_physics_priority - 1
+	var knots: Dictionary[String, Vector3] = {}
 	for id in _kinds:
 		_as_drawn.append(is_as_drawn(id))
 		_pictured.append(pictured(id))
@@ -246,7 +249,10 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
 		_glows.append(glow_of(_levels[-1][0]))
 		_mossy.append(float(is_mossy(_levels[-1][0])))
-		_dewy.append(float(has_drops(_levels[-1][0])))
+		var knot := LampGlow.knot_of(_levels[-1][0])
+		_dewy.append(2.0 if knot.is_finite() else float(has_drops(_levels[-1][0])))
+		if knot.is_finite():
+			knots[id] = knot
 		var faces := PackedVector3Array()
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
@@ -260,8 +266,23 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		glows[_kinds[i]] = _glows[i]
 	embers = EmberLights.new()
 	add_child(embers)
-	embers.begin(self, glows, camera, _kinds_that(_mossy), _kinds_that(_dewy))
+	embers.begin(self, glows, camera, _kinds_that(_mossy), _kinds_that(_dewy), knots)
+	_light_lamps(knots)
 	_set_quality()
+
+
+## Gives all lamp trees their shine; [param knots] has where the knot of each kind is.
+func _light_lamps(knots: Dictionary[String, Vector3]) -> void:
+	var places := PackedVector3Array()
+	var sizes := PackedFloat32Array()
+	for kind in _kinds.size():
+		for tree in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y) if _kinds[kind] in knots else []:
+			var stands := transform_of(tree)
+			places.append(stands * knots[_kinds[kind]])
+			sizes.append(stands.basis.get_scale().y)
+	if not places.is_empty():
+		lamps = LampGlow.of(places, sizes)
+		add_child(lamps)
 
 
 ## The kinds that have something, by a number for each.
@@ -461,13 +482,16 @@ static func own_leaves(mesh: Mesh) -> Vector3:
 	return Vector3.ONE * 0.1
 
 
-## The light, linear, that the bark on [param mesh] gives where it glows (#410), as a mean over time, or its drops (#455); black for a tree that does not.
+## The light, linear, that the bark on [param mesh] gives where it glows (#410), as a mean over time, or its drops (#455), or the knot of a lamp tree (#458); black for a tree that does not.
 static func glow_of(mesh: Mesh) -> Vector3:
 	for surface in mesh.get_surface_count():
 		var material := mesh.surface_get_material(surface) as ShaderMaterial
 		if material != null and material.shader == DROPS:
 			var drops: Color = (material.get_shader_parameter(&"glow_color") as Color).srgb_to_linear() * float(material.get_shader_parameter(&"glow_strength"))
 			return Vector3(drops.r, drops.g, drops.b)
+		if material != null and material.shader == LampGlow.KNOT:
+			var knot: Color = (material.get_shader_parameter(&"glow_color") as Color).srgb_to_linear() * float(material.get_shader_parameter(&"glow_strength"))
+			return Vector3(knot.r, knot.g, knot.b)
 		if material == null or material.shader not in [GLOWING_BARK, LANTERN_BARK]:
 			continue
 		var numbers := {}

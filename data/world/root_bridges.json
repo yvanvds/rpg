@@ -1,0 +1,64 @@
+{
+	"_comment": "The bridges of living roots (#464; docs/design/world-building.md, \"The bridge willows\"), which tools/generate_root_bridges.gd makes, each for its own place, and tools/worldgen/root_bridges.py gives their trees. 'at': the middle of the brook, x and z; 'heading': the way over it, in degrees from north over east; 'level': how high the water is; 'from' and 'to': how many metres before and behind that middle the bridge comes out of the ground; 'rise': how much higher than its ends its middle is; 'kink': how far its halves miss each other. 'trees': the two that hold it, so many metres 'along' the way from the middle, and 'aside' to the right of it. 'forest': the one that they stand in; 'palette': the colours of its twigs, as those trees have them. 'leans': the way that a kind of tree leans as it is made, in degrees from x to z; each is turned so that it leans over the water.",
+	"kinds": {
+		"willow": {"wood": "res://assets/bridges/willow_roots.tres", "twigs": "res://assets/trees/willow_leaves.tres"},
+		"birch": {"wood": "res://assets/bridges/birch_roots.tres", "twigs": "res://assets/trees/birch_leaves.tres"}
+	},
+	"leans": {"bridge_willow": 21.79, "bridge_willow_split": 257.91, "bridge_birch": 54.46, "bridge_birch_low": 240.65},
+	"bridges": [
+		{
+			"id": "tarnhold_roots", "name": "The Long Handshake",
+			"why": "It crosses the Icicle Beck below Tarnhold. The two willows had grown towards each other for sixty years when a mage asked them to hurry up a little.",
+			"kind": "willow", "at": [-2381.7, -3582.9], "heading": 164.0, "level": 70.91, "from": 6.5, "to": 6.5, "rise": 0.15, "start": [-2390.4, -3589.8, 119], "seed": 1, "palette": "northfirs",
+			"trees": [{"kind": "bridge_willow", "along": -6.3, "aside": -2.2, "size": 1.0}, {"kind": "bridge_willow_split", "along": 6.2, "aside": 2.2, "size": 1.0}]
+		},
+		{
+			"id": "hoarhaven_roots", "name": "The Salt Birches",
+			"why": "No willow would have the wind by Hoarhaven, so the mage took birches. They are said to complain in winter.",
+			"kind": "birch", "at": [-2427.5, -6167.6], "heading": 44.2, "level": 9.04, "from": 6.6, "to": 6.4, "rise": 0.75, "start": [-2438.4, -6165.7, 89], "seed": 2, "palette": "northfirs.birch",
+			"trees": [{"kind": "bridge_birch", "along": -6.4, "aside": 2.05, "size": 1.0}, {"kind": "bridge_birch_low", "along": 6.1, "aside": -2.05, "size": 1.0}]
+		},
+		{
+			"id": "shoulder_foot_roots", "name": "Elder and Younger",
+			"why": "At the foot of the Long Shoulder. The far tree was planted ten years late, and the near one did most of the work.",
+			"kind": "willow", "at": [2336.3, -3782.2], "heading": 121.6, "level": 100.18, "from": 6.2, "to": 6.2, "rise": 0.75, "start": [2331.8, -3792.0, 164], "seed": 3, "palette": "northfirs",
+			"trees": [{"kind": "bridge_willow_split", "along": -6.0, "aside": 2.2, "size": 1.0}, {"kind": "bridge_willow", "along": 5.9, "aside": -2.2, "size": 0.9}]
+		},
+		{
+			"id": "north_beach_roots", "name": "The Postman's Birches",
+			"why": "The post to the north coast was late whenever the brook was high. It still is, but not for that.",
+			"kind": "birch", "at": [1624.5, -6171.7], "heading": 100.2, "level": 11.57, "from": 4.8, "to": 4.8, "rise": 0.7, "start": [1615.6, -6167.2, 54], "seed": 4, "palette": "northfirs.birch",
+			"trees": [{"kind": "bridge_birch_low", "along": -4.6, "aside": -2.05, "size": 1.0}, {"kind": "bridge_birch", "along": 4.6, "aside": 2.05, "size": 1.0}]
+		},
+		{
+			"id": "snow_cup_roots", "name": "The Goat's Bridge",
+			"why": "On the way up to the Snow Cup Pass. A goat was the first over it, and will not be told otherwise.",
+			"kind": "birch", "at": [-1173.5, -4044.2], "heading": 119.9, "level": 279.07, "from": 4.4, "to": 5.3, "rise": 0.75, "start": [-1179.8, -4050.3, 143], "seed": 5, "palette": "northfirs.birch",
+			"trees": [{"kind": "bridge_birch", "along": -4.4, "aside": 2.05, "size": 1.0}, {"kind": "bridge_birch_low", "along": 5.2, "aside": 2.05, "size": 1.0}]
+		},
+		{
+			"id": "stonybridge_roots", "name": "The Unpaid Bill",
+			"why": "Dwarves of Stonybridge offered a stone one. The mage was cheaper, and they have not forgotten it.",
+			"kind": "willow", "at": [3580.3, -1055.3], "heading": 51.5, "level": 99.21, "from": 4.8, "to": 4.8, "rise": 0.75, "start": [3578.2, -1045.9, 4], "seed": 6, "palette": "northfirs",
+			"trees": [{"kind": "bridge_willow", "along": -4.6, "aside": -2.2, "size": 1.0}, {"kind": "bridge_willow_split", "along": 4.6, "aside": 2.2, "size": 1.0}]
+		},
+		{
+			"id": "iron_saddle_roots", "name": "The Held Breath",
+			"why": "It hangs over the gully below the Iron Saddle. Most people stop talking halfway.",
+			"kind": "birch", "at": [3997.3, -675.4], "heading": 32.0, "level": 371.12, "from": 4.4, "to": 5.3, "rise": 0.85, "start": [3994.0, -668.6, 17], "seed": 7, "palette": "northfirs.birch",
+			"trees": [{"kind": "bridge_birch_low", "along": -4.4, "aside": -2.05, "size": 1.0}, {"kind": "bridge_birch", "along": 5.2, "aside": -2.05, "size": 1.0}]
+		},
+		{
+			"id": "rainmother_roots", "name": "The Dry Feet",
+			"why": "On the way to the grove of the Rainmother. The dryads asked for nothing of the kind, but were seen to use it.",
+			"kind": "willow", "at": [-5500.9, -1425.0], "heading": 150.7, "level": 31.34, "from": 4.8, "to": 4.8, "rise": 0.5, "start": [-5506.9, -1432.5, 132], "seed": 8, "forest": "gloamwood", "palette": "gloamwood.willow",
+			"trees": [{"kind": "bridge_willow_split", "along": -4.6, "aside": -2.2, "size": 1.0}, {"kind": "bridge_willow", "along": 4.6, "aside": 2.2, "size": 1.0}]
+		},
+		{
+			"id": "lid_rock_roots", "name": "The Difference of Opinion",
+			"why": "Each of its willows wanted to come out somewhere else. The goblins of Lid Rock have bets on who will win.",
+			"kind": "willow", "at": [-5756.2, -87.2], "heading": 36.0, "level": 27.65, "from": 5.8, "to": 5.8, "rise": 0.65, "kink": 0.75, "start": [-5756.6, -76.4, 353], "seed": 9, "palette": "hills",
+			"trees": [{"kind": "bridge_willow", "along": -5.6, "aside": -2.2, "size": 1.0}, {"kind": "bridge_willow_split", "along": 5.6, "aside": 2.2, "size": 1.0}]
+		}
+	]
+}

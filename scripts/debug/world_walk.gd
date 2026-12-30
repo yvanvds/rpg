@@ -96,6 +96,8 @@ var terrain: Terrain3D
 ## The sky and the sun.
 var light: WorldEnvironment
 var caves: Caves
+## The bridges of living roots.
+var bridges: RootBridges
 var water: Node3D
 ## The stones of the brooks, or null, and the boulders of the rapids.
 var stones: BrookStones
@@ -516,6 +518,10 @@ func _open_world(facts: Dictionary) -> void:
 		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",
 				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
 	caves.finish()
+	bridges = RootBridges.build(terrain)
+	for bridge in RootBridges.read():
+		if not bridges.has_node(NodePath(String(bridge.id).to_pascal_case())) and bridge.id != start:
+			_layout.erase(bridge.id)
 	for cave in Caves.read(caves_file):
 		if not caves.has_node(NodePath(cave.id)) and cave.id != start:
 			_layout.erase(cave.id)  # There is no ground for it in this world.
@@ -601,6 +607,9 @@ func _read_places() -> void:
 		var ahead := Vector2.from_angle(deg_to_rad(cave.heading - 90.0))
 		var mouth := Vector2(cave.mouth[0], cave.mouth[1]) - ahead * BEFORE_CAVE
 		_layout[cave.id] = {"id": cave.id, "name": cave.name, "type": "cave", "at": [mouth.x, mouth.y], "look": cave.heading}
+	# The bridges of living roots (#464), from the path before them.
+	for bridge in RootBridges.read():
+		_layout[bridge.id] = {"id": bridge.id, "name": bridge.name, "type": "bridge", "at": bridge.start.slice(0, 2), "look": bridge.start[2]}
 	# Of the trees (#410) too.
 	for tree: Dictionary in BuiltRegions.read_json(world.path_join("trees/trees.json")).get("named", []):
 		_layout[tree.id] = {"id": tree.id, "name": tree.name, "type": "tree", "at": [tree.x, tree.z], "from": tree.from}

@@ -1,0 +1,24 @@
+{
+	"_comment": "The guard trees (#460; docs/design/world-building.md, \"The guard trees\"), read by tools/worldgen/guards.py. Each lies at x, z, and faces who comes and looks so many degrees, from north over east. How far one of size 1 strikes is in assets/wonders/sizes.json. After a change: build_regions.py, build_wonders.py, build_meadows.py.",
+	"litter": [
+		{"kinds": {"guard_limb": 1}, "count": [1, 2], "at": [0.5, 0.95], "size": [0.75, 1.15]},
+		{"kinds": {"guard_clod": 1}, "count": [7, 11], "at": [0.86, 1.06], "size": [0.6, 1.3]},
+		{"kinds": {"bone_skull": 1}, "count": [0, 1], "at": [0.45, 0.85], "size": [0.22, 0.3]},
+		{"kinds": {"guard_shield": 1}, "count": [0, 1], "at": [0.45, 0.9], "size": [0.95, 1.05]}
+	],
+	"trees": [
+		{"id": "guard_old_tables", "name": "The Table Warden", "why": "Three woodcutters came to make benches of the Old Tables. It let them keep the benches.", "guards": "old_tables", "kind": "guard_tree_b", "lies": [-1282, -887, 125], "size": 1.0},
+		{"id": "guard_russet_court", "name": "The Doorman", "why": "It stands at the back door of the Russet Court, where nobody is ever expected.", "guards": "russet_court", "kind": "guard_tree_a", "lies": [-1336, -2500, 180], "size": 1.0},
+		{"id": "guard_ember_hearth", "name": "Cold Hands", "why": "It was put here to keep people from the fire, and holds its own hands as near to it as its roots allow.", "guards": "ember_hearth", "kind": "guard_tree_b", "lies": [-2256, -2153, 63], "size": 0.96},
+		{"id": "guard_old_way_in", "name": "The One Who Waits", "why": "Something went through the Old Way In and left it open. This one was told to let nothing follow, or nothing back: it no longer knows which.", "guards": "old_way_in", "kind": "guard_tree_c", "lies": [-1266, -2342, 25], "size": 1.0},
+		{"id": "guard_giants_door_left", "name": "Knock", "why": "The giant had two doormen. This is the one who asks.", "guards": "giants_door", "kind": "guard_tree_c", "lies": [-828, -3531, 230], "size": 1.03},
+		{"id": "guard_giants_door_right", "name": "Knock Again", "why": "And this is the one who answers.", "guards": "giants_door", "kind": "guard_tree_a", "lies": [-858, -3546, 158], "size": 1.08},
+		{"id": "guard_thimble_dell", "name": "The Dell's Thumb", "why": "The way down to Thimble Dell is behind it. The foxgloves have grown so high because nobody picks them.", "guards": "thimble_dell", "kind": "guard_tree_a", "lies": [-1898, 976, 75], "size": 0.97},
+		{"id": "guard_tinkle_copse", "name": "The Fifth Farmer", "why": "Four farmers of the Long Acres wanted the copse for barley. That is why there is still a copse.", "guards": "tinkle_copse", "kind": "guard_tree_b", "lies": [2746, 518, 72], "size": 1.08},
+		{"id": "guard_heron_ring", "name": "The Ferryman's Mistake", "why": "No path and no channel leads to Heron Ring. Once there was a landing stage.", "guards": "heron_ring", "kind": "guard_tree_c", "lies": [-892, 6523, 123], "size": 0.95},
+		{"id": "guard_first_lamp", "name": "The Lamplighter's Friend", "why": "All the other oaks were lit from the First Lamp. Who comes for a light has to ask here, and be quick.", "guards": "first_lamp", "kind": "guard_tree_a", "lies": [900, 5324, 0], "size": 1.02},
+		{"id": "guard_rainmother", "name": "The Umbrella", "why": "The elves say that it only wants to keep the rain off her. It has never been good at it.", "guards": "rainmother_eldest", "kind": "guard_tree_c", "lies": [-5322, -1429, 99], "size": 1.0},
+		{"id": "guard_last_listener", "name": "The Collector", "why": "The charcoal burners leave a coin for the Last Listener. This one sees to it that the coins stay.", "guards": "last_listener", "kind": "guard_tree_b", "lies": [-1588, -3402, 98], "size": 1.0},
+		{"id": "guard_nodding_stone", "name": "The Other Opinion", "why": "The stone says yes to everybody.", "guards": "nodding_stone", "kind": "guard_tree_a", "lies": [-3909, 90, 153], "size": 0.95}
+	]
+}

@@ -82,7 +82,8 @@ def check(world, layout, caves, forests, what, what_fell, godot):
         if some.any():
             print(f"  {name}: {int(some.sum())}; " + ", ".join(f"{count} {names[one]}" for one, count in enumerate(np.bincount(kind[some], minlength=len(names))) if count))
     if len(facts["landmarks"]) != len(settings["places"]):
-        problems.append("not all places of wonders.json are there")
+        there = {place["id"] for place in facts["landmarks"]}
+        problems.append(f"not all places of wonders.json and guard_trees.json are there, but for {', '.join(place['id'] for place in settings['places'] if place['id'] not in there)}")
     return problems
 
 

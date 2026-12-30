@@ -10,6 +10,7 @@ assets/wonders/textures/, out of CC0 scans of Poly Haven and ambientCG.
   dead quiver tree and the bark of a palm, with their <name>_normal.webp;
 - desert_leaves.webp: what desert_shapes.gd cuts leaves out of, by CELLS, which is there too: one half of a palm frond, green and dry, and tufts of dry grass and of sunthread,
   which this draws; and two twigs of the thorn tree with their thorns, of scanned leaflets;
+- fire_noise.webp: three clouds of noise that repeat, one in each colour, from which scenes/world/bush_fire.gdshader makes the flames of the burning bush (#459);
 - garden_leaves.webp: what grows in the gardens by the water there (#450), all of it drawn: leaves of chard, of lettuce and of a melon, tufts of onions, dill, sage and lavender, and
   twigs of a bean, a fig and a pomegranate. GARDEN_CELLS is in tools/garden_shapes.gd too.
 
@@ -51,6 +52,7 @@ SIDE = 2048
 CELLS = {"frond": (0, 0, 512, 1536), "frond_dry": (512, 0, 512, 1536), "grass": (0, 1536, 512, 512), "sunthread": (512, 1536, 512, 512),
          "thorn_a": (1024, 0, 1024, 1024), "thorn_b": (1024, 1024, 1024, 1024)}
 GARDEN = "garden_leaves"
+FIRE = "fire_noise"
 GARDEN_CELLS = {"fig": (0, 0, 1024, 1024), "pomegranate": (1024, 0, 1024, 1024), "chard": (0, 1024, 512, 512), "lettuce": (512, 1024, 512, 512), "melon": (1024, 1024, 512, 512),
                 "bean": (1536, 1024, 512, 512), "onion": (0, 1536, 512, 512), "dill": (512, 1536, 512, 512), "sage": (1024, 1536, 512, 512), "lavender": (1536, 1536, 512, 512)}
 # Half a frond, in metres: from its stalk out, and along it.
@@ -71,7 +73,7 @@ def fetch(name):
 
 
 def files(name):
-    if name in (LEAVES, GARDEN):
+    if name in (LEAVES, GARDEN, FIRE):
         return [f"{OUT}{name}.webp"]
     return [f"{OUT}{name}_{kind}.webp" for kind in (("albedo", "normal") if "nor_gl" in SCANS[name][1] else ("albedo",))]
 
@@ -386,16 +388,44 @@ def garden():
     write_sheet(GARDEN, GARDEN_CELLS, lambda cell: one_leaf(cell) if cell in ("chard", "lettuce", "melon") else tuft_of(cell) if cell in ("onion", "dill", "sage", "lavender") else garden_twig(cell))
 
 
+def fire():
+    """Noise in 256 x 256: broad billows, finer ones, and threads between cells as in burning gas."""
+    side = 256
+    y, x = np.mgrid[0:side, 0:side] / side
+    chance = np.random.default_rng(459)
+
+    def clouds(first, octaves):
+        found = np.zeros((side, side))
+        for octave in range(octaves):
+            many = first << octave
+            grid = chance.random((many, many))
+            i, j = (x * many).astype(int), (y * many).astype(int)
+            u, v = x * many % 1.0, y * many % 1.0
+            u, v = u ** 3 * (u * (u * 6 - 15) + 10), v ** 3 * (v * (v * 6 - 15) + 10)
+            right, below = (i + 1) % many, (j + 1) % many
+            found += 0.52 ** octave * ((grid[j, i] * (1 - u) + grid[j, right] * u) * (1 - v) + (grid[below, i] * (1 - u) + grid[below, right] * u) * v)
+        return found
+
+    many = 7
+    points = (np.stack(np.meshgrid(np.arange(many), np.arange(many)), axis=-1) + chance.random((many, many, 2))).reshape(-1, 2) / many
+    away = np.stack([np.hypot((x - px + 0.5) % 1.0 - 0.5, (y - py + 0.5) % 1.0 - 0.5) for px, py in points])
+    away.sort(axis=0)
+    layers = [clouds(4, 4), clouds(9, 3), 1.0 - np.clip((away[1] - away[0]) * many, 0.0, 1.0) + 0.3 * clouds(8, 3)]
+    # Each evenly shared out from 0 to 1.
+    even = [np.argsort(np.argsort(layer, axis=None)).reshape(side, side) / (side * side - 1.0) for layer in layers]
+    Image.fromarray(np.uint8(np.round(np.stack(even, axis=-1) * 255.0)), "RGB").save(asset_manifest.abs_path(f"{OUT}{FIRE}.webp"), lossless=True)
+
+
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Makes the textures of the plants, the trees and the bones of the desert from CC0 scans.")
     asset_manifest.add_arguments(parser)
     args = parser.parse_args()
     manifest = asset_manifest.Manifest()
-    owned = {name: files(name) for name in [*SCANS, LEAVES, GARDEN]}
+    owned = {name: files(name) for name in [*SCANS, LEAVES, GARDEN, FIRE]}
     os.makedirs(asset_manifest.abs_path(OUT), exist_ok=True)
     for name in manifest.select(PROG, owned, args):
-        {LEAVES: leaves, GARDEN: garden}.get(name, lambda: of_scan(name))()
-        if name == GARDEN:
+        {LEAVES: leaves, GARDEN: garden, FIRE: fire}.get(name, lambda: of_scan(name))()
+        if name in (GARDEN, FIRE):
             manifest.record(owned[name], asset_manifest.tool_path(__file__))
             print(f"{PROG}: made {name}", flush=True)
             continue

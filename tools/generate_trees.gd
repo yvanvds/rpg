@@ -65,6 +65,7 @@ extends SceneTree
 ## - [code]legs[/code], [code]shimmer[/code] and [code]drops[/code] (optional): what only the magical trees have (#455), as tools/tree_wonders.gd says. One with legs is solid as it is drawn, and
 ##   its hangs hang from those too.
 ## - [code]coil[/code] (optional): a trunk wound like a corkscrew (#456), of which tools/tree_wonders.gd has the settings too.
+## - [code]lamp[/code] (optional): the knot on the tip of a lamp tree, and the arms round it (#458), of which it has them too. The knot is a surface of its own, "lamp".
 ## - [code]machine[/code] (optional): an old machine that the tree grew round (#456), as tools/tree_machines.gd says: a surface "metal", solid where one can reach it, and lips in the bark round it.
 ##   Its bark material then has to say with [code]verdigris[/code] how green the bark is below those.
 ## - [code]snapped[/code] (optional): for a dead tree, whose trunk and boughs broke off: how far the splinters of what is thicker than
@@ -182,7 +183,7 @@ const KEYS := {
 	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
 	"solid_as_drawn": false, "like": false, "ivy": false, "snapped": false, "buttresses": false, "hangs": false, "fronds": false,
 	"winds": false, "storeys": false, "fan": false, "bare_above": false, "legs": false, "shimmer": false, "drops": false,
-	"coil": false, "machine": false,
+	"coil": false, "machine": false, "lamp": false,
 }
 
 
@@ -290,6 +291,7 @@ static func read_species(path: String) -> Dictionary:
 		errors.append("shimmer: only a tree with legs has an arch for it")
 	preset.set_meta(&"legs", data.get("legs", {}))
 	preset.set_meta(&"coil", _with_material("coil", data.get("coil"), TreeWonders.COIL_KEYS, errors))
+	preset.set_meta(&"lamp", _with_material("lamp", data.get("lamp"), TreeWonders.LAMP_KEYS, errors))
 	if data.has("coil") and data.has("legs"):
 		errors.append("coil: a tree stands on that or on legs, not on both")
 	if data.has("machine") and not TreeMachines.wrong_with(data.machine).is_empty():
@@ -515,6 +517,10 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 	var density := species.texel_density / ((species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float) if species.trunk_material is ShaderMaterial else 1.0
 	if not coil.is_empty():
 		TreeWonders.add_coil(root, coil, species.get_meta(&"seed"), density, bark, bark_tubes(bark)[0], _change_surface)
+	var lamp: Dictionary = species.get_meta(&"lamp")
+	var knots: Array[Array] = []
+	if not lamp.is_empty():
+		knots = TreeWonders.add_lamp(root, lamp, species.get_meta(&"seed"), density, bark, bark_tubes(bark)[0], _change_surface)
 	var machine: Dictionary = species.get_meta(&"machine")
 	if not machine.is_empty():
 		_add_machine(root, machine, bark, density, species.get_meta(&"seed"))
@@ -543,6 +549,8 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 		var hanging := TreeWonders.drops(drops, bark, bark_tubes(bark), species.get_meta(&"seed"))
 		for lod in LOD_COUNT:
 			_add_surface(root, lod, "drops", hanging[lod], drops.material)
+	for lod in knots.size():
+		_add_surface(root, lod, "lamp", knots[lod], lamp.material)
 	if not (species.get_meta(&"fronds") as Dictionary).is_empty():
 		_unfold_fronds(root, species, bark)
 	return root

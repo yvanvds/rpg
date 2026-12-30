@@ -196,6 +196,97 @@ The magical trees of the Elderwood (#455), and those of the Brookwood and the Ge
 [The pictures from afar](#from-afar) have the drops too, larger, or they would be lost, and they glow there after dark; the shimmer isn't in them.
 [`tests/test_magical_trees.gd`](../../tests/test_magical_trees.gd) walks under each striderwood between any two of its roots, and through each gatetree from both sides, with the camera behaving.
 
+## The trees that mages made
+
+They were [bred for a use](nature.md#trees-that-mages-made), so each has to show at a glance what that is. Their parts too are made by [`tree_wonders.gd`](../../tools/tree_wonders.gd), from settings in [`data/trees/`](../../data/trees).
+
+**`lamp`**, for the **lamp tree** (#458): on the tip of the generator's trunk a smooth knot of `size` metres (the radius), and `arms` of wood that go `wide` metres out from under it and close again over it, `high` metres up, turned by `twist` degrees on their way. `gapes` is how far they stay open, and `broken` which
+share of them broke off. There are five:
+
+| Kind | High | What it is |
+| - | - | - |
+| `lamptree` | 5.0 m | the usual one |
+| `lamptree_tall` | 5.7 m | the other usual one: slimmer, with fewer leaves |
+| `lamptree_leaning` | 5.1 m | pushed over by wind or a cart, and still lit |
+| `lamptree_wild` | 5.7 m | too many twigs and leaves, round a lamp that never closed |
+| `lamptree_dead` | 4.9 m | grey wood, some arms gone, and the knot dark |
+
+**The light** has to stay the same while one walks up to it, though the tree goes over from a picture into meshes on the way. So it has four parts, which all go by one rule for when a lamp is lit ([`lamp_light.gdshaderinc`](../../scenes/world/lamp_light.gdshaderinc), and `LampGlow.lit()` for the lights; change them together). Each
+lamp comes on at dusk at a moment of its own.
+
+- **The knot** glows itself ([`lamp_knot.gdshader`](../../scenes/world/lamp_knot.gdshader)), by day only a trace.
+- **[The pictures from afar](#from-afar)** have that glow too, on the knot only.
+- **A shine round the knot**, [`LampGlow`](../../scripts/world/lamp_glow.gd): one sheet for each lamp tree on the continent, near and far, all drawn in one go. It never becomes smaller than a few pixels, so a row is a row of small lights a kilometre off.
+- **A real light** at the knot for the nearest few, by [`EmberLights`](../../scripts/world/ember_lights.gd), together with all else that glows: at most six, and two on Low. It is there from 95 m on and grows to its full strength over 40 m, so none jumps on.
+
+Its trunk is solid as any other. [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) has the player run into each of the five and past it, and checks the lights by day and at night.
+
+### The water trees and the burning bush
+
+Made in #459 (draft). They stand in the desert, so they are wonders, [as all that grows there](world-building.md#the-ochre-waste), and not kinds of tree: [`tools/mage_shapes.gd`](../../tools/mage_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+| Id | High | What it is |
+| - | - | - |
+| `water_tree_a` | 4.8 m | the usual one: a pipe from high up the trunk, a valve with a wheel, a gauge, and a bucket on a flat stone |
+| `water_tree_b` | 4.3 m | the thickest, for caravans: two pipes and two spouts, a large wheel, and a trough of stone |
+| `water_tree_c` | 5.4 m | the slim one, mended many times: bands of brass, copper and iron, patches, sleeves on a crooked pipe, a spoke gone, a pole that holds it up, and an older tap that is shut |
+| `water_tree_wild` | 6.0 m | no tap; a peg before it, with a spoon on a string |
+| `burning_bush` | 1.8 m, and the flames 2.8 m | the only one |
+
+- **The tap is on the side of z**, and the bands follow the bark. The metal is the brass, copper and iron of [the cogwoods](#the-trees-that-arent-of-this-earth), but rubbed brighter (`water_brass.tres`), since it is in use. From afar the bands, the gauge and the bucket say what it is.
+- **The wet spot** is a box in which [`wet_ground.gdshader`](../../scenes/world/wet_ground.gdshader) darkens what lies there, so it follows any ground. It fades between 35 and 60 m.
+- **To let one drink there**, later: `WonderField.taps_near(place, reach)` has the water trees whose tap is that near, and `TAP` is where the water comes out. Nothing of the trees has to change.
+- **The flames** are cards along the stems that turn to the camera ([`bush_fire.gdshader`](../../scenes/world/bush_fire.gdshader)). Noise goes up through each and eats a tongue out of it, from three clouds at speeds that never come together again, so it has no loop. A few sparks go up, and there is no smoke. The leaves among them are real leaves, and stay green.
+- **Its light** is its own, a [`FireLight`](../../scripts/world/fire_light.gd): it flickers by noise, moves a little with the flames, and throws the shadows of who stands there. The small scene to look at one asset has it too.
+- **From afar**, at night, it is a small light with a shine over it that never becomes smaller than some pixels (`afar` and `least` in `halo.gdshader`): one sees it from 1.6 km off.
+- **To let it answer**, later (#462): `WonderField.fire.burns` has the flames and the light rise and sink together, 1 being as it is by itself. `WonderField.of_kind("burning_bush", place, reach)` says whether it is near.
+- **It is solid as one steep cap** and not as its twigs, between which one would get caught.
+
+[`tests/test_water_trees.gd`](../../tests/test_water_trees.gd) has the player walk up to each tap and into the bush from all sides, and looks at the fire; [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has them stand on the trees and walk against them.
+
+### The guard trees
+
+Made in #460 (draft). They [keep people away from something](nature.md#trees-that-mages-made), and move by themselves, so each has a skeleton. They are wonders too, put down by hand: [`tools/guard_shapes.gd`](../../tools/guard_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+| Id | High | Strikes | What it is |
+| - | - | - | - |
+| `guard_tree_a` | 8.2 m | 7.6 m | the usual one, with four limbs |
+| `guard_tree_b` | 7.5 m | 7.0 m | the thickest, with three limbs and the largest clubs |
+| `guard_tree_c` | 9.4 m | 8.3 m | tall and bent forward, with four limbs and the stumps of two more |
+
+`guard_limb`, `guard_shield` and `guard_clod` lie in the ring. How far a tree strikes is in `sizes.json`, as `strikes`, for one of size 1.
+
+- **A limb is nine bones in a row**, which [`GuardTree`](../../scripts/world/guard_tree.gd) lays in one bow from the shoulder to where the club has to be: `pose()`. The bow is always as long as the limb, and most of it is in the elbow. So all that moves in the code is where the clubs are, and no animation is stored. The tool lays the limbs with the same function.
+- **No crack at the trunk**: a limb begins in a burl round the point where it turns, two thirds of the way out in the trunk, whose bark swells round it.
+- **Asleep** it sways, by the wind. It **wakes** when the player is within 5.5 m of its ring: crumbs of bark fall, the trunk leans over, all limbs turn that way and one goes up. They go by jerks, as wood that creaks.
+- **It strikes** who is within its reach, and only with a limb that has been up for 1.1 s. That draws back (0.65 to 0.95 s) and falls (0.7 to 0.8 s), slowly at first and fastest just before it hits the ground, with its club trailing behind. Up to when it falls, it aims at who it is for, but for up to 0.9 m beside them; so who keeps walking gets out from under it. Who is out of reach by then is let go. The club bounces, lies for half a second to a second, and is lifted slowly.
+- **Never twice alike**: straight down, across from the left or the right, or with two limbs at once, one on each side. It never does the same one twice in a row, and rather takes another limb.
+- **It settles** 2.5 s after they are 9 m outside its ring.
+- **Dust, crumbs and leaves** fly from where a club comes down ([`GuardDust`](../../scripts/world/guard_dust.gd)), and within 16 m the camera shakes a little.
+- **Limbs go through whoever is there**, and only the trunk and its roots are solid. What a blow does is for #461: `GuardTree.struck(tree, place)`, and `WonderField.struck` for all of them, say where a club hit the ground. `woke` and `settled` are there for a sound, later: the game has none yet.
+- **What it costs elsewhere**: one that is more than 70 m from the player doesn't move, and is drawn as any mesh, with less detail from 26 m and from 65 m on.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows it awake too: `--show guard_tree_a`, and walk up to it. [`tests/test_guard_trees.gd`](../../tests/test_guard_trees.gd) has the player do that with each of the three, stay under the blows, stay just outside, leave, and run into the trunk from all sides.
+
+### The bridges of roots
+
+A [bridge willow](nature.md#trees-that-mages-made) (#464) is three things: two trees and the bridge between them.
+
+**The trees** are of the generator, as all others, and placed as those are: `bridge_willow` (13.9 m) and `bridge_willow_split` (13.5 m, older and wider), and `bridge_birch` (13.2 m) and `bridge_birch_low` (11 m, crooked). Their trunks lean, and they are turned so that they lean over the water (`leans` in
+[`root_bridges.json`](../../data/world/root_bridges.json) says which way each leans by itself: measure it again when the shape of one changes; a test fails when it is off). Their lowest twigs end above the head of who walks there, and above most of what the camera needs.
+
+**The bridge** is made for its place by [`tools/generate_root_bridges.gd`](../../tools/generate_root_bridges.gd), with the shape in [`root_bridge_shape.gd`](../../tools/root_bridge_shape.gd), and is a scene of its own in `assets/bridges/`, so no two are the same. The tool needs the built ground, which it reads to let the floor begin and end in the path.
+
+- **The floor** is of flattened roots side by side, some 1.7 m wide and arched over the water; some cross over. **The rails** are thinner roots with stays between them, 0.95 m high. Thick roots of the trees come round the ends of the bridge and go down the bank.
+- **Worn and mossy**: [`living_roots.gdshader`](../../scenes/world/living_roots.gdshader) lays pale smooth wood where people walk and hold on, moss where they don't, and bark on the rest. The model says where, in the colours of its corners.
+- **Its twigs** are the leaves of its kind of tree, with the wind of all foliage and the colours of the trees at that place (`palette`).
+- **What is solid** is simpler than what one sees: convex blocks for the floor, and one straight block for each rail. One mesh of faces, or a rail of several blocks, holds up a player who walks pressed against it wherever two pieces meet. Only the bridge with the kink has rails of several blocks.
+- **A kink** (`kink`, metres) brings the two halves out beside each other, with a bend and a dip in the middle.
+- It has three levels of detail, at most 45 000 triangles near by, and is drawn up to 320 m.
+
+After a change to the shape: `godot --headless -s tools/generate_root_bridges.gd -- --only tarnhold_roots`, look at it with `scenes/debug/asset_look.tscn` and in the world, and walk over all of them with
+[`tools/worldgen/walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd).
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

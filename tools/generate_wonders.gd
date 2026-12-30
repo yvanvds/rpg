@@ -1,6 +1,6 @@
 extends SceneTree
 ## Builds the mushrooms, the crystals and the ice (#419; docs/design/trees-and-foliage.md, "Mushrooms, crystals and ice"), and what grows and stands in the desert (#415, by
-## tools/desert_shapes.gd) and in the gardens there (#450, by tools/garden_shapes.gd), which WonderField draws: of each of [constant KINDS], [constant Desert.KINDS] and [constant Garden.GARDENS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
+## tools/desert_shapes.gd) and in the gardens there (#450, by tools/garden_shapes.gd), what mages made there (#459, by tools/mage_shapes.gd) and the guard trees (#460, by tools/guard_shapes.gd), which WonderField draws: of each of [constant KINDS], [constant Desert.KINDS], [constant Garden.GARDENS], [constant Mages.MADE] and [constant Guards.KINDS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
 ## first of them as the shape in which it is solid.
 ##
 ## A mushroom is a stem that bends, a cap that is turned round it, uneven, and gills: every level of detail is made anew, with fewer sides. The crystals grow out of a
@@ -20,6 +20,8 @@ const Rocks := preload("res://tools/generate_rocks.gd")
 const Fallen := preload("res://tools/generate_fallen.gd")
 const Desert := preload("res://tools/desert_shapes.gd")
 const Garden := preload("res://tools/garden_shapes.gd")
+const Mages := preload("res://tools/mage_shapes.gd")
+const Guards := preload("res://tools/guard_shapes.gd")
 const OUT := "res://assets/wonders/%s.scn"
 const MATERIAL := "res://assets/wonders/%s.tres"
 const SIZES := "res://assets/wonders/sizes.json"
@@ -107,6 +109,9 @@ func _init() -> void:
 		if ResourceLoader.exists(OUT % id):
 			var made: Node3D = (ResourceLoader.load(OUT % id, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
 			sizes[id] = Rocks.measured(TreeField.meshes_of(made)[0])
+			if made.has_meta(GuardTree.REACH):
+				# The ring that it beats bare.
+				sizes[id].strikes = made.get_meta(GuardTree.REACH)
 			made.free()
 	var file := FileAccess.open(SIZES, FileAccess.WRITE)
 	file.store_string("{\n%s\n}\n" % ",\n".join(sizes.keys().map(func(id: String) -> String: return "\t\"%s\": %s" % [id, JSON.stringify(sizes[id])])))
@@ -117,7 +122,7 @@ func _init() -> void:
 
 ## All that this makes, and that has a size in [constant SIZES].
 static func _kinds() -> Array:
-	return KINDS.keys() + Desert.KINDS.keys() + Garden.GARDENS.keys()
+	return KINDS.keys() + Desert.KINDS.keys() + Garden.GARDENS.keys() + Mages.MADE.keys() + Guards.KINDS.keys()
 
 
 ## The scene of the kind [param id], or null when it can't be made.
@@ -129,7 +134,7 @@ static func make(id: String) -> Node3D:
 	for level in 3:
 		var mesh := ArrayMesh.new()
 		if how.is_empty():
-			var found: Variant = Garden.build(mesh, id, level) if Garden.GARDENS.has(id) else Desert.build(mesh, id, level)
+			var found: Variant = Guards.build(mesh, id, level) if Guards.KINDS.has(id) else Mages.build(mesh, id, level) if Mages.MADE.has(id) else Garden.build(mesh, id, level) if Garden.GARDENS.has(id) else Desert.build(mesh, id, level)
 			if found == null:
 				return null
 			if level == 0:
@@ -147,12 +152,16 @@ static func make(id: String) -> Node3D:
 			solid = mesh.get_faces()
 		if how.has("halo"):
 			_halo(mesh, how)
+		elif id == "burning_bush":
+			_halo(mesh, {"halo": [1.0], "material": "bush_fire"})
 		var part := MeshInstance3D.new()
 		part.name = "%s_LOD%d" % [root.name, level]
 		part.mesh = mesh
 		part.visible = level == 0
 		root.add_child(part)
 		part.owner = root
+	if Guards.KINDS.has(id) and Guards.moves(id):
+		Guards.give_skeleton(root, id)
 	if solid.is_empty():
 		return root
 	var body := StaticBody3D.new()

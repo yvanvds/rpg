@@ -738,7 +738,7 @@ over 35° to 548 m. Since #441 paths go over the ranges and up to two summits, p
 - **The way of a path is sought as [that of a road](#the-roads)**, between the points that the settings name, but each turn costs something, so that it climbs in
   long legs. It is never steeper than 35 %, nearly level round a sharp turn, and level across, with banks of rock. It begins at a road, which gets a fork there.
 - **It wades through the brooks.** Up here those are torrents that fall 0.5 to 1 m in a metre, so a path crosses each on a step of it, up to 22 m from where it would have come by; it goes
-  down between high banks, and it fills the holes in the bed right under it, which can be 2 m deep. Only the Icicle Beck near Tarnhold is wide enough for a bridge, which is not built yet: there one wades too.
+  down between high banks, and it fills the holes in the bed right under it, which can be 2 m deep. Seven of these fords have a [bridge of living roots](#the-bridge-willows) over them (#464), among them the one through the Icicle Beck near Tarnhold, the widest.
 - **It is a road for all that comes later**: in `roads.json`, with its `id`, its `name` and the surface `mountain_path`, so trees, rocks, dead wood, crystals and
   grass keep off it. It is painted as grit with rubble beside it, and where snow lies, that lies over it too (`loose`), trodden thin in its middle.
 - **The forests grow on the ground as it was before.** For their rare trees chance is drawn for one candidate after another, so a few trees fewer at the foot of a path would
@@ -1610,7 +1610,7 @@ outline there says which land is its own.
   else and moves no tree; those with a name stay as they are. In the Gloamwood no giant stands on the crags in the west, from about 125 to 185 m on: at 55 to 78 m they made mountains of 350 m look like hills.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455 and 154 since #456), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455, 154 since #456, 157 since #457, 162 since #458 and 166 since #464), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement (but for a few on [the common](#the-land-round-a-settlement) of one in a forest, #442), within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -2260,6 +2260,7 @@ What this needed of the settings:
 | `"seed"`, of a set or a place | its draws hang on this number and not on how many there are before it, so sets can be added in any order. Give each new one its own |
 | `"needs"`, of a set | on which land alone it lies, as a region has it: the cacti only on sand, `{"sandy": [0.3, 0.6]}`, since the desert goes over into grass at its edge |
 | `"cover"`, of a place | what lies against the foot of its pieces: `"snowy"` when it isn't said |
+| `"why"`, of a place | a line of its story, for who writes or tells about it; it goes into `wonders.json` of the built world too (#459) |
 | `"lies": [x, z, look]`, of a place | then its `"from"` and the `"at"` of its pieces are metres to the right and ahead of there, for who looks that way, and `"way"` turns from that too. So one can lay out a garden and then turn and shift all of it (#450) |
 
 The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushrooms-crystals-and-ice) does its grove. A part or a glade of it has `"stones"` of -0.25 at the least: from -0.3 on, black water stands there.
@@ -2278,6 +2279,22 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | `nine_towers`, The Nine Towers | termite mounds of up to 9 m, west of Green Shelf |
 | `sleeping_coil`, The Sleeping Coil | a coil cactus of 6 m, with young ones, on the stony flats |
 
+**What mages made** stands there by hand too (#459), as places of the same file ([what they are](trees-and-foliage.md#the-water-trees-and-the-burning-bush)). The seven water trees by the roads are where it is farthest to water, 260 to 530 m, some 8 m from the road with their tap towards it:
+
+| Place | What | Where |
+| - | - | - |
+| `first_water`, The First Water | with a bucket | north of Dustgate, where the road comes out of the hills |
+| `mule_trough`, The Mule Trough | with a trough | east of Dustgate |
+| `old_mends`, Old Mends | mended | at the fork in the middle of the Waste |
+| `slow_tap`, The Slow Tap | with a bucket | on the way to Drumsand |
+| `lean_water`, The Lean Water | mended | on the way to Green Shelf |
+| `caravan_trough`, The Caravan Trough | with a trough | north-east of Sandglass, on the way to Copperhithe |
+| `copper_road_tap`, The Smith's Tap | with a bucket | farther along that way, east of Cinder Camp |
+| `untapped_tree`, The Untapped One | without a tap | 440 m from any road, north of Sandglass |
+| `burning_bush`, The Fire That Was Left On | the bush that burns | on a rise between Hare Wells and Long Shadow, 230 m from the nearest road. The ground hides it from only four in ten places on the roads within 1.5 km |
+
+Three more are the last piece of a garden: at Dustgate, Hare Wells and Cinder Camp. For all of these a dozen flowers and tufts of grass went, and nothing else moved.
+
 **What it costs**: GPU time of a frame without → with all wonders, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
 
 | At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
@@ -2286,6 +2303,9 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | a cactus garden (`3000,3330`) | 6.6 → 7.3 ms | 19.1 → 19.9 ms |
 | the glassthorn grove of the Amber Queen (`4128,4950`) | 6.0 → 6.7 ms | 17.4 → 18.6 ms |
 | thorn scrub (`4960,5040`) | 5.0 → 5.8 ms | 15.4 → 16.3 ms |
+| close by the burning bush at night, `--hour 22` (`3161.5,4164.5`, 20; 2026-12-30) | 5.7 → 6.4 ms | 18.2 → 20.5 ms |
+| the same by day | 5.1 → 6.2 ms | 17.7 → 19.9 ms |
+| close by a water tree (`2413,3316`, 108; 2026-12-30) | 4.7 → 4.8 ms | 17.0 → 17.3 ms |
 
 #### The gardens by the water
 
@@ -2306,7 +2326,7 @@ id and by name in [the walk](#a-walk-on-the-continent); what they are made of is
 
 - **Within the circle of the `water`**, which houses keep off, on its edge towards them: so the gardens can stay when the houses come. At Dustgate that side is too steep, and at Green Shelf lower than the pool, so there they lie at the end of it.
 - **Water runs along the shore and not up from it**: a ditch lies level, and somebody lifts the water into its head, with a sweep or a jar.
-- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open, for what comes later (the water trees, #459).
+- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open. Three have a [water tree](#the-ochre-waste) beside them (#459).
 
 **What it costs**: hardly anything. Measured as above (2026-12-29), without → with all wonders, which are the palms and flowers of the oasis too:
 
@@ -2332,9 +2352,49 @@ id and by name in [the walk](#a-walk-on-the-continent); what they are made of is
 | glassthorn grove | `4128,4950` (340); against the sun with `--at 4152,4922 --look 262 --hour 17.5` |
 | the Wadi Garden | `4130,3010` (60) |
 | a seep | `4947,5030` (0) |
+| a water tree | `5054,3276` (116) |
+| the burning bush | `3160.9,4166.5` (20), with `--hour 22`; from afar `2887,3941` (128) |
 
 [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_gardens_solid.gd`](../../tests/test_gardens_solid.gd) does so with all that is in the gardens, and walks over their beds, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
 [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.
+
+### The guard trees
+
+[Guard trees](trees-and-foliage.md#the-guard-trees) (#460) stand where something is worth guarding, thirteen on the whole continent, each put there by hand in [`data/world/guard_trees.json`](../../data/world/guard_trees.json):
+
+| Id and name | What it guards | Shape | Where | Strikes |
+| - | - | - | - | - |
+| `guard_old_tables`, The Table Warden | the giant mushrooms of the Old Tables | b | `-1282,-887` | 7.0 m |
+| `guard_russet_court`, The Doorman | the ring of the Russet Court | a | `-1336,-2500` | 7.6 m |
+| `guard_ember_hearth`, Cold Hands | the Ember Hearth | b | `-2256,-2153` | 6.7 m |
+| `guard_old_way_in`, The One Who Waits | the gatetree of the Old Way In | c | `-1266,-2342` | 8.3 m |
+| `guard_giants_door_left`, Knock | the Giant's Door | c | `-828,-3531` | 8.5 m |
+| `guard_giants_door_right`, Knock Again | the Giant's Door | a | `-858,-3546` | 8.2 m |
+| `guard_thimble_dell`, The Dell's Thumb | the way into Thimble Dell | a | `-1898,976` | 7.4 m |
+| `guard_tinkle_copse`, The Fifth Farmer | Tinkle Copse, from the west | b | `2746,518` | 7.6 m |
+| `guard_heron_ring`, The Ferryman's Mistake | Heron Ring, from the north-west | c | `-892,6523` | 7.9 m |
+| `guard_first_lamp`, The Lamplighter's Friend | the First Lamp, from the south | a | `900,5324` | 7.8 m |
+| `guard_rainmother`, The Umbrella | the Rainmother | c | `-5322,-1429` | 8.3 m |
+| `guard_last_listener`, The Collector | the Last Listener and its coins | b | `-1588,-3402` | 7.0 m |
+| `guard_nodding_stone`, The Other Opinion | the Nodding Stone | a | `-3909,90` | 7.2 m |
+
+Each is a place [in the walk](#a-walk-on-the-continent) by that id: one then stands 9 m outside its ring.
+
+- **The file** says of each its `id`, `name` and `why` (a line of its story), what it `guards`, its `kind`, its `size`, and where it `lies`: x, z and the way in which one looks who comes for what it guards. `litter` is what lies in every ring, with `at` as shares of the reach.
+- **[`guards.py`](../../tools/worldgen/guards.py) reads it**, for three builders. `build_wonders.py` puts them down, as places of the wonders. `build_regions.py` paints the ring as bare, dry earth, with a ragged edge. `build_meadows.py` keeps the bushes out. After a change to the file, run those three, in the order regions, wonders, meadows.
+- **The whole ring has to be free** of trees, rocks, dead wood, roads, water and settlements, and the ground there about level. Where it isn't, `build_wonders.py` prints `NO ROOM` and leaves that tree out, and `check_wonders.py` fails. Its ring is painted even so.
+- **The game knows** from `wonders.json` of the built world, under `landmarks`, where each stands, what it `guards` and how far it `strikes`; in play each is a `GuardTree` in `WonderField.guards`, with that reach.
+
+**No tree and no rock had to go for them**: they stand where the ring was free of those, and of the wonders that were there. In a ring no bush or tuft of grass grows any more.
+
+**What it costs** to stand under one while it strikes, with the dust of two blows in the air: GPU time of a frame without → with the tree and its dust, by turns, on the owner's laptop (RTX 5070 Laptop, 2026-12-30). Other work kept the processor busy, so the GPU was at work for only a part of the time and these are not exact:
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| `guard_rainmother`, in the Gloamwood | 8.4 → 7.9 ms | 25.4 → 24.6 ms |
+| `guard_ember_hearth`, in the Elderwood | 7.4 → 7.3 ms | not measured |
+
+So a limb hides more than it costs. In [the small scene](trees-and-foliage.md#to-look-at-one-by-day-and-at-night), where it hides nothing, the tree takes 0.2 ms and the dust 0.3 ms on Medium. Its movement takes about 0.1 ms of the processor, for the one or two that are near.
 
 ### Hollow trees
 
@@ -2738,6 +2798,7 @@ the trees has to be built again then. `world_build/groves/` has a map to look at
 | `regions` | each with its `palette`, what is `everywhere`, and its `parts`: a `share` and what it `likes`, or a place by hand (`at`); and of `woods`, `groups`, `lone` trees, `fields` and `orchards` how many there are on a square kilometre (`each`), of `roads` and `water` the `share` with a row |
 | `towns`, `near_forests`, `by_hand` | the orchards round the towns; the woods near a forest; and those that are put somewhere |
 | `magical`, `named` | [what is not of this earth](#the-magical-trees) and stands alone where one sees it from a road: its `region`, `kinds` and `count`, how far `apart` and `from_road`, the `steepest` ground, how many metres are `clear` round it, and what it stands `near`; and those with a name |
+| `lamps` | [the lamp trees](#the-lamp-trees): the roads they stand `along`, the `step` from one to the next at a gate and at the end of their `reach` (metres of road from a city and from a town), how far `off` the edge of the road, how common each of the `kinds` is, and which are `sound` enough for a gate, a fork or a bridge |
 | `keeps`, `grounds`, `steep` | how far all of it keeps from what, on which painted ground it grows, and how steep it can be |
 
 #### The windharps on the passes
@@ -2753,6 +2814,69 @@ On every way up of [`climbs.json`](../../data/world/climbs.json), by each of its
 - One with an `id`, a `name` and a place `from` which one sees it is in the list of the walk: Old Wintersong, on the Frosthorn.
 
 Places to look at them from, with `--at X,Z --look DEGREES`: `-820,-4806` 87 and closer by `-726,-4814` 70 (Old Wintersong), `-1352,-4864` 0 (the Snow Cup), `-2376,-4754` 8 (the Hoar Cleft), `2442,-4808` 335 (the Long Shoulder), `4362,-728` 47 (the Iron Saddle) and `4300,-362` 167 (the Windhorn).
+
+#### The lamp trees
+
+Along the main roads near the cities and towns stand [lamp trees](nature.md#trees-that-mages-made) (#458). [`lamp_trees.py`](../../tools/worldgen/lamp_trees.py) puts them there for `build_groves.py`, by `"lamps"` in [`groves.json`](../../data/world/groves.json):
+
+- **They come last of all trees**, and nothing moves for them or gives way: each stands between what is there. Where its own place is taken it stands up to 8 m farther along the road, on the other side, or up to a metre farther from it.
+- **How far they go** is measured along the main roads from the nearest gate: 1000 m from a city, 480 m from a town. At the gate there are 26 m from one to the next, at the end 60 m.
+- **Some have a place of their own**: a pair before each gate, one where main roads meet, and one at each end of a bridge or a ford through a river, also far from a town. The others stand at even distances between those, on one side of the road or on both in turn.
+- **At those places stands a sound one.** Of the others about one in six leans, grew wild or is dead.
+- **They keep off** all roads, water, settlements, caves, trunks and dead wood, and stand clear of most of the crown of a tree beside them. In a closed wood they may stand nearer to it, as the road does.
+- There are **789** on the continent. For 14 there is no room; the build says where. They are at Copperquay, whose gate is at the end of a bridge of 159 m, and at the northern gate of Stillmere, where the shore begins right beside the road.
+
+`check_groves.py` fails when one stands beside no main road, or when a city or a town with such a road has no lamp before any of its gates.
+
+Places to look at them from, at night (`--hour 23`), at dusk (`--hour 20.3`) and by day, with `--at X,Z --look DEGREES`:
+
+| From | `--look` | What one sees |
+| - | - | - |
+| `1477,994` | 230 | an open road to Barleymoot, 330 m before its gate: from light to light |
+| `1321,1215` | 183 | the gate of Barleymoot, with lamps under old oaks |
+| `1145,-1258` | 147 | the road from the north to Stillmere, along the shore |
+| `1353,-321` | 90 | an avenue in autumn colours by Stillmere, with lamps between its trees |
+| `1541,-309` | 335 | where roads meet, under poplars |
+| `-5646,-2357` | 201 | the gate of Evenbough in the Gloamwood |
+| `552,-398` | 70 | the roads round Stillmere from afar, as rows of small lights |
+
+**What they cost**: GPU time of a frame at night without the lamp trees → with them and their lights, on the owner's laptop (RTX 5070 Laptop, 2026-12-30, no other render going on), with `tools/render_forest.gd --time 1`:
+
+| At | Medium, 1920 × 1080 | Medium with the owner's effects, 2560 × 1440 |
+| - | - | - |
+| where roads meet by Stillmere (`1541,-309,335`), with the most lamps near by | 5.8 → 6.2 ms | 21.0 → 21.7 ms |
+| the road along the shore to Stillmere (`1145,-1258,147`) | 6.1 → 6.5 ms | 20.8 → 21.4 ms |
+
+A second run with them gave the same, but for one of 7.2 ms on Medium where the roads meet. By day the lights are out, and what is left is the few small trees.
+
+#### The bridge willows
+
+Over nine brooks, where a path or a track had a ford that was deep, steep or awkward, two trees hold a [bridge of living roots](nature.md#trees-that-mages-made) (#464), 10 to 13 m long. [`root_bridges.json`](../../data/world/root_bridges.json) says where each is, how far it reaches and
+where its trees stand. How they are made is in [Trees and foliage](trees-and-foliage.md#the-bridges-of-roots).
+
+- **The ground, the brook and the path stay as they are.** The ford is still there, under the bridge.
+- **[`RootBridges`](../../scripts/world/root_bridges.gd) puts the bridges in the world**, in the game and in the walk. The ground is a map of heights, so who asks what is under somebody gets the floor of the bridge from `GroundHeight.floor_under()`: a game saved on a bridge goes on there.
+- **[`root_bridges.py`](../../tools/worldgen/root_bridges.py) places their trees** for `build_groves.py`, the very last of all. What stands or lies in the way of a bridge or in the trunk of one of its trees goes, and the build says what: two coppice stools in the Gloamwood. It stops when that would be a tree with a name.
+  Rocks, wonders and bushes are placed after them and keep off paths, water and trees by themselves. `check_groves.py` fails when a bridge is without a tree.
+- **After a change** to where one is: `tools/generate_root_bridges.gd` for that one, then `build_groves.py` and what comes after it.
+
+| Name | Where | What | From | `--look` |
+| - | - | - | - | - |
+| The Long Handshake | over the Icicle Beck below Tarnhold | willows, 13 m | `-2390.4,-3589.8` | 119 |
+| The Salt Birches | on the path to Hoarhaven | birches, 13 m | `-2438.4,-6165.7` | 89 |
+| Elder and Younger | at the foot of the Long Shoulder | willows, 12 m | `2331.8,-3792` | 164 |
+| The Postman's Birches | near the north beach | birches, 10 m | `1615.6,-6167.2` | 54 |
+| The Goat's Bridge | on the way up to the Snow Cup Pass, over a steep gully | birches, 10 m | `-1179.8,-4050.3` | 143 |
+| The Unpaid Bill | on the path from Stonybridge into the Ironback | willows, 10 m | `3578.2,-1045.9` | 4 |
+| The Held Breath | below the Iron Saddle, over a deep gully | birches, 10 m | `3994,-668.6` | 17 |
+| The Dry Feet | in the Gloamwood, on the way to the grove of the Rainmother | willows, 10 m | `-5506.9,-1432.5` | 132 |
+| The Difference of Opinion | on the goblins' track to Lid Rock: the one with the kink | willows, 12 m | `-5756.6,-76.4` | 353 |
+
+In the walk each is a place too: `--at tarnhold_roots`.
+
+[`walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd) sends the real player over all of them in both directions, in the middle and pressed against either rail, and at each from eight sides, in about 70 s for three at a time. On 2026-12-30 none stuck, fell through or had to climb a step.
+
+**What they cost**: a bridge near by makes no difference that can be measured. GPU time of a frame without → with it, at `2331.8,-3792` (`--look 164`), on the owner's laptop on 2026-12-30: 8.5 → 8.5 ms on Medium at 1920 × 1080, 25.0 → 24.8 ms with the owner's effects at 2560 × 1440. All trees in sight there, of which its two are the only ones near by: 7.9 → 8.5 ms and 22.3 → 24.7 ms.
 
 #### Places to look at the trees of the open land
 

@@ -318,7 +318,9 @@ settled, move the decision into its concept's file
 - **Live vs. pre-generated content**: how much world content is generated live
   during play versus pre-generated at build time. The current lean is "a lot at
   build time". (See [World building](design/world-building.md).)
-- **Combat design**: combat exists but is rare. Nothing is designed yet. How
+- **Combat design**: combat exists but is rare. The owner said on 2026-12-28 that
+  fighting will come, but that the game isn't centred on it: no monsters
+  everywhere, but perhaps aggressive animals, and hunting. Nothing more is designed yet. How
   the player gains moves is recorded in
   [`progression.md`](design/progression.md#fighting); they need a fixed list of
   effects the engine can execute

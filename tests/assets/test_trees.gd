@@ -920,6 +920,38 @@ func test_a_trunk_can_be_wound_like_a_corkscrew() -> void:
 	assert_string_contains("\n".join(_species(data).errors), "coil: it needs a \"by\"")
 
 
+func test_a_lamp_tree_holds_a_knot_in_its_arms() -> void:
+	var data := _sample_data()
+	data["_comment"] = "The sample, with a lamp on it."
+	var without: Node3D = GenerateTrees.build(_species(_sample_data()).species)
+	autofree(without)
+	data["lamp"] = {"material": "res://assets/trees/lamp_knot.tres", "size": 0.2, "arms": 6.0, "thick": 0.03, "wide": 0.4, "high": 0.8, "twist": 60.0, "gapes": 0.0, "broken": 0.0}
+	var read := _species(data)
+	assert_eq(read.get("errors", []).size(), 0, "%s" % [read.get("errors")])
+	var tree: Node3D = GenerateTrees.build(read.species)
+	autofree(tree)
+	var before := Vector3.INF
+	for lod in 3:
+		var mesh := (tree.find_child("*_LOD%d" % lod, true, false) as MeshInstance3D).mesh as ArrayMesh
+		var middle := LampGlow.knot_of(mesh)
+		assert_true(middle.is_finite(), "LOD%d has a knot that gives light" % lod)
+		assert_true(lod == 0 or middle.distance_to(before) < 0.05, "in the same place from any distance")
+		before = middle
+		for place: Vector3 in mesh.surface_get_arrays(mesh.surface_find_by_name("lamp"))[Mesh.ARRAY_VERTEX]:
+			assert_between(place.distance_to(middle), 0.1, 0.32)
+		var added := _bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX].size() as int - _bark_arrays(without, lod)[Mesh.ARRAY_VERTEX].size() as int
+		assert_gt(added, 60, "LOD%d has arms round it" % lod)
+		var over := 0
+		for place: Vector3 in _bark_arrays(tree, lod)[Mesh.ARRAY_VERTEX]:
+			over += int(place.y > middle.y + 0.25 and Vector2(place.x - middle.x, place.z - middle.z).length() < 0.25)
+		assert_gt(over, 5, "LOD%d: they close over it" % lod)
+	assert_eq(LampGlow.knot_of((without.find_child("*_LOD0", true, false) as MeshInstance3D).mesh), Vector3.INF)
+	data.lamp.erase("arms")
+	data.lamp["oil"] = 1.0
+	var errors := "\n".join(_species(data).errors)
+	assert_string_contains(errors, "lamp")
+
+
 func _sample_with_machine() -> Dictionary:
 	var data := _sample_data()
 	data["_comment"] = "The sample, with one of each part in it."

@@ -14,6 +14,8 @@ const WOOD := Rect2(250, -500, 150, 1000)
 const COURT := Vector2(-440, 430)
 ## Its pieces are given from there, for who looks east (#450).
 const NOOK := Vector2(-440, 380)
+## Where a guard tree stands (#460).
+const WARDEN := Vector2(-440, 330)
 
 static var _is_made := false
 var _world := "world"
@@ -60,7 +62,7 @@ func _wonders() -> Dictionary:
 			"wood": {"seed": 4, "area": {"feature": "wood"}, "forest": "wood", "parts": {"dark": {"sets": {"troops": 30}}, "*": {"sets": {"rings": 12}}}},
 		},
 		"landmarks": [],
-		"places": [{"id": "court", "name": "The Court", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
+		"places": [{"id": "court", "name": "The Court", "why": "Nobody dances here.", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
 			"round": [{"kinds": {"redcap_a": 1}, "count": [5, 5], "at": [2.0, 6.0], "size": [1.0, 1.5]}]},
 			{"id": "nook", "name": "The Nook", "lies": [NOOK.x, NOOK.y, 90], "from": [0, -10], "pieces": [{"kind": "giant_russet", "at": [3, 5]}]}],
 		"brackets": {"wood": {"trees": ["oak_tall"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [1, 3], "size": [0.6, 1.2], "high": [0.4, 2.4],
@@ -145,6 +147,8 @@ func test_without_trees_a_forest_has_none_and_with_them_they_stand_between() -> 
 	_check_the_brackets(field)
 	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Court", "The Nook"])
 	assert_eq(field.landmarks[0].look, 0.0)
+	assert_eq(field.landmarks[0].why, "Nobody dances here.")
+	assert_false(field.landmarks[1].has("why"))
 	assert_eq(Array(field.near(Vector3(COURT.x, 0, COURT.y), 8.0)).size(), 6, "the giant, with five round it")
 	var nook: Dictionary = field.landmarks[1]
 	assert_almost_eq(Vector2(nook.from[0], nook.from[1]), NOOK + Vector2(-10, 0), Vector2(0.01, 0.01), "who looks east stands west of it")
@@ -398,6 +402,44 @@ func test_a_region_over_others_moves_nothing_of_theirs() -> void:
 
 static func _standing(field: WonderField) -> Array:
 	return range(field.count()).map(func(one: int) -> String: return "%s %s" % [field.kind_of(one), field.transform_of(one)])
+
+
+## A guard tree (#460) is put where nothing is in its ring, and left out, which is said, where there is something; the ring is painted bare.
+func test_a_guard_tree_has_its_ring_to_itself_or_is_left_out() -> void:
+	if not _has_world():
+		return
+	var wonders := _wonders()
+	for kind: String in ["guard_tree_b", "guard_clod"]:
+		wonders.kinds[kind] = {}
+	_write("guard_trees.json", {"litter": [{"kinds": {"guard_clod": 1}, "count": [6, 6], "at": [0.9, 1.0], "size": [0.8, 1.0]}],
+			"trees": [{"id": "warden", "name": "The Warden", "why": "It watches.", "guards": "court", "kind": "guard_tree_b", "lies": [WARDEN.x, WARDEN.y, 180], "size": 1.1},
+					{"id": "lost", "name": "The Lost One", "why": "It stands in the road.", "guards": "road", "kind": "guard_tree_b", "lies": [0, World.ROAD_Z + 6.0, 0], "size": 1.0}]})
+	var built := _build(wonders)
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json")])
+	DirAccess.remove_absolute(_scratch("guard_trees.json"))
+	assert_eq(built[0], 0, built[1])
+	assert_string_contains(built[1], "NO ROOM: the guard tree lost is left out")
+	assert_eq(checked[0], 1)
+	assert_string_contains(checked[1], "but for lost")
+	var field: WonderField = autofree(WonderField.open(_scratch("world")))
+	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.id), ["court", "nook", "warden"])
+	var warden: Dictionary = field.landmarks[2]
+	assert_eq(warden.guards, "court")
+	assert_almost_eq(warden.strikes as float, 7.7, 0.01)
+	assert_eq(warden.look, 180.0, "one comes from the north")
+	assert_lt(warden.from[1] as float, WARDEN.y - 15.0)
+	assert_eq(field.guards.size(), 0, "none moves yet")
+	field.trodden_in(Rect2())
+	assert_eq(field.guards.map(func(tree: GuardTree) -> String: return tree.title), ["warden"])
+	assert_almost_eq(field.guards[0].reach, 7.7, 0.01)
+	var inside := Array(field.near(Vector3(WARDEN.x, 0, WARDEN.y), 7.7)).map(func(piece: int) -> String: return field.kind_of(piece))
+	assert_eq(inside.count("guard_tree_b"), 1)
+	assert_eq(inside.count("guard_tree_b") + inside.count("guard_clod"), inside.size(), "nothing else is in it")
+	assert_gt(inside.size(), 3)
+	var output := []
+	OS.execute(_python(), PackedStringArray(["-B", "-c", "import sys, numpy as np; sys.path.insert(0, sys.argv[1]); import guards; x = np.array([[100.0, 104.0, 111.0, 300.0]]); "
+			+ "print(guards.beaten([[100.0, 0.0, 7.7]], x, 0.0 * x, lambda *_: 0.0 * x).tolist())", ProjectSettings.globalize_path("res://tools/worldgen")]), output, true)
+	assert_string_contains(output[0], "[[1.0, 1.0, 0.0, 0.0]]")
 
 
 func test_what_is_wrong_with_the_settings_is_said() -> void:
