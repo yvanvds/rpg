@@ -221,7 +221,7 @@ TOOLS = {
     },
     "asset_look": {
         "tests": ["test_asset_look.gd"],
-        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/wonder_field.gd",
+        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/lamp_glow.gd", "scenes/world/lamp_*.gdshader*", "scripts/world/wonder_field.gd",
                   "scripts/world/procedural_tree.gd", "tools/worldgen/built_regions.gd"],
     },
     "world_walk": {
@@ -376,7 +376,7 @@ SECONDS = {
     "tests/test_talk_step.gd": 19,
     "tests/test_talk_step_village.gd": 29,
     "tests/test_theft_village.gd": 7,
-    "tests/test_tree_field.gd": 32,
+    "tests/test_tree_field.gd": 40,
     "tests/test_tree_shapes.gd": 13,
     "tests/test_village.gd": 5,
     "tests/test_village_npc_day.gd": 25,

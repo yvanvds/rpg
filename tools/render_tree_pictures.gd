@@ -30,6 +30,14 @@ const LARGER := 4
 const QUALITY := 0.9
 const LANTERN_BARK := preload("res://scenes/world/lantern_bark.gdshader")
 const SHIMMER := preload("res://scenes/world/gate_shimmer.gdshader")
+## The knot of a lamp tree (#458): what glows on it, as light as pale wood.
+const KNOT := """shader_type spatial;
+render_mode unshaded;
+
+void fragment() {
+	ALBEDO = FOR_PICTURE == 1 ? vec3(1.2, 1.0, 1.0) : NORMAL * 0.5 + 0.5;
+}
+"""
 ## Drops (#455) as what glows on bark, and a little larger, or they would be less than a pixel.
 const DROPS := """shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -67,6 +75,8 @@ render_mode unshaded, blend_disabled;
 uniform sampler2D drawn : filter_nearest, repeat_disable;
 uniform int times;
 uniform bool is_light;
+// Of a kind on which only a part glows: what is round a thin trunk is mixed with it from afar, and must not glow either.
+uniform bool is_dark = false;
 
 vec4 mean(ivec2 place, int size) {
 	vec4 sum = vec4(0.0);
@@ -89,7 +99,7 @@ void fragment() {
 			sum += mean(place + ivec2(round(vec2(cos(float(side) * PI / 4.0), sin(float(side) * PI / 4.0)) * float(ring))), size);
 		}
 	}
-	vec3 found = sum.a < 1.0 ? vec3(0.25, 0.5, 0.0) : sum.rgb / sum.a;
+	vec3 found = sum.a < 1.0 ? vec3(0.25, is_dark ? 0.0 : 0.5, 0.0) : sum.rgb / sum.a;
 	found.r = is_light ? sqrt(clamp(found.r / 3.0, 0.0, 1.0)) : found.r;
 	COLOR = vec4(found, covered);
 }
@@ -181,10 +191,12 @@ func _take(id: String, pass_number: int) -> Image:
 	var tree: Node3D = (load(TreeField.TREES % id) as PackedScene).instantiate()
 	var mesh := TreeField.meshes_of(tree)[0]
 	tree.free()
+	var is_dark := TreeField.has_drops(mesh) or LampGlow.knot_of(mesh).is_finite()
+	_smaller.set_shader_parameter(&"is_dark", is_dark and pass_number == 1)
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	for surface in mesh.get_surface_count():
-		shown.set_surface_override_material(surface, _for_picture(mesh.surface_get_material(surface), pass_number, TreeField.has_drops(mesh)))
+		shown.set_surface_override_material(surface, _for_picture(mesh.surface_get_material(surface), pass_number, is_dark))
 	_large.add_child(shown)
 	shown.set_instance_shader_parameter(ProceduralTree.LEAF_COLOR_PARAMETER, Vector3.ONE * 0.2)
 	var about := TreeField.picture_of(mesh)
@@ -215,6 +227,8 @@ static func _for_picture(material: ShaderMaterial, pass_number: int, with_drops 
 		shader.code = LANTERN_BARK.code.replace("shader_type spatial;\n", "shader_type spatial;\nrender_mode unshaded;\n" + define)
 	elif material.shader == TreeField.DROPS:
 		shader.code = DROPS.replace("shader_type spatial;\n", "shader_type spatial;\n" + define)
+	elif material.shader == LampGlow.KNOT:
+		shader.code = KNOT.replace("render_mode unshaded;\n", "render_mode unshaded;\n" + define)
 	elif material.shader == SHIMMER:
 		# From afar there is none.
 		shader.code = "shader_type spatial;\nvoid fragment() { discard; }"

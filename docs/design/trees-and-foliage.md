@@ -196,6 +196,31 @@ The magical trees of the Elderwood (#455), and those of the Brookwood and the Ge
 [The pictures from afar](#from-afar) have the drops too, larger, or they would be lost, and they glow there after dark; the shimmer isn't in them.
 [`tests/test_magical_trees.gd`](../../tests/test_magical_trees.gd) walks under each striderwood between any two of its roots, and through each gatetree from both sides, with the camera behaving.
 
+## The trees that mages made
+
+They were [bred for a use](nature.md#trees-that-mages-made), so each has to show at a glance what that is. Their parts too are made by [`tree_wonders.gd`](../../tools/tree_wonders.gd), from settings in [`data/trees/`](../../data/trees).
+
+**`lamp`**, for the **lamp tree** (#458): on the tip of the generator's trunk a smooth knot of `size` metres (the radius), and `arms` of wood that go `wide` metres out from under it and close again over it, `high` metres up, turned by `twist` degrees on their way. `gapes` is how far they stay open, and `broken` which
+share of them broke off. There are five:
+
+| Kind | High | What it is |
+| - | - | - |
+| `lamptree` | 5.0 m | the usual one |
+| `lamptree_tall` | 5.7 m | the other usual one: slimmer, with fewer leaves |
+| `lamptree_leaning` | 5.1 m | pushed over by wind or a cart, and still lit |
+| `lamptree_wild` | 5.7 m | too many twigs and leaves, round a lamp that never closed |
+| `lamptree_dead` | 4.9 m | grey wood, some arms gone, and the knot dark |
+
+**The light** has to stay the same while one walks up to it, though the tree goes over from a picture into meshes on the way. So it has four parts, which all go by one rule for when a lamp is lit ([`lamp_light.gdshaderinc`](../../scenes/world/lamp_light.gdshaderinc), and `LampGlow.lit()` for the lights; change them together). Each
+lamp comes on at dusk at a moment of its own.
+
+- **The knot** glows itself ([`lamp_knot.gdshader`](../../scenes/world/lamp_knot.gdshader)), by day only a trace.
+- **[The pictures from afar](#from-afar)** have that glow too, on the knot only.
+- **A shine round the knot**, [`LampGlow`](../../scripts/world/lamp_glow.gd): one sheet for each lamp tree on the continent, near and far, all drawn in one go. It never becomes smaller than a few pixels, so a row is a row of small lights a kilometre off.
+- **A real light** at the knot for the nearest few, by [`EmberLights`](../../scripts/world/ember_lights.gd), together with all else that glows: at most six, and two on Low. It is there from 95 m on and grows to its full strength over 40 m, so none jumps on.
+
+Its trunk is solid as any other. [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) has the player run into each of the five and past it, and checks the lights by day and at night.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

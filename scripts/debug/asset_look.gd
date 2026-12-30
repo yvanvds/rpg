@@ -41,6 +41,7 @@ var problem := ""
 var _hours: Array[float] = []
 var _out := ""
 var _lights: Dictionary[OmniLight3D, Vector2] = {}  # Of each how strong it is, and whether it is out by day.
+var _lamps: Array[OmniLight3D] = []  # Those of them that come on as a lamp tree does (#458).
 var _wind: Wind
 
 @onready var _player: CharacterBody3D = $Player
@@ -118,7 +119,7 @@ func show_things(ids: Array, palette := "", ground := "soil_turf") -> void:
 
 func _process(_delta: float) -> void:
 	for light in _lights:
-		light.light_energy = _lights[light].x * (1.0 - SunCycle.shown_twilight * _lights[light].y)
+		light.light_energy = _lights[light].x * (LampGlow.lit((light.get_parent() as Node3D).position, SunCycle.shown_twilight) if light in _lamps else 1.0 - SunCycle.shown_twilight * _lights[light].y)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -176,6 +177,7 @@ func _light(thing: Node3D) -> void:
 	light.omni_attenuation = 1.3
 	var glow := TreeField.glow_of(mesh)
 	var shine := WonderField.glow_of(mesh)
+	var knot := LampGlow.knot_of(mesh)
 	if glow.x + glow.y + glow.z >= EmberLights.LEAST:
 		var color := glow / glow[glow.max_axis_index()]
 		var how := EmberLights.OF_MOSS if TreeField.is_mossy(mesh) else EmberLights.OF_DROPS if TreeField.has_drops(mesh) else Vector3(EmberLights.HIGH, EmberLights.REACH, EmberLights.STRENGTH)
@@ -186,6 +188,12 @@ func _light(thing: Node3D) -> void:
 		light.position = Vector3.UP * how.x
 		light.omni_range = how.y
 		_lights[light] = Vector2(how.z, float(TreeField.is_mossy(mesh) or TreeField.has_drops(mesh)))
+		if knot.is_finite():
+			light.position = knot
+			light.omni_range = EmberLights.OF_LAMPS.x
+			_lights[light] = Vector2(EmberLights.OF_LAMPS.y, 1.0)
+			_lamps.append(light)
+			thing.add_child(LampGlow.of([knot], [1.0]))
 	elif not shine.is_empty():
 		light.light_color = shine[0]
 		light.light_color.a = 1.0

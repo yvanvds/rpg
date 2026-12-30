@@ -5,7 +5,8 @@
 
 It reads the files as the game does, and goes over every one: none may float or be buried, stand on a road, in water, in a settlement or the mouth of a cave, in the closed wood or a felled ground of a forest, or in the trunk of another; and
 the trees of the forests have to be there all as build_trees.py left them. It says how many trees and which places there are in each region, how far one is from a small wood in the open
-land, and exits 1 when something is wrong.
+land, and exits 1 when something is wrong. The lamp trees (#458) may stand in a closed wood, for a road goes through it there, but have
+to stand beside a road of theirs, and a city or a town that such a road goes to must have some before its gates.
 """
 
 import argparse
@@ -29,6 +30,7 @@ import check_rocks  # noqa: E402
 import fallen  # noqa: E402
 import groves  # noqa: E402
 import meadows  # noqa: E402
+import roads  # noqa: E402
 import rocks  # noqa: E402
 import stands  # noqa: E402
 
@@ -36,6 +38,8 @@ FLOATS = 0.02  # metres that a tree can stand above the ground
 SUNK = 2.5  # and in it: on the steepest slope the roots of the widest go in so deep, or they would show on the lower side
 OPEN = ("grassland", "plains", "heath")  # the land in which one is never far from a small wood
 IN_SIGHT = 400.0  # metres
+BY_ROAD = 16.0  # metres that a lamp tree is from the middle of such a road at the most
+AT_GATE = 20.0  # and from the end of it before a town that it lights
 MOSTLY = 0.6  # of that land has one so near
 
 
@@ -91,10 +95,24 @@ def check(world, layout, caves, forests, what, which_meadows):
         none(inside, f"stand in {place['id']}")
     for cave in builder.caves:
         none(np.hypot(x - cave["mouth"][0], z - cave["mouth"][1]) < build_trees.BY_CAVE, "stand at the mouth of a cave")
-    none(~builder.is_free(x, z), "stand in a forest that is not open there, or where people cleared it")
+    lamps = np.isin(own, [names.index(name) for name in settings["lamps"].get("kinds", ())])
+    none(~lamps & ~builder.is_free(x, z), "stand in a forest that is not open there, or where people cleared it")
     away = cKDTree(numbers[:, [0, 2]]).query(np.column_stack([x, z]), k=2)[0][:, 1]
     none(away < 0.35, "stand in the trunk of another")
 
+    if settings["lamps"]:
+        ways = [(road, line) for road, line in roads.read(os.path.join(world, "ground")) if road["importance"] in settings["lamps"]["along"]]
+        off = np.zeros(len(x), bool)
+        off[lamps] = cKDTree(np.concatenate([line[:, :2] for _, line in ways])).query(np.column_stack([x[lamps], z[lamps]]))[0] > BY_ROAD
+        none(off, "are lamp trees and stand beside no road of theirs")
+        towns = {place["id"] for place in builder.layout.get("settlements", []) if place.get("kind") in settings["lamps"]["reach"]}
+        # Not where a bridge ends at the gate: there is only water beside the road.
+        at_gates = [(id, line[end, :2]) for road, line in ways for id, end in ((road.get("from"), 0), (road.get("to"), -1)) if id in towns
+                    and not any(cross["kind"] == "bridge" and np.hypot(*(line[end, :2] - cross["at"])) < cross["span"] / 2 + AT_GATE for cross in road.get("crossings", ()))]
+        dark = [id for id, end in at_gates if not (np.hypot(x[lamps] - end[0], z[lamps] - end[1]) < AT_GATE).any()]
+        print(f"{int(lamps.sum())} lamp trees; {len(at_gates) - len(dark)} of the {len(at_gates)} gates with a road that has them are lit" + (f"; the dark ones are of {', '.join(sorted(set(dark)))}" if dark else ""))
+        for id in sorted(set(dark) - {id for id, _ in at_gates if id not in dark}):
+            problems.append(f"no gate of {id} has a lamp tree")
     print(f"{int(mine.sum())} trees and bushes outside the forests")
     for number in range(len(before["forests"]), len(facts["forests"])):
         id, some = facts["forests"][number]["id"], region == number

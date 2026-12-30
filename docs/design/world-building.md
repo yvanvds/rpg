@@ -1610,7 +1610,7 @@ outline there says which land is its own.
   else and moves no tree; those with a name stay as they are. In the Gloamwood no giant stands on the crags in the west, from about 125 to 185 m on: at 55 to 78 m they made mountains of 350 m look like hills.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455 and 154 since #456), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455, 154 since #456, 157 since #457 and 162 since #458), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement (but for a few on [the common](#the-land-round-a-settlement) of one in a forest, #442), within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -2738,6 +2738,7 @@ the trees has to be built again then. `world_build/groves/` has a map to look at
 | `regions` | each with its `palette`, what is `everywhere`, and its `parts`: a `share` and what it `likes`, or a place by hand (`at`); and of `woods`, `groups`, `lone` trees, `fields` and `orchards` how many there are on a square kilometre (`each`), of `roads` and `water` the `share` with a row |
 | `towns`, `near_forests`, `by_hand` | the orchards round the towns; the woods near a forest; and those that are put somewhere |
 | `magical`, `named` | [what is not of this earth](#the-magical-trees) and stands alone where one sees it from a road: its `region`, `kinds` and `count`, how far `apart` and `from_road`, the `steepest` ground, how many metres are `clear` round it, and what it stands `near`; and those with a name |
+| `lamps` | [the lamp trees](#the-lamp-trees): the roads they stand `along`, the `step` from one to the next at a gate and at the end of their `reach` (metres of road from a city and from a town), how far `off` the edge of the road, how common each of the `kinds` is, and which are `sound` enough for a gate, a fork or a bridge |
 | `keeps`, `grounds`, `steep` | how far all of it keeps from what, on which painted ground it grows, and how steep it can be |
 
 #### The windharps on the passes
@@ -2753,6 +2754,40 @@ On every way up of [`climbs.json`](../../data/world/climbs.json), by each of its
 - One with an `id`, a `name` and a place `from` which one sees it is in the list of the walk: Old Wintersong, on the Frosthorn.
 
 Places to look at them from, with `--at X,Z --look DEGREES`: `-820,-4806` 87 and closer by `-726,-4814` 70 (Old Wintersong), `-1352,-4864` 0 (the Snow Cup), `-2376,-4754` 8 (the Hoar Cleft), `2442,-4808` 335 (the Long Shoulder), `4362,-728` 47 (the Iron Saddle) and `4300,-362` 167 (the Windhorn).
+
+#### The lamp trees
+
+Along the main roads near the cities and towns stand [lamp trees](nature.md#trees-that-mages-made) (#458). [`lamp_trees.py`](../../tools/worldgen/lamp_trees.py) puts them there for `build_groves.py`, by `"lamps"` in [`groves.json`](../../data/world/groves.json):
+
+- **They come last of all trees**, and nothing moves for them or gives way: each stands between what is there. Where its own place is taken it stands up to 8 m farther along the road, on the other side, or up to a metre farther from it.
+- **How far they go** is measured along the main roads from the nearest gate: 1000 m from a city, 480 m from a town. At the gate there are 26 m from one to the next, at the end 60 m.
+- **Some have a place of their own**: a pair before each gate, one where main roads meet, and one at each end of a bridge or a ford through a river, also far from a town. The others stand at even distances between those, on one side of the road or on both in turn.
+- **At those places stands a sound one.** Of the others about one in six leans, grew wild or is dead.
+- **They keep off** all roads, water, settlements, caves, trunks and dead wood, and stand clear of most of the crown of a tree beside them. In a closed wood they may stand nearer to it, as the road does.
+- There are **789** on the continent. For 14 there is no room; the build says where. They are at Copperquay, whose gate is at the end of a bridge of 159 m, and at the northern gate of Stillmere, where the shore begins right beside the road.
+
+`check_groves.py` fails when one stands beside no main road, or when a city or a town with such a road has no lamp before any of its gates.
+
+Places to look at them from, at night (`--hour 23`), at dusk (`--hour 20.3`) and by day, with `--at X,Z --look DEGREES`:
+
+| From | `--look` | What one sees |
+| - | - | - |
+| `1477,994` | 230 | an open road to Barleymoot, 330 m before its gate: from light to light |
+| `1321,1215` | 183 | the gate of Barleymoot, with lamps under old oaks |
+| `1145,-1258` | 147 | the road from the north to Stillmere, along the shore |
+| `1353,-321` | 90 | an avenue in autumn colours by Stillmere, with lamps between its trees |
+| `1541,-309` | 335 | where roads meet, under poplars |
+| `-5646,-2357` | 201 | the gate of Evenbough in the Gloamwood |
+| `552,-398` | 70 | the roads round Stillmere from afar, as rows of small lights |
+
+**What they cost**: GPU time of a frame at night without the lamp trees → with them and their lights, on the owner's laptop (RTX 5070 Laptop, 2026-12-30, no other render going on), with `tools/render_forest.gd --time 1`:
+
+| At | Medium, 1920 × 1080 | Medium with the owner's effects, 2560 × 1440 |
+| - | - | - |
+| where roads meet by Stillmere (`1541,-309,335`), with the most lamps near by | 5.8 → 6.2 ms | 21.0 → 21.7 ms |
+| the road along the shore to Stillmere (`1145,-1258,147`) | 6.1 → 6.5 ms | 20.8 → 21.4 ms |
+
+A second run with them gave the same, but for one of 7.2 ms on Medium where the roads meet. By day the lights are out, and what is left is the few small trees.
 
 #### Places to look at the trees of the open land
 

@@ -157,6 +157,58 @@ func test_without_whole_built_trees_there_are_none() -> void:
 	assert_null(TreeField.open(broken), "a file that is not whole")
 
 
+## A lamp tree (#458) lights the road from its knot, once it is dark; all of them have their shine, near and far, but not a dead one.
+func test_lamp_trees_are_lit_at_dusk() -> void:
+	var world := "user://test_tree_field_lamps"
+	var near: Array[Vector3] = [Vector3(3, 0, -10), Vector3(-3, 0, -40), Vector3(3, 0, -70)]
+	SmallForest.write(world, {"lamptree": near + [Vector3(0, 0, -900)] as Array[Vector3], "lamptree_dead": [Vector3(3, 0, 5)]})
+	var field := TreeField.open(world)
+	add_child_autofree(field)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	field.begin(camera, null, null)
+	assert_eq(field.lamps.multimesh.instance_count, 4, "a shine for each that gives light, also far off")
+	var day := SunCycle.shown_twilight
+	SunCycle.shown_twilight = 0.0
+	field.embers._process(0.1)
+	var lights := field.embers.lit()
+	assert_eq(lights.size(), 3, "the near ones have a real light, and the dead one has none")
+	for i in 3:
+		assert_between(lights[i].position.y, 3.0, 5.5, "at its knot")
+		assert_almost_eq(Vector2(lights[i].position.x, lights[i].position.z), Vector2(near[i].x, near[i].z), Vector2.ONE * 0.5)
+	assert_gt(lights[0].light_energy, 0.9 * EmberLights.OF_LAMPS.y)
+	assert_lt(lights[2].light_energy, lights[0].light_energy, "one farther off comes over the last metres")
+	field.quality = "low"
+	field.embers._process(1.0)
+	assert_eq(field.embers.lit().size(), EmberLights.LIGHTS.low, "fewer on the lowest setting")
+	SunCycle.shown_twilight = 1.0
+	field.embers._process(1.0)
+	assert_eq(field.embers.lit()[0].light_energy, 0.0, "and none by day")
+	SunCycle.shown_twilight = day
+	# Not all in the same moment, and each only once.
+	var half := range(20).map(func(i: int) -> float: return LampGlow.lit(Vector3(i * 9.0, 0, 0), 0.8))
+	assert_true(half.min() < 0.2 and half.max() > 0.8, "at dusk some are lit and some are not yet: %s" % [half])
+
+
+## They stand right beside the roads: one runs into a trunk, but not through it, and past it when one doesn't run straight at it.
+func test_one_does_not_get_stuck_at_a_lamp_tree() -> void:
+	var world := "user://test_tree_field_lamps_walk"
+	var shapes := ["lamptree", "lamptree_tall", "lamptree_leaning", "lamptree_wild", "lamptree_dead"]
+	var trees := {}
+	for i in shapes.size():
+		trees[shapes[i]] = [Vector3(200.0 + 12.0 * i, 0, -8)]
+	SmallForest.write(world, trees)
+	var field := TreeField.open(world)
+	add_child_autofree(field)
+	field.begin(_player.get_node(^"%Camera3D"), null, _player)
+	for shape: String in shapes:
+		var foot: Vector3 = trees[shape][0]
+		await _run_north(foot + Vector3(0, 0, 3.0), 30)
+		assert_gt(Vector2(_player.global_position.x - foot.x, _player.global_position.z - foot.z).length(), BODY, "%s is solid" % shape)
+		var ends := await _run_north(foot + Vector3(0.25, 0, 3.0), 65)
+		assert_lt(ends.z, foot.z - 1.0, "%s: one slides past it" % shape)
+
+
 ## Worked out on the GPU, so only with a display.
 func test_near_ones_are_drawn_whole_and_far_ones_as_pictures() -> void:
 	if RenderingServer.get_rendering_device() == null:

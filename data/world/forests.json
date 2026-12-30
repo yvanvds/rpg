@@ -159,7 +159,12 @@
 		"cogwood_frame": {"crown": 6.8, "free": 3.0, "size": [0.94, 1.08], "family": "oak"},
 		"windharp": {"crown": 2.6, "free": 1.3, "size": [0.95, 1.1]},
 		"windharp_low": {"crown": 3.0, "free": 1.3, "size": [0.95, 1.1]},
-		"windharp_twin": {"crown": 3.5, "free": 1.9, "size": [0.95, 1.05]}
+		"windharp_twin": {"crown": 3.5, "free": 1.9, "size": [0.95, 1.05]},
+		"lamptree": {"crown": 0.6, "free": 0.35, "size": [0.95, 1.06], "family": "lamptree"},
+		"lamptree_tall": {"crown": 0.6, "free": 0.35, "size": [0.94, 1.03], "family": "lamptree"},
+		"lamptree_leaning": {"crown": 1.4, "free": 0.35, "size": [0.95, 1.06], "family": "lamptree"},
+		"lamptree_wild": {"crown": 1.2, "free": 0.4, "size": [0.94, 1.08], "family": "lamptree"},
+		"lamptree_dead": {"crown": 0.6, "free": 0.35, "size": [0.92, 1.05], "family": "lamptree"}
 	},
 	"forests": {
 		"elderwood": {

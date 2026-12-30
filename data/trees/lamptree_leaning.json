@@ -1,0 +1,17 @@
+{
+	"_comment": "One that leans: the ground gave way, or a cart ran into it.",
+	"name": "LamptreeLeaning",
+	"seed": 4583,
+	"bark_material": "res://assets/trees/beech_bark.tres",
+	"leaf_material": "res://assets/trees/beech_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.85, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {"height": 4.0, "radius_bottom": 0.12, "radius_top": 0.05, "lean": 1.15, "wobble": 0.25, "quality": 2, "flare": 0.7, "flare_height": 0.07, "flare_lobes": 0.8, "sink_depth": 0.35},
+	"branch_levels": [
+		{"count": 3, "terminal": true, "start": 0.6, "end": 0.94, "angle": 48.0, "length": 0.13, "radius": 0.32, "segments": 3, "gnarl": 0.8, "up_force": 0.5}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.3, "leaf_canopy_normals": 0.6, "leaf_inner_ao": 0.2, "leaf_count": 1, "leaf_size": 0.24, "leaf_start": 0.5, "leaf_angle": 45.0},
+	"lamp": {"material": "res://assets/trees/lamp_knot.tres", "size": 0.19, "arms": 5.0, "thick": 0.034, "wide": 0.36, "high": 0.7, "twist": 45.0, "gapes": 0.12, "broken": 0.0}
+}

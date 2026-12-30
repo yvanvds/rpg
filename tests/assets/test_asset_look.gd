@@ -48,6 +48,24 @@ func test_things_stand_beside_each_other_before_the_player_by_day_and_at_night()
 	assert_true(lights.all(func(light: OmniLight3D) -> bool: return light.light_energy < 0.01), "and not by day")
 
 
+## A lamp tree (#458) has its light and its shine at its knot, as in the game.
+func test_a_lamp_tree_burns_at_night() -> void:
+	var look := _open("--show lamptree --hour 23 --hour 13")
+	assert_eq(look.problem, "")
+	await wait_process_frames(2)
+	var tree: Node3D = look.shown.lamptree
+	var light: OmniLight3D = tree.find_children("*", "OmniLight3D", true, false)[0]
+	assert_gt(light.light_energy, 0.9 * EmberLights.OF_LAMPS.y)
+	assert_gt(light.position.y, 3.0, "at its knot")
+	assert_eq(tree.find_children("*", "MultiMeshInstance3D", true, false).size(), 1)
+	var next := InputEventKey.new()
+	next.keycode = KEY_H
+	next.pressed = true
+	look._unhandled_key_input(next)
+	await wait_process_frames(2)
+	assert_lt(light.light_energy, 0.01, "and not by day")
+
+
 func test_what_it_does_not_know_is_said() -> void:
 	for wrong: Array in [["--show oak_of_glass", "there is no oak_of_glass"], ["--show fern --ground lava", "there is no ground lava"], ["--hour 12", "nothing to --show"],
 			["--show fern --wind jam", "there is no wind jam"], ["--show", "it does not know --show"], ["--show fern --hour noon", "it does not know --hour noon"]]:

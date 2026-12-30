@@ -1,0 +1,17 @@
+{
+	"_comment": "A dead one: grey, without a leaf, half its arms broken off, and its knot dark.",
+	"name": "LamptreeDead",
+	"seed": 4585,
+	"bark_material": "res://assets/trees/windharp_bark.tres",
+	"leaf_material": "res://assets/trees/beech_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.85, 1.0],
+	"takes_leaf_palette": false,
+	"collision_max_height": 2.0,
+	"trunk": {"height": 3.9, "radius_bottom": 0.12, "radius_top": 0.05, "lean": 0.35, "wobble": 0.3, "quality": 2, "flare": 0.7, "flare_height": 0.07, "flare_lobes": 0.8, "sink_depth": 0.35},
+	"branch_levels": [
+		{"count": 3, "terminal": true, "start": 0.6, "end": 0.94, "angle": 48.0, "length": 0.1, "radius": 0.32, "segments": 3, "gnarl": 0.5, "up_force": 0.5, "broken_chance": 0.7}
+	],
+	"foliage": {"type": "none"},
+	"lamp": {"material": "res://assets/trees/lamp_knot_dead.tres", "size": 0.17, "arms": 6.0, "thick": 0.034, "wide": 0.36, "high": 0.78, "twist": 40.0, "gapes": 0.35, "broken": 0.5}
+}

@@ -291,6 +291,7 @@ Most kinds are missing from most parts. What each has is data, in [`groves.json`
 - **Near a forest** the small woods are of its kinds: firs and larches round the Northfirs, oaks and beeches round the Elderwood, duskleaves round the Gloamwood.
 - **By hand** are Tinkle Copse, slender beeches and birches that are the only trees in the middle of the Long Acres, and the bent birches of Skerry Lights.
 - **On the ways up into the mountains** stand [windharps](world-building.md#the-windharps-on-the-passes) (#457), the only trees there are in the snow.
+- **Along the main roads near the cities and towns** stand [lamp trees](#trees-that-mages-made) (#458), between the trees that were there.
 - **Round the towns** are orchards, most at Withyend, and beds of osiers at Withybridge.
 
 ## Trees
@@ -336,6 +337,17 @@ Most kinds are missing from most parts. What each has is data, in [`groves.json`
 | Glassthorn | a desert tree with translucent, amber thorns that light up against the sun | Ochre Waste | **made** and **placed** in groves of its own (#415, draft), in code, in the same way: `glassthorn_a`, `glassthorn_b` and `glassthorn_c`; bark of the fir |
 | Verdigris tree | copper-green bark and leaves | along the Verdigris | **made** and **placed** on its banks (#414, approved), with `tools/generate_trees.gd` from `verdigris`, `verdigris_leaning` and `verdigris_young`: [bark like old copper](trees-and-foliage.md#the-trees-of-the-open-land) from the scan Bark003, leaves from LeafSet014 |
 | Parasol tree | flat, stacked layers of rose-coloured leaves | the lee side of the Ironback | **made** and **placed** on its southern slopes (#414, approved), in the same way, from `parasol`, `parasol_low` and `parasol_young`: a crown in [storeys](trees-and-foliage.md#the-trees-of-the-open-land); leaves from LeafSet030 |
+
+### Trees that mages made
+
+The invented trees above grew by themselves, however strange they are. These did not: mages bred them for a use, and people plant them where they are of use. So one finds them near people, in rows and at even distances, and not in the wild; and each looks like
+what it is for. How they are made is in [Trees and foliage](trees-and-foliage.md#the-trees-that-mages-made).
+
+| Tree | What it is, and what it is for | Where | State |
+|---|---|---|---|
+| Lamp tree | slim and straight, 5 to 6 m, with hardly a leaf; its few branches close round one glowing knot at the top. A warm, steady light on the road from dusk to dawn; by day a pale, smooth knot with a trace of light. Not all came out well: here and there one is dead and dark, one leans, and one has grown wild | along the main roads near the cities and towns, before their gates, where roads meet, and at bridges and fords; farther out they stand wider apart, and then there are none. Not along tracks and paths | **made** and **placed** (#458, draft), with `tools/generate_trees.gd` from `lamptree`, `lamptree_tall`, `lamptree_leaning`, `lamptree_wild` and `lamptree_dead`: bark and leaves of the beech. [Where they stand](world-building.md#the-lamp-trees) |
+
+Planned are trees that give water and a bush that burns (#459), and trees that keep watch (#460).
 
 ## Bushes
 

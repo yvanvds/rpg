@@ -9,7 +9,8 @@ and in the rest stand
 - loose groups on the hills, where roads meet and at bridges and fords;
 - single trees;
 - on the ways up into the mountains the windharps (#457), each put there by hand, all of one way across the same wind;
-- and, after all that, the magical ones (lone_wonders.py).
+- after all that, the magical ones (lone_wonders.py);
+- and last, along the well travelled roads, the lamp trees (lamp_trees.py).
 
 Near a forest a wood can be of the kinds that the forest has.
 
@@ -43,6 +44,8 @@ PART = {"share": 0.0, "likes": {}, "at": [], "ring": 0.0}
 WHAT = {"woods": "each", "groups": "each", "lone": "each", "fields": "each", "orchards": "each", "roads": "share", "water": "share"}
 RECIPES = {"woods": "woods", "groups": "groups", "fields": "rows", "roads": "rows", "water": "rows", "orchards": "orchards"}
 WINDHARP = {"kind": None, "at": None, "size": 1.0, "id": "", "name": "", "why": "", "from": []}
+# The lamp trees along the main roads (lamp_trees.py).
+LAMPS = {"along": None, "step": None, "reach": None, "off": None, "kinds": None, "sound": None}
 TRIES = 8  # places in each square of the land that are looked at for what goes there
 # The squares, in metres: no more than one wood, group, tree, row or orchard in each.
 PITCH = {"woods": 200.0, "groups": 150.0, "lone": 90.0, "fields": 210.0, "orchards": 330.0}
@@ -54,7 +57,7 @@ def read_settings(kinds, forests, regions, sets, path=SETTINGS):
     """The settings, with every key filled in. [kinds] are those of the trees, [forests] the names of the forests, [regions] those of the meadows, and [sets] those of what can lie in a wood."""
     with open(path, encoding="utf-8") as f:
         settings = json.load(f)
-    of_all = {"magical": {}, "named": []}
+    of_all = {"magical": {}, "named": [], "lamps": {}}
     settings = {**of_all, **settings}
     if set(settings) - {"_comment", *of_all} != KEYS:
         raise SettingsError(f"groves.json must have {', '.join(sorted(KEYS))}; look at {', '.join(sorted((set(settings) - {'_comment', *of_all}) ^ KEYS))}")
@@ -128,6 +131,14 @@ def read_settings(kinds, forests, regions, sets, path=SETTINGS):
     for i, one in enumerate(settings["named"]):
         one = settings["named"][i] = filled(f"the tree {one.get('id')}", one, NAMED)
         known(f"the tree {one['id']}", [one["kind"]], {kind for magical in settings["magical"].values() for kind in magical["kinds"]})
+    if settings["lamps"]:
+        lamps = settings["lamps"] = filled("lamps", settings["lamps"], LAMPS)
+        known("lamps", lamps["kinds"], kinds)
+        known("lamps (sound)", lamps["sound"], lamps["kinds"])
+        known("lamps (along)", lamps["along"], ("main", "lesser", "track", "path"))
+        known("lamps (reach)", lamps["reach"], ("city", "town", "camp", "grove"))
+        if not lamps["sound"]:
+            raise SettingsError("groves.json: lamps needs kinds that are sound, for the gates and the crossroads")
     known("near_forests", settings["near_forests"]["woods"], forests)
     for forest, woods in settings["near_forests"]["woods"].items():
         known(f"near {forest}", woods, settings["woods"])

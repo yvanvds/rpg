@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Places the trees outside the forests (#414; docs/design/world-building.md, "The trees of the open land"): small woods, rows along roads, water and fields, orchards, loose groups
-and single trees; and the windharps on the ways up into the mountains (#457).
+and single trees; the windharps on the ways up into the mountains (#457); and the lamp trees along the main roads (#458).
 
     tools/worldgen/build_trees.py        # first: the forests, on the detailed ground
     tools/worldgen/build_groves.py       # then this, before the regions, the rocks, the wonders and the meadows
@@ -45,6 +45,7 @@ import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import groves  # noqa: E402
 import lake_shores  # noqa: E402
+import lamp_trees  # noqa: E402
 import lone_wonders  # noqa: E402
 import meadows  # noqa: E402
 import paint  # noqa: E402
@@ -601,6 +602,9 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
         harps, harp_numbers = _of_tiles(some, harps, harp_numbers)
         kept = [(kind, numbers), (harps, harp_numbers), *((trees, their_numbers) for trees, their_numbers, *_ in woods), _standing_elsewhere(were, before, len(names))]
     more, mine, named = _magical(builder, plan, kinds, crown, free, kept, trees, more, mine, some)
+    if settings["lamps"]:
+        more, mine, left_out = _lamps(builder, plan, kinds, crown, free, kept, more, mine, (lying_kind, lying), some)
+        say(f"{sum(one['what'] == 'lamp' for one in plan.listed)} lamp trees; {len(left_out)} found no room" + (": " + ", ".join(f"{why} at {x:.0f}, {z:.0f}" for why, x, z in left_out) if left_out else ""))
 
     # All of them have the colours of their region.
     regions = list(settings["regions"])
@@ -624,7 +628,7 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
 
     counts = np.bincount(all_kinds, minlength=len(kinds))
     say(f"{len(woods)} woods of {int(np.median([one['trees'] for one in plan.listed if one['what'] == 'wood'] or [0]))} trees, and more under them; " +
-        ", ".join(f"{sum(one['what'] == what for one in plan.listed)} {name}" for what, name in (("orchard", "orchards"), ("group", "groups"), ("roads", "rows along roads"), ("water", "along water"), ("fields", "along fields"), ("magical", "magical trees"))))
+        ", ".join(f"{sum(one['what'] == what for one in plan.listed)} {name}" for what, name in (("orchard", "orchards"), ("group", "groups"), ("roads", "rows along roads"), ("water", "along water"), ("fields", "along fields"), ("magical", "magical trees"), ("lamp", "lamp trees"))))
     say(f"{len(all_kinds)} trees and bushes: " + ", ".join(f"{count} {name}" for name, count in zip(kinds, counts) if count))
     squares = some_tiles.Squares(*some_tiles.in_order(np.concatenate([kind, all_kinds]), np.concatenate([numbers, all_numbers]), np.concatenate([forest, region_of(all_numbers)]), build_trees.CELL))
     lies = some_tiles.Squares(*some_tiles.in_order(np.concatenate([lying_kind, all_lying[0]]), np.concatenate([lying, all_lying[1]]), np.concatenate([lying_in, region_of(all_lying[1])]), build_trees.CELL))
@@ -657,11 +661,11 @@ def _of_tiles(some, kind, numbers):
 
 
 def _standing_elsewhere(were, before, forests):
-    """What stands in the other tiles of what this tool put there, but for the magical trees, which come last: (kinds, numbers)."""
+    """What stands in the other tiles of what this tool put there, but for the magical trees and the lamp trees, which come last: (kinds, numbers)."""
     trees = were[1].only(were[1].table[:, 3] >= forests)
     numbers = trees.numbers.astype(np.float64)
     numbers[:, [0, 2]] = np.round(numbers[:, [0, 2]], 2)
-    magical = np.array([(one["x"], one["z"]) for one in before["places"] if one["what"] == "magical"]).reshape(-1, 2)
+    magical = np.array([(one["x"], one["z"]) for one in before["places"] if one["what"] in ("magical", "lamp")]).reshape(-1, 2)
     others = cKDTree(magical).query(numbers[:, [0, 2]])[0] > 0.1 if len(magical) and len(numbers) else np.ones(len(numbers), bool)
     return trees.kinds()[others], numbers[others]
 
@@ -684,6 +688,29 @@ def _magical(builder, plan, kinds, crown, free, kept, trees, numbers, mine, some
     # One is never left out, however far off.
     more = np.column_stack([x, height, z, turn, size, size, np.tan(np.radians(slope)), np.full(len(found), SURELY), np.zeros(len(found))])
     return np.concatenate([numbers, more]), np.concatenate([mine, kind.astype(int)]), named
+
+
+def _lamps(builder, plan, kinds, crown, free, kept, numbers, mine, lying, some):
+    """As _magical(), with the lamp trees after them, between all that stands and what is [lying] in the forests: and how many found no room."""
+    # Of those that are thin where one walks below them it is the trunk that is in the way.
+    which = np.concatenate([their_kinds for their_kinds, _ in kept] + [mine])
+    standing = np.concatenate([their_numbers[:, :5] for _, their_numbers in kept] + [numbers[:, :5]])
+    ways = roads.read(os.path.join(plan.world, "ground"))
+    along = cKDTree(np.concatenate([line[:, :2] for road, line in ways if road["importance"] in plan.settings["lamps"]["along"]] or [np.full((1, 2), 1e9)]))
+    near = along.query(lying[1][:, [0, 2]])[0] < 20.0 if len(lying[1]) else np.zeros(0, bool)
+    starts, ends, wide, _ = fallen.lines(lying[0][near], lying[1][near], builder.fallen["kinds"])
+    pieces = [(np.linspace(start, end, int(np.hypot(*(end - start))) + 2), much) for start, end, much in zip(starts, ends, wide)]
+    logs = np.concatenate([np.zeros((0, 2))] + [points for points, _ in pieces])
+    logs_wide = np.concatenate([np.zeros(0)] + [np.full(len(points), much) for points, much in pieces])
+    lamps = lamp_trees.Lamps(builder, ways, np.concatenate([standing[:, [0, 2]], logs]), np.concatenate([crown[which] * standing[:, 4], np.zeros(len(logs))]), np.concatenate([free[which] * standing[:, 4], logs_wide]))
+    found, why = lamps.all()
+    for (_, x, _, z, *_), at in zip(found, why):
+        plan.note("lamp", at, x, z)
+    if some is not None:
+        found = found[some.have(found[:, 1], found[:, 3])]
+    kind, x, height, z, slope, size, turn = found.T
+    more = np.column_stack([x, height, z, turn, size, size, np.tan(np.radians(slope)), np.full(len(found), SURELY), np.zeros(len(found))])
+    return np.concatenate([numbers, more]), np.concatenate([mine, kind.astype(int)]), lamps.left_out
 
 
 def main():
