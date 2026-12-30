@@ -2260,6 +2260,7 @@ What this needed of the settings:
 | `"seed"`, of a set or a place | its draws hang on this number and not on how many there are before it, so sets can be added in any order. Give each new one its own |
 | `"needs"`, of a set | on which land alone it lies, as a region has it: the cacti only on sand, `{"sandy": [0.3, 0.6]}`, since the desert goes over into grass at its edge |
 | `"cover"`, of a place | what lies against the foot of its pieces: `"snowy"` when it isn't said |
+| `"why"`, of a place | a line of its story, for who writes or tells about it; it goes into `wonders.json` of the built world too (#459) |
 | `"lies": [x, z, look]`, of a place | then its `"from"` and the `"at"` of its pieces are metres to the right and ahead of there, for who looks that way, and `"way"` turns from that too. So one can lay out a garden and then turn and shift all of it (#450) |
 
 The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushrooms-crystals-and-ice) does its grove. A part or a glade of it has `"stones"` of -0.25 at the least: from -0.3 on, black water stands there.
@@ -2278,6 +2279,22 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | `nine_towers`, The Nine Towers | termite mounds of up to 9 m, west of Green Shelf |
 | `sleeping_coil`, The Sleeping Coil | a coil cactus of 6 m, with young ones, on the stony flats |
 
+**What mages made** stands there by hand too (#459), as places of the same file ([what they are](trees-and-foliage.md#the-water-trees-and-the-burning-bush)). The seven water trees by the roads are where it is farthest to water, 260 to 530 m, some 8 m from the road with their tap towards it:
+
+| Place | What | Where |
+| - | - | - |
+| `first_water`, The First Water | with a bucket | north of Dustgate, where the road comes out of the hills |
+| `mule_trough`, The Mule Trough | with a trough | east of Dustgate |
+| `old_mends`, Old Mends | mended | at the fork in the middle of the Waste |
+| `slow_tap`, The Slow Tap | with a bucket | on the way to Drumsand |
+| `lean_water`, The Lean Water | mended | on the way to Green Shelf |
+| `caravan_trough`, The Caravan Trough | with a trough | north-east of Sandglass, on the way to Copperhithe |
+| `copper_road_tap`, The Smith's Tap | with a bucket | farther along that way, east of Cinder Camp |
+| `untapped_tree`, The Untapped One | without a tap | 440 m from any road, north of Sandglass |
+| `burning_bush`, The Fire That Was Left On | the bush that burns | on a rise between Hare Wells and Long Shadow, 230 m from the nearest road. The ground hides it from only four in ten places on the roads within 1.5 km |
+
+Three more are the last piece of a garden: at Dustgate, Hare Wells and Cinder Camp. For all of these a dozen flowers and tufts of grass went, and nothing else moved.
+
 **What it costs**: GPU time of a frame without → with all wonders, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-28; no other render at the start, and work on the processor beside it):
 
 | At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
@@ -2286,6 +2303,9 @@ The region names the Wadi Garden under `"grows_in"`, as [the Gloamwood](#mushroo
 | a cactus garden (`3000,3330`) | 6.6 → 7.3 ms | 19.1 → 19.9 ms |
 | the glassthorn grove of the Amber Queen (`4128,4950`) | 6.0 → 6.7 ms | 17.4 → 18.6 ms |
 | thorn scrub (`4960,5040`) | 5.0 → 5.8 ms | 15.4 → 16.3 ms |
+| close by the burning bush at night, `--hour 22` (`3161.5,4164.5`, 20; 2026-12-30) | 5.7 → 6.4 ms | 18.2 → 20.5 ms |
+| the same by day | 5.1 → 6.2 ms | 17.7 → 19.9 ms |
+| close by a water tree (`2413,3316`, 108; 2026-12-30) | 4.7 → 4.8 ms | 17.0 → 17.3 ms |
 
 #### The gardens by the water
 
@@ -2306,7 +2326,7 @@ id and by name in [the walk](#a-walk-on-the-continent); what they are made of is
 
 - **Within the circle of the `water`**, which houses keep off, on its edge towards them: so the gardens can stay when the houses come. At Dustgate that side is too steep, and at Green Shelf lower than the pool, so there they lie at the end of it.
 - **Water runs along the shore and not up from it**: a ditch lies level, and somebody lifts the water into its head, with a sweep or a jar.
-- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open, for what comes later (the water trees, #459).
+- **Few and small**: 3 to 13 pieces in some 12 by 8 m. The land behind the beds is left open. Three have a [water tree](#the-ochre-waste) beside them (#459).
 
 **What it costs**: hardly anything. Measured as above (2026-12-29), without → with all wonders, which are the palms and flowers of the oasis too:
 
@@ -2332,6 +2352,8 @@ id and by name in [the walk](#a-walk-on-the-continent); what they are made of is
 | glassthorn grove | `4128,4950` (340); against the sun with `--at 4152,4922 --look 262 --hour 17.5` |
 | the Wadi Garden | `4130,3010` (60) |
 | a seep | `4947,5030` (0) |
+| a water tree | `5054,3276` (116) |
+| the burning bush | `3160.9,4166.5` (20), with `--hour 22`; from afar `2887,3941` (128) |
 
 [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has the real player stand on every cactus, trunk, mound and bone and walk against it, [`tests/test_gardens_solid.gd`](../../tests/test_gardens_solid.gd) does so with all that is in the gardens, and walks over their beds, [`tests/test_wonder_field.gd`](../../tests/test_wonder_field.gd) walks through a tuft and against a column, and
 [`tests/assets/test_worldgen_wonders.gd`](../../tests/assets/test_worldgen_wonders.gd) lays a region over another on a small ground, in the parts of open land without trees.

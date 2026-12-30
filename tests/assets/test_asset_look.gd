@@ -66,6 +66,16 @@ func test_a_lamp_tree_burns_at_night() -> void:
 	assert_lt(light.light_energy, 0.01, "and not by day")
 
 
+## The burning bush (#459) throws the light that it has in the game.
+func test_the_burning_bush_has_its_own_light() -> void:
+	var look := _open("--show burning_bush --show water_tree_a --hour 23")
+	assert_eq(look.problem, "")
+	await wait_process_frames(2)
+	assert_eq(look.shown.burning_bush.find_children("*", "FireLight", true, false).size(), 1)
+	assert_eq(look.shown.burning_bush.find_children("*", "OmniLight3D", true, false).size(), 1, "and no other")
+	assert_eq(look.shown.water_tree_a.find_children("*", "OmniLight3D", true, false).size(), 0)
+
+
 func test_what_it_does_not_know_is_said() -> void:
 	for wrong: Array in [["--show oak_of_glass", "there is no oak_of_glass"], ["--show fern --ground lava", "there is no ground lava"], ["--hour 12", "nothing to --show"],
 			["--show fern --wind jam", "there is no wind jam"], ["--show", "it does not know --show"], ["--show fern --hour noon", "it does not know --hour noon"]]:

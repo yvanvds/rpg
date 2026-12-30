@@ -1371,6 +1371,7 @@
 		"res://assets/wonders/bracket_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/bracket_b.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/bracket_glow.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
+		"res://assets/wonders/burning_bush.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/chanterelle_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/coil_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/coil_b.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
@@ -1438,6 +1439,7 @@
 		"res://assets/wonders/sun_crystal_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/sunthread_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/textures/desert_leaves.webp": {"tool": "res://tools/generate_desert_textures.py", "status": "draft", "licence": "CC0", "source": "https://ambientcg.com/a/LeafSet013"},
+		"res://assets/wonders/textures/fire_noise.webp": {"tool": "res://tools/generate_desert_textures.py", "status": "draft"},
 		"res://assets/wonders/textures/garden_leaves.webp": {"tool": "res://tools/generate_desert_textures.py", "status": "draft"},
 		"res://assets/wonders/textures/gazania_albedo.webp": {"tool": "res://tools/generate_desert_textures.py", "status": "draft", "licence": "CC0", "source": "https://polyhaven.com/a/flower_gazania"},
 		"res://assets/wonders/textures/ice_albedo.webp": {"tool": "res://tools/generate_wonder_textures.py", "status": "draft", "licence": "CC0", "source": "https://ambientcg.com/a/Ice004"},
@@ -1450,7 +1452,11 @@
 		"res://assets/wonders/thorn_bush_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/thorn_tree_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
 		"res://assets/wonders/thorn_tree_b.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
-		"res://assets/wonders/violet_cap_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"}
+		"res://assets/wonders/violet_cap_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
+		"res://assets/wonders/water_tree_a.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
+		"res://assets/wonders/water_tree_b.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
+		"res://assets/wonders/water_tree_c.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"},
+		"res://assets/wonders/water_tree_wild.scn": {"tool": "res://tools/generate_wonders.gd", "status": "draft"}
 	},
 	"hand_made": [
 		"res://assets/characters/base_body/body_skin.tres",
@@ -1632,6 +1638,8 @@
 		"res://assets/wonders/bracket.tres",
 		"res://assets/wonders/bracket_glow.tres",
 		"res://assets/wonders/bracket_glow_halo.tres",
+		"res://assets/wonders/bush_fire.tres",
+		"res://assets/wonders/bush_fire_halo.tres",
 		"res://assets/wonders/chanterelle.tres",
 		"res://assets/wonders/coil.tres",
 		"res://assets/wonders/column.tres",
@@ -1679,6 +1687,12 @@
 		"res://assets/wonders/thorn_bark.tres",
 		"res://assets/wonders/thorn_leaf.tres",
 		"res://assets/wonders/tuft.tres",
-		"res://assets/wonders/violet_cap.tres"
+		"res://assets/wonders/violet_cap.tres",
+		"res://assets/wonders/water_bark.tres",
+		"res://assets/wonders/water_brass.tres",
+		"res://assets/wonders/water_dial.tres",
+		"res://assets/wonders/water_leaf.tres",
+		"res://assets/wonders/water_wood.tres",
+		"res://assets/wonders/wet_ground.tres"
 	]
 }

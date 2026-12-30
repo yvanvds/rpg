@@ -221,7 +221,7 @@ TOOLS = {
     },
     "asset_look": {
         "tests": ["test_asset_look.gd"],
-        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/lamp_glow.gd", "scenes/world/lamp_*.gdshader*", "scripts/world/wonder_field.gd",
+        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/lamp_glow.gd", "scenes/world/lamp_*.gdshader*", "scripts/world/wonder_field.gd", "scripts/world/fire_light.gd", "scenes/world/bush_fire.gdshader",
                   "scripts/world/procedural_tree.gd", "tools/worldgen/built_regions.gd"],
     },
     "world_walk": {
@@ -248,7 +248,7 @@ TOOLS = {
                   "scripts/world/water_plant_field.gd", "scripts/world/shores.gd", "scripts/world/shore_map.gd", "scenes/world/water_plant.gdshader",
                   "assets/plants/water_plants.tres", "data/world/water_plants.json",
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "scenes/world/fallen.gdshader", "scripts/world/rock_field.gd", "scenes/world/rock*.gdshader*",
-                  "scripts/world/wonder_field.gd", "scenes/world/mushroom.gdshader", "scenes/world/crystal.gdshader", "scenes/world/ice.gdshader", "scenes/world/halo.gdshader", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scripts/world/wonder_field.gd", "scenes/world/mushroom.gdshader", "scenes/world/crystal.gdshader", "scenes/world/ice.gdshader", "scenes/world/halo.gdshader", "scenes/world/bush_fire.gdshader", "scenes/world/wet_ground.gdshader", "scripts/world/fire_light.gd", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
@@ -270,6 +270,7 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/desert_shapes.gd",
+    "tools/mage_shapes.gd",
     "tools/garden_shapes.gd",
     "tools/generate_desert_textures.py",
     "tools/generate_fallen.gd",
@@ -338,8 +339,9 @@ SECONDS = {
     "tests/test_rock_field.gd": 8,
     "tests/test_rocks_solid.gd": 36,
     "tests/test_wonder_field.gd": 24,
-    "tests/test_wonders_solid.gd": 67,
+    "tests/test_wonders_solid.gd": 73,
     "tests/test_gardens_solid.gd": 13,
+    "tests/test_water_trees.gd": 12,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 5,
     "tests/test_dryads.gd": 6,

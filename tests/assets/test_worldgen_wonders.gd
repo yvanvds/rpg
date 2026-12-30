@@ -60,7 +60,7 @@ func _wonders() -> Dictionary:
 			"wood": {"seed": 4, "area": {"feature": "wood"}, "forest": "wood", "parts": {"dark": {"sets": {"troops": 30}}, "*": {"sets": {"rings": 12}}}},
 		},
 		"landmarks": [],
-		"places": [{"id": "court", "name": "The Court", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
+		"places": [{"id": "court", "name": "The Court", "why": "Nobody dances here.", "from": [COURT.x, COURT.y + 20.0], "pieces": [{"kind": "giant_russet", "at": [COURT.x, COURT.y]}],
 			"round": [{"kinds": {"redcap_a": 1}, "count": [5, 5], "at": [2.0, 6.0], "size": [1.0, 1.5]}]},
 			{"id": "nook", "name": "The Nook", "lies": [NOOK.x, NOOK.y, 90], "from": [0, -10], "pieces": [{"kind": "giant_russet", "at": [3, 5]}]}],
 		"brackets": {"wood": {"trees": ["oak_tall"], "kinds": {"bracket_a": 1}, "glowing": {"bracket_glow": 1}, "count": [1, 3], "size": [0.6, 1.2], "high": [0.4, 2.4],
@@ -145,6 +145,8 @@ func test_without_trees_a_forest_has_none_and_with_them_they_stand_between() -> 
 	_check_the_brackets(field)
 	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Court", "The Nook"])
 	assert_eq(field.landmarks[0].look, 0.0)
+	assert_eq(field.landmarks[0].why, "Nobody dances here.")
+	assert_false(field.landmarks[1].has("why"))
 	assert_eq(Array(field.near(Vector3(COURT.x, 0, COURT.y), 8.0)).size(), 6, "the giant, with five round it")
 	var nook: Dictionary = field.landmarks[1]
 	assert_almost_eq(Vector2(nook.from[0], nook.from[1]), NOOK + Vector2(-10, 0), Vector2(0.01, 0.01), "who looks east stands west of it")

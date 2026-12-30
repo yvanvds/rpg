@@ -346,8 +346,10 @@ what it is for. How they are made is in [Trees and foliage](trees-and-foliage.md
 | Tree | What it is, and what it is for | Where | State |
 |---|---|---|---|
 | Lamp tree | slim and straight, 5 to 6 m, with hardly a leaf; its few branches close round one glowing knot at the top. A warm, steady light on the road from dusk to dawn; by day a pale, smooth knot with a trace of light. Not all came out well: here and there one is dead and dark, one leans, and one has grown wild | along the main roads near the cities and towns, before their gates, where roads meet, and at bridges and fords; farther out they stand wider apart, and then there are none. Not along tracks and paths | **made** and **placed** (#458, draft), with `tools/generate_trees.gd` from `lamptree`, `lamptree_tall`, `lamptree_leaning`, `lamptree_wild` and `lamptree_dead`: bark and leaves of the beech. [Where they stand](world-building.md#the-lamp-trees) |
+| Water tree | it brings up water from deep below: a tight, smooth trunk like a barrel, with a small crown of thick leaves, 4 to 6 m high in all. Tinkerers of the Guild put a **brass tap** in it: bands round the trunk, a pipe, a wheel, a gauge, and below it a bucket or a trough, with a wet spot and a little green. Some have been mended for as long as anyone knows, and one that somebody found has no tap yet | by the roads and tracks through the Ochre Waste, where the next water is far, and in the gardens of three settlements there; the one without a tap stands alone | made and placed by hand (#459, draft). One can't drink there yet |
+| The burning bush | a low thorn bush in flames, with green leaves among them, that never burns up. A mage only wanted a campfire that never goes out | one, `burning_bush`, The Fire That Was Left On: on a rise in the Ochre Waste, away from the roads, but one sees it from them at night | made and placed (#459, draft). It doesn't talk yet (#462) |
 
-Planned are trees that give water and a bush that burns (#459), and trees that keep watch (#460).
+Planned are trees that keep watch (#460).
 
 ## Bushes
 

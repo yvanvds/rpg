@@ -10,7 +10,7 @@ const APART := 40.0
 const SINKS := 0.04
 const HOVERS := 0.04
 const FASTER := 3
-const THROUGH: Array[String] = ["desert_leaf.gdshader", "glassthorn.gdshader"]
+const THROUGH: Array[String] = ["desert_leaf.gdshader", "glassthorn.gdshader", "wet_ground.gdshader"]
 
 var _ticks := Engine.physics_ticks_per_second
 ## Of each: its kind, and where it stands.
@@ -19,9 +19,9 @@ var _field: WonderField
 var _player: Player
 
 
-## The gardens have a script of their own, or this one would take too long.
+## The gardens have a script of their own, or this one would take too long; and the burning bush is solid as a whole, not as its twigs are (test_water_trees.gd).
 func _is_mine(kind: String) -> bool:
-	return not kind.begins_with(WonderField.GARDEN)
+	return not kind.begins_with(WonderField.GARDEN) and kind != WonderField.BURNING_BUSH
 
 
 func before_all() -> void:

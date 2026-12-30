@@ -221,6 +221,29 @@ lamp comes on at dusk at a moment of its own.
 
 Its trunk is solid as any other. [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) has the player run into each of the five and past it, and checks the lights by day and at night.
 
+### The water trees and the burning bush
+
+Made in #459 (draft). They stand in the desert, so they are wonders, [as all that grows there](world-building.md#the-ochre-waste), and not kinds of tree: [`tools/mage_shapes.gd`](../../tools/mage_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+| Id | High | What it is |
+| - | - | - |
+| `water_tree_a` | 4.8 m | the usual one: a pipe from high up the trunk, a valve with a wheel, a gauge, and a bucket on a flat stone |
+| `water_tree_b` | 4.3 m | the thickest, for caravans: two pipes and two spouts, a large wheel, and a trough of stone |
+| `water_tree_c` | 5.4 m | the slim one, mended many times: bands of brass, copper and iron, patches, sleeves on a crooked pipe, a spoke gone, a pole that holds it up, and an older tap that is shut |
+| `water_tree_wild` | 6.0 m | no tap; a peg before it, with a spoon on a string |
+| `burning_bush` | 1.8 m, and the flames 2.8 m | the only one |
+
+- **The tap is on the side of z**, and the bands follow the bark. The metal is the brass, copper and iron of [the cogwoods](#the-trees-that-arent-of-this-earth), but rubbed brighter (`water_brass.tres`), since it is in use. From afar the bands, the gauge and the bucket say what it is.
+- **The wet spot** is a box in which [`wet_ground.gdshader`](../../scenes/world/wet_ground.gdshader) darkens what lies there, so it follows any ground. It fades between 35 and 60 m.
+- **To let one drink there**, later: `WonderField.taps_near(place, reach)` has the water trees whose tap is that near, and `TAP` is where the water comes out. Nothing of the trees has to change.
+- **The flames** are cards along the stems that turn to the camera ([`bush_fire.gdshader`](../../scenes/world/bush_fire.gdshader)). Noise goes up through each and eats a tongue out of it, from three clouds at speeds that never come together again, so it has no loop. A few sparks go up, and there is no smoke. The leaves among them are real leaves, and stay green.
+- **Its light** is its own, a [`FireLight`](../../scripts/world/fire_light.gd): it flickers by noise, moves a little with the flames, and throws the shadows of who stands there. The small scene to look at one asset has it too.
+- **From afar**, at night, it is a small light with a shine over it that never becomes smaller than some pixels (`afar` and `least` in `halo.gdshader`): one sees it from 1.6 km off.
+- **To let it answer**, later (#462): `WonderField.fire.burns` has the flames and the light rise and sink together, 1 being as it is by itself. `WonderField.of_kind("burning_bush", place, reach)` says whether it is near.
+- **It is solid as one steep cap** and not as its twigs, between which one would get caught.
+
+[`tests/test_water_trees.gd`](../../tests/test_water_trees.gd) has the player walk up to each tap and into the bush from all sides, and looks at the fire; [`tests/test_wonders_solid.gd`](../../tests/test_wonders_solid.gd) has them stand on the trees and walk against them.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.

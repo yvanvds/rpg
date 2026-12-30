@@ -173,6 +173,10 @@ func _light(thing: Node3D) -> void:
 	if meshes.is_empty():
 		return
 	var mesh := (meshes[0] as MeshInstance3D).mesh
+	var fire := FireLight.of(mesh)
+	if fire != null:
+		thing.add_child(fire)
+		return
 	var light := OmniLight3D.new()
 	light.omni_attenuation = 1.3
 	var glow := TreeField.glow_of(mesh)

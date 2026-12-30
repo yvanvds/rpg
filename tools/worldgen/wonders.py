@@ -9,7 +9,7 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
 - a region that lies "over" the others has only sets of its own, which lie there beside those of the others: so the plants of the desert grow where the crystals of a
   mountain lie too;
 - "places": what is put down by hand, a few pieces together, with what stands "round" it. One that "lies" somewhere, as the gardens by the water of the desert do (#450), has
-  all its places in metres from there, to the right and ahead, for who looks that way;
+  all its places in metres from there, to the right and ahead, for who looks that way. "why" is a line of its story;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
 """
@@ -27,7 +27,7 @@ import stands
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
-PLACE = {"id": None, "name": None, "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
+PLACE = {"id": None, "name": None, "why": "", "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
 OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}

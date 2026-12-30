@@ -105,7 +105,7 @@ func _write(mesh: ArrayMesh) -> PackedVector3Array:
 		var tool := SurfaceTool.new()
 		tool.create_from_arrays(arrays)
 		tool.index()
-		if ResourceLoader.exists(MATERIAL % material) and (load(MATERIAL % material) as ShaderMaterial).shader.resource_path.ends_with("fallen.gdshader"):
+		if ResourceLoader.exists(MATERIAL % material) and (load(MATERIAL % material) as ShaderMaterial).shader.resource_path.get_file() in ["fallen.gdshader", "painterly_prop.gdshader"]:
 			tool.generate_tangents()
 		tool.commit(mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, load(MATERIAL % material))

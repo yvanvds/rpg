@@ -14,7 +14,13 @@ const GLOWS_FARTHER := 3.0
 const GLOWS_LEAST := 110.0
 ## How many times farther away than a stone of its size the tall ones of the desert are gone, by how their names begin: they are what one walks towards there (#415).
 const SEEN_FARTHER := {"column": 1.7, "organ": 1.6, "coil": 1.6, "date_palm": 1.5, "thorn_tree": 1.7, "glassthorn": 1.7, "dead_tree": 1.7, "mound": 1.7, "bone_ribs": 1.4,
-		"garden_fig": 1.7, "garden_pomegranate": 1.7, "garden_sweep": 1.5, "garden_beans": 1.4, "garden_spoons": 2.0}
+		"garden_fig": 1.7, "garden_pomegranate": 1.7, "garden_sweep": 1.5, "garden_beans": 1.4, "garden_spoons": 2.0, "water_tree": 1.8, "burning_bush": 4.5}
+## The kinds of the water trees (#459), but the one that has no tap; and where the water comes out of that tap, for one of size 1, to a hand or two: [method transform_of] has it in the world.
+const WATER_TREE := "water_tree_"
+const WITHOUT_TAP := "water_tree_wild"
+const TAP := Vector3(0.0, 0.8, 1.6)
+## The bush that burns, of which there is one.
+const BURNING_BUSH := "burning_bush"
 ## The mushrooms of a hand are gone not nearer than this, in metres, on Medium.
 const SMALL_GONE := 55.0
 ## The player's graphics setting "lod" -> how many lights there are at the most.
@@ -43,6 +49,9 @@ const LOOKS_ANEW := 0.3
 
 ## Which trees they were placed between: [method trees_of] of the same world, or they stand in trunks, and brackets hang in the air.
 var trees := ""
+
+## The light of the burning bush, or null where there is none; its [member FireLight.burns] is that of the flames too.
+var fire: FireLight
 
 ## A site: x, y and z of its light, and the colour, with in its alpha how wide it shines.
 var _sites := PackedVector3Array()
@@ -90,6 +99,17 @@ static func glow_of(mesh: Mesh) -> Array:
 	return []
 
 
+## The numbers of the pieces of the kind [param id] within [param reach] metres of [param place]: to drink at a tap, or to talk to a bush.
+func of_kind(id: String, place: Vector3, reach: float) -> PackedInt32Array:
+	return PackedInt32Array(Array(near(place, reach)).filter(func(piece: int) -> bool: return kind_of(piece) == id))
+
+
+## The numbers of the water trees with a tap whose tap is within [param reach] metres of [param place].
+func taps_near(place: Vector3, reach: float) -> PackedInt32Array:
+	return PackedInt32Array(Array(near(place, reach + 2.0 * TAP.z)).filter(func(piece: int) -> bool:
+		return kind_of(piece).begins_with(WATER_TREE) and kind_of(piece) != WITHOUT_TAP and place.distance_to(transform_of(piece) * TAP) < reach))
+
+
 ## How many lights shine now.
 func lit() -> int:
 	return _lights.reduce(func(sum: int, light: OmniLight3D) -> int: return sum + int(light.visible), 0)
@@ -106,6 +126,11 @@ func _load() -> void:
 	for kind in _kinds.size():
 		var glow := glow_of(_levels[kind][0])
 		if glow.is_empty():
+			continue
+		if _kinds[kind] == BURNING_BUSH:
+			# It has a light of its own.
+			fire = FireLight.of(_levels[kind][0], transform_of(_ranges[kind].x))
+			add_child(fire)
 			continue
 		for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
 			var lies := transform_of(piece)
