@@ -386,10 +386,14 @@ def ramp(colours, t):
 def stylise(name):
     """(the colour with the height, the normal with the roughness) of a texture."""
     look = LOOKS[name]
-    scan = fetch(look["scan"])
-    metre = SIDE / SCANS[look["scan"]][0]
+    return restyled(look, fetch(look["scan"]), SCANS[look["scan"]][0])
+
+
+def restyled(look, scan, wide):
+    """The same of the pictures in [scan], by FILES, that are [wide] metres across, with a [look] as in LOOKS."""
+    metre = SIDE / wide
     shape = max(look["size"] * metre, 2.0)
-    stain = look.get("stains", SCANS[look["scan"]][0] / 9.0) * metre
+    stain = look.get("stains", wide / 9.0) * metre
 
     height = without_stains(read(scan["height"])[..., 0], stain)
     height = spread_out(calmed(height, 3.0, 0.25 * height.std()))

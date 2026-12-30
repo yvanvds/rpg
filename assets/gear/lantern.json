@@ -1,0 +1,12 @@
+{
+	"_comment": "Written by hand (docs/design/gear.md, 'The lantern'): the piece is a prop of the asset pipeline, as it is.",
+	"id": "lantern",
+	"name": "Lantern",
+	"slot": "off_hand",
+	"finish": "metal",
+	"model": "res://assets/generated/test3d_01/lantern_brass_1.glb",
+	"bone": "hand_l",
+	"hangs_at": [0.003, 0.394, 0.004],
+	"flame": [0.0, 0.115, 0.005],
+	"size": 0.72
+}

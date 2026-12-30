@@ -194,7 +194,7 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"pick\": stat \"damage\" must be a number",
 		"items/base_types.json: base type \"helm\": gear piece \"sword\" is worn on the weapon, not the head",
 		"items/base_types.json: base type \"cloak\": unknown slot \"back\" "
-				+ "(expected one of chest, head, weapon, under_top, under_bottom)",
+				+ "(expected one of chest, head, weapon, off_hand, under_top, under_bottom)",
 		"items/base_types.json: base type \"boots\": a worn base type needs both \"slot\" and \"gear\"",
 		"items/base_types.json: base type \"hat\": unknown gear piece \"nope\" (no res://assets/gear/nope.json)",
 		"items/items.json: item \"dyed_pick\": \"tints\" is only for gear, and base type \"tool\" is not worn",
@@ -309,7 +309,7 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 	body = _valid_body()
 	body.equipment = {"feet": "smock", "head": "loaf", "weapon": "flour"}
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body.equipment.feet\": unknown slot \"feet\" (expected one of chest, head, weapon, under_top, under_bottom)",
+		"npcs/bo.json: \"body.equipment.feet\": unknown slot \"feet\" (expected one of chest, head, weapon, off_hand, under_top, under_bottom)",
 		"npcs/bo.json: \"body.equipment.head\" names \"loaf\", which is not worn",
 		"npcs/bo.json: \"body.equipment.weapon\" names \"flour\", which is not worn",
 	]))

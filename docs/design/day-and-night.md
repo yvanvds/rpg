@@ -65,6 +65,28 @@ sky goes on getting darker until about 21:25, and gets light again from 04:35.
   ambient light from its [probe](world-building.md#the-water-and-sdfgi). A person,
   the ground and the water come out about as light as without SDFGI.
 
+## The lantern
+
+The player's [lantern](gear.md#the-lantern) is there so that one can go out at night (#507). The night itself is as dark
+as it was: outside the lantern's light nothing changes.
+
+- **It reaches about 10 m.** That is enough to follow a path under the trees without a moon, and to see a trunk
+  or a rock before one is at it. What is further away stays night.
+- **The light is warm**, from the flame itself, with shadows that move along as one walks.
+- **It casts no shadow of the player**, nor of what they wear or hold. The flame is so near to them that this shadow
+  covered a whole wall of a cave, and the arm's all of its roof.
+- **A weak light comes back to the player** from behind and above, for them alone, as it would from everything round
+  them. One looks at their back, where the flame doesn't shine, and it was black against a lit cave.
+- **By day it gives 30% of its light** (`Lantern.BY_DAY`), so it hardly shows. In a cave it gives all of it at any hour.
+- **With SDFGI** it isn't part of the global illumination, which follows a light only after a while and would leave a
+  trail of light behind it.
+- **When the camera is so near that the player is hidden**, the light stays.
+
+**What it costs**: about 1.4 ms of the GPU a frame at 1920 × 1080 on Medium and 1.0 ms at 2560 × 1440 with the owner's
+effects, and 1.6 to 2.3 ms of the CPU, which draws its shadows again as it moves. That is at night in the Elderwood, among
+as many trees and ferns as anywhere (RTX 5070 Laptop, 2026-12-30, a test of another project on the CPU). In the first of
+the two the GPU had to wait for the CPU most of the time, so its clock may have been low, and the 1.4 ms too high.
+
 ## The sky
 
 [`sky.gdshader`](../../scenes/env/sky.gdshader) draws it. By day it is Godot's

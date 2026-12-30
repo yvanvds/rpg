@@ -17,6 +17,9 @@ extends Node3D
 
 ## Every Interactable in the tree is in this group; the player looks there.
 const GROUP := &"interactable"
+## One that is more than so many metres higher or lower than the player is on another floor, which is
+## 3.1 m off (#492); on the steepest slope that one can walk up it is still less.
+const REACH_UP := 2.2
 
 ## Emitted when [param player] uses this interactable.
 signal interacted(player: Node)
@@ -51,8 +54,8 @@ func interact(player: Node) -> void:
 
 ## The interactable the player should be offered: the nearest enabled one
 ## within [param max_range] metres of [param origin], measured horizontally,
-## and no more than [param max_angle] radians off [param facing]. Returns null
-## when there is none.
+## not on another floor, and no more than [param max_angle] radians off
+## [param facing]. Returns null when there is none.
 static func pick(origin: Vector3, facing: Vector3, candidates: Array, max_range: float,
 		max_angle: float) -> Interactable:
 	var flat_facing := Vector3(facing.x, 0.0, facing.z).normalized()
@@ -63,6 +66,8 @@ static func pick(origin: Vector3, facing: Vector3, candidates: Array, max_range:
 		if interactable == null or not interactable.enabled or not interactable.is_inside_tree():
 			continue
 		var offset := interactable.global_position - origin
+		if absf(offset.y) > REACH_UP:
+			continue
 		offset.y = 0.0
 		var distance := offset.length()
 		if distance > max_range or distance >= best_distance:

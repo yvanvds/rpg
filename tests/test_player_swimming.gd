@@ -2,7 +2,7 @@ extends GutTest
 ## The player in the water (#295), with physics stepping: a lake whose bed goes down from a
 ## beach to 5 m, and a river of 2 m deep beside it, made here. They wade, swim, dive, come up
 ## and come ashore; nothing jumps; the body stays out of the bed and the camera out of the
-## surface; the river carries them; a weapon is away meanwhile. The walk on the continent
+## surface; the river carries them; a weapon is away meanwhile, and a lantern out. The walk on the continent
 ## does it on Terrain3D's ground (tests/assets/test_world_walk.gd).
 
 const PLAYER := preload("res://scenes/player/player.tscn")
@@ -281,6 +281,29 @@ func test_wading_wets_what_was_under_water() -> void:
 	_player.load_state(_player.save_state())
 	await wait_physics_frames(2)
 	assert_eq(_wet_at("Body", 0.1), 0.0)
+
+
+## #507: the flame doesn't burn in the water, where a swimmer has no hand for it either, and it comes on again after.
+func test_a_lantern_goes_out_in_the_water_and_comes_on_again() -> void:
+	assert_true(_player.inventory.add(Item.from_data(get_node("/root/WorldData"), "brass_lantern"), 1, false))
+	assert_true(_player.equip("brass_lantern"))
+	assert_true(_player.switch_lantern())
+	var lantern := CharacterGear.lantern_of(_player.get_model())
+	await _put(Vector3(0, -0.4, -3.6), 60)
+	assert_false(_player.swimming)
+	assert_eq(lantern.get_lit(), 1.0, "it burns while one wades to the knees")
+	await _put(Vector3(0, -1.3, -18), 90)
+	assert_true(_player.swimming)
+	assert_false(lantern.light.visible, "out")
+	assert_false(lantern.is_visible_in_tree(), "and out of the way of the strokes")
+	assert_true(_player.lantern_lit, "but not put out")
+	await _put(Vector3(0, 1.0, 4), 90)
+	assert_eq(lantern.get_lit(), 1.0, "ashore it burns")
+	assert_true(lantern.is_visible_in_tree())
+	# In the hand of who wades, under a wave.
+	_water.heave = 3.0
+	await _put(Vector3(0, -0.4, -3.6), 1)
+	assert_true(await _until(func() -> bool: return not lantern.burning, 300), "a wave puts it out too")
 
 
 func test_between_the_two_depths_nothing_changes() -> void:

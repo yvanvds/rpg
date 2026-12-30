@@ -1,0 +1,569 @@
+{
+	"_comment": "The people of Honeywell, and the houses that follow from them (#491). The format is in docs/design/towns.md, \"How a town is written down\"; scripts/world/town_records.gd checks it. The page to read is docs/towns/honeywell.md. Nobody here is in the game yet.",
+	"id": "honeywell",
+	"name": "Honeywell",
+	"about": "A small town on the road from Brookholt to Cragfoot, where the heather of the Brook Hills comes down to the clover of the Goldmead. It lives from bees twice a year: in June they are on the clover, and in August the whole town carries its hives up to the heather. In between it makes mead, and quarrels about which of the two is better.",
+	"beginning": "Enoch Dunnock's grandfather hung his log hives here when there was only the road. The first Merrydew came 96 years ago with one cauldron, tasted the heather honey, and stayed to see what it would be like in three years. By then there was a second house.",
+	"worry": "The syrup from Gearhaven: gnomes boil it out of beets, with steam, and it costs half of what honey does. Barleymoot has bought less honey for two years now. Nobody says it aloud, but everybody has tasted it, and it isn't bad.",
+	"builds_with": {
+		"footing": "fieldstone, picked off the clover fields",
+		"frame": "oak from Brookholt",
+		"walls": "wattle and daub, limewashed in white, cream or a yellow that was meant to be cream",
+		"roof": "thatch, of reed from Reedby"
+	},
+	"landmarks": {
+		"road": "The main road, which comes in from Brookholt in the south-east and leaves for Cragfoot over Mead Brook.",
+		"brook": "Mead Brook, along the north side. It goes on to Reedby.",
+		"well": "The honey well, on the green in the middle.",
+		"oven": "The shared oven, on the green.",
+		"clover": "The clover fields, on the south side.",
+		"heather": "The way up to the heather, on the north-east side."
+	},
+	"customs": [
+		{"id": "telling_the_bees", "name": "Telling the bees", "what": "Who is born, married or dead in a house is told to its bees, the same day and aloud, or they leave. So a beekeeper's house has a telling hatch: a small shutter in the wall on the side of the hives, at the height of a mouth."},
+		{"id": "heather_walk", "name": "The Heather Walk", "what": "On a night early in August the hives go up to the heather, stopped with moss, on Bronwen Maddock's carts and on people's backs. Everybody walks along, and nobody speaks above a whisper. In September they come down again, much heavier, and much louder."},
+		{"id": "coloured_doors", "name": "Coloured doors", "what": "No two front doors have the same colour. The hives behind the house have it too, so that bees find their way home. It has also helped people coming from the mead house."},
+		{"id": "tallies", "name": "Tallies", "what": "There is no coin here. Who owes whom is cut in hazel sticks, split down the middle, and Quillwort keeps the other half."},
+		{"id": "well_meeting", "name": "The well meeting", "what": "Honeywell has no mayor and no council. On the first evening of the month whoever comes to the well decides. It is surprising how often it rains on that evening."}
+	],
+	"has": [
+		{"what": "a mead house, which closes at nine and has no beds", "households": ["merrydew"]},
+		{"what": "two makers of mead, who don't speak to each other", "households": ["merrydew", "pellow"]},
+		{"what": "beekeepers", "households": ["hobday", "dunnock"]},
+		{"what": "a skep maker", "households": ["skepper"]},
+		{"what": "a cooper", "households": ["tunstall"]},
+		{"what": "a candle maker", "households": ["lightbourne"]},
+		{"what": "a carter, with two carts and four horses", "households": ["maddock"]},
+		{"what": "a shared oven, lit on Thursdays", "households": ["maddock"]},
+		{"what": "a farm with cows and cheese", "households": ["brindle"]},
+		{"what": "somewhere to sleep that is not an inn", "households": ["fairweather"]},
+		{"what": "lessons, on three mornings a week, in the room that is not an inn's", "households": ["fairweather"]},
+		{"what": "a tally keeper", "households": ["quillwort"]},
+		{"what": "a museum", "households": ["thrupp"]}
+	],
+	"lacks": [
+		{"what": "a smith", "go_to": "goldthorpe", "how": "Bronwen saves up horseshoes and hinges for a month, and takes them along with the empty straw cart."},
+		{"what": "a mill", "go_to": "goldthorpe", "how": "The brook is too lazy. The flour comes back with the straw."},
+		{"what": "an inn", "go_to": "passfoot", "how": "The nearest on the main road that admits to being one."},
+		{"what": "a healer", "go_to": "brookholt", "how": "For stings nobody goes anywhere: everybody has an onion in a pocket. For anything else there is an elf at Brookholt, who asks first whether it was a bee."},
+		{"what": "a wheelwright", "go_to": "brookholt", "how": "There was one: Gideon Thrupp. His workshop now holds a catalogue of beehives, as Bronwen points out each time a wheel breaks."},
+		{"what": "a thatcher", "go_to": "reedby", "how": "He comes in spring with his reed, and always does Damaris Pellow's bottle shed first."},
+		{"what": "a mayor", "how": "Who asks for the mayor is sent to the museum, to hive number 9."}
+	],
+	"quirks": [
+		{"id": "telling_hatches", "name": "The telling hatches", "households": ["merrydew", "pellow", "hobday", "dunnock"], "what": "The small shutters towards the hives. Those of Aldous Merrydew and Damaris Pellow are the largest, and face each other over two gardens."},
+		{"id": "two_doors", "name": "The cooper's two doors", "households": ["tunstall"], "what": "Side by side in one wall, an arm's length apart, one the purple of heather and one clover white. They lead into the same room."},
+		{"id": "not_an_inn", "name": "This Is Not An Inn", "households": ["fairweather"], "what": "A well-painted board over a porch with two benches, a lantern and a boot scraper."},
+		{"id": "the_rope", "name": "Hal's rope", "households": ["skepper"], "what": "A rope at the height of a hand, on posts, from the skep maker's door to his straw barn, to the well and to the brook. Each has its own knot to say where it goes. By now half the town walks home along it in the dark."},
+		{"id": "one_candle", "name": "The one candle", "households": ["lightbourne"], "what": "Every evening one candle burns in the top window of the candle maker's house, and it is the only one that she ever burns."},
+		{"id": "bees_in_the_well", "name": "The bees in the well roof", "households": [], "what": "A swarm moved into the little roof over the well before anybody can remember. One says good day before one lets the bucket down. That the water tastes of honey is what they say to visitors, who then taste it."},
+		{"id": "half_a_room", "name": "Half a room", "households": ["sallow"], "what": "The newest and smallest house has a second room of posts and beams, without walls. From the top beam hangs an empty cradle, to see how it would look."}
+	],
+	"big_thing": {
+		"id": "beehive_museum",
+		"name": "The Complete Museum of the Beehive",
+		"keeper": "euphemia_thrupp",
+		"what": "A field at the edge of the town with every beehive that anybody ever invented, or at least all that Euphemia Thrupp could get, buy, copy or be left with. Each has its number and its label. There is a gate, one path that passes all of them, and a hut where one pays: an egg, or an opinion. The opinions go into a book, with her answer beneath.",
+		"story": "She sat for thirty years at a desk of the patent office in Gearhaven, where every inventor of a better beehive came by with a drawing, a model and a gleam in the eye. It was her work to refuse them. She was right each time, and it began to weigh on her. When she went home she took the refused ones along, in eleven crates, and she has been building them ever since. Somebody, she says, should at least have tried.",
+		"order": "By how sure the inventor was. The doubtful ones stand by the gate. The surest are right at the back, behind the second fence.",
+		"voice": "Short, dry and exact, as on a form. She says what it is, what was claimed and what happened. She never says that something is funny. She is hardest on the clever ones, and has a soft spot for whoever was wrong with a whole heart.",
+		"hives": [
+			{"number": 1, "name": "The hollow log", "real": true, "label": "Hollow log. In use for longer than anybody has counted. No application was ever made."},
+			{"number": 2, "name": "The skep", "real": true, "label": "Straw. Made by H. Skepper, who has never seen this label and says it is too long."},
+			{"number": 4, "name": "The clay pipe", "real": true, "label": "Clay pipe. Bees content. Potter not: he had meant it for a drain."},
+			{"number": 6, "name": "The hive with stairs", "real": false, "label": "Three floors, with a staircase. The inventor was asked what the stairs were for. He asked for time to reply. Eighteen years ago."},
+			{"number": 7, "name": "The hive with a chimney", "real": false, "label": "Heated hive. The bees were warm. So was the honey. So was the shed."},
+			{"number": 9, "name": "The Mayor", "real": false, "label": "Hive in the likeness of the Mayor of Honeywell. A gift from an admirer in Gearhaven. Honeywell has no mayor. The best colony in the town lives in his hat."},
+			{"number": 12, "name": "The clockwork hive", "real": false, "label": "Turns to face the sun. Wind daily. The bees leave by the front, and come home to the back."},
+			{"number": 14, "name": "The hive for larger bees", "real": false, "label": "Built for bees three times as large. There are no such bees. Do not put your hand in: it is inhabited."}
+		],
+		"open": "What lives in number 14. Euphemia knows, or says she does. She has put a second fence round it, and moved the label further away."
+	},
+	"households": [
+		{
+			"id": "merrydew", "name": "The Merrydews", "means": "well_off", "came": 96,
+			"lives_from": "Dark mead of heather honey, which lies three years before anybody may taste it; and the mead house, where it is tasted.",
+			"about": "The first family of Honeywell, and it doesn't say so more than once an evening. Aldous makes the mead and is praised for it; Gwenna sells it, keeps the house standing, and isn't. Each day at noon he opens the hatch and tells his bees the family news, loud enough for his sister to hear.",
+			"people": [
+				{"id": "aldous_merrydew", "name": "Aldous Merrydew", "age": 58, "race": "human", "partner": "gwenna_merrydew", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Slow, large and certain. Has not said a word to his sister for nineteen years, and knows exactly what she had for supper."},
+				{"id": "gwenna_merrydew", "name": "Gwenna Merrydew", "age": 55, "race": "human", "partner": "aldous_merrydew", "about": "Runs the mead house and everybody in it. Closes at nine, by turning the chairs over, also those that are in use."},
+				{"id": "thomasin_merrydew", "name": "Thomasin Merrydew", "age": 84, "race": "human", "partner": "gervase_merrydew", "about": "Mother of both mead makers. Asked which mead is better, she says: the last cup I had. She has sworn to outlive the quarrel."},
+				{"id": "corin_merrydew", "name": "Corin Merrydew", "age": 29, "race": "human", "partner": "tibby_merrydew", "parents": ["aldous_merrydew", "gwenna_merrydew"], "about": "Will have it all one day, and would like to change one thing about it: he has bought a barrel of beet syrup, and hidden it."},
+				{"id": "tibby_merrydew", "name": "Tibby Merrydew", "age": 27, "race": "human", "partner": "corin_merrydew", "parents": ["walter_brindle", "hettie_brindle"], "about": "A Brindle by birth, who grew up between cows and her father's fear of bees. Waves at her aunt Damaris when nobody looks."},
+				{"id": "wat_merrydew", "name": "Wat Merrydew", "age": 6, "race": "human", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Tells the bees things too. Not all of them have happened."},
+				{"id": "merrin_merrydew", "name": "Merrin Merrydew", "age": 3, "race": "human", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Has been found asleep in a mead tub, an empty one, twice."}
+			],
+			"gone": [
+				{"id": "gervase_merrydew", "name": "Gervase Merrydew", "age": 66, "race": "human", "partner": "thomasin_merrydew", "how": "died", "years_ago": 22, "about": "While he lived, his children made one mead together. He mixed the two honeys himself and wouldn't say how much of each."}
+			],
+			"house": {
+				"called": "The mead house", "kind": "farmhouse", "door": "heather purple", "chimneys": "three: a very fat one over the first hearth, a wide one for the cauldrons, and that of the mead room, which smokes longest",
+				"looks": "The longest roof in Honeywell, with three ridges that don't quite agree. It smells of warm honey from the road on.",
+				"history": [
+					{"kind": "first_room", "years_ago": 96, "why": "One man with one cauldron, and one hearth for both.",
+						"rooms": [{"id": "old_kitchen", "name": "the old kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "bay", "years_ago": 88, "side": "left", "against": "old_kitchen", "for": ["gervase_merrydew"], "why": "Gervase was born, and slept badly next to a cauldron.",
+						"rooms": [{"id": "parlour", "name": "the parlour", "floor": 0, "use": "living"}]},
+					{"kind": "wing", "years_ago": 71, "side": "back", "against": "old_kitchen", "why": "The cauldron became three, and got a house of its own.",
+						"rooms": [{"id": "brewhouse", "name": "the brewhouse", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 60, "against": "old_kitchen", "for": ["gervase_merrydew", "thomasin_merrydew"], "stair": {"kind": "inside", "from": "old_kitchen"}, "why": "Thomasin married Gervase on condition that she would sleep above the smell.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "great_chamber", "name": "the great chamber", "floor": 1, "over": "parlour", "use": "bedroom", "hearth": true, "sleeps": ["aldous_merrydew", "gwenna_merrydew"]}]},
+					{"kind": "roof_room", "years_ago": 50, "against": "brewhouse", "for": ["damaris_pellow"], "through": "landing", "why": "For Damaris, over the brewhouse: warm all winter. She says that is where it began, with her nose over the cauldrons.",
+						"rooms": [{"id": "damaris_room", "name": "Damaris's room", "floor": 1, "use": "bedroom", "sleeps": ["wat_merrydew", "merrin_merrydew"]}]},
+					{"kind": "cellar", "years_ago": 40, "against": "brewhouse", "stair": {"kind": "inside", "from": "brewhouse"}, "why": "Gervase found out that three years is better than two, and then had nowhere to put them.",
+						"rooms": [{"id": "long_cellar", "name": "the long cellar", "floor": -1, "use": "store"}]},
+					{"kind": "wing", "years_ago": 31, "side": "front", "against": "parlour", "for": ["gwenna_merrydew"], "why": "Gwenna's idea in the year she married: if they sit here all evening, they may as well do it in a room of their own, and owe us for it.",
+						"rooms": [{"id": "mead_room", "name": "the mead room", "floor": 0, "use": "guests", "hearth": true}]},
+					{"kind": "porch", "years_ago": 31, "side": "front", "against": "mead_room", "why": "For those who have been put out at nine and haven't finished talking.", "rooms": []},
+					{"kind": "change", "years_ago": 19, "against": "brewhouse", "for": ["damaris_pellow"], "why": "The side door of the brewhouse, on the side of his sister's new house, was boarded up. One sees it from both sides: the step is still there.", "rooms": []},
+					{"kind": "upper_floor", "years_ago": 7, "against": "mead_room", "for": ["corin_merrydew", "tibby_merrydew"], "stair": {"kind": "outside", "from": "mead_room"}, "why": "Corin and Tibby married, and got a stair of their own, on the outside. They hear every song in the mead room, and know when it is nine.",
+						"rooms": [{"id": "new_chamber", "name": "the new chamber", "floor": 1, "use": "bedroom", "sleeps": ["corin_merrydew", "tibby_merrydew"]}]},
+					{"kind": "lean_to", "years_ago": 4, "side": "right", "against": "old_kitchen", "for": ["thomasin_merrydew"], "why": "For Thomasin, so that she needn't climb the stairs. She climbs them twice a day, to show that it wasn't needed.",
+						"rooms": [{"id": "thomasins_room", "name": "Thomasin's room", "floor": 0, "use": "bedroom", "sleeps": ["thomasin_merrydew"]}]}
+				]
+			},
+			"plot": {
+				"lies": "In the middle, with its porch towards the road and its hatch towards the Pellows, whom it can't get away from.", "near": ["road", "well", "pellow"], "far_from": [],
+				"edge": "A low fieldstone wall that people sit on.",
+				"garden": "Behind the house: rows of beans and cabbages, kept by Tibby, and a bed of scabious and thyme that is only for the bees.",
+				"yard": {"for": "Making mead and letting it lie.", "has": ["a cobbled court with a drain", "three cauldrons upside down on a rack", "barrels in rows, with the year in chalk", "a honey press under a roof on posts", "twelve purple hives in a line"]},
+				"state": "Swept twice a day."
+			}
+		},
+		{
+			"id": "pellow", "name": "The Pellows", "means": "getting_by", "came": 19,
+			"lives_from": "Light mead of clover honey, in bottles, drunk young. It sparkles. Now and then it does so all at once.",
+			"about": "Damaris Merrydew wanted to make mead from clover, and to drink it in the year itself. Her brother said that that was lemonade. It is nineteen years ago, and both can still say word for word what was said, except for the word that she claims he used. She married Joss Pellow that summer, and built a house with its back to her brother's.",
+			"people": [
+				{"id": "damaris_pellow", "name": "Damaris Pellow", "age": 54, "race": "human", "partner": "joss_pellow", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Quick, sharp, and right about clover. Answers her brother's news by telling her own bees that somebody ought to see to his cough."},
+				{"id": "joss_pellow", "name": "Joss Pellow", "age": 56, "race": "human", "partner": "damaris_pellow", "about": "Fills and corks the bottles, wears a cooper's apron with a pillow under it, and is the calmest man in Honeywell. He has had to be."},
+				{"id": "clemency_pellow", "name": "Clemency Pellow", "age": 17, "race": "human", "parents": ["damaris_pellow", "joss_pellow"], "about": "Has the best nose of the family, and a secret: at the cooper's lies a barrel in which she mixes both meads, as her grandfather did."},
+				{"id": "perrin_pellow", "name": "Perrin Pellow", "age": 13, "race": "human", "parents": ["damaris_pellow", "joss_pellow"], "about": "Keeps count of the bottles that burst. This year's record is eleven in a row, and it had a tune."}
+			],
+			"gone": [],
+			"house": {
+				"called": "Back-to-Front", "kind": "cottage", "door": "clover white; her brother calls it undercoat", "chimneys": "one, put up in a hurry and leaning",
+				"looks": "An ordinary cottage the wrong way round: from the green one sees its back, with the hatch in it. Behind it is a shed whose thatch has four colours.",
+				"history": [
+					{"kind": "first_room", "years_ago": 19, "why": "Built in one summer by two people who weren't on speaking terms with the neighbours. The front is on the far side.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "lean_to", "years_ago": 18, "side": "back", "against": "kitchen", "why": "The bottles were in the bedroom, until one night in May.",
+						"rooms": [{"id": "brewing_room", "name": "the brewing room", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "roof_room", "years_ago": 17, "against": "kitchen", "for": ["clemency_pellow"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Clemency was born, and the bed went upstairs.",
+						"rooms": [{"id": "roof_chamber", "name": "the roof chamber", "floor": 1, "use": "bedroom", "sleeps": ["damaris_pellow", "joss_pellow"]}]},
+					{"kind": "wing", "years_ago": 12, "side": "right", "against": "kitchen", "for": ["clemency_pellow", "perrin_pellow"], "why": "Perrin could walk by then, and walked to where the bottles were.",
+						"rooms": [{"id": "clemencys_room", "name": "Clemency's room", "floor": 0, "use": "bedroom", "sleeps": ["clemency_pellow"]}, {"id": "perrins_room", "name": "Perrin's room", "floor": 0, "use": "bedroom", "sleeps": ["perrin_pellow"]}]},
+					{"kind": "shed", "years_ago": 8, "side": "back", "against": "brewing_room", "why": "The bottle shed. Stone walls as thick as an arm is long, and a light roof on purpose: so that it goes up and not sideways.", "built_of": {"walls": "fieldstone"},
+						"rooms": [{"id": "bottle_shed", "name": "the bottle shed", "floor": 0, "use": "store"}]}
+				]
+			},
+			"plot": {
+				"lies": "By the brook, as far from the mead house as the land went that Damaris was left by her father: across two gardens.", "near": ["brook", "merrydew"], "far_from": [],
+				"edge": "A hedge on the side of her brother, clipped to just under eye height. Nothing on the other sides.",
+				"garden": "Nearly all of it clover, with sweet peas up the hedge and one gooseberry bush that both families claim.",
+				"yard": {"for": "Filling bottles and keeping away from them.", "has": ["bottle racks, upside down, with necks towards the brook", "a bench for corking", "straw bales as a wall", "a basket of broken glass", "seven white hives"]},
+				"state": "Untidy, with one very safe path."
+			}
+		},
+		{
+			"id": "hobday", "name": "The Hobdays", "means": "getting_by", "came": 78,
+			"lives_from": "Honey and wax, of thirty hives: the most in Honeywell. Both Merrydew and Pellow buy from them, and each thinks to get the better half.",
+			"about": "Three generations, thirty hives and one table. There is always somebody shouting, and it is never in anger. When a swarm hangs in a tree they all run out with pans and spoons, since whoever drums behind it may keep it. They would have bees without that, but not supper.",
+			"people": [
+				{"id": "rafe_hobday", "name": "Rafe Hobday", "age": 43, "race": "human", "partner": "linnet_hobday", "parents": ["barnabas_hobday", "sarey_hobday"], "about": "Beekeeper. Hums when he works, always the same three notes, and the bees and his children have learned to go quiet for it."},
+				{"id": "linnet_hobday", "name": "Linnet Hobday", "age": 42, "race": "human", "partner": "rafe_hobday", "about": "Boils the honey out and the wax clean, and settles over the hedge with Hettie Brindle what their husbands can't."},
+				{"id": "barnabas_hobday", "name": "Barnabas Hobday", "age": 74, "race": "human", "partner": "sarey_hobday", "about": "Sits on the porch and watches the hives. He says that he is counting them. For a year after Sarey died he didn't come outside at all."},
+				{"id": "jory_hobday", "name": "Jory Hobday", "age": 16, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Loads carts for Bronwen Maddock, and asks what is behind each hill. Has been as far as Brookholt."},
+				{"id": "peg_hobday", "name": "Peg Hobday", "age": 14, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Got her sister's room when Posy married, and has let everybody know. Shares it with Dilly, and has let everybody know that too."},
+				{"id": "tam_hobday", "name": "Tam Hobday", "age": 11, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Quiet, in a house where nobody notices. Spends his days with old Enoch, and knows all nine of Enoch's hives by name."},
+				{"id": "dilly_hobday", "name": "Dilly Hobday", "age": 8, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Knows the hole in the museum's hedge. Has never paid, and leaves her opinions all the same."},
+				{"id": "thirza_hobday", "name": "Thirza Hobday", "age": 1, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Has been stung once, and looked at the bee until it was sorry."}
+			],
+			"gone": [
+				{"id": "sarey_hobday", "name": "Sarey Hobday", "age": 63, "race": "human", "partner": "barnabas_hobday", "how": "died", "years_ago": 9, "about": "Barnabas's wife. It was he who had to tell the bees. It took him until dark."}
+			],
+			"house": {
+				"called": "Hobday's", "kind": "cottage", "door": "yellow", "chimneys": "one fat one in the middle of the old roof, a bit crooked since they went up a floor around it",
+				"looks": "A timber house of two floors with a deep, sagging roof, and a second roof that runs into it from the side, a hand higher than it should be. A porch with one chair's worth of worn floor.",
+				"history": [
+					{"kind": "first_room", "years_ago": 78, "why": "Barnabas's father built it with a hearth at one end and hives at the other. The hives moved out when Barnabas was born.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "lean_to", "years_ago": 44, "side": "back", "against": "kitchen", "for": ["sarey_hobday"], "why": "The honey kitchen. Honey gets into everything, and Sarey gave Barnabas the choice: a room for it, or a wife.",
+						"rooms": [{"id": "honey_kitchen", "name": "the honey kitchen", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 22, "against": "kitchen", "for": ["rafe_hobday", "linnet_hobday"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Rafe married Linnet. They lifted the roof with the whole town on ropes, put a floor under it, and let it down again. It sags at the corner where the Merrydews let go first.", "sags": "front_left",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["rafe_hobday", "linnet_hobday", "thirza_hobday"]}, {"id": "posys_room", "name": "Posy's room", "floor": 1, "use": "bedroom", "sleeps": ["peg_hobday", "dilly_hobday"]}]},
+					{"kind": "wing", "years_ago": 10, "side": "right", "against": "kitchen", "for": ["tam_hobday", "barnabas_hobday", "sarey_hobday"], "through": "landing", "why": "Tam was the fourth child, and there was no door left that one could shut. The old people got the room below, and the boys the one above, under a roof of its own that meets the old one.",
+						"rooms": [{"id": "grandfathers_room", "name": "grandfather's room", "floor": 0, "use": "bedroom", "sleeps": ["barnabas_hobday"]}, {"id": "boys_loft", "name": "the boys' loft", "floor": 1, "use": "bedroom", "sleeps": ["jory_hobday", "tam_hobday"]}]},
+					{"kind": "porch", "years_ago": 8, "side": "front", "against": "kitchen", "for": ["barnabas_hobday"], "why": "Rafe built it for his father the year after Sarey died, with its view on the hives, so that he would come outside again. In the second week he did.", "view": "hives", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the side of the clover, with its garden against the Brindles' first field.", "near": ["clover", "brindle"], "far_from": [],
+				"edge": "A wattle fence with a gate that hangs open.",
+				"garden": "Everything that flowers and can also be eaten: beans, marrows, borage, onions, an apple tree with a swing.",
+				"yard": {"for": "Hives, and what comes out of them.", "has": ["thirty yellow hives in a half circle", "pans and spoons on a nail by the door", "wax cakes drying on a board", "honey tubs with cloth over them", "small bee veils on a line, in five sizes"]},
+				"state": "As if everybody has just run out after a swarm."
+			}
+		},
+		{
+			"id": "sallow", "name": "The Sallows", "means": "poor", "came": 1,
+			"lives_from": "Jem's work at the Merrydews' press, Posy's at her mother's wax tubs, and what people give who once began like this.",
+			"about": "Married last year, and in their own house since the autumn: one room that they built themselves, on land that Posy got from her father. The child comes in winter. The second room should be ready by then, and Jem says so every Sunday, sitting in it.",
+			"people": [
+				{"id": "jem_sallow", "name": "Jem Sallow", "age": 23, "race": "human", "partner": "posy_sallow", "about": "A fisher's son from Reedby who gets sick in a boat. Works hard, builds slowly, and has cut the same beam too short three times."},
+				{"id": "posy_sallow", "name": "Posy Sallow", "age": 21, "race": "human", "partner": "jem_sallow", "parents": ["rafe_hobday", "linnet_hobday"], "about": "The eldest Hobday. Grew up with seven people in earshot, and now and then walks home to hear somebody shout."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Sallows' room", "kind": "hovel", "door": "bare wood; the pot of blue stands on the step", "chimneys": "one, too large for the house, because the mason was a friend of the Hobdays",
+				"looks": "The smallest house, new and still pale, with next to it the bones of another one just as large.",
+				"history": [
+					{"kind": "first_room", "years_ago": 1, "for": ["jem_sallow", "posy_sallow"], "why": "A room, a hearth and a door. One starts with that.",
+						"rooms": [{"id": "room", "name": "the room", "floor": 0, "use": "living", "hearth": true, "sleeps": ["jem_sallow", "posy_sallow"]}]},
+					{"kind": "bay", "years_ago": 0, "side": "left", "against": "room", "unfinished": "Posts and beams stand, one wall is woven and not yet daubed, and there is no thatch.", "why": "For the child that comes in winter.",
+						"rooms": [{"id": "cradle_room", "name": "the cradle room", "floor": 0, "use": "bedroom"}]}
+				]
+			},
+			"plot": {
+				"lies": "In the corner of the Hobdays' clover, a call away from Posy's mother.", "near": ["hobday", "clover"], "far_from": [],
+				"edge": "Four sticks and a string.",
+				"garden": "One bed, dug far too large, with leeks in one corner of it.",
+				"yard": {"for": "Building.", "has": ["a stack of oak beams, three of them too short", "hazel rods in a bundle", "a trough for mixing daub, with small footprints in what dried", "a ladder", "two yellow hives, a wedding present"]},
+				"state": "A building site with flowers in a bucket."
+			}
+		},
+		{
+			"id": "dunnock", "name": "Enoch Dunnock", "means": "poor", "came": 118,
+			"lives_from": "Nine log hives, of which he takes so little that the bees hardly notice. He finds swarms for others, and gets bread for it.",
+			"about": "The best beekeeper of Honeywell, and the poorest. Others cut their honey in autumn; Enoch asks first what they can spare. His house is the oldest one here, and is no larger than it was when his grandfather built it. The only thing that was ever added is for the bees.",
+			"people": [
+				{"id": "enoch_dunnock", "name": "Enoch Dunnock", "age": 71, "race": "human", "about": "Wears no veil, says little, and says it to the bees. All his hives have names. He has never told anybody that number four is called Prudence."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The First House", "kind": "hovel", "door": "grey oak, never painted: his bees know where they live", "chimneys": "a small one of clay and sticks",
+				"looks": "A low roof with a door in it, more hill than house, with grass and a young birch growing on the thatch.",
+				"history": [
+					{"kind": "first_room", "years_ago": 118, "why": "His grandfather needed to be dry for one night, near his logs.",
+						"rooms": [{"id": "room", "name": "the room", "floor": 0, "use": "living", "hearth": true, "sleeps": ["enoch_dunnock"]}]},
+					{"kind": "change", "years_ago": 61, "against": "room", "for": ["enoch_dunnock"], "why": "The hole in the roof became a chimney, because Enoch coughed all winter.", "rooms": []},
+					{"kind": "lean_to", "years_ago": 37, "side": "left", "against": "room", "why": "After a winter that took five of his nine hives. It is on the side of the hearth and has the better thatch: the hives stand there from the first frost, and one can hear them through the wall.",
+						"rooms": [{"id": "winter_room", "name": "the bees' winter room", "floor": 0, "use": "animals"}]}
+				]
+			},
+			"plot": {
+				"lies": "The last house towards the heather, out of sight of the museum. He asked for a hedge there, and got one.", "near": ["heather"], "far_from": ["thrupp", "road"],
+				"edge": "None. One is in it before one notices.",
+				"garden": "He says that he hasn't got one. It is full of foxgloves, thyme and marjoram that came by themselves and were never told to go.",
+				"yard": {"for": "Nine log hives, hung and standing.", "has": ["nine logs with little roofs, each with a mark cut in it", "a stump to sit on, and next to it a lower one, for Tam", "a tree with hooks for hives, too high for anybody but Enoch", "an adze under a bit of bark"]},
+				"state": "It looks wild, and nothing is out of place."
+			}
+		},
+		{
+			"id": "thrupp", "name": "Euphemia Thrupp", "means": "comfortable", "came": 64,
+			"lives_from": "A pension from the patent office in Gearhaven, which comes as tea, paper and brass screws; and eggs, from visitors.",
+			"about": "The wheelwright's daughter. She left for Gearhaven at 22 and came back at 52, after a career of refusing inventors, with the refused ones in crates. She doesn't keep bees and never did. She doesn't much like honey. The museum isn't about bees.",
+			"people": [
+				{"id": "euphemia_thrupp", "name": "Euphemia Thrupp", "age": 66, "race": "human", "parents": ["gideon_thrupp"], "about": "Upright, exact, and not to be argued with, though it is all that she hopes for. She corrects the opinions of visitors in red."}
+			],
+			"gone": [
+				{"id": "gideon_thrupp", "name": "Gideon Thrupp", "age": 80, "race": "human", "how": "died", "years_ago": 15, "about": "The wheelwright. Wrote to her each month what had broken. She came home a year too late, and has kept his workbench as it was."}
+			],
+			"house": {
+				"called": "The Museum House", "kind": "cottage", "door": "the green of the patent office, with the number 0 on it", "chimneys": "one, narrow and straight",
+				"looks": "Narrow, upright and buttoned up, with a little square lookout on the roof, like a hat.",
+				"history": [
+					{"kind": "first_room", "years_ago": 64, "why": "The wheelwright's shop, with a wide door for wheels and a hearth for bending them. The family lived in the corner that was free.", "for": ["euphemia_thrupp"],
+						"rooms": [{"id": "wheel_shop", "name": "the wheel shop", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "roof_room", "years_ago": 57, "against": "wheel_shop", "for": ["euphemia_thrupp"], "stair": {"kind": "ladder", "from": "wheel_shop"}, "why": "For Euphemia at nine, who had asked for a door with a lock in a letter with three reasons.",
+						"rooms": [{"id": "roof_chamber", "name": "the roof chamber", "floor": 1, "use": "bedroom", "sleeps": ["euphemia_thrupp"]}]},
+					{"kind": "bay", "years_ago": 14, "side": "left", "against": "wheel_shop", "for": ["euphemia_thrupp"], "why": "Eleven crates. They were to stay in the wheel shop for a week.",
+						"rooms": [{"id": "catalogue_room", "name": "the catalogue room", "floor": 0, "use": "store"}]},
+					{"kind": "turret", "years_ago": 11, "against": "roof_chamber", "stair": {"kind": "ladder", "from": "roof_chamber"}, "why": "To see from above whether visitors keep to the path. They don't.",
+						"rooms": [{"id": "lookout", "name": "the lookout", "floor": 2, "use": "work"}]}
+				]
+			},
+			"plot": {
+				"lies": "At the edge, by the field of the museum, with the road in sight, because a museum that nobody passes is a shed.", "near": ["road", "clover"], "far_from": ["dunnock"],
+				"edge": "Iron railings from Gearhaven, on the side of the road only. On the other sides a hedge, with a hole of the size of a child.",
+				"garden": "Four square beds, with a label for each plant. One says: weed. It is thriving.",
+				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "the hut at the gate, with a basket for the eggs and a book for the opinions"]},
+				"state": "Everything at right angles."
+			}
+		},
+		{
+			"id": "skepper", "name": "The Skeppers", "means": "getting_by", "came": 90,
+			"lives_from": "Skeps: hives of straw rope, sewn with split bramble. Baskets and chair seats in winter.",
+			"about": "Hal Skepper lost his sight little by little, and his hands took over so well that nobody can tell the skeps from then and now apart, except by touch. He lives with his granddaughter Wren. Her mother went to Copperquay for a season, nine years ago. Twice a year a letter comes. Wren reads it to him, and it is always kinder than such a thin sheet of paper could be.",
+			"people": [
+				{"id": "hal_skepper", "name": "Hal Skepper", "age": 62, "race": "human", "partner": "joan_skepper", "about": "Skep maker, blind for eight years. Knows people by their step and letters by their weight. He has never asked Wren to read one twice."},
+				{"id": "wren_skepper", "name": "Wren Skepper", "age": 13, "race": "human", "parents": ["ellen_skepper"], "about": "Splits the bramble, does the talking, and writes the best letters of Honeywell, all of them in her mother's name."}
+			],
+			"gone": [
+				{"id": "joan_skepper", "name": "Joan Skepper", "age": 41, "race": "human", "partner": "hal_skepper", "how": "died", "years_ago": 20, "about": "Hal's wife. He could still see her, he says, and leaves it at that."},
+				{"id": "ellen_skepper", "name": "Ellen Skepper", "age": 29, "race": "human", "parents": ["hal_skepper", "joan_skepper"], "how": "left", "years_ago": 9, "about": "Wren's mother. Went to Copperquay to earn a winter's money. It isn't clear what holds her there. She writes that she is well."}
+			],
+			"house": {
+				"called": "The Skep", "kind": "cottage", "door": "left bare, with a skep carved in it by Wren, since a colour is no use to Hal", "chimneys": "one, round",
+				"looks": "Hal says that a house is a skep with a door. Its ends are round, the thatch comes down to one's elbow, and under it hang forty hives to dry.",
+				"history": [
+					{"kind": "first_room", "years_ago": 90, "why": "Round at both ends, because Hal's grandfather only knew how to make things round.",
+						"rooms": [{"id": "round_room", "name": "the round room", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "bay", "years_ago": 40, "side": "left", "against": "round_room", "for": ["hal_skepper", "joan_skepper"], "why": "Hal and Joan married, and his father snored.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["hal_skepper"]}]},
+					{"kind": "roof_room", "years_ago": 32, "against": "chamber", "for": ["ellen_skepper"], "stair": {"kind": "ladder", "from": "chamber"}, "why": "For Ellen, who wanted a window from which one sees the road.",
+						"rooms": [{"id": "ellens_room", "name": "Ellen's room", "floor": 1, "use": "bedroom", "sleeps": ["wren_skepper"]}]},
+					{"kind": "shed", "years_ago": 26, "side": "right", "against": "round_room", "why": "Straw for a whole year, from one good harvest at Goldthorpe.",
+						"rooms": [{"id": "straw_barn", "name": "the straw barn", "floor": 0, "use": "store"}]},
+					{"kind": "change", "years_ago": 8, "against": "round_room", "for": ["hal_skepper"], "why": "Every threshold was taken out and every low beam wrapped in straw. Wren, who was five, went round with her eyes shut to find the rest.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the green, a rope's length from the well and from the brook.", "near": ["well", "brook"], "far_from": [],
+				"edge": "The rope.",
+				"garden": "Chosen by smell, and planted in the order of the path: mint, then lavender, then sage. So he knows how far he is.",
+				"yard": {"for": "Straw and bramble.", "has": ["a bench in the sun with a hollow worn in it", "coils of straw rope", "bramble soaking in a trough", "skeps in a row, from bad to good: Wren's", "nothing at all that stands in the way"]},
+				"state": "Each thing in its own place, to the inch. Who moves something hears of it."
+			}
+		},
+		{
+			"id": "tunstall", "name": "The Tunstalls", "means": "comfortable", "came": 12,
+			"lives_from": "Barrels and tubs for both mead makers, and honey pails for everybody. The fiddles bring in nothing.",
+			"about": "Osric needed one more customer than a cooper with one mead maker has, and Honeywell had two, who couldn't be in one room. So he cut a second door. Both have come for eleven years now, often at the same time, and both find him admirably discreet. Piers came to deliver staves from Brookholt, and forgot to go home.",
+			"people": [
+				{"id": "osric_tunstall", "name": "Osric Tunstall", "age": 36, "race": "human", "partner": "piers_tunstall", "about": "Cooper. Speaks softly, and to only one side of the room at a time. Sleeps badly because of what lies in the corner under a cloth, marked: vinegar."},
+				{"id": "piers_tunstall", "name": "Piers Tunstall", "age": 34, "race": "human", "partner": "osric_tunstall", "about": "Splits the staves, and builds fiddles from those that are over. They are curved the wrong way and smell of mead. He is a terrible player, and is asked to every feast."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The cooperage", "kind": "cottage", "door": "two: one heather purple, one clover white", "chimneys": "one wide one, for the workshop and the room above it",
+				"looks": "A workshop with a home on top, like a hat that turned out well. A stair on the outside, with barrels under it.",
+				"history": [
+					{"kind": "first_room", "years_ago": 12, "for": ["osric_tunstall"], "why": "A workshop, with a hearth for bending staves. He slept in a barrel. It was a large one.",
+						"rooms": [{"id": "workshop", "name": "the workshop", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "change", "years_ago": 11, "against": "workshop", "why": "The second door, after a morning on which Aldous and Damaris stood on one doorstep and neither would step aside. It took until noon.", "rooms": []},
+					{"kind": "upper_floor", "years_ago": 10, "against": "workshop", "for": ["osric_tunstall", "piers_tunstall"], "stair": {"kind": "outside", "from": "workshop"}, "why": "Piers stayed, and he wouldn't sleep in a barrel. The stair is on the outside because inside stood a tun that was too large to move. It has been sold since.",
+						"rooms": [{"id": "upstairs_kitchen", "name": "the upstairs kitchen", "floor": 1, "use": "living", "hearth": true}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["osric_tunstall", "piers_tunstall"]}]},
+					{"kind": "gallery", "years_ago": 9, "side": "front", "against": "upstairs_kitchen", "why": "So that Piers can play outside. Osric said that it was for the view.", "rooms": []},
+					{"kind": "lean_to", "years_ago": 5, "side": "right", "against": "workshop", "for": ["piers_tunstall"], "why": "The fiddles were hanging over the stave bench, and answered each blow of the hammer.",
+						"rooms": [{"id": "fiddle_room", "name": "the fiddle room", "floor": 0, "use": "work"}]}
+				]
+			},
+			"plot": {
+				"lies": "On the road, between the mead house and the Pellows, and not an inch nearer to the one than to the other. He measured it.", "near": ["road", "merrydew", "pellow"], "far_from": [],
+				"edge": "Barrel hoops, linked, half sunk in the ground.",
+				"garden": "In half barrels, on wheels: strawberries, chives, and a small pear tree that is rolled after the sun.",
+				"yard": {"for": "Staves, and barrels in all stages.", "has": ["stacks of oak staves, built like small towers to dry", "a barrel without a bottom, over a fire pit", "a row of new barrels, with room for a cat in one", "a chopping block", "two water barrels, for two buckets"]},
+				"state": "Tidy, and swept into heaps that are never taken away."
+			}
+		},
+		{
+			"id": "lightbourne", "name": "The Lightbournes", "means": "well_off", "came": 49,
+			"lives_from": "Candles of beeswax. Tall ones for the halls of Barleymoot, and small ones for whoever can't sleep.",
+			"about": "Constance came from Barleymoot for love, 21 years ago. Of that is left a good trade, a son, and her husband's mother, who took her side. Edmund went to Stillmere for two weeks, eight years ago. At the top of the house she burns one candle for him each night. People find it moving. It is so that he can see from wherever he is what he can't come back to.",
+			"people": [
+				{"id": "constance_lightbourne", "name": "Constance Lightbourne", "age": 44, "race": "human", "partner": "edmund_lightbourne", "about": "Candle maker, well dressed, with wax on one cuff. She knows to the inch what a candle costs, and sits in the dark."},
+				{"id": "florian_lightbourne", "name": "Florian Lightbourne", "age": 19, "race": "human", "parents": ["constance_lightbourne", "edmund_lightbourne"], "about": "Wants to be a tinkerer in Gearhaven. He hasn't told his mother, and practises in the evening how to say it. She can hear him through the floor."},
+				{"id": "prudence_lightbourne", "name": "Prudence Lightbourne", "age": 70, "race": "human", "about": "Edmund's mother. Says that she raised one fool and got a daughter for it, so it wasn't a bad trade. Cheats at draughts."}
+			],
+			"gone": [
+				{"id": "edmund_lightbourne", "name": "Edmund Lightbourne", "age": 40, "race": "human", "partner": "constance_lightbourne", "parents": ["prudence_lightbourne"], "how": "left", "years_ago": 8, "about": "Charming, and good with customers. Too good with one of them."}
+			],
+			"house": {
+				"called": "The Candle House", "kind": "house", "door": "black, with a brass knocker in the form of a flame", "chimneys": "two: a tall one, and one with a brass cowl that turns by itself and squeaks in an east wind",
+				"looks": "The tallest house, half timber and half stone since the fire, with a tower that has hardly any windows, until the very top.",
+				"history": [
+					{"kind": "first_room", "years_ago": 49, "for": ["prudence_lightbourne"], "why": "Prudence and her husband dipped the first candles over the soup.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 47, "against": "kitchen", "for": ["edmund_lightbourne"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Edmund was on his way. The stair was the first thing he ever fell down.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["constance_lightbourne"]}, {"id": "florians_room", "name": "Florian's room", "floor": 1, "use": "bedroom", "sleeps": ["florian_lightbourne"]}]},
+					{"kind": "wing", "years_ago": 20, "side": "left", "against": "kitchen", "for": ["constance_lightbourne"], "why": "Constance's wax kitchen. After one winter of candles over the soup she drew a plan, as they do in Barleymoot.",
+						"rooms": [{"id": "wax_kitchen", "name": "the wax kitchen", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "bay", "years_ago": 16, "side": "right", "against": "kitchen", "why": "A shop, with a counter that opens on the street. Edmund was to stand in it, and for a time he did.",
+						"rooms": [{"id": "shop", "name": "the shop", "floor": 0, "use": "shop"}]},
+					{"kind": "change", "years_ago": 12, "against": "wax_kitchen", "built_of": {"walls": "fieldstone", "roof": "slate, from Cragfoot"}, "why": "The wax kitchen burned down, in an hour, with a very fine light. Nobody was hurt. It was built again in stone, with two doors.", "rooms": []},
+					{"kind": "turret", "years_ago": 11, "against": "wax_kitchen", "built_of": {"walls": "fieldstone", "roof": "slate, from Cragfoot"}, "stair": {"kind": "inside", "from": "wax_kitchen"}, "why": "The dipping tower. The great hall of Barleymoot asked for candles as long as a man, and those have to hang somewhere. She bought the winch and the cowl from a gnome, and has never been sorry about the winch.",
+						"rooms": [{"id": "dipping_loft", "name": "the dipping loft", "floor": 1, "use": "work"}, {"id": "candle_window", "name": "the candle window", "floor": 2, "use": "passage"}]},
+					{"kind": "lean_to", "years_ago": 8, "side": "back", "against": "kitchen", "for": ["prudence_lightbourne"], "why": "Prudence had gone to live with a cousin, to be away from her son. The week after he left she was back, with her own hammer.",
+						"rooms": [{"id": "prudences_room", "name": "Prudence's room", "floor": 0, "use": "bedroom", "sleeps": ["prudence_lightbourne"]}]}
+				]
+			},
+			"plot": {
+				"lies": "On the road, where it comes in, so that it is the first house one sees by night.", "near": ["road"], "far_from": ["pellow"],
+				"edge": "A wall of dressed stone with a painted gate, the only one that closes by itself.",
+				"garden": "Roses, and a straight path between them. It is what she misses of Barleymoot.",
+				"yard": {"for": "Wax.", "has": ["wax cakes bleaching in the sun on linen, turned every noon", "racks with wicks", "a copper on three legs", "buckets of sand and of water, since the fire", "a small steam kettle that Florian says is for the wax"]},
+				"state": "Spotless, up to the shed of her son."
+			}
+		},
+		{
+			"id": "maddock", "name": "The Maddocks", "means": "comfortable", "came": 16,
+			"lives_from": "Two carts: mead, candles and honey out, straw, flour, reed and gossip in. And one loaf in ten from the shared oven.",
+			"about": "Bronwen is on the road five days of seven, and one hears her come home from as far as the Brindles'. Ifor stays at home, bakes, plaits the twins' hair, and is afraid of horses. They are the happiest couple of Honeywell, and both say that it is because of the five days.",
+			"people": [
+				{"id": "bronwen_maddock", "name": "Bronwen Maddock", "age": 38, "race": "human", "partner": "ifor_maddock", "about": "Carter. Whispers one night a year, on the Heather Walk, and has a sore throat of it for a week."},
+				{"id": "ifor_maddock", "name": "Ifor Maddock", "age": 40, "race": "human", "partner": "bronwen_maddock", "about": "Has the key of the oven. He knows how everybody is by what they ask him to bake."},
+				{"id": "gethin_maddock", "name": "Gethin Maddock", "age": 9, "race": "human", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "The elder twin by ten minutes. Wants to be a baker, as his mother isn't often told."},
+				{"id": "carys_maddock", "name": "Carys Maddock", "age": 9, "race": "human", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "Drives better than Jory Hobday, and he knows. Sleeps with a bridle under her pillow."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Gatehouse", "kind": "house", "door": "orange, as the wheels of the carts", "chimneys": "one at the house, and one at the bakehouse that smokes on Thursdays",
+				"looks": "A house and a stable that hold hands: the room over the gate joins them, and the carts drive under it.",
+				"history": [
+					{"kind": "first_room", "years_ago": 16, "for": ["bronwen_maddock", "ifor_maddock"], "why": "A room for two, and next to it a field for the horses.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 13, "against": "kitchen", "stair": {"kind": "inside", "from": "kitchen"}, "why": "The first good year. Ifor wanted a room without harness in it.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["bronwen_maddock", "ifor_maddock"]}]},
+					{"kind": "gate_room", "years_ago": 9, "side": "right", "against": "kitchen", "for": ["gethin_maddock", "carys_maddock"], "through": "chamber", "why": "They had reckoned with one child. The only place left was over the gate. Everybody who drives in knocks on the floor with a whip, for luck.",
+						"rooms": [{"id": "twins_room", "name": "the twins' room", "floor": 1, "use": "bedroom", "sleeps": ["gethin_maddock", "carys_maddock"]}]},
+					{"kind": "shed", "years_ago": 9, "side": "right", "against": "twins_room", "why": "The stable: something had to hold up the other end of the twins.",
+						"rooms": [{"id": "stable", "name": "the stable", "floor": 0, "use": "animals"}]},
+					{"kind": "lean_to", "years_ago": 3, "side": "back", "against": "kitchen", "for": ["ifor_maddock"], "why": "The bakehouse, for kneading. By then all of Honeywell's dough stood in their bedroom to rise.",
+						"rooms": [{"id": "bakehouse", "name": "the bakehouse", "floor": 0, "use": "work", "hearth": true}]}
+				]
+			},
+			"plot": {
+				"lies": "On the road, with a yard in which one can turn a cart; and on the other side the green, with the oven.", "near": ["road", "oven"], "far_from": [],
+				"edge": "Rails, for the horses.",
+				"garden": "Behind the bakehouse, for the kitchen: onions, caraway, poppies for the seed. Fenced against horses by a man who means it.",
+				"yard": {"for": "Carts and horses.", "has": ["one cart, and the ruts of the other", "a trough", "a rack of harness", "a wheel with a broken spoke, for Brookholt", "a stack of hurdles to hold hives on the heather cart", "a dung heap with marrows on it"]},
+				"state": "Muddy down the middle, scrubbed round the kitchen door."
+			}
+		},
+		{
+			"id": "fairweather", "name": "Ottoline Fairweather, and Mr Crake", "means": "comfortable", "came": 47,
+			"lives_from": "Officially, geese. In fact, from what travellers leave under the plate, which she takes for forgetfulness.",
+			"about": "Ottoline doesn't keep an inn. She has said so to every traveller for thirty years, while showing them where to put their boots. She wouldn't dream of asking for anything, since that would make it an inn. Mr Crake came for one night, eleven years ago, and they haven't finished talking.",
+			"people": [
+				{"id": "ottoline_fairweather", "name": "Ottoline Fairweather", "age": 69, "race": "human", "partner": "lambert_fairweather", "about": "Stern at the door, and then there is soup. She has built five rooms for people whom she doesn't lodge."},
+				{"id": "tobias_crake", "name": "Tobias Crake", "age": 57, "race": "human", "about": "A travelling schoolmaster who stopped travelling. He teaches the children three mornings a week and has offered to marry Ottoline once, in the form of a sum. She told him that there was a mistake in it."}
+			],
+			"gone": [
+				{"id": "lambert_fairweather", "name": "Lambert Fairweather", "age": 44, "race": "human", "partner": "ottoline_fairweather", "how": "died", "years_ago": 31, "about": "Her husband. Built the two rooms upstairs for the children whom they hoped for. The first traveller came the winter after he died, in the snow."}
+			],
+			"house": {
+				"called": "Not An Inn", "kind": "house", "door": "sky blue", "chimneys": "three, all of them in use, for one woman and one man",
+				"looks": "It looks exactly like an inn. A long, low, kind house, with lit windows, a porch and a board over it that denies everything.",
+				"history": [
+					{"kind": "first_room", "years_ago": 47, "for": ["ottoline_fairweather", "lambert_fairweather"], "why": "Ottoline and Lambert, just married, with six geese.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 45, "against": "kitchen", "for": ["ottoline_fairweather", "lambert_fairweather"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Two rooms for the children who would come. They didn't. She aired the beds every week all the same.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "ottolines_room", "name": "Ottoline's room", "floor": 1, "use": "bedroom", "sleeps": ["ottoline_fairweather"]}, {"id": "mr_crakes_room", "name": "Mr Crake's room, for the time being", "floor": 1, "use": "bedroom", "sleeps": ["tobias_crake"]}]},
+					{"kind": "porch", "years_ago": 28, "side": "front", "against": "kitchen", "why": "So that people wouldn't stand in the rain while she explained that it wasn't an inn.", "rooms": []},
+					{"kind": "bay", "years_ago": 22, "side": "left", "against": "kitchen", "why": "A room for nobody in particular.",
+						"rooms": [{"id": "nobodys_room", "name": "nobody's room", "floor": 0, "use": "guests", "hearth": true}]},
+					{"kind": "wing", "years_ago": 16, "side": "back", "against": "kitchen", "why": "The year of the great horse fair, when there were fourteen nobodies in one night.",
+						"rooms": [{"id": "long_room", "name": "the long room", "floor": 0, "use": "guests"}, {"id": "boot_room", "name": "the boot room", "floor": 0, "use": "store"}, {"id": "corner_room", "name": "the quiet room", "floor": 0, "use": "guests"}]},
+					{"kind": "lean_to", "years_ago": 10, "side": "right", "against": "kitchen", "for": ["tobias_crake"], "why": "Mr Crake began to teach at her table, and there was ink in the soup.",
+						"rooms": [{"id": "schoolroom", "name": "the schoolroom", "floor": 0, "use": "work", "hearth": true}]}
+				]
+			},
+			"plot": {
+				"lies": "On the road towards Cragfoot, where one arrives when it gets dark. She says that they built there for the geese.", "near": ["road", "brook"], "far_from": [],
+				"edge": "A picket fence, and a gate with a lantern that is lit at dusk for no reason.",
+				"garden": "More vegetables than two people can eat, and a bench with a view of the road.",
+				"yard": {"for": "Geese, officially.", "has": ["a goose house", "a rail to tie horses to, for the geese", "eight pairs of slippers in a rack", "sheets on a line, more than one would think", "a slate with sums on it"]},
+				"state": "Ready for company."
+			}
+		},
+		{
+			"id": "brindle", "name": "The Brindles", "means": "getting_by", "came": 83,
+			"lives_from": "Eleven cows on the best clover for miles, and the cheese that Hettie makes of it.",
+			"about": "Walter is afraid of bees. He was born in the wrong town for that, and his fields are what the town lives from: it is his clover. He is paid for it in honey, which he won't have in the house. Each June there is a quarrel, since he wants to mow before the clover flowers, and everybody else after.",
+			"people": [
+				{"id": "walter_brindle", "name": "Walter Brindle", "age": 52, "race": "human", "partner": "hettie_brindle", "about": "Farmer. Sat down on a skep when he was nine. Goes to his fields before sunrise and after sunset, and has never seen his own clover in flower at noon."},
+				{"id": "hettie_brindle", "name": "Hettie Brindle", "age": 50, "race": "human", "partner": "walter_brindle", "about": "Makes the cheese, and turns the honey that Walter won't have into something that he likes. She has never told him what is in it."},
+				{"id": "rowan_brindle", "name": "Rowan Brindle", "age": 22, "race": "human", "parents": ["walter_brindle", "hettie_brindle"], "about": "Milks the cows, and has two hives behind the far hedge, which her father doesn't know of. Smells of smoke, and says that it is the cheese."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Longhouse", "kind": "farmhouse", "door": "brick red, because he was told that bees can't see red", "chimneys": "one, in the middle, between the people and the cows",
+				"looks": "One long, low roof with people at one end and cows at the other, and a porch with a door on both sides of it.",
+				"history": [
+					{"kind": "first_room", "years_ago": 83, "why": "Walter's grandfather, with one cow, which slept in the same room.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "bay", "years_ago": 80, "side": "right", "against": "kitchen", "why": "A second cow. That was one too many for his wife. The byre has the same roof, and one can milk without going out.",
+						"rooms": [{"id": "cross_passage", "name": "the cross passage", "floor": 0, "use": "passage"}, {"id": "byre", "name": "the byre", "floor": 0, "use": "animals"}]},
+					{"kind": "bay", "years_ago": 52, "side": "left", "against": "kitchen", "for": ["walter_brindle"], "why": "Walter was born.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["walter_brindle", "hettie_brindle"]}]},
+					{"kind": "lean_to", "years_ago": 28, "side": "back", "against": "kitchen", "for": ["hettie_brindle"], "why": "Hettie's dairy, on the north side, half sunk in the ground. Her cheese was better than his butter, and he was man enough to say so.",
+						"rooms": [{"id": "dairy", "name": "the dairy", "floor": 0, "use": "work"}]},
+					{"kind": "roof_room", "years_ago": 21, "against": "kitchen", "for": ["tibby_merrydew", "rowan_brindle"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "For the two girls. Rowan has it alone now, and has moved the bed to the window with a view of the far hedge.",
+						"rooms": [{"id": "girls_room", "name": "the girls' room", "floor": 1, "use": "bedroom", "sleeps": ["rowan_brindle"]}]},
+					{"kind": "porch", "years_ago": 9, "side": "front", "against": "kitchen", "for": ["walter_brindle"], "why": "The bee lock: a closed porch with two doors, of which the one may only be opened when the other is shut. It works, and there is always one bee in it.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "The last house on the south side, in the middle of the clover. He wanted to be far from the bees, and forgot what they come for.", "near": ["clover", "hobday"], "far_from": ["dunnock"],
+				"edge": "A thick hedge of hawthorn, which flowers, and is full of bees.",
+				"garden": "Nothing that flowers: cabbages, leeks, ferns. A lawn of which people think that it is elegant.",
+				"yard": {"for": "Cows and hay.", "has": ["a haystack with a slice cut out", "milk churns upside down on a wall", "a straw hat with a veil, on a scarecrow", "a dung heap", "cheeses in a cage in the shade"]},
+				"state": "Well kept, by people who are out before anybody is up."
+			}
+		},
+		{
+			"id": "quillwort", "name": "Quillwort and Nib", "means": "comfortable", "came": 17,
+			"lives_from": "The tallies. She keeps the other half of every stick, and gets one notch in twenty.",
+			"about": "Fairies, from Poppy Ring. People say that a fairy never forgets a promise. Quillwort says that that is nonsense: she writes them down. She left the grove because nobody there ever finished a sum. In Honeywell they are afraid of her for one evening a year, when she reads out what is still open.",
+			"people": [
+				{"id": "quillwort", "name": "Quillwort", "age": 58, "race": "fairy", "about": "Tally keeper. Small, brisk and grey at the wings. She can't bear it when something is given for nothing: where should she write it?"},
+				{"id": "nib", "name": "Nib", "age": 22, "race": "fairy", "parents": ["quillwort"], "about": "Her son, who carries the sticks round. Rounds down when he likes somebody. His mother has noticed, and rounds up."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Tally House", "kind": "other", "door": "a large one in moss green, for people who owe something; a small one high up, in gold", "chimneys": "one, as wide as a teacup",
+				"looks": "A round dovecote with a pointed thatch, and a hundred holes, out of each of which stick the ends of hazel sticks.",
+				"history": [
+					{"kind": "first_room", "years_ago": 70, "why": "A dovecote. Gervase Merrydew's father had seen one at a rich man's in Goldthorpe. No dove ever came near it: too many bees.",
+						"rooms": [{"id": "tally_room", "name": "the tally room", "floor": 0, "use": "work"}]},
+					{"kind": "upper_floor", "years_ago": 17, "against": "tally_room", "for": ["quillwort", "nib"], "stair": {"kind": "ladder", "from": "tally_room"}, "why": "Quillwort came to look at a debt and saw a house with a hundred pigeonholes. The Merrydews owed her for that same debt, and that was the rent.",
+						"rooms": [{"id": "fairy_floor", "name": "the fairies' floor", "floor": 1, "use": "living", "hearth": true, "sleeps": ["quillwort"]}]},
+					{"kind": "turret", "years_ago": 5, "against": "fairy_floor", "for": ["nib"], "stair": {"kind": "ladder", "from": "fairy_floor"}, "why": "Nib grew up, and wanted to come home late without its being written down.",
+						"rooms": [{"id": "nibs_loft", "name": "Nib's loft", "floor": 2, "use": "bedroom", "sleeps": ["nib"]}]}
+				]
+			},
+			"plot": {
+				"lies": "On the green, within sight of every door.", "near": ["well", "merrydew"], "far_from": [],
+				"edge": "A ring of poppies, a foot wide. One steps over it, and wipes one's feet first.",
+				"garden": "Poppies outside, and inside the ring a kitchen garden of the size of a tablecloth.",
+				"yard": {"for": "Settling up.", "has": ["a bench for those who wait, too low for anybody", "bundles of hazel sticks, sorted by length", "a splitting block with a tiny knife and a large one", "a small line of washing", "a slate with this month's names on it"]},
+				"state": "In order. One feels that one is being added up."
+			}
+		}
+	],
+	"ties": [
+		{"kind": "kin", "between": ["merrydew", "pellow"], "people": ["thomasin_merrydew", "aldous_merrydew", "damaris_pellow"], "what": "Mother, son and daughter. Thomasin eats with Aldous on weekdays and with Damaris on Sundays, and carries nothing over except mead."},
+		{"kind": "quarrel", "between": ["merrydew", "pellow"], "people": ["aldous_merrydew", "damaris_pellow"], "what": "Heather or clover, nineteen years. They speak only to their bees, through hatches that face each other, and each hears it all."},
+		{"kind": "kin", "between": ["hobday", "sallow"], "people": ["linnet_hobday", "posy_sallow"], "what": "Mother and daughter. Linnet comes by with soup, and is careful not to look at the second room."},
+		{"kind": "kin", "between": ["brindle", "merrydew"], "people": ["hettie_brindle", "tibby_merrydew"], "what": "Mother and daughter. Walter sees his grandchildren in winter, when the bees sleep."},
+		{"kind": "works_for", "between": ["sallow", "merrydew"], "people": ["jem_sallow"], "what": "At the honey press. Aldous pays him well and tells him daily how he himself began with nothing, which isn't true."},
+		{"kind": "works_for", "between": ["hobday", "maddock"], "people": ["jory_hobday"], "what": "Loads and unloads. Bronwen has promised him Barleymoot when he can back a cart through the gate without touching it."},
+		{"kind": "quarrel", "between": ["dunnock", "thrupp"], "people": ["enoch_dunnock", "euphemia_thrupp"], "what": "Hive number 1 is a log of Enoch's grandfather. She says that he gave it, and has a receipt. He says that he lent it, and that the bees remember."},
+		{"kind": "friend", "between": ["dunnock", "hobday"], "people": ["enoch_dunnock", "tam_hobday", "barnabas_hobday"], "what": "Barnabas and Enoch stole their first honey together, 63 years ago. Now Enoch teaches Barnabas's grandson all that he knows, mostly by keeping silent."},
+		{"kind": "friend", "between": ["pellow", "tunstall"], "people": ["clemency_pellow", "piers_tunstall", "osric_tunstall"], "what": "The barrel marked vinegar. Clemency mixes in it, Piers tastes, and Osric would rather not know. It is getting very good."},
+		{"kind": "friend", "between": ["merrydew", "lightbourne"], "people": ["thomasin_merrydew", "prudence_lightbourne"], "what": "Draughts, every Wednesday, for a candle. Both cheat, and both would be offended if the other stopped."},
+		{"kind": "quarrel", "between": ["brindle", "hobday"], "people": ["walter_brindle", "rafe_hobday"], "what": "When to mow the clover. Every June, for three days. Then Hettie and Linnet meet at the hedge, and it turns out to have been decided."},
+		{"kind": "friend", "between": ["brindle", "hobday"], "people": ["rowan_brindle", "rafe_hobday"], "what": "Her two hives began with a swarm of his. He has counted, says nothing, and leaves a pot of wax where she will find it."},
+		{"kind": "friend", "between": ["lightbourne", "thrupp"], "people": ["florian_lightbourne", "euphemia_thrupp"], "what": "She has refused six of his inventions, with reasons, and written a letter for him to Gearhaven. It lies in her drawer until he has told his mother."},
+		{"kind": "friend", "between": ["skepper", "thrupp"], "people": ["hal_skepper", "euphemia_thrupp"], "what": "He mends her straw hives, and is the only one who may touch them. She describes to him what they look like. It takes whole afternoons."},
+		{"kind": "trades_with", "between": ["skepper", "hobday"], "people": ["hal_skepper", "rafe_hobday"], "what": "Ten skeps a year for a tub of honey. There has never been a tally of it, and Quillwort knows."},
+		{"kind": "friend", "between": ["maddock", "skepper"], "people": ["bronwen_maddock", "wren_skepper"], "what": "Bronwen brings Ellen's letters from Brookholt, and knows how thin they are. She once told Wren that she could ask in Copperquay. Wren said: not yet."},
+		{"kind": "quarrel", "between": ["quillwort", "fairweather"], "people": ["quillwort", "ottoline_fairweather"], "what": "By the tallies the town owes Ottoline for 412 nights, 9 of them in a snowstorm. She won't hear of it. It is the only sum in the house that doesn't come out."},
+		{"kind": "trades_with", "between": ["merrydew", "fairweather"], "people": ["gwenna_merrydew", "ottoline_fairweather"], "what": "At nine Gwenna sends whoever can't get home up the road, with the words that it isn't an inn. In the morning a jug of mead stands on Ottoline's step."},
+		{"kind": "trades_with", "between": ["tunstall", "merrydew"], "people": ["osric_tunstall", "aldous_merrydew"], "what": "Oak barrels, by the purple door."},
+		{"kind": "trades_with", "between": ["tunstall", "pellow"], "people": ["osric_tunstall", "damaris_pellow"], "what": "Tubs and bottle racks, by the white door."},
+		{"kind": "quarrel", "between": ["lightbourne", "pellow"], "people": ["constance_lightbourne", "joss_pellow"], "what": "Constance, who has had one fire, hears each bottle that bursts. Joss brings her a dozen every new year, to make up for it. She puts them in the furthest shed."}
+	],
+	"beyond": [
+		{"settlement": "reedby", "households": ["sallow"], "kind": "kin", "what": "Jem's family fishes there. They think that he works on the brook."},
+		{"settlement": "reedby", "households": ["pellow"], "kind": "quarrel", "what": "Damaris rinses her tubs in Mead Brook, and it runs to Reedby. The fishers say that on those days the perch swim in circles. They have not asked her to stop."},
+		{"settlement": "reedby", "kind": "trade", "households": [], "what": "Reed and a thatcher, for mead."},
+		{"settlement": "goldthorpe", "kind": "trade", "households": ["skepper", "maddock"], "what": "Straw for the skeps, flour, and a smith."},
+		{"settlement": "brookholt", "kind": "kin", "households": ["tunstall"], "what": "Piers's parents and four sisters, all in wood. They send staves, and ask whether he has learned to play yet."},
+		{"settlement": "cragfoot", "kind": "trade", "households": ["lightbourne"], "what": "Slate, whetstones, and goblins who like candles. Constance suspects that they eat them."},
+		{"settlement": "poppy_ring", "kind": "kin", "households": ["quillwort"], "what": "Quillwort's tribe. They come over once a year to laugh at the sticks, and each goes home with something lent."},
+		{"settlement": "barleymoot", "kind": "trade", "households": ["lightbourne", "merrydew"], "what": "Mead and candles for the great hall, and Constance's sister, who writes that she could always come back."},
+		{"settlement": "gearhaven", "kind": "trade", "households": ["thrupp"], "what": "The pension, and now and then a parcel from an old colleague: one more refused hive."}
+	]
+}

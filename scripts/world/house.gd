@@ -1,0 +1,199 @@
+class_name House
+extends Node3D
+## A house that one can walk through (#492; docs/design/houses.md), as tools/generate_houses.gd built it (assets/houses/<id>.scn): its rooms, the light in them, and the fires in its hearths.
+##
+## Light: what one sees in the rooms has its share of the daylight in its vertices (house_inside.gdshader), and is on a render layer of its own, for which one probe has all of the light from outside.
+## Who stands in a room gets that room's light from a [ReflectionProbe], in place of the light of the sky, or of SDFGI. The lights that no roof stops go out for all while [member walker] is in the
+## house, as in a cave ([Caves]).
+##
+## The hearths burn by [member hearths], whether anybody is home or not.
+
+## The render layers of what is in the rooms, as the rock of a cave has it, and of the panes.
+const RENDER_LAYER := Cave.RENDER_LAYER
+const PANES_LAYER := 1 << 17
+## When the hearths burn, by the hour: from when, and until when the next day.
+const BURN := {"evening": Vector2(17.0, 7.5), "always": Vector2(0.0, 24.0), "never": Vector2.ZERO}
+## Hours that a fire takes to come up and to die down.
+const KINDLES := 0.4
+## How much of the colour of the light from outside is gone inside, and what one sees by where there is none.
+const GREYER := 0.6
+## What the land before the windows throws in of the sun's light.
+const FROM_LAND := 0.32
+const LEAST_LIGHT := Color(0.2, 0.2, 0.21)
+## The light that the walls throw back at who stands in a room with a fire of strength 1.
+const FIRELIGHT := Color(1.0, 0.62, 0.34)
+## How far the light of a room goes over into the next, and how fast the outside comes and goes for who walks in.
+const BLEND := 0.35
+## One is in a room as soon as one stands so far in its doorway.
+const SILL := 0.12
+const DIMS := 2.5
+
+## Of each room: "id", "name", "use", "box" (an AABB from its floor), "outline" (where its walls are, in x and z, for no house is square), "daylight", the share of the light from outside, "firelight",
+## "furniture": what has its place where ("for" and an AABB), and "stands", a free place on its floor.
+@export var rooms: Array[Dictionary] = []
+## Of each stair: the ids of the rooms "from" and "to", and where its "foot" and its "top" are, a step before and after it.
+@export var stairs: Array[Dictionary] = []
+## What a porch was built to look at: "of" what, as the town's records call it, "from" where somebody sits there, and the "way" to look. Who lays out the yard puts it there.
+@export var views: Array[Dictionary] = []
+## A key of [constant BURN].
+@export var hearths := "evening"
+
+## Who the lights go by, and what lights the world. Without them the rooms have their light, but nothing outside goes dim.
+var walker: Node3D
+var environment: WorldEnvironment
+var sun_cycle: SunCycle
+## The GameClock (or a stand-in with an "hour").
+var clock: Node
+## How high the fires burn now, 0 to 1.
+var burns := 0.0
+
+var _sun: DirectionalLight3D
+var _shadow := 1.0
+var _fills: Dictionary[DirectionalLight3D, float] = {}
+var _outside := Color(0.5, 0.55, 0.6)
+var _probes: Array[ReflectionProbe] = []
+var _whole: ReflectionProbe
+var _daylight := 1.0
+var _lit: Array[GeometryInstance3D] = []
+
+
+func _ready() -> void:
+	# After what lights the world in a frame (SunCycle).
+	process_priority = 10
+	if clock == null:
+		clock = get_node_or_null(^"/root/GameClock")
+	var all := AABB()
+	for room in rooms:
+		var box: AABB = room.box
+		_probes.append(_add_probe(box.grow(BLEND), ~(RENDER_LAYER | PANES_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF))
+		all = box if all.size == Vector3.ZERO else all.merge(box)
+	_whole = _add_probe(all.grow(1.5), RENDER_LAYER)
+	for node: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if node.layers == RENDER_LAYER:
+			_lit.append(node)
+	light()
+
+
+## Goes by this [param look], the world's environment with its "Sun", by [param cycle] if there is one, and by where [param who] is.
+func light_by(look: WorldEnvironment, cycle: SunCycle, who: Node3D) -> void:
+	environment = look
+	sun_cycle = cycle
+	walker = who
+	_sun = look.get_node(^"Sun")
+	_shadow = _sun.shadow_opacity
+	for node in look.get_children():
+		var fill := node as DirectionalLight3D
+		if fill != null and fill.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP):
+			_fills[fill] = fill.light_energy
+	var sky := look.environment
+	_outside = Color(sky.ambient_light_color.srgb_to_linear() * sky.ambient_light_energy, 1.0).linear_to_srgb()
+
+
+func doors() -> Array[HouseDoor]:
+	var found: Array[HouseDoor] = []
+	found.assign(get_node(^"Doors").get_children())
+	return found
+
+
+## The index in [member rooms] of the room that [param at] is in, or -1.
+func room_at(at: Vector3) -> int:
+	var here := to_local(at) + Vector3.UP * 0.1
+	for i in rooms.size():
+		var box: AABB = rooms[i].box
+		if here.y > box.position.y - 0.25 and here.y < box.end.y + 0.12 and Geometry2D.is_point_in_polygon(Vector2(here.x, here.z), rooms[i].outline):
+			return i
+	return -1
+
+
+## Where the floor of the room [param id] is free, for who is put there.
+func middle_of(id: String) -> Vector3:
+	for room in rooms:
+		if room.id == id:
+			return to_global(room.stands)
+	return Vector3.INF
+
+
+## How high fires burn at that [param hour] that burn by that [param when].
+static func burns_at(when: String, hour: float) -> float:
+	var span: Vector2 = BURN.get(when, Vector2.ZERO)
+	if span.y - span.x >= 24.0:
+		return 1.0
+	var long := fposmod(span.y - span.x, 24.0)
+	if long == 0.0:
+		return 0.0
+	var since := fposmod(hour - span.x, 24.0)
+	return clampf(since / KINDLES, 0.0, 1.0) * clampf((long - since) / KINDLES, 0.0, 1.0)
+
+
+func _process(delta: float) -> void:
+	light()
+	var target := 1.0
+	if walker != null:
+		var room := room_at(walker.global_position)
+		target = rooms[room].daylight if room >= 0 else 1.0
+	var before := _daylight
+	_daylight = move_toward(_daylight, target, delta * DIMS)
+	if _sun != null and (_daylight < 1.0 or before < 1.0):
+		_dim(_daylight)
+
+
+## Gives the rooms and the fires what they have at this hour.
+func light() -> void:
+	burns = burns_at(hearths, clock.hour) if clock != null else 0.0
+	var flickers := 0.0
+	var fires := 0
+	for node in get_node(^"Fires").get_children() if has_node(^"Fires") else []:
+		var fire := node as HearthFire
+		fire.burns = burns
+		flickers += fire.flickers()
+		fires += 1
+	var glow := burns * (flickers / fires if fires > 0 else 0.0)
+	for part in _lit:
+		part.set_instance_shader_parameter(&"fire", glow)
+	if has_node(^"Smoke"):
+		(get_node(^"Smoke") as Node3D).visible = burns > 0.0
+		for puffs: GeometryInstance3D in get_node(^"Smoke").get_children():
+			puffs.set_instance_shader_parameter(&"smokes", burns)
+	var sky := sun_cycle.light_from_above() if sun_cycle != null else _outside
+	var grey := sky.get_luminance()
+	sky = sky.lerp(Color(grey, grey, grey), GREYER)
+	if _sun != null:
+		sky = (sky.srgb_to_linear() + _sun.light_color.srgb_to_linear() * _sun.light_energy * FROM_LAND).linear_to_srgb()
+		sky.a = 1.0
+	_whole.ambient_color = sky
+	for i in _probes.size():
+		var color := sky.srgb_to_linear() * float(rooms[i].daylight) + LEAST_LIGHT.srgb_to_linear() + FIRELIGHT.srgb_to_linear() * (float(rooms[i].firelight) * glow)
+		color.a = 1.0
+		_probes[i].ambient_color = color.linear_to_srgb()
+
+
+func _exit_tree() -> void:
+	if _daylight < 1.0 and _sun != null:
+		_dim(1.0)
+		_daylight = 1.0
+
+
+## Leaves [param share] of the light that no roof stops.
+func _dim(share: float) -> void:
+	if sun_cycle != null:
+		sun_cycle.fill_share = share
+	else:
+		for fill in _fills:
+			fill.light_energy = _fills[fill] * share
+	_sun.shadow_opacity = lerpf(1.0, _shadow, share)
+	if environment.environment.sdfgi_enabled:
+		RenderingServer.global_shader_parameter_set(&"gi_fill", share)
+
+
+## A probe with nothing in it: no light comes from there but the ambient.
+func _add_probe(box: AABB, layers: int) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.position = box.get_center()
+	probe.size = box.size
+	probe.blend_distance = BLEND
+	probe.interior = true
+	probe.cull_mask = 0
+	probe.reflection_mask = layers
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	add_child(probe)
+	return probe

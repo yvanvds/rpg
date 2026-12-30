@@ -181,6 +181,8 @@ func build_system_prompt() -> String:
 	var types := PackedStringArray()
 	for id in world.base_types:
 		var t: Dictionary = world.base_types[id]
+		if not CraftingRules.can_be_crafted(t):
+			continue
 		types.append("- %s: %s %s Usage: %s. Stats: %s.%s" % [id, t.name, t.description,
 				world.usages.get(t.usage, t.usage), ", ".join(t.stats), " Gear." if t.has("slot") else ""])
 	parts.append("## Base item types (every crafted item is one of these)\n" + "\n".join(types))

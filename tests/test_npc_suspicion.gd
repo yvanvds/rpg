@@ -133,6 +133,8 @@ func test_looks_fit_by_build_and_then_by_what_is_worn() -> void:
 	assert_eq(NpcPromptBuilder.looks_fit(THIEF, CHANGED), NpcPromptBuilder.BUILD_FIT)
 	var no_sword := "They are an elf. They are unarmed and wear: Leather jerkin, Felt cap."
 	assert_almost_eq(NpcPromptBuilder.looks_fit(THIEF, no_sword), 0.8, 0.001, "two of three")
+	assert_almost_eq(NpcPromptBuilder.looks_fit(THIEF, THIEF.replace(" and wear", ", carry a light (Brass lantern) and wear")),
+			NpcPromptBuilder.BUILD_FIT + (1.0 - NpcPromptBuilder.BUILD_FIT) * 0.75, 0.001, "a lantern is one more thing to see")
 	assert_eq(NpcPromptBuilder.looks_fit("They are an elf.", "They are an elf."), 1.0)
 	var world: WorldDataScript = autofree(WorldDataScript.new())
 	world.load_dir(WorldDataScript.DEFAULT_DIR)

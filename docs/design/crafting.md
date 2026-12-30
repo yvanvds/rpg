@@ -101,7 +101,7 @@ engine enforces it.
 
 **Guardrails** (what the engine does with the AI's proposal):
 
-- A `base_type` that is not one of the [base types](items.md), or a success
+- A `base_type` that is not one of the [base types](items.md), or is one that can't be crafted (the lantern, which the prompt leaves out), or a success
   with no item: the attempt is **refused**, as a failure ("The bench whirs,
   clanks and falls silent…"), and nothing is consumed.
 - Stat keys the base type does not allow, and values that are not positive

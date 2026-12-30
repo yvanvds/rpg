@@ -1,6 +1,7 @@
 {
 	"usages": {
 		"main_hand": "held in the hand: a weapon or a tool",
+		"off_hand": "carried in the left hand: a light",
 		"hands": "worn on the hands",
 		"head": "worn on the head",
 		"body": "worn on the body, over the chest",
@@ -364,6 +365,19 @@
 			"tint": "#7f858c",
 			"slot": "head",
 			"gear": "full_helm"
+		},
+		{
+			"id": "lantern",
+			"name": "Lantern",
+			"description": "A lantern to carry in the left hand, with a flame behind glass.",
+			"usage": "off_hand",
+			"stats": ["insight"],
+			"mesh": "res://assets/generated/test3d_01/lantern_brass_1.glb",
+			"icon": "res://assets/gear/icons/lantern.png",
+			"tint": "#ffffff",
+			"slot": "off_hand",
+			"gear": "lantern",
+			"crafted": false
 		}
 	]
 }

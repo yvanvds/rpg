@@ -269,6 +269,15 @@
 			"tints": {"primary": "#6e5035", "secondary": "#4f6b3a", "trim": "#a8d8a0"},
 			"stats": {"damage": 2, "warding": 4},
 			"description": "A staff of dark hedge-oak, carved with leaves at its head round a sliver of green crystal and wrapped in moss-green cloth where the hand holds it."
+		},
+		{
+			"id": "brass_lantern",
+			"name": "Brass lantern",
+			"base_type": "lantern",
+			"tier": 1,
+			"tint": "#ffffff",
+			"stats": {},
+			"description": "A brass lantern with a glass that has seen a few winters. The tinkerer who sold it swore that it never needs oil, and so far it hasn't."
 		}
 	]
 }

@@ -81,6 +81,12 @@ func test_a_bad_sidecar_is_refused_with_a_reason() -> void:
 	bad.hides = ["shoes"]
 	assert_ne(GearPiece.dict_problem(bad), "")
 	assert_ne(GearPiece.dict_problem("not a dictionary"), "")
+	var lantern: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/gear/lantern.json"))
+	assert_eq(GearPiece.dict_problem(lantern), "")
+	for field: String in ["model", "hangs_at", "flame", "size"]:
+		bad = lantern.duplicate(true)
+		bad[field] = [1, "two", 3] if field != "size" else [0]
+		assert_string_contains(GearPiece.dict_problem(bad), "\"%s\"" % field)
 
 
 func test_a_soft_piece_takes_the_bodys_weights() -> void:

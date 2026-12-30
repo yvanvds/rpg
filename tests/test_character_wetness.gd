@@ -223,6 +223,8 @@ func test_what_has_no_places_goes_by_how_it_is_held() -> void:
 func test_every_piece_of_gear_is_of_a_material_that_gets_wet_its_own_way() -> void:
 	for id in GearPiece.ids():
 		var piece := GearPiece.find(id)
+		if piece.kind == "hung":
+			continue  # The lantern is a prop, with the material of one (#507).
 		assert_has(CharacterWetness.MATERIALS, piece.material, id)
 		var look := piece.get_mesh().surface_get_material(0) as ShaderMaterial
 		assert_almost_eq(look.get_shader_parameter(&"soaks").x, CharacterWetness.MATERIALS[piece.material].soaks, 0.0001, id)

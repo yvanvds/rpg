@@ -10,6 +10,7 @@ extends GutTest
 ##   what it knows of NPCs, quests, events and law is still there after saving again.
 ## - The sky goes on as it was too, and its keys set the clouds, the sun and what it seldom does (#386).
 ## - What lies in a hollow tree is gathered, and stays gone (#426).
+## - The lantern of a new game is equipped and lit after a load too, and an older save gets one, once (#507).
 ## - One goes on in flight, and is put on the ground when the save has them under it.
 ## - Without a built world it says how to build one and leads back to the menu, and the save stays
 ##   as it was.
@@ -536,6 +537,50 @@ func test_a_save_from_the_village_opens_at_the_start_and_keeps_what_it_knows() -
 		assert_eq(world[section], JSON.parse_string(JSON.stringify(before.world[section])), "%s is still in it" % section)
 	assert_eq(_read("npc_memory/marta.json"), before.directories.npc_memory.marta)
 	assert_eq(world.player.map, Continent.MAP, "and it is at home here now")
+
+
+## #507: equipped and lit it is there again after a load, and it hardly shows by day.
+func test_the_lantern_of_a_new_game_goes_on_burning() -> void:
+	_open_menu()
+	_menu.new_game_button.pressed.emit()
+	_creator.name_edit.text = "Lumen"
+	assert_true(_creator.confirm())
+	await _wait_for_start()
+	var player := _continent.player
+	assert_eq(player.inventory.count_of("brass_lantern"), 1, "in the pack of a new game")
+	_clock.paused = true
+	_clock.set_time(23.0)
+	assert_true(player.equip("brass_lantern"))
+	assert_true(player.switch_lantern())
+	await wait_seconds(0.6)
+	var by_night := CharacterGear.lantern_of(player.get_model()).light.light_energy
+	assert_almost_eq(by_night, Lantern.STRENGTH, 0.01)
+	_clock.set_time(13.0)
+	await wait_seconds(0.2)
+	assert_almost_eq(CharacterGear.lantern_of(player.get_model()).light.light_energy, by_night * Lantern.BY_DAY, 0.01)
+	_close_window()
+	_restart()
+	await _continue()
+	player = _continent.player
+	assert_eq(player.equipment.get_item("off_hand").id, "brass_lantern", "in the hand")
+	assert_eq(player.inventory.count_of("brass_lantern"), 0, "and no second one")
+	assert_true(player.lantern_lit)
+	await wait_seconds(0.6)
+	assert_eq(CharacterGear.lantern_of(player.get_model()).get_lit(), 1.0, "burning")
+
+
+## #507: who began before there were lanterns has one too, and one only, however often that game is saved.
+func test_a_save_from_before_there_were_lanterns_gets_one() -> void:
+	assert_eq(_saves.write_slot(_village_save()), OK)
+	for time in 3:
+		await _continue()
+		assert_eq(_continent.player.inventory.count_of("brass_lantern"), 1, "opened %d times" % (time + 1))
+		assert_null(_continent.player.equipment.get_item("off_hand"))
+		assert_eq(_continent.player.inventory.count_of("iron_breastplate"), 1, "with what there was")
+		assert_true(_continent.save_game())
+		assert_eq(_saves.load_game(), OK, "also when it is loaded while one plays")
+		assert_eq(_continent.player.inventory.count_of("brass_lantern"), 1)
+		_restart()
 
 
 func test_one_goes_on_in_flight_and_never_under_the_ground() -> void:

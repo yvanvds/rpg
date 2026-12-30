@@ -12,21 +12,22 @@ the [world data](world-building.md#world-data)):
 
 - `base_types.json`: the **base item types**, a fixed list: blade, spear,
   hammer, staff, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
-  jerkin, breastplate, cap, headscarf, helmet and great helm.
-  Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
+  jerkin, breastplate, cap, headscarf, helmet, great helm and lantern.
+  Each has a `name`, a `description`, a `usage` hint (`main_hand`, `off_hand`, `hands`,
   `head`, `body`, `neck`, `pocket` or `consumable`, listed with their
   meanings under `usages`), the `stats` keys its items may carry (from the
   file's `stats` list: damage, reach, speed, defense, insight, warding,
   luck, efficiency, healing, potency, nourishment), a stock `mesh`, an
   `icon` and a default `tint`. Food was added to the issue's list for the
   tavern's stew and bread.
-  - A **worn** base type also has a `slot` (`chest`, `head`, `weapon`, `under_top` or `under_bottom`)
+  - A **worn** base type also has a `slot` (`chest`, `head`, `weapon`, `off_hand`, `under_top` or `under_bottom`)
     and a `gear` piece from `assets/gear/` ([Gear](gear.md)) for that slot:
     blade (the sword), hammer, staff (#70), jerkin (the leather jerkin),
     breastplate (the iron breastplate), chest band and drawers (the linen
     [underwear](gear.md#underwear), #299), one for each piece of the other sets of underwear (#300), cap, headscarf (#41), helmet (the
     open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
-    the piece, and its `tint` is the piece's primary colour.
+    the piece, and its `tint` is the piece's primary colour. The lantern's model is a prop, and it takes no tint.
+  - One with `"crafted": false` can't be [crafted](crafting.md), nor promised as the work of an NPC: the lantern.
 - `materials.json`: 15 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
   silk, glowcap, glowmoss, owl feather, ember shard, spirit amber, and glimmerdust, #388), each with a
@@ -89,7 +90,7 @@ removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
 **Equipment** (`Equipment`, `scripts/items/equipment.gd`; the player's
-`equipment`): three slots, chest, head and weapon, and two for
+`equipment`): four slots, chest, head, weapon and left hand (`off_hand`), and two for
 [underwear](gear.md#underwear), top and bottom, each holding one item of
 a worn base type. Everyone starts with the plain underwear on, the top only [with a bust or by choice](gear.md#underwear); an NPC cannot take it off. Equipping takes one of the item out of the pack and puts
 it in its base type's slot; unequipping puts it back. Both are all or
@@ -109,12 +110,16 @@ item's colours, hiding the body zones it covers, and the hair, ears and face
 as the piece says. A new look (`set_appearance`) keeps the gear on. The
 village saves the equipment as the `equipment` section of `world.json`.
 
+**What everybody has** (`Player.KIT`, #507): the [brass lantern](gear.md#the-lantern). A new game starts with it in
+the pack. A save from before there were lanterns gets one when it is opened, once: the save then remembers in `kit` that it was
+given. When the pack is full, it goes in the left hand, which is still empty then.
+
 **Inventory screen** (`scenes/ui/inventory_screen.tscn`, `InventoryScreen`): a
 [`BvWindow`](ui.md) titled "Inventory". I opens and closes it, and Esc and the
 close knob close it too; it does not open while something else has the
 player's controls (a conversation, the recipe book), so only one of the two
-is open at a time. On the left, under a "Worn" heading, the three worn
-slots (large `BvSlot`s named Chest, Head and Weapon under them), and beside
+is open at a time. On the left, under a "Worn" heading, the four worn
+slots (large `BvSlot`s named Chest, Head, Weapon and Left hand under them), and beside
 them, under "Underwear", the Top and the Bottom; on the
 right, under "Pack", a `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty
 ones included as the empty variant, each with the item's tinted icon, its
@@ -122,8 +127,8 @@ count and its rarity's edge. A `BvTooltip`, on hover and at once on focus,
 gives the name in its rarity's colour, the type line (the base type, or
 "Material", and the rarity in words), the stats with their signs, the tier
 and a material's properties (or, for gear, how it is worn: "Worn on the
-body", "Worn on the head", "Held in the hand", "Underwear, on the hips") in `body-sm`, and the
-description in quotes. The arrow keys and the d-pad move the selection (the
+body", "Worn on the head", "Held in the hand", "Held in the left hand", "Underwear, on the hips") in `body-sm`, and the
+description in quotes. A lantern's card also says which key lights it. The arrow keys and the d-pad move the selection (the
 focused slot, with the brass outline) through the slots, and the tooltip
 follows it. The footer counts the used slots ("17 / 24") and has one
 action: **Equip** for a selected pack item that can be worn, **Unequip**

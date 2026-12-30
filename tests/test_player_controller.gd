@@ -171,6 +171,56 @@ func test_the_wall_pulls_the_camera_in() -> void:
 	assert_true(_scene.get_node("%Player/%Visual").visible, "the model shows again")
 
 
+func _put_block(at: Vector3, size: Vector3) -> StaticBody3D:
+	var block := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	block.add_child(shape)
+	block.position = at
+	_scene.add_child(block)
+	return block
+
+
+## In a narrow room it would jump to and fro at each post and each door (#492).
+func test_the_camera_goes_back_slowly_when_nothing_holds_it_any_more() -> void:
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	var arm: SpringArm3D = _scene.get_node("%Player/%SpringArm3D")
+	await _teleport(Vector3.ZERO)
+	var far := camera.global_position.z
+	var wall := _put_block(Vector3(0.0, 1.5, 1.6), Vector3(4.0, 3.0, 0.2))
+	await wait_physics_frames(3)
+	var near := camera.global_position.z
+	assert_lt(near, 1.5, "in at once")
+	wall.free()
+	await wait_physics_frames(3)
+	assert_between(camera.global_position.z, near, lerpf(near, far, 0.4), "and out again slowly")
+	assert_almost_eq(arm.get_hit_length(), arm.spring_length, 0.001, "though nothing is in its way")
+	await wait_seconds(2.5)
+	assert_almost_eq(camera.global_position.z, far, 0.05)
+
+
+## Beside a door the eye over the shoulder would look at the wall while the player goes through (#492).
+func test_the_camera_leaves_the_shoulder_when_it_does_not_see_the_player() -> void:
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	await _teleport(Vector3.ZERO)
+	var shoulder := camera.h_offset
+	assert_gt(shoulder, 0.4)
+	# Beside the way of the arm, but between the eye and the head.
+	var post := _put_block(Vector3(0.45, 1.5, 2.7), Vector3(0.1, 5.0, 0.1))
+	await wait_physics_frames(4)
+	assert_almost_eq(camera.h_offset, shoulder, 0.01, "not at once: one passes many trees")
+	await wait_seconds(1.0)
+	assert_lt(camera.h_offset, shoulder - 0.1)
+	var head: Vector3 = _scene.get_node("%Player/CameraPivot").global_position
+	var query := PhysicsRayQueryParameters3D.create(head, camera.get_camera_transform().origin, 1, [_player.get_rid()])
+	assert_true(_player.get_world_3d().direct_space_state.intersect_ray(query).is_empty(), "it sees the player now")
+	post.free()
+	await wait_seconds(1.0)
+	assert_almost_eq(camera.h_offset, shoulder, 0.02)
+
+
 func test_camera_pitch_is_clamped() -> void:
 	_player.rotate_camera(Vector2(0, 100000))
 	assert_almost_eq(_player.camera_pitch, deg_to_rad(_player.min_pitch_deg), 0.0001)

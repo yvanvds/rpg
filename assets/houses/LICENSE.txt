@@ -1,0 +1,20 @@
+The houses that one can walk through: their models, their textures and their
+materials.
+
+Made for this project by tools/generate_houses.gd and
+tools/generate_house_textures.py, the models in code and the textures from CC0
+scans of Poly Haven (https://polyhaven.com):
+- reed_roof_04 (the thatch) and rough_wood (the timber), by Rob Tuytel
+- clay_plaster (the limewash), by Amal Kumar
+- weathered_brown_planks (the boards), by Dimitrios Savva and Rico Cilliers
+The stones have the granite of the rocks, assets/rocks/textures/.
+
+License of what is made for this project (see CREDITS.md for which files):
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The full text is in LICENSES/CC-BY-NC-SA-4.0.txt; see also LICENSING.md.
+
+The textures made from the scans above, which CREDITS.md lists as CC0:
+CC0 1.0 Universal (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/

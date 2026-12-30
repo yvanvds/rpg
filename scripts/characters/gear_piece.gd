@@ -9,16 +9,18 @@ extends RefCounted
 ## CharacterGear.wear(model, piece)
 ## [/codeblock]
 ##
-## A piece is one of three kinds, by its slot: [b]soft[/b] (chest, and the
+## A piece is one of four kinds, by its slot: [b]soft[/b] (chest, and the
 ## underwear's two: [constant UNDER_SLOTS]), skinned to the base body's rig and carrying the body's blend shapes; [b]rigid[/b]
-## (head), in the neutral head's space, put on the head bone; and
+## (head), in the neutral head's space, put on the head bone;
 ## [b]weapon[/b], with its grip at the origin and its long axis along +Y
-## from the grip to the tip (the widest direction across it along ±Z). The
+## from the grip to the tip (the widest direction across it along ±Z); and
+## [b]hung[/b] (off_hand), a lantern, which hangs from the left hand ([Lantern]). That one is a prop from elsewhere, with the
+## materials it has: its sidecar is written by hand and names the "model". The
 ## pieces are loaded once and shared.
 
 const GEAR_DIR := "res://assets/gear/"
-const SLOTS: Array[String] = ["chest", "head", "weapon", "under_top", "under_bottom"]
-const KINDS := {"chest": "soft", "head": "rigid", "weapon": "weapon", "under_top": "soft", "under_bottom": "soft"}
+const SLOTS: Array[String] = ["chest", "head", "weapon", "off_hand", "under_top", "under_bottom"]
+const KINDS := {"chest": "soft", "head": "rigid", "weapon": "weapon", "off_hand": "hung", "under_top": "soft", "under_bottom": "soft"}
 ## The slots of the underwear (docs/design/gear.md, "Underwear"): worn under the rest, which hides it.
 const UNDER_SLOTS: Array[String] = ["under_top", "under_bottom"]
 ## What a head piece may hide besides body zones.
@@ -58,7 +60,7 @@ var id := ""
 var name := ""
 ## One of [constant SLOTS].
 var slot := ""
-## "soft", "rigid" or "weapon" (from the slot).
+## "soft", "rigid", "weapon" or "hung" (from the slot).
 var kind := ""
 ## The body zones the piece hides (zone_names()).
 var zones := PackedStringArray()
@@ -95,11 +97,18 @@ var carry_lean := 0.0
 ## for a weapon carried upright, whose hand slides along it to the height
 ## of the hold (CharacterGear). 0 when not given.
 var handle_length := 0.0
+## A hung piece's: where the hand holds its handle, which runs along x there, and where its flame is, in the model's
+## space (metres); and how large it is in the hand of the base body, next to its model.
+var hangs_at := Vector3.ZERO
+var flame := Vector3.ZERO
+var size := 1.0
 ## The shared mesh, with the piece's material ([method get_mesh]).
 var _mesh: Mesh
 var _skin: Skin
 var _handle_radius := -1.0
 var _path := ""
+## The scene that a hung piece is taken from, as it is; "" for the others.
+var _model := ""
 
 
 ## The piece [param piece_id] from assets/gear/, or null (with an error)
@@ -174,6 +183,11 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 		else:
 			piece.carry_down = float(carry.get("down", DEFAULT_CARRY_DOWN))
 	piece.handle_length = float(data.get("handle_length", 0.0))
+	if piece.kind == "hung":
+		piece._model = data.model
+		piece.hangs_at = _vector(data.hangs_at)
+		piece.flame = _vector(data.flame)
+		piece.size = float(data.get("size", 1.0))
 	piece._path = dir
 	return piece
 
@@ -182,11 +196,20 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 static func dict_problem(data: Variant) -> String:
 	if not data is Dictionary:
 		return "not an object"
-	for field in ["id", "name", "slot", "mesh", "albedo", "mask"]:
+	var hung: bool = KINDS.get(data.get("slot")) == "hung"
+	for field in ["id", "name", "slot", "model"] if hung else ["id", "name", "slot", "mesh", "albedo", "mask"]:
 		if not data.get(field) is String or data[field] == "":
 			return "\"%s\" must be a non-empty string" % field
 	if not data.slot in SLOTS:
 		return "unknown slot \"%s\" (expected one of %s)" % [data.slot, ", ".join(SLOTS)]
+	if hung:
+		for field in ["hangs_at", "flame"]:
+			var at: Variant = data.get(field)
+			if not at is Array or at.size() != 3 or not at.all(func(part: Variant) -> bool: return part is float or part is int):
+				return "\"%s\" must be a place in the model, three numbers" % field
+		var size: Variant = data.get("size", 1.0)
+		if not (size is float or size is int) or size <= 0.0:
+			return "\"size\" must be more than 0"
 	var zone_list := zone_names()
 	for zone: Variant in data.get("zones", []):
 		if not zone in zone_list:
@@ -223,6 +246,15 @@ static func dict_problem(data: Variant) -> String:
 	if not (handle is float or handle is int) or handle < 0.0:
 		return "\"handle_length\" must be a length (metres)"
 	return ""
+
+
+static func _vector(numbers: Array) -> Vector3:
+	return Vector3(numbers[0], numbers[1], numbers[2])
+
+
+## The file of the piece's tint mask, or "" for a hung piece, which takes no tints.
+func mask_path() -> String:
+	return "" if kind == "hung" else _path + id + "_mask.png"
 
 
 ## The tints [param colors] gives, by channel, with the piece's own
@@ -285,23 +317,28 @@ func get_skin() -> Skin:
 
 
 func _load_model() -> void:
-	var scene: PackedScene = load(_path + id + ".glb")
+	var file := _model if _model != "" else _path + id + ".glb"
+	var scene: PackedScene = load(file)
 	if scene == null:
-		push_error("GearPiece: cannot load %s%s.glb" % [_path, id])
+		push_error("GearPiece: cannot load %s" % file)
 		return
 	var root := scene.instantiate()
 	var found := root.find_children("*", "MeshInstance3D", true, false)
 	if found.is_empty():
-		push_error("GearPiece: %s%s.glb has no mesh" % [_path, id])
+		push_error("GearPiece: %s has no mesh" % file)
 		root.free()
 		return
 	var source: MeshInstance3D = found[0]
+	if _model != "":
+		_mesh = source.mesh
+		root.free()
+		return
 	_mesh = source.mesh.duplicate()
 	_skin = source.skin
 	root.free()
 	var look: ShaderMaterial = load(FINISHES[finish]).duplicate()
 	look.set_shader_parameter(&"albedo_texture", load(_path + id + "_albedo.png"))
-	look.set_shader_parameter(&"tint_mask", load(_path + id + "_mask.png"))
+	look.set_shader_parameter(&"tint_mask", load(mask_path()))
 	if normal != "":
 		look.set_shader_parameter(&"normal_texture", load(_path + normal))
 	if uv_metres > 0.0:

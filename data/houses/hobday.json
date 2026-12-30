@@ -1,0 +1,7 @@
+{
+	"_comment": "The Hobdays' house (#492; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/hobday.scn from it.",
+	"town": "honeywell",
+	"household": "hobday",
+	"seed": 492,
+	"hearths": "evening"
+}

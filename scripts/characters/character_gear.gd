@@ -1,7 +1,7 @@
 class_name CharacterGear
 extends RefCounted
 ## Puts gear pieces (GearPiece) on a base-body character (docs/design/gear.md),
-## one per slot (chest, head, weapon, and the underwear's top and bottom).
+## one per slot (chest, head, weapon, off_hand, and the underwear's top and bottom).
 ##
 ## [codeblock]
 ## CharacterGear.wear(model, GearPiece.find("leather_jerkin"), [Color.BROWN])
@@ -27,6 +27,8 @@ extends RefCounted
 ##   ([method carry_direction]). A weapon carried upright (a staff, #70) is
 ##   held like a walking staff instead, and slides in the fist so its foot
 ##   is just off the ground ([method upright_slide]).
+## - A [b]hung[/b] piece (off_hand) is a [Lantern] on the left-hand bone, and a LanternHold on the skeleton lifts that arm
+##   and has it hang there. [method lantern_of] is the lantern, to light it.
 ##
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
@@ -67,11 +69,6 @@ const TORSO_ZONE := "torso"
 const TINT_PARAMETERS := {"primary": &"tint_primary", "secondary": &"tint_secondary", "trim": &"tint_trim"}
 const HEAD_BONE := &"Head"
 const HAND_BONE := &"RightHand"
-## The hand's joints the grip is placed by.
-const INDEX_KNUCKLE := &"RightIndexProximal"
-const MIDDLE_KNUCKLE := &"RightMiddleProximal"
-const LITTLE_KNUCKLE := &"RightLittleProximal"
-const MIDDLE_TIP := &"RightMiddleDistal"
 ## Where the grip lies from the wrist to the middle knuckle (a share), and
 ## how far towards the palm (metres): where a closed hand holds a handle.
 const GRIP_ALONG_HAND := 0.85
@@ -85,11 +82,17 @@ const HANDLE_SLANT := 40.0
 const WEAPON_SIZE_SHARE := 0.75
 ## The WeaponHold that closes the hand on a worn weapon, on the skeleton.
 const HOLD_NODE := "WeaponHold"
+## And the LanternHold that carries a worn lantern.
+const LANTERN_HOLD_NODE := "LanternHold"
+## Slot -> what holds the piece in it.
+const HOLDS := {"weapon": HOLD_NODE, "off_hand": LANTERN_HOLD_NODE}
 ## A weapon carried upright (#70): how far its lowest point stays above the
 ## soles, standing in the hold, and how far below the end of its handle
 ## the fist's middle stays (metres; about half a fist).
 const UPRIGHT_CLEARANCE := 0.04
 const UPRIGHT_FIST_ROOM := 0.05
+## How thick what the fingers close round is of a lantern's handle, a wire (metres).
+const LANTERN_WIRE := 0.004
 ## The node each slot's piece is put under the skeleton as.
 const NODE_PREFIX := "Gear_"
 ## Meta on a piece's node: its GearPiece and its tints.
@@ -110,6 +113,10 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 	if mesh == null:
 		return false
 	take_off(model, piece.slot)
+	if piece.kind == "hung":
+		_hang(skeleton, piece)
+		set_tints(model, piece.slot, tints)
+		return true
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = mesh
 	var holder: Node3D = mesh_instance
@@ -157,6 +164,29 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 	return true
 
 
+## Hangs [param piece] in the left hand. It takes no tints.
+static func _hang(skeleton: Skeleton3D, piece: GearPiece) -> void:
+	var attachment := BoneAttachment3D.new()
+	attachment.name = NODE_PREFIX + piece.slot
+	attachment.bone_name = piece.bone
+	attachment.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	attachment.set_meta(META_PIECE, piece)
+	var lantern := Lantern.new(piece)
+	attachment.add_child(lantern)
+	var hold := LanternHold.new()
+	hold.name = LANTERN_HOLD_NODE
+	hold.lantern = lantern
+	skeleton.add_child(hold)
+	skeleton.add_child(attachment)
+	_place(skeleton, attachment, piece)
+
+
+## The lantern that [param model] carries, or null.
+static func lantern_of(model: Node) -> Lantern:
+	var node := piece_node(model, "off_hand")
+	return node.get_node(^"Lantern") as Lantern if node != null else null
+
+
 ## Puts the plain underwear ([constant UNDERWEAR]) on [param model] in the slots that hold none; the top
 ## only if [param top].
 static func wear_underwear(model: Node, top := true) -> void:
@@ -185,22 +215,22 @@ static func take_off(model: Node, slot: String) -> void:
 		return
 	skeleton.remove_child(node)
 	node.free()
-	if slot == "weapon":
-		var hold := skeleton.get_node_or_null(HOLD_NODE)
+	if HOLDS.has(slot):
+		var hold := skeleton.get_node_or_null(HOLDS[slot])
 		if hold != null:
 			skeleton.remove_child(hold)
 			hold.free()
 	_update_hidden(skeleton)
 
 
-## Hides the weapon in [param model]'s hand and lets the hand go ([param away]), or takes it
-## up again. It is still worn. A weapon that is put on is in the hand.
-static func put_weapon_away(model: Node, away: bool) -> void:
-	var node := piece_node(model, "weapon")
+## Hides the weapon in [param model]'s hand, or with [param slot] "off_hand" the lantern, and lets the hand go
+## ([param away]), or takes it up again. It is still worn. What is put on is in the hand.
+static func put_weapon_away(model: Node, away: bool, slot := "weapon") -> void:
+	var node := piece_node(model, slot)
 	if node == null:
 		return
 	node.visible = not away
-	(_skeleton(model).get_node(HOLD_NODE) as WeaponHold).active = not away
+	(_skeleton(model).get_node(HOLDS[slot]) as WeaponHold).active = not away
 
 
 ## Slot -> the GearPiece [param model] wears there.
@@ -308,16 +338,16 @@ static func refit(model: Node) -> void:
 ## knuckle and [constant GRIP_INTO_PALM] towards the palm. Its +Y runs
 ## across the palm from the little to the index knuckle (the weapon's long
 ## axis), its +Z along the hand towards the fingers (the weapon's widest
-## direction, so a blade's edge leads).
-static func grip_transform(skeleton: Skeleton3D) -> Transform3D:
-	var hand := skeleton.find_bone(HAND_BONE)
+## direction, so a blade's edge leads). [param side] is the hand.
+static func grip_transform(skeleton: Skeleton3D, side := "Right") -> Transform3D:
+	var hand := skeleton.find_bone(side + "Hand")
 	if hand < 0:
 		return Transform3D.IDENTITY
 	var wrist := skeleton.get_bone_global_rest(hand)
-	var index := _rest_origin(skeleton, INDEX_KNUCKLE)
-	var middle := _rest_origin(skeleton, MIDDLE_KNUCKLE)
-	var little := _rest_origin(skeleton, LITTLE_KNUCKLE)
-	var tip := _rest_origin(skeleton, MIDDLE_TIP)
+	var index := _rest_origin(skeleton, side + "IndexProximal")
+	var middle := _rest_origin(skeleton, side + "MiddleProximal")
+	var little := _rest_origin(skeleton, side + "LittleProximal")
+	var tip := _rest_origin(skeleton, side + "MiddleDistal")
 	var along := (middle - wrist.origin).normalized()
 	var across := (index - little)
 	across = (across - along * across.dot(along)).normalized()
@@ -443,6 +473,14 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 					hold.fit()
 				var mesh_instance: MeshInstance3D = grip.get_node("Piece")
 				hold.extent = weapon_extent(piece, grip.transform * mesh_instance.transform)
+		"hung":
+			var hold := skeleton.get_node(LANTERN_HOLD_NODE) as LanternHold
+			var grip := grip_transform(skeleton, "Left")
+			hold.handle_point = grip.origin
+			hold.handle_axis = grip.basis.y.normalized()
+			hold.handle_radius = LANTERN_WIRE
+			hold.size = weapon_size(skeleton) * piece.size
+			hold.fit()
 
 
 ## Hides what [param model]'s gear covers and shows the rest: the body

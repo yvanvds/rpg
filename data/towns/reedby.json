@@ -1,0 +1,822 @@
+{
+	"_comment": "The people of Reedby, and the houses that follow from them (#499). The format is in docs/design/towns.md, \"How a town is written down\"; scripts/world/town_records.gd checks it. The page to read is docs/towns/reedby.md. Nobody here is in the game yet.",
+	"id": "reedby",
+	"name": "Reedby",
+	"about": "A town of fishers and reed cutters on the north shore of Reedwater, half of it on land and half on piles over the shallows. It has pike and perch, and reed for every roof of the plain. People here say little, bet on everything, and are never quite dry. They get up when the wind says so.",
+	"beginning": "Nobody meant to live here. Reed cutters came each winter, slept in what they had cut, and went home before the thaw. One year, 124 years ago, the thaw was early and the road lay under water until June. By then they had found out about the fish.",
+	"worry": "The reed. Each year it stands a stride further into the lake, and what it takes doesn't come back: first it is mud, and then a meadow. The fishers want it cut under water in summer, which kills it. The cutters say that it is the roof over everybody's head. Both are right, and nearly everybody has family on the other side.",
+	"builds_with": {
+		"footing": "alder piles, which last for ever as long as they stay wet; on land, sills on a low bank of clay and stones",
+		"frame": "alder, and beams of old boats, some with the holes still in them",
+		"walls": "reed mats daubed with grey lake clay and left that colour; on the side of the water, tarred boards",
+		"roof": "their own reed, as thick as an arm is long, steep, and low over the walls against the wind"
+	},
+	"landmarks": {
+		"north_road": "The road from Cragfoot, which comes in from the north and ends at the water.",
+		"west_road": "The road to Goldthorpe, along the shore and past the reed.",
+		"landing": "The landing: trodden clay with planks on it, where both roads end and the boats lie.",
+		"post": "The Post, an oak trunk in the water beside the landing, with the height of the lake cut in it for each spring.",
+		"planks": "The Planks: the walkways on piles, from the landing out over the shallows.",
+		"shallows": "The shallows, knee-deep at the Planks and up to a man's chin at their end.",
+		"reeds": "The reed beds, west of the town, and each year a little less west.",
+		"brook": "The mouth of Mead Brook, on the east side. A footpath goes up along it to Honeywell; carts have to go round by Cragfoot, which is twice as far.",
+		"fields": "Small wet fields with ditches and willows, on the north side.",
+		"walking_boat": "The place on the shore where the walking boat stands, east of the landing."
+	},
+	"customs": [
+		{"id": "fog_voices", "name": "Fog voices", "what": "All doors are black with boat tar, so nobody knows a house by its door. One knows it by its voice. Each house near the water has something hanging outside that sounds in the wind and can be struck in a fog: a cracked bell, a saw, forty spoons. No two are alike, and a child of Reedby can find its way home over the lake with its eyes shut."},
+		{"id": "the_old_gentleman", "name": "The Old Gentleman", "what": "On the water nobody says pike. One says: the Old Gentleman. If somebody forgets it, the boat turns round and goes home, and he buys the beer."},
+		{"id": "the_boot", "name": "The Boot", "what": "On the first morning of the year everybody who fishes draws a pebble from a boot, and has that stretch of the lake until the next. The boot was found in a pike. Nobody has ever asked for it."},
+		{"id": "the_cut", "name": "The Cut", "what": "When the ice bears, the whole town cuts reed, fishers too, with sledges and with fires on the ice. It is the one week in which nobody argues about it. The bundles are counted aloud, and what lies on the shore on the last evening is roofs."},
+		{"id": "the_wager", "name": "The wager", "what": "In February everybody bets on how high the water will stand at the Post on the first day of spring. Mabel Gudgeon keeps the book. One can also bet on other things, and does."},
+		{"id": "the_dry_chest", "name": "The Dry Chest", "what": "One coin for each barrel of fish goes into an iron chest at the reeve's, for a year without water. It took forty years to fill. It was emptied six years ago, in one evening."}
+	],
+	"has": [
+		{"what": "a lake reeve, who measures the nets with her thumb", "households": ["stannard"]},
+		{"what": "fishers, with nets for perch", "households": ["dace", "sallow"]},
+		{"what": "a man who fishes for one pike", "households": ["thole"]},
+		{"what": "an eel catcher, although nobody here eats eel", "households": ["wadlow"]},
+		{"what": "reed cutters", "households": ["rushworth"]},
+		{"what": "a thatcher, who does half the roofs of the plain", "households": ["reddaway"]},
+		{"what": "a boatbuilder", "households": ["strake"]},
+		{"what": "a net maker", "households": ["lovell"]},
+		{"what": "a smokehouse, with a round window", "households": ["reek"]},
+		{"what": "a salt merchant, who buys the catch", "households": ["brack"]},
+		{"what": "an alehouse with hammocks, for who can't sail home", "households": ["gudgeon"]},
+		{"what": "a baker of bread and fish pies", "households": ["larkin"]},
+		{"what": "a carrier with three donkeys, who drives at night", "households": ["pannell"]},
+		{"what": "a farm with two hundred ducks", "households": ["mallory"]},
+		{"what": "a man for the piles and the Planks", "households": ["stoop"]},
+		{"what": "weavers of mats, for floors and for walls", "households": ["withers"]},
+		{"what": "leeches", "households": ["blandish"]},
+		{"what": "gnomes who mend everything except their boat", "households": ["tumblewick", "plum"]}
+	],
+	"lacks": [
+		{"what": "a smith", "go_to": "goldthorpe", "how": "For horseshoes and anchors. The gnomes would do a hinge gladly, but it comes back with a spring in it."},
+		{"what": "a mill", "go_to": "goldthorpe", "how": "The land is too flat for a wheel. The flour comes home at noon, on tired donkeys."},
+		{"what": "a healer", "go_to": "brookholt", "how": "Mercy Blandish is nearer, but whatever one has, she says: a leech."},
+		{"what": "mead", "go_to": "honeywell", "how": "Twenty minutes up the brook. The way back takes longer."},
+		{"what": "a school", "go_to": "honeywell", "how": "Mr Crake teaches there on three mornings a week. Only Ivo Blandish goes. The others say that it is too far, and are at the brook all day."},
+		{"what": "a cellar", "how": "Whoever digs one has a well."}
+	],
+	"quirks": [
+		{"id": "the_foots_window", "name": "The foot's window", "households": ["reek"], "what": "A round window in the roof of the smokehouse, as wide as a cartwheel, with a brass rim. It is where the walking boat put its foot down."},
+		{"id": "a_house_on_a_leg", "name": "The house on a leg", "households": ["plum"], "what": "A gnome's house of the size of a crate, which it was, high over the shallows on one brass leg with a knee. In a hard frost the knee gives, and its owner wakes up lower than he went to bed."},
+		{"id": "the_upturned_barge", "name": "The upturned barge", "households": ["wadlow"], "what": "A barge that lies on the shore with its keel in the air, on walls as high as a table. Smoke comes out where the mast once stood."},
+		{"id": "the_pattern_roof", "name": "The thatcher's roof", "households": ["reddaway"], "what": "Eleven kinds of ridge and nine kinds of edge on one roof. Customers point. The side that customers don't see leaks."},
+		{"id": "supper_hatches", "name": "The hatches", "households": ["sallow", "dace", "stoop", "thole"], "what": "In a house on piles there is a lid in the kitchen floor, with a line on a nail beside it."},
+		{"id": "the_loud_plank", "name": "The loud plank", "households": ["gudgeon", "stoop"], "what": "One plank before the alehouse shrieks when one steps on it. It has been replaced twice, and each time it was made to shriek again, at the request of several wives."},
+		{"id": "two_floors_at_a_door", "name": "The door with two floors", "households": ["tumblewick"], "what": "Behind the large front door of the gnomes' house there are two floors, one above the other, as in a doll's house. In the lower half is a door of their own size."}
+	],
+	"big_thing": {
+		"id": "the_punctual",
+		"name": "The Punctual",
+		"keeper": "wilhelmina_tumblewick",
+		"what": "A walking boat, on the shore east of the landing: a broad oak hull as high in the air as a roof, on six legs with brass knees, with a boiler, a funnel and a captain's cabin that has curtains. It was to be finished three years ago. The name was painted on first. Round it stand a scaffold, a crane and parts in rows, and over all of it hang the nets of half the town.",
+		"for_what": "For a dry year: to walk from the houses over the mud to where the water is, with the boats and the nets on its back, so that nobody goes there on foot again.",
+		"story": "Six summers ago the lake fell by the height of a man, and the boats lay in the mud for seven weeks. Stephen Lovell went out over it on foot to save his nets, and the mud kept him. That autumn the Tumblewicks of Cogwater came by, to sell pumps. Wilhelmina looked at the boats, at the mud and at the widow, and asked why a boat shouldn't walk. It was the first thing that anybody had said for weeks. The Dry Chest was emptied that evening, and paid out in full and in advance. No gnome had ever met with that before. She said: three years.",
+		"paid_by": "Everybody, out of the Dry Chest; and Septimus Brack, who gave as much again and got a brass plate with his name. It is larger than the name of the boat.",
+		"why_it_does_not_walk": "Walking is falling, and catching oneself in time. So the legs were made for a boat that leans forward. Agnes Strake made the hull, and no boat of a Strake has ever leaned. Each has shown the other the sum, and both sums are right. On the day it was to be finished, the whole town stood on the shore. It lifted one leg, very finely, didn't lean, and put its foot down through the roof of the smokehouse. It hasn't gone any further. Since then the water has been high, and nobody has needed it. Nobody says that aloud either.",
+		"legs": "Six were made. Four stand under the boat, and one of those stretches now and then, when the boiler is warm. The fifth has no knee yet. In place of the sixth stands an alder pile with a boot nailed under it, lent by Gilbert Stoop, because the sixth holds up a house.",
+		"nets": "The first net was hung there three years ago by Luke Dace, who said that he wanted something for his money. It dried in half the time. Now there is a list of who may hang where on which day, and Thaddeus Tumblewick has put hooks on the legs. When they stretch one, somebody shouts first. Mostly.",
+		"sides": [
+			{"who": "hester_lovell", "for": true, "why": "She has never once asked when it will be finished. When she is in the room, nobody else does either."},
+			{"who": "luke_dace", "for": true, "why": "Three boats in the mud, seven weeks. He grumbles, and would pay again."},
+			{"who": "septimus_brack", "for": true, "why": "The plate."},
+			{"who": "asa_lovell", "for": true, "why": "He is going to steer it."},
+			{"who": "dorcas_reek", "for": true, "why": "Since there is a hole in her roof the smoke draws better, and the fish has never been so good. She hasn't told the gnomes."},
+			{"who": "maud_stannard", "for": false, "why": "It was forty years of coins, and she had to turn the key herself."},
+			{"who": "garrett_rushworth", "for": false, "why": "Six feet as large as barrels, through his reed. He does sell them the reed for the boiler."},
+			{"who": "agnes_strake", "for": false, "why": "For the boat, and against the legs."},
+			{"who": "isaac_thole", "for": false, "why": "One doesn't walk up to a fish."},
+			{"who": "bodkin_plum", "for": false, "why": "He built the knees. He says that one leg of it works, and that he lives on it."}
+		],
+		"list": {
+			"what": "A board on the scaffold with what still has to be done, kept by Juniper Tumblewick. It began with 40 lines and has 212.",
+			"lines": [
+				{"number": 1, "text": "Legs. See 14 to 96."},
+				{"number": 23, "text": "Ask Agnes about the leaning."},
+				{"number": 24, "text": "Don't ask Agnes about the leaning."},
+				{"number": 58, "text": "Get leg six back from Bodkin."},
+				{"number": 59, "text": "Ask nicely."},
+				{"number": 97, "text": "Find out who hangs nets on leg two."},
+				{"number": 98, "text": "Hooks for nets, leg two."},
+				{"number": 140, "text": "Curtains, captain's cabin. Done!"},
+				{"number": 171, "text": "Biscuits for Dorcas. Every Friday."},
+				{"number": 212, "text": "Shorten the list."}
+			]
+		},
+		"open": "Whether it will ever walk. Mabel Gudgeon takes bets on the day. As long as nobody wins, all the money stays in the pot, and it is by now more than was in the chest."
+	},
+	"households": [
+		{
+			"id": "stannard", "name": "Maud Stannard", "means": "comfortable", "came": 124,
+			"lives_from": "A barrel in every hundred, for being the lake reeve: she settles who fishes where, with what, and who was wrong.",
+			"about": "The lake has rules, and Maud is what they look like. A net must let her thumb through at every mesh, or it goes into the stove. At 61 she had that thumb between a door and its frame, and the perch had a very good year. She is against the walking boat, and it was her own daughter who built its hull.",
+			"people": [
+				{"id": "maud_stannard", "name": "Maud Stannard", "age": 70, "race": "human", "partner": "josiah_stannard", "about": "Lake reeve for 31 years. Hears both sides out, says one sentence, and goes in. Every spring she cuts the notch in the Post, and has never told anybody that she stands on a box for it now."}
+			],
+			"gone": [
+				{"id": "josiah_stannard", "name": "Josiah Stannard", "age": 66, "race": "human", "partner": "maud_stannard", "how": "died", "years_ago": 8, "about": "Fished, and was fined by his wife four times. He was proud of it, and told it to strangers."}
+			],
+			"house": {
+				"called": "The Reeve's House", "kind": "house", "door": "tarred, with a net nailed on it that was too fine", "chimneys": "one, square, of stones that came as ballast",
+				"looks": "The oldest house, and the only one that stands on a wall: people go up five steps to be told that they are wrong. A ship's bell without a clapper; she uses her stick.",
+				"history": [
+					{"kind": "first_room", "years_ago": 124, "why": "The cutters who couldn't go home that spring. It was the first house here that anybody meant to find again.",
+						"rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "change", "years_ago": 97, "against": "hall", "built_of": {"footing": "fieldstone, as high as a table"}, "why": "The Great Water stood in the hall up to the table top. When it had gone they lifted the house, and built a wall under it of just that height.", "rooms": []},
+					{"kind": "upper_floor", "years_ago": 47, "against": "hall", "for": ["agnes_strake", "maud_stannard", "josiah_stannard"], "stair": {"kind": "inside", "from": "hall"}, "why": "Agnes was born. In the hall people came to shout at all hours, and now somebody shouted back.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["maud_stannard"]}, {"id": "agness_room", "name": "Agnes's room", "floor": 1, "use": "guests"}]},
+					{"kind": "lean_to", "years_ago": 31, "side": "right", "against": "hall", "why": "Maud became reeve, and with that came the Dry Chest, which needs a room with one door and no window. The chest has been empty for six years. She still locks it.",
+						"rooms": [{"id": "chest_room", "name": "the chest room", "floor": 0, "use": "store"}]},
+					{"kind": "porch", "years_ago": 30, "side": "front", "against": "hall", "why": "Two benches that face each other, for two people who disagree. By the time she opens, one of them has often gone home.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "Where both roads come to the landing, with the Post before its door.", "near": ["landing", "post", "north_road"], "far_from": [],
+				"edge": "Oars that were taken from people, stuck in the ground.",
+				"garden": "Leeks, in rows, a thumb apart.",
+				"yard": {"for": "Settling things.", "has": ["a stove that stands outside, for nets", "a measuring stick as tall as the lake is deep at the landing", "the boot, on its own nail under the eaves", "a stack of confiscated floats", "a heron, which isn't hers"]},
+				"state": "Strict."
+			}
+		},
+		{
+			"id": "sallow", "name": "The Sallows", "means": "getting_by", "came": 55,
+			"lives_from": "Perch and bream, with one boat and two nets.",
+			"about": "Fishers over the water for three generations, and then there was Jem, who got sick in a boat. He was sick in the house too, when the wind stood on it. He married a beekeeper's daughter at Honeywell last year, and Abel tells everybody that his son works on the brook. The first grandchild comes in winter. The cradle has gone up the footpath already. Abel built it for Jem, in the shape of a boat, so that he would get used to it.",
+			"people": [
+				{"id": "abel_sallow", "name": "Abel Sallow", "age": 51, "race": "human", "partner": "nessa_sallow", "parents": ["keturah_sallow", "simon_sallow"], "about": "Fisher. Asks the thatcher how the fishing is on the brook, and nods at the answer for longer than it takes."},
+				{"id": "nessa_sallow", "name": "Nessa Sallow", "age": 48, "race": "human", "partner": "abel_sallow", "about": "Rows better than Abel, and lets him think that it is the current. Knits for the grandchild, with net knots, since she knows no others."},
+				{"id": "davy_sallow", "name": "Davy Sallow", "age": 20, "race": "human", "parents": ["abel_sallow", "nessa_sallow"], "about": "Good in a boat, and doesn't like it. He can't say so any more: his brother has used that up."},
+				{"id": "kezia_sallow", "name": "Kezia Sallow", "age": 14, "race": "human", "parents": ["abel_sallow", "nessa_sallow"], "about": "Dives for lost things, for a fee. Has found two anchors, a kettle and somebody's teeth, and is keeping quiet about the teeth until she knows whose they are."},
+				{"id": "keturah_sallow", "name": "Keturah Sallow", "age": 76, "race": "human", "partner": "simon_sallow", "about": "Sits by the hatch with a line round her toe. Hasn't been on land since the dry summer, when it came to her. She says that she misses nothing, and asks everybody what it was."}
+			],
+			"gone": [
+				{"id": "simon_sallow", "name": "Simon Sallow", "age": 68, "race": "human", "partner": "keturah_sallow", "how": "died", "years_ago": 10, "about": "Built the house in the year he married, and measured the piles by his own height. He was tall, which has been a blessing twice."}
+			],
+			"house": {
+				"called": "Sallows' Landing", "kind": "cottage", "door": "tarred, in two halves, against waves", "chimneys": "one of clay, on a stone slab, that leans away from the west wind",
+				"looks": "A narrow grey house on thin black legs, a hand higher than its neighbours. In a storm it moves a little, and the pans say so. A cracked cowbell.",
+				"history": [
+					{"kind": "first_room", "years_ago": 55, "for": ["simon_sallow", "keturah_sallow"], "built_of": {"footing": "piles, over the water"}, "why": "Simon and Keturah had a boat and no land. Nobody asks rent for water.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true, "sleeps": ["keturah_sallow"]}]},
+					{"kind": "bay", "years_ago": 51, "side": "left", "against": "kitchen", "for": ["abel_sallow"], "built_of": {"footing": "piles, over the water"}, "why": "Abel was born, in the boat, on the way to his aunt. They built him a room for the next time he had to go somewhere.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["abel_sallow", "nessa_sallow"]}]},
+					{"kind": "change", "years_ago": 44, "against": "kitchen", "for": ["keturah_sallow"], "why": "A hatch in the floor, so that Keturah could fish and mind the soup. Since Judith fell in at three it has a lid.", "rooms": []},
+					{"kind": "porch", "years_ago": 40, "side": "back", "against": "kitchen", "why": "A landing stage on the side of the lake, with a ladder that goes down further than is needed. In the dry summer it was not far enough.", "rooms": []},
+					{"kind": "roof_room", "years_ago": 22, "against": "kitchen", "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Jem, their first, right in the middle of the house, where it moves least. It didn't help.",
+						"rooms": [{"id": "jems_loft", "name": "Jem's loft", "floor": 1, "use": "bedroom", "sleeps": ["davy_sallow"]}]},
+					{"kind": "lean_to", "years_ago": 13, "side": "right", "against": "kitchen", "for": ["kezia_sallow"], "built_of": {"footing": "piles, over the water"}, "why": "For Kezia, who as a baby laughed each time that something fell into the water, and saw to it that something did.",
+						"rooms": [{"id": "kezias_room", "name": "Kezia's room", "floor": 0, "use": "bedroom", "sleeps": ["kezia_sallow"]}]}
+				]
+			},
+			"plot": {
+				"lies": "On the Planks, the second house on the left, over water to one's waist.", "near": ["planks", "shallows", "dace"], "far_from": ["mallory"],
+				"edge": "Water. A rope with corks says where theirs begins.",
+				"garden": "In an old boat, moored to the house: onions, parsley and a rose. It goes up and down with the lake.",
+				"yard": {"for": "One boat and two nets.", "has": ["a rack for nets on the landing stage", "a basket in the water, with supper in it", "corks on a string", "a shelf of things that Kezia found, with prices", "a small boat without a bottom, which was to be Jem's"]},
+				"state": "Everything is tied to something."
+			}
+		},
+		{
+			"id": "dace", "name": "The Daces", "means": "comfortable", "came": 88,
+			"lives_from": "Perch, with three boats and the longest net of the lake.",
+			"about": "The largest catch of Reedby, and the loudest opinion about the reed. On some days, when a mead maker at Honeywell rinses her tubs, the perch swim in circles, and one can take them out with a hat. Each year Luke sends her word that this is a disgrace. Not one of them has asked her to stop. Bet sits at the brook to smell the water, and when it is time she waves her father's red shirt.",
+			"people": [
+				{"id": "luke_dace", "name": "Luke Dace", "age": 47, "race": "human", "partner": "judith_dace", "about": "Fisher. Broad, red and certain. Hung the first net on the walking boat out of spite, and is now the one who draws up the list."},
+				{"id": "judith_dace", "name": "Judith Dace", "age": 45, "race": "human", "partner": "luke_dace", "parents": ["keturah_sallow", "simon_sallow"], "about": "A Sallow by birth. Sells the catch to Septimus Brack across a table, without a word, and gets what she had in mind."},
+				{"id": "sim_dace", "name": "Sim Dace", "age": 21, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Named after his grandfather, and taller. Has bet a boat that the Punctual will walk before he marries, and hasn't told the girl."},
+				{"id": "hannah_dace", "name": "Hannah Dace", "age": 17, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Steers the third boat and has never lost a net. Says in a fog which house they are at before anybody has heard it."},
+				{"id": "micah_dace", "name": "Micah Dace", "age": 12, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Said pike on the water, on purpose, on four days in a row, because he wanted to be home for the pies."},
+				{"id": "bet_dace", "name": "Bet Dace", "age": 9, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Has the best nose of Reedby, for which there is little use here. Can tell clover mead from heather at a mile, in water."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Long Landing", "kind": "house", "door": "tarred twice, since they had some left", "chimneys": "two: a wide one, and a thin one for the tar pot",
+				"looks": "The largest house on piles, two floors high, with three boats under it like piglets. A saw that hangs from the gable and sings.",
+				"history": [
+					{"kind": "first_room", "years_ago": 88, "built_of": {"footing": "piles, over the water"}, "why": "Luke's great-grandfather was thrown out of Goldthorpe for his opinions, and built where nobody could stand next to him.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "wing", "years_ago": 64, "side": "left", "against": "kitchen", "built_of": {"footing": "piles, over the water"}, "why": "The net room. It is as long as half the net, and that is why the net has the length that it has.",
+						"rooms": [{"id": "net_room", "name": "the net room", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "change", "years_ago": 63, "against": "kitchen", "why": "A hatch in the floor. It is large enough to lower somebody into a boat, which happens after feasts.", "rooms": []},
+					{"kind": "upper_floor", "years_ago": 22, "against": "kitchen", "for": ["luke_dace", "judith_dace", "sim_dace"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Luke married Judith, and Sim was coming. Gilbert Stoop's father said that the piles would never bear it, and has been owed an apology ever since. So have they.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["luke_dace", "judith_dace"]}, {"id": "boys_room", "name": "the boys' room", "floor": 1, "use": "bedroom", "sleeps": ["sim_dace", "micah_dace"]}]},
+					{"kind": "lean_to", "years_ago": 9, "side": "right", "against": "kitchen", "for": ["hannah_dace", "bet_dace"], "built_of": {"footing": "piles, over the water"}, "why": "Bet was born, and Hannah moved out of the boys' room with a speech.",
+						"rooms": [{"id": "girls_room", "name": "the girls' room", "floor": 0, "use": "bedroom", "sleeps": ["hannah_dace", "bet_dace"]}]},
+					{"kind": "porch", "years_ago": 5, "side": "back", "against": "kitchen", "why": "A new landing stage, with twelve steps down, of which three are dry. Luke counted in the dry summer how many it would have taken.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the Planks, the first house on the left, so that everybody has to pass it.", "near": ["planks", "landing", "sallow"], "far_from": ["reeds"],
+				"edge": "Three boats.",
+				"garden": "A tub of chives. They have opinions about gardens.",
+				"yard": {"for": "Boats and the long net.", "has": ["three boats, called First, Second and Hannah's", "a tar pot on a stone slab", "net floats of bark, by the hundred", "a hat with a hole in it, for the perch", "a red shirt on a hook"]},
+				"state": "Busy, and one stands in the way."
+			}
+		},
+		{
+			"id": "rushworth", "name": "The Rushworths", "means": "comfortable", "came": 110,
+			"lives_from": "Reed, cut in the frost and sold in the spring: eleven thousand bundles in a good winter.",
+			"about": "They stand in cold water from November to March, side by side, and don't talk, because it lets the warmth out. By summer it has become a habit. The reed is theirs to cut, and has been since before there was a town. When Luke Dace says that it eats the lake, Garrett looks at the roof over Luke's head, and waits.",
+			"people": [
+				{"id": "garrett_rushworth", "name": "Garrett Rushworth", "age": 49, "race": "human", "partner": "olive_rushworth", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Reed cutter. Is said to have spoken for a whole minute at his wedding. Against the walking boat, and sells it a stack a week to burn."},
+				{"id": "olive_rushworth", "name": "Olive Rushworth", "age": 46, "race": "human", "partner": "garrett_rushworth", "about": "Does the talking that has to be done, on Tuesdays, for the whole family."},
+				{"id": "martin_rushworth", "name": "Martin Rushworth", "age": 25, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Can cut and bind a bundle in one movement. Can't do anything else in one movement, and knocks his head on every beam."},
+				{"id": "noll_rushworth", "name": "Noll Rushworth", "age": 22, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Whistles in the reed. His father thinks that it is a bird, and that it should have gone south."},
+				{"id": "cecily_rushworth", "name": "Cecily Rushworth", "age": 18, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Has measured with sticks how far the reed goes each year. She knows that Luke Dace is right, and hasn't slept well since."},
+				{"id": "dorothy_rushworth", "name": "Dorothy Rushworth", "age": 73, "race": "human", "partner": "ralph_rushworth", "about": "Sharpens the sickles. Still sets out nine plates: six for the house, and three for Hester and her children, in case they smell the soup."}
+			],
+			"gone": [
+				{"id": "ralph_rushworth", "name": "Ralph Rushworth", "age": 70, "race": "human", "partner": "dorothy_rushworth", "how": "died", "years_ago": 9, "about": "His last words were that the reed was good this year. It was."}
+			],
+			"house": {
+				"called": "Reed End", "kind": "farmhouse", "door": "tarred, and behind it a second one of reed, for the draught", "chimneys": "one, as far from the barn as the house allows",
+				"looks": "A small house that leans against an enormous barn, both under one thatch that nearly reaches the ground. From the west one doesn't see where the reed stops. A bundle of hollow stems that hoots.",
+				"history": [
+					{"kind": "first_room", "years_ago": 110, "why": "Built in one week of thaw by people who had always slept in stacks. For a month they went back to the stacks at night.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 104, "side": "right", "against": "kitchen", "why": "The reed barn. It was larger than the house from the first day, and they found that fair.",
+						"rooms": [{"id": "reed_barn", "name": "the reed barn", "floor": 0, "use": "store"}]},
+					{"kind": "bay", "years_ago": 79, "side": "left", "against": "kitchen", "for": ["ralph_rushworth"], "why": "Ralph was born, and he cried. They weren't used to that.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["dorothy_rushworth"]}]},
+					{"kind": "upper_floor", "years_ago": 50, "against": "kitchen", "for": ["garrett_rushworth"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Garrett was on his way. The roof was due that year, so it went back on one floor higher.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "upper_chamber", "name": "the upper chamber", "floor": 1, "use": "bedroom", "sleeps": ["garrett_rushworth", "olive_rushworth"]}, {"id": "hesters_room", "name": "Hester's room", "floor": 1, "use": "bedroom", "sleeps": ["cecily_rushworth"]}]},
+					{"kind": "roof_room", "years_ago": 24, "against": "chamber", "for": ["martin_rushworth"], "through": "landing", "why": "For Martin. The beam over the door was at the right height then.",
+						"rooms": [{"id": "brothers_loft", "name": "the brothers' loft", "floor": 1, "use": "bedroom", "sleeps": ["martin_rushworth", "noll_rushworth"]}]},
+					{"kind": "lean_to", "years_ago": 12, "side": "back", "against": "kitchen", "why": "The boot room, with a hearth. Six pairs of boots up to the thigh, and each evening a bit of the lake came home in every one.",
+						"rooms": [{"id": "boot_room", "name": "the boot room", "floor": 0, "use": "store", "hearth": true}]}
+				]
+			},
+			"plot": {
+				"lies": "The last house to the west, where the road goes into the reed. When it was built it stood by open water.", "near": ["reeds", "west_road", "reddaway"], "far_from": ["dace"],
+				"edge": "The reed, on two sides. It has been asked to stop there.",
+				"garden": "Rhubarb and mint: what doesn't mind having wet feet.",
+				"yard": {"for": "Reed, in all lengths.", "has": ["sheaves on end, leaning together in tents", "two sledges, for the ice", "a grindstone", "sickles in a row, by hand", "a line of sticks out into the reed, with dates on them, which are Cecily's"]},
+				"state": "Swept, for fear of a spark. The sweepings are a hill by now."
+			}
+		},
+		{
+			"id": "lovell", "name": "The Lovells", "means": "getting_by", "came": 17,
+			"lives_from": "Nets: new ones in winter, and other people's holes all the year round.",
+			"about": "Hester is a cutter's daughter who married a fisher, so she has heard about the reed from both sides, in one bed. Stephen went out over the mud six summers ago. The nets that he wanted to save were hers. She has made them ever since with bigger knots, and nobody has said anything about it, though they are slower in the water.",
+			"people": [
+				{"id": "hester_lovell", "name": "Hester Lovell", "age": 41, "race": "human", "partner": "stephen_lovell", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Net maker. Her hands go on when she looks up. For three years she sat with her back to the lake."},
+				{"id": "asa_lovell", "name": "Asa Lovell", "age": 15, "race": "human", "parents": ["hester_lovell", "stephen_lovell"], "about": "Carries, oils and holds things for the gnomes. Has learned to read from the list. He is going to steer the Punctual, and has told only everybody."},
+				{"id": "annis_lovell", "name": "Annis Lovell", "age": 10, "race": "human", "parents": ["hester_lovell", "stephen_lovell"], "about": "Has it from the gnomes that every fault has a cause. Asks people what theirs is."}
+			],
+			"gone": [
+				{"id": "stephen_lovell", "name": "Stephen Lovell", "age": 38, "race": "human", "partner": "hester_lovell", "parents": ["matthew_lovell"], "how": "died", "years_ago": 6, "about": "He was the one who tested the ice each winter, because he was light and careful. He tested the mud too."},
+				{"id": "matthew_lovell", "name": "Matthew Lovell", "age": 63, "race": "human", "how": "died", "years_ago": 14, "about": "Stephen's father. His house stood empty until the gnomes came. Hester gave them the key, and hasn't thought of a rent."}
+			],
+			"house": {
+				"called": "Lovell's", "kind": "cottage", "door": "tarred, with a net needle for a handle", "chimneys": "one, low",
+				"looks": "A low grey cottage on the land, with its side to the lake and one window in that side, wide open. A handbell that rings in any wind.",
+				"history": [
+					{"kind": "first_room", "years_ago": 17, "for": ["hester_lovell", "stephen_lovell"], "why": "He wanted to live on the water, and she had been wet enough. It stands four strides from the shore: that was the agreement.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "roof_room", "years_ago": 14, "against": "kitchen", "for": ["asa_lovell"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Asa. Stephen made the ladder out of oars.",
+						"rooms": [{"id": "asas_loft", "name": "Asa's loft", "floor": 1, "use": "bedroom", "sleeps": ["asa_lovell"]}]},
+					{"kind": "bay", "years_ago": 10, "side": "left", "against": "kitchen", "for": ["annis_lovell"], "why": "For Annis, and because Asa asked questions through the ladder hole.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["hester_lovell", "annis_lovell"]}]},
+					{"kind": "lean_to", "years_ago": 8, "side": "back", "against": "kitchen", "for": ["hester_lovell"], "why": "The net room, with one long wall without a door. Stephen measured it with his arms, so it is eight Stephens long.",
+						"rooms": [{"id": "net_room", "name": "the net room", "floor": 0, "use": "work"}]},
+					{"kind": "change", "years_ago": 6, "against": "kitchen", "for": ["hester_lovell"], "why": "The window on the side of the lake was nailed shut.", "rooms": []},
+					{"kind": "change", "years_ago": 3, "against": "kitchen", "for": ["hester_lovell"], "why": "She took the nails out again. She says that it is to see whether the nets on the Punctual hang straight. The nails are in a cup on the sill.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the shore, between the landing and the walking boat, beside the house of her husband's father.", "near": ["walking_boat", "landing", "tumblewick"], "far_from": ["planks"],
+				"edge": "Net, on posts, with peas climbing in it.",
+				"garden": "Flax and peas, and a willow that Stephen stuck in the ground as a mooring post. It took.",
+				"yard": {"for": "Nets.", "has": ["two rows of posts to stretch a net between", "a vat of oak bark, to dye them brown", "a bench with a cushion on one half", "clay sinkers, in a heap, shaped by children", "something with cogs, which is Asa's"]},
+				"state": "Brown to the elbows, and orderly."
+			}
+		},
+		{
+			"id": "tumblewick", "name": "The Tumblewicks", "means": "getting_by", "came": 6,
+			"lives_from": "What was in the Dry Chest, which went into the knees; and mending kettles, pumps, locks and clocks, for fish.",
+			"about": "Gnomes from Cogwater, who came to sell pumps and stayed to build a boat that walks. They were to be home again in three years. By now they know who takes how much salt, and when the water rises Thaddeus carries the neighbours' hens upstairs. Everybody asks them, kindly, when it will be finished. The answer is spring. It has been spring six times.",
+			"people": [
+				{"id": "wilhelmina_tumblewick", "name": "Wilhelmina Tumblewick", "age": 58, "race": "gnome", "partner": "thaddeus_tumblewick", "parents": ["erasmus_tumblewick"], "about": "Tinkerer. Has made a drawing of everything that ever went wrong. She is certain of the legs, and goes at night, when nobody sees her, to push at the hull and feel whether it leans."},
+				{"id": "thaddeus_tumblewick", "name": "Thaddeus Tumblewick", "age": 61, "race": "gnome", "partner": "wilhelmina_tumblewick", "about": "Keeps the boiler warm, since it took him eleven weeks to light it, and bakes on it. Puts a coin on next spring every year, with a wink, and has lost six."},
+				{"id": "juniper_tumblewick", "name": "Juniper Tumblewick", "age": 24, "race": "gnome", "parents": ["wilhelmina_tumblewick", "thaddeus_tumblewick"], "about": "Keeps the list, and is honest about it. She has found a third sum, in which the boat leans and the hull doesn't. It would mean that both were wrong, so she is waiting for a good moment."},
+				{"id": "erasmus_tumblewick", "name": "Erasmus Tumblewick", "age": 83, "race": "gnome", "about": "Wilhelmina's father, who has the cabin in his care. It has been ready for years, and has curtains, a teapot that can't slide, and a bed in which he sleeps after lunch, as a test."}
+			],
+			"gone": [],
+			"house": {
+				"called": "Two-in-One", "kind": "cottage", "door": "a tall tarred one, which opens like a cupboard, and in it a small one in brass", "chimneys": "an old wide one, with a thin copper pipe coming out of its side",
+				"looks": "A tall, narrow fisher's house, with twice as many windows as it has room for, in rows at the height of a knee. Something with a handle, which plays when it is turned, and by itself when it is not.",
+				"history": [
+					{"kind": "first_room", "years_ago": 52, "for": ["matthew_lovell"], "why": "Matthew Lovell hung his nets to dry indoors, so he built one room up to the ridge, and lived at the bottom of it.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 44, "side": "right", "against": "kitchen", "for": ["stephen_lovell"], "why": "Stephen was born, and the boat had to leave the kitchen.",
+						"rooms": [{"id": "boat_shed", "name": "the boat shed", "floor": 0, "use": "work"}]},
+					{"kind": "change", "years_ago": 6, "against": "kitchen", "sized_for": "gnome", "for": ["wilhelmina_tumblewick", "thaddeus_tumblewick", "juniper_tumblewick", "erasmus_tumblewick"], "why": "Such a height, and nobody in it! They put a ceiling in at the height of a tall man's chin. In the front door, which they can't lift, they made one that they can. The upper half of the large one still opens: then one sees both floors, and Wilhelmina stands on the upper one, eye to eye with whoever wants something.", "rooms": []},
+					{"kind": "roof_room", "years_ago": 6, "against": "kitchen", "sized_for": "gnome", "for": ["wilhelmina_tumblewick", "thaddeus_tumblewick", "juniper_tumblewick", "erasmus_tumblewick"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Two floors of their own over that ceiling, where there had been nets. They still smell of perch when it rains.",
+						"rooms": [{"id": "middle_floor", "name": "the middle floor", "floor": 1, "use": "living"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["wilhelmina_tumblewick", "thaddeus_tumblewick"]}, {"id": "junipers_room", "name": "Juniper's room", "floor": 2, "use": "bedroom", "sleeps": ["juniper_tumblewick"]}, {"id": "erasmuss_room", "name": "Erasmus's room", "floor": 2, "use": "bedroom", "sleeps": ["erasmus_tumblewick"]}]},
+					{"kind": "change", "years_ago": 5, "against": "boat_shed", "why": "The boat shed became the drawing office. It was left at its old height, for tall visitors and long drawings. There is a chair for people, with a cushion, and it is the only one in the house.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the shore, beside the walking boat. In the evening it stands in its shadow.", "near": ["walking_boat", "lovell"], "far_from": [],
+				"edge": "Parts, in rows, in the order in which they will be needed.",
+				"garden": "Radishes in brass trays, on rails, which can be driven into the sun. One tray has not come back.",
+				"yard": {"for": "Everything that isn't the boat yet.", "has": ["a knee, taller than its maker, under a cloth", "a crane with a seat", "forty crates marked CAREFUL, and one marked NEVER MIND", "the kettles of the whole town, with labels", "a tray of biscuits on a warm pipe"]},
+				"state": "They know where everything is. Nobody else does."
+			}
+		},
+		{
+			"id": "plum", "name": "Bodkin Plum", "means": "poor", "came": 6,
+			"lives_from": "A line out of the window, and small work in brass that he does better than the Tumblewicks, as he mentions.",
+			"about": "He made the knees of the Punctual, came with the Tumblewicks to fit them, and left on the day that it put its foot through a roof. It was said that it was the knee. It wasn't the knee. There was no money left to pay him, so he took what he was owed: one leg. It holds up his house, it has never failed, and it can be seen from the scaffold.",
+			"people": [
+				{"id": "bodkin_plum", "name": "Bodkin Plum", "age": 45, "race": "gnome", "about": "Fitter. Proud, sharp and by himself. Oils the leg on Sundays. On Saturdays, when it is dark, he goes and oils the other five."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Leg", "kind": "other", "door": "tarred, half as high as others, at the top of a ladder", "chimneys": "a brass pipe with a lid that claps",
+				"looks": "A crate with a roof of reed like a hat, high up on one bent brass leg. It looks as if it is about to go somewhere. A steam whistle, made from a kettle.",
+				"history": [
+					{"kind": "first_room", "years_ago": 6, "for": ["bodkin_plum"], "sized_for": "gnome", "built_of": {"walls": "planks, with THIS SIDE UP on one of them, sideways"}, "why": "The crate that the boiler came in, on the shore. It was dry, and it was only for three years.",
+						"rooms": [{"id": "crate", "name": "the crate", "floor": 0, "use": "living", "hearth": true, "sleeps": ["bodkin_plum"]}]},
+					{"kind": "change", "years_ago": 3, "against": "crate", "for": ["bodkin_plum"], "built_of": {"footing": "one brass leg with a knee, over the water"}, "why": "He put leg six in the shallows and had the crate lifted on top, by the crane of the people whom he wasn't speaking to. They weren't asked. They did steady it.", "rooms": []},
+					{"kind": "gallery", "years_ago": 2, "side": "front", "against": "crate", "for": ["bodkin_plum"], "why": "A balcony of one plank and a rail, for fishing. It looks on the lake. If one leans out, it also looks on the Punctual.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "Over the shallows, off the shore, just too far from the walking boat for a conversation.", "near": ["shallows", "walking_boat"], "far_from": ["landing"],
+				"edge": "None. He pulls the ladder up.",
+				"garden": "One plum tree, in a bucket, as tall as a hand. It is a joke, and he waters it.",
+				"yard": {"for": "Hanging things from.", "has": ["a ladder on a rope", "an oil can with a long spout", "a keep net on a chain", "a very small boat with a very good engine"]},
+				"state": "Polished up to the waterline."
+			}
+		},
+		{
+			"id": "reek", "name": "The Reeks", "means": "getting_by", "came": 60,
+			"lives_from": "Smoked fish: over alder for the town, and over reed and juniper for people who pay.",
+			"about": "One smells them before one sees them, and none of the three can smell anything at all. Three years ago the walking boat put its foot through the roof of the smokehouse, with forty perch in it. It was the only step that it ever took. The gnomes put a window in the hole, and come every Friday to say sorry, with biscuits.",
+			"people": [
+				{"id": "dorcas_reek", "name": "Dorcas Reek", "age": 55, "race": "human", "partner": "amos_reek", "about": "Knows by the colour when it is done, and by the neighbours when it burns. The smoke has drawn better since the hole. She will tell the gnomes some day, when she has had enough biscuits."},
+				{"id": "amos_reek", "name": "Amos Reek", "age": 57, "race": "human", "partner": "dorcas_reek", "about": "Cuts the alder and guts the fish. Was in the smokehouse at the time. The foot came down on his left and on his right, he says, and he is still thinking about that."},
+				{"id": "jabez_reek", "name": "Jabez Reek", "age": 26, "race": "human", "parents": ["dorcas_reek", "amos_reek"], "about": "Loads the baskets for Philippa Pannell at midnight. Before that he scrubs himself for an hour, with sand. She hasn't told him that she likes the smell."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Smokehouse", "kind": "cottage", "door": "tarred, and brown on top of that", "chimneys": "none at the smokehouse, which smokes from everywhere; one at the house, which is never used on washing day",
+				"looks": "Brown where other houses are grey. Beside it stands the smokehouse, taller than the house, with a round brass-rimmed window in its thatch, and fish behind the glass. Seven pot lids on a wire.",
+				"history": [
+					{"kind": "first_room", "years_ago": 60, "why": "Amos's father came to sell firewood to the fishers, and saw how many fish they threw away.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 57, "side": "right", "against": "kitchen", "for": ["amos_reek"], "why": "The smokehouse. Until then the fish hung over the hearth, and Amos in his cradle beside it. He has kept well.",
+						"rooms": [{"id": "smokehouse", "name": "the smokehouse", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "bay", "years_ago": 28, "side": "left", "against": "kitchen", "for": ["dorcas_reek", "amos_reek"], "why": "Dorcas moved in, on the far side from the smoke. It made no difference, but it was a kind thought.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["dorcas_reek", "amos_reek"]}]},
+					{"kind": "roof_room", "years_ago": 20, "against": "kitchen", "for": ["jabez_reek"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Jabez, who at six was longer than the box he slept in. Smoke rises, so he has the most of it.",
+						"rooms": [{"id": "jabezs_loft", "name": "Jabez's loft", "floor": 1, "use": "bedroom", "sleeps": ["jabez_reek"]}]},
+					{"kind": "change", "years_ago": 3, "against": "smokehouse", "why": "The foot. A hole in the roof, as round as if somebody had cut it. The gnomes paid with what they had, which was a porthole from the captain's cabin.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the shore east of the walking boat, exactly one step away from it, with the wind mostly behind it.", "near": ["walking_boat", "brook"], "far_from": ["withers"],
+				"edge": "Alder logs, stacked as high as a man, with gaps for cats.",
+				"garden": "Juniper bushes and horseradish.",
+				"yard": {"for": "Fish, before and after.", "has": ["a long gutting table with a groove", "racks of perch, split, in the wind", "a chopping block", "eleven cats, by the last count", "a brass bolt as thick as an arm, which nobody has come to fetch"]},
+				"state": "Slippery."
+			}
+		},
+		{
+			"id": "gudgeon", "name": "The Gudgeons", "means": "comfortable", "came": 71,
+			"lives_from": "Beer, soup, and the book of wagers, of which the house gets one coin in ten.",
+			"about": "The alehouse is called the Dry Foot. In most springs the lake comes in for a week, about a hand deep, and one is served all the same: that is what the high benches are for. Mabel keeps the book. The largest pot in it is for the day on which the Punctual walks, and by now half the town would lose money if it did, and the other half if it didn't.",
+			"people": [
+				{"id": "mabel_gudgeon", "name": "Mabel Gudgeon", "age": 53, "race": "human", "partner": "cuthbert_gudgeon", "about": "Keeps the beer, the peace and the book. Never bets herself. When somebody asks her what she thinks, the whole room goes quiet, and she says: soup."},
+				{"id": "cuthbert_gudgeon", "name": "Cuthbert Gudgeon", "age": 55, "race": "human", "partner": "mabel_gudgeon", "about": "Brews. Has believed everything that he was told over that counter for thirty years, and has had a wonderful life."},
+				{"id": "barty_gudgeon", "name": "Barty Gudgeon", "age": 18, "race": "human", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Rows home those who missed the Planks. Has worked out the chances of every wager in the book, and shows them to nobody, because his mother asked him to."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Dry Foot", "kind": "house", "door": "tarred, with a sill as high as a knee", "chimneys": "two: one for the taproom, and one for the soup",
+				"looks": "A broad house on piles with every window lit and a gallery round the upper floor, where the hammocks air. Forty spoons on strings. When it is quiet in there, something is wrong.",
+				"history": [
+					{"kind": "first_room", "years_ago": 71, "built_of": {"footing": "piles, over the water"}, "why": "A roof on the Planks where one could wait for the wind. Somebody brought a barrel.",
+						"rooms": [{"id": "taproom", "name": "the taproom", "floor": 0, "use": "guests", "hearth": true}]},
+					{"kind": "bay", "years_ago": 58, "side": "left", "against": "taproom", "built_of": {"footing": "piles, over the water"}, "why": "The end wall went into the lake, with four people who leaned on it. They built it up again, further on.",
+						"rooms": [{"id": "far_end", "name": "the far end", "floor": 0, "use": "guests"}]},
+					{"kind": "lean_to", "years_ago": 33, "side": "back", "against": "taproom", "for": ["mabel_gudgeon"], "built_of": {"footing": "piles, over the water"}, "why": "Mabel came for a bowl of soup, and told Cuthbert what was wrong with it. She has had a kitchen of her own since the wedding.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 30, "against": "taproom", "for": ["winifred_larkin", "mabel_gudgeon", "cuthbert_gudgeon"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Winifred was coming, and in April the bed had floated.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["mabel_gudgeon", "cuthbert_gudgeon"]}, {"id": "winifreds_room", "name": "Winifred's room", "floor": 1, "use": "bedroom", "sleeps": ["barty_gudgeon"]}]},
+					{"kind": "gallery", "years_ago": 21, "side": "front", "against": "landing", "why": "For looking out who comes, who goes, and with whom. It is let by the evening.", "rooms": []},
+					{"kind": "roof_room", "years_ago": 12, "against": "landing", "stair": {"kind": "ladder", "from": "landing"}, "why": "Hammocks, for eight. In a storm nobody can sail home, and in a calm hardly anybody wants to.",
+						"rooms": [{"id": "hammock_loft", "name": "the hammock loft", "floor": 2, "use": "guests"}]}
+				]
+			},
+			"plot": {
+				"lies": "In the middle of the Planks, where the walkways cross.", "near": ["planks", "shallows", "stoop"], "far_from": [],
+				"edge": "A rail with rings, for boats and for people.",
+				"garden": "Hops, up a mast.",
+				"yard": {"for": "Barrels and boats.", "has": ["a hoist for barrels, over the water", "beer in a net under the floor, to keep it cool", "a bench on which one waits to be fetched", "the loud plank", "a slate with today's odds"]},
+				"state": "Scrubbed by the lake once a year, whether it needs it or not."
+			}
+		},
+		{
+			"id": "thole", "name": "Isaac Thole", "means": "poor", "came": 41,
+			"lives_from": "Bream and roach, which he calls being interrupted.",
+			"about": "For thirty years he has fished for one pike: the Old Gentleman himself, as long as a boat. He tells in the alehouse how near it was. Nine years ago he caught it. He knew it by the hook in its lip, which was his. It was as long as his arm. He looked at it for a while, and put it back. Since then it has grown a good deal.",
+			"people": [
+				{"id": "isaac_thole", "name": "Isaac Thole", "age": 66, "race": "human", "about": "Thin, patient and polite, also to fish. Goes out before sunrise with a second sandwich, and doesn't say for whom."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Last House", "kind": "hovel", "door": "tarred, on the side of the lake; there is none on the side of the town", "chimneys": "one, with a hat on it, an actual one",
+				"looks": "One room at the end of the last plank, with water on all sides and a chair outside. No voice: whoever comes this far in a fog, he says, is lost anyway, or a fish.",
+				"history": [
+					{"kind": "first_room", "years_ago": 41, "for": ["isaac_thole"], "built_of": {"footing": "piles, over the water"}, "why": "He asked where the deep water began, and built there.",
+						"rooms": [{"id": "room", "name": "the room", "floor": 0, "use": "living", "hearth": true, "sleeps": ["isaac_thole"]}]},
+					{"kind": "change", "years_ago": 36, "against": "room", "for": ["isaac_thole"], "why": "A hatch, beside the bed.", "rooms": []},
+					{"kind": "porch", "years_ago": 29, "side": "back", "against": "room", "for": ["isaac_thole"], "why": "A stage as wide as one chair. When Maud Stannard comes by she brings her own, and it stands on the Planks.", "rooms": []},
+					{"kind": "change", "years_ago": 25, "against": "room", "for": ["isaac_thole"], "why": "Two brass hooks over the hearth, two strides apart, for the pike. A coat hangs on one of them.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "At the very end of the Planks, where the bottom falls away.", "near": ["planks", "shallows"], "far_from": ["landing", "walking_boat"],
+				"edge": "The deep.",
+				"garden": "A pot of worms. He calls it that himself.",
+				"yard": {"for": "Waiting.", "has": ["one chair, worn to a shape", "nine rods, of which he uses one", "a boat with a cushion", "a landing net in which one could put a calf"]},
+				"state": "Quiet. One finds oneself whispering."
+			}
+		},
+		{
+			"id": "pannell", "name": "The Pannells", "means": "getting_by", "came": 49,
+			"lives_from": "Three donkeys and the night. Fish doesn't wait: what is caught at dusk is at Goldthorpe or Cragfoot when the shutters open.",
+			"about": "Philippa goes out at midnight with lanterns on the baskets, and is back at noon with flour and other people's news, half asleep. She has driven since she was sixteen. Her grandfather did it before her, and sits up until he can't hear the bells any more. Then he tells the town about the bend at the second willow, and how she takes it.",
+			"people": [
+				{"id": "philippa_pannell", "name": "Philippa Pannell", "age": 24, "race": "human", "parents": ["mark_pannell"], "about": "Carrier. Knows every road by its smell and by the frogs. Has seen things out there at two in the morning, and says that they were polite."},
+				{"id": "jethro_pannell", "name": "Jethro Pannell", "age": 78, "race": "human", "about": "Drove for forty years, and still gives directions. Talks with the donkeys through a hole in the wall. They agree with him more than people do."}
+			],
+			"gone": [
+				{"id": "mark_pannell", "name": "Mark Pannell", "age": 37, "race": "human", "parents": ["jethro_pannell"], "how": "died", "years_ago": 10, "about": "Philippa's father. A fever, in three days. Jethro took the reins again at 68, and she walked beside him until she could do it alone."}
+			],
+			"house": {
+				"called": "Pannell's", "kind": "cottage", "door": "tarred, with a lantern on each side, so that she can find it with her eyes shut", "chimneys": "one, against the stable wall, to warm both sides",
+				"looks": "A small house and a stable under one roof, with the shutters closed until noon. Donkey bells on the gate.",
+				"history": [
+					{"kind": "first_room", "years_ago": 49, "for": ["jethro_pannell"], "why": "Jethro had one donkey and a wife who was tired of the inns at Goldthorpe.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 48, "side": "right", "against": "kitchen", "why": "The stable. The donkey had made it plain that it would come in otherwise.",
+						"rooms": [{"id": "stable", "name": "the stable", "floor": 0, "use": "animals"}]},
+					{"kind": "roof_room", "years_ago": 47, "against": "kitchen", "for": ["mark_pannell"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Mark. It is dark by day, which nobody meant, and now it is worth gold.",
+						"rooms": [{"id": "dark_room", "name": "the dark room", "floor": 1, "use": "bedroom", "sleeps": ["philippa_pannell"]}]},
+					{"kind": "bay", "years_ago": 8, "side": "left", "against": "kitchen", "for": ["jethro_pannell"], "why": "Philippa took over, and Jethro moved downstairs, to the side of the road, where he can hear her go.",
+						"rooms": [{"id": "jethros_room", "name": "Jethro's room", "floor": 0, "use": "bedroom", "sleeps": ["jethro_pannell"]}]},
+					{"kind": "change", "years_ago": 7, "against": "kitchen", "for": ["jethro_pannell"], "why": "A hole in the wall to the stable, at the height of a donkey's head. There is nearly always a head in it.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the road from Cragfoot, the first house one comes to. People take off their hats and shoes and go past on tiptoe before noon.", "near": ["north_road", "fields"], "far_from": ["gudgeon"],
+				"edge": "A rail that has been chewed.",
+				"garden": "Carrots. Not one of them has ever been eaten by a person.",
+				"yard": {"for": "Donkeys, baskets and lanterns.", "has": ["wet baskets, upside down", "six lanterns in a row, by size of wick", "three name boards: Monday, Thursday and Don't", "a trough", "a cart that is only used for the horse fair"]},
+				"state": "Quiet until noon, and then all at once."
+			}
+		},
+		{
+			"id": "mallory", "name": "The Mallorys", "means": "getting_by", "came": 38,
+			"lives_from": "Two hundred ducks, for eggs and down, and oats and cabbages on fields that are half ditch.",
+			"about": "Edwin's father had a field at Goldthorpe, and then he hadn't. He never said how that went. He bought what nobody wanted here, a strip of wet land behind the reed. What the reed takes from the lake becomes meadow in the end, and it lies next to Edwin's. His strip is half as large again as the one that his father bought. He doesn't mention it. Others do.",
+			"people": [
+				{"id": "edwin_mallory", "name": "Edwin Mallory", "age": 44, "race": "human", "partner": "sabina_mallory", "parents": ["ambrose_mallory"], "about": "Farmer. Can't swim, and lives in a town where they ask that before they ask one's name. Goes round by the road to visit somebody on the Planks, and then shouts."},
+				{"id": "sabina_mallory", "name": "Sabina Mallory", "age": 40, "race": "human", "partner": "edwin_mallory", "about": "Plucks, stuffs and sews: half the pillows of Barleymoot. Sneezes from September to November."},
+				{"id": "rhoda_mallory", "name": "Rhoda Mallory", "age": 16, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Leads the ducks to the lake each morning, with a stick and a straight face. Has right of way over everybody, and uses it."},
+				{"id": "giles_mallory", "name": "Giles Mallory", "age": 13, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Learns to swim from Kezia Sallow, in secret, for eggs. He wants to walk past his father one day, wet."},
+				{"id": "hugo_mallory", "name": "Hugo Mallory", "age": 8, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Has been followed by one duck since it came out of the egg. It has slept under his bed for two years, and everybody pretends to look for it."},
+				{"id": "dot_mallory", "name": "Dot Mallory", "age": 3, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Quacks. She can talk, but gets further with it."}
+			],
+			"gone": [
+				{"id": "ambrose_mallory", "name": "Ambrose Mallory", "age": 71, "race": "human", "how": "died", "years_ago": 5, "about": "Edwin's father. When a cart from Goldthorpe came by he went indoors. He kept one ear of its wheat behind the clock."}
+			],
+			"house": {
+				"called": "Duck Farm", "kind": "farmhouse", "door": "tarred, with a small one in it at the bottom, for ducks", "chimneys": "one broad one, with a nest on it",
+				"looks": "The most inland house, and the wettest. A plain farmhouse on a bank of clay between ditches, with a long low shed at its side that mutters all night. It needs no voice in a fog.",
+				"history": [
+					{"kind": "first_room", "years_ago": 38, "for": ["ambrose_mallory", "edwin_mallory"], "why": "Ambrose came with a wife, a son of six and one cart. He built it in the dark of November, with his back to the south-west.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 36, "side": "right", "against": "kitchen", "why": "It was for a cow. The cow sank to its knees in the field and was sold. Ducks don't sink.",
+						"rooms": [{"id": "duck_shed", "name": "the duck shed", "floor": 0, "use": "animals"}]},
+					{"kind": "bay", "years_ago": 29, "side": "left", "against": "kitchen", "why": "The feather room. One goes in white and comes out white, but not the same white.",
+						"rooms": [{"id": "feather_room", "name": "the feather room", "floor": 0, "use": "work"}]},
+					{"kind": "upper_floor", "years_ago": 17, "against": "kitchen", "for": ["rhoda_mallory", "edwin_mallory", "sabina_mallory"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Rhoda was coming, and Sabina wanted her child to sleep above the water, whatever year it was.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["edwin_mallory", "sabina_mallory", "dot_mallory"]}, {"id": "rhodas_room", "name": "Rhoda's room", "floor": 1, "use": "bedroom", "sleeps": ["rhoda_mallory"]}]},
+					{"kind": "wing", "years_ago": 8, "side": "back", "against": "kitchen", "for": ["giles_mallory", "hugo_mallory"], "why": "For the boys. The floor is of brick, with a drain, because Sabina knows her sons.",
+						"rooms": [{"id": "boys_room", "name": "the boys' room", "floor": 0, "use": "bedroom", "sleeps": ["giles_mallory", "hugo_mallory"]}]}
+				]
+			},
+			"plot": {
+				"lies": "At the back of the town, between the fields and the reed, as far from the lake as the land goes. The lake is on its way.", "near": ["fields", "reeds"], "far_from": ["landing", "shallows"],
+				"edge": "A ditch, with a plank that is taken in at night because of the fox.",
+				"garden": "Cabbages behind a fence, with two hundred who want to get in.",
+				"yard": {"for": "Ducks.", "has": ["a pond with a ramp", "nest boxes in rows, with numbers", "sacks of down, tied to the ground", "a scarecrow in a boat, against herons", "a punt that Edwin has never been in"]},
+				"state": "White, soft and very slippery."
+			}
+		},
+		{
+			"id": "blandish", "name": "Mercy Blandish, and Ivo", "means": "poor", "came": 12,
+			"lives_from": "Leeches, in jars, for the healers of Barleymoot. She catches them by standing in the ditch with bare legs.",
+			"about": "She came with a bundle, and took the hut that the reed cutters had left because it leaned. When they asked her who Ivo's father was she said: a leech. They still don't know whether it was an answer. She sends the boy to school at Honeywell, along the brook, on three mornings a week, because he shouldn't have to stand in anything.",
+			"people": [
+				{"id": "mercy_blandish", "name": "Mercy Blandish", "age": 37, "race": "human", "about": "Leech gatherer. Pale, dry and unhurried. Prescribes a leech for toothache, grief and debts, and in the case of debts it helped."},
+				{"id": "ivo_blandish", "name": "Ivo Blandish", "age": 7, "race": "human", "parents": ["mercy_blandish"], "about": "Can do long division, and has been asked to stop. Reads the wagers aloud to those who signed them. Brings Mr Crake a jar at the end of each month, for his knee."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Leaning Hut", "kind": "hovel", "door": "tarred by Gilbert Stoop, who said that he had some left; it hangs straight, so it looks crooked", "chimneys": "a pipe through the wall",
+				"looks": "A hut of reed from top to bottom, walls too, that leans to the east as if it listens. Jars in the window, and the light moves in them. A row of empty bottles that the wind blows on.",
+				"history": [
+					{"kind": "first_room", "years_ago": 26, "built_of": {"walls": "reed bundles, without clay"}, "why": "A hut for the cutters, to thaw in between two tides of work. After three winters it leaned, and they left it.",
+						"rooms": [{"id": "room", "name": "the room", "floor": 0, "use": "living", "hearth": true, "sleeps": ["mercy_blandish"]}]},
+					{"kind": "change", "years_ago": 12, "against": "room", "for": ["mercy_blandish"], "why": "She put a prop under the low side, took it away again, and moved the shelves instead.", "rooms": []},
+					{"kind": "lean_to", "years_ago": 6, "side": "left", "against": "room", "for": ["ivo_blandish"], "why": "The leeches had the cool corner. Then Ivo began to walk, and to lift lids. Olive Rushworth sent two sons with reed for a room, on a Tuesday.",
+						"rooms": [{"id": "ivos_room", "name": "Ivo's room", "floor": 0, "use": "bedroom", "sleeps": ["ivo_blandish"]}]}
+				]
+			},
+			"plot": {
+				"lies": "By a slow ditch near the mouth of the brook, where the path to Honeywell begins.", "near": ["brook", "fields"], "far_from": ["brack"],
+				"edge": "The ditch. Nobody jumps over it.",
+				"garden": "Watercress, which is very good, and which nobody will take from her.",
+				"yard": {"for": "Leeches.", "has": ["jars with cloth over them, in the shade", "a stool that stands in the water", "stockings, on a line, many", "a slate with a sum on it that has the right answer"]},
+				"state": "Tidy. Visitors look where they put their feet."
+			}
+		},
+		{
+			"id": "brack", "name": "The Bracks", "means": "well_off", "came": 31,
+			"lives_from": "Salt from Samphire. Without it a perch is worth something for one day. So he buys the catch, salts it, and sells it as far as Barleymoot.",
+			"about": "In the dry summer Septimus put up the price of salt. It was sound business, and since then everybody pays him and nobody greets him. He gave more for the walking boat than anybody, and it has his name on a plate. That was to have made up for it. It isn't finished. His wife gives dinners, with twelve chairs, and afterwards puts eight clean plates back herself.",
+			"people": [
+				{"id": "septimus_brack", "name": "Septimus Brack", "age": 54, "race": "human", "partner": "honoria_brack", "about": "Salt merchant. Exact and lonely, and has noticed only the first. Walks by the Punctual every evening, to see whether somebody has cleaned the plate. It is always clean. It is Asa Lovell who does it."},
+				{"id": "honoria_brack", "name": "Honoria Brack", "age": 50, "race": "human", "partner": "septimus_brack", "about": "Comes from Hazelmouth, where one had neighbours. Says good morning to everybody, first, and has counted: of ten, four answer. Last year it was three."},
+				{"id": "leonora_brack", "name": "Leonora Brack", "age": 21, "race": "human", "parents": ["septimus_brack", "honoria_brack"], "about": "Cuts reed on the ice with the Rushworths each winter, with her hair under a cap. The whole town knows who that is. Her father has remarked that they have a good new lad."},
+				{"id": "julian_brack", "name": "Julian Brack", "age": 16, "race": "human", "parents": ["septimus_brack", "honoria_brack"], "about": "Keeps the salt book. Found the page of the dry summer, did the sum with the old price, and doesn't know to whom he should say it."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Salt House", "kind": "house", "door": "tarred like the others, and polished, which was not understood as it was meant", "chimneys": "three, of brick, and very straight",
+				"looks": "The only house with brick in it and the only one that is white, like something that was put down here by mistake. A small silver bell, which one can't hear.",
+				"history": [
+					{"kind": "first_room", "years_ago": 31, "for": ["septimus_brack"], "built_of": {"walls": "brick from Barleymoot up to the windows, since salt eats clay; limewashed above that"}, "why": "A room with a table, a scale and a bed behind a curtain. Septimus was 23, and people liked him.",
+						"rooms": [{"id": "counting_room", "name": "the counting room", "floor": 0, "use": "shop", "hearth": true}]},
+					{"kind": "shed", "years_ago": 30, "side": "right", "against": "counting_room", "built_of": {"walls": "brick", "footing": "stone, as high as a knee"}, "why": "The salt store, the driest room of Reedby. In the wet spring of that year half the town kept its flour there, for nothing.",
+						"rooms": [{"id": "salt_store", "name": "the salt store", "floor": 0, "use": "store"}]},
+					{"kind": "upper_floor", "years_ago": 22, "against": "counting_room", "for": ["honoria_brack", "leonora_brack"], "stair": {"kind": "inside", "from": "counting_room"}, "why": "Honoria said yes, to a house in which one didn't sleep with the scale.",
+						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "great_chamber", "name": "the great chamber", "floor": 1, "use": "bedroom", "hearth": true, "sleeps": ["septimus_brack", "honoria_brack"]}, {"id": "leonoras_room", "name": "Leonora's room", "floor": 1, "use": "bedroom", "sleeps": ["leonora_brack"]}]},
+					{"kind": "wing", "years_ago": 16, "side": "left", "against": "counting_room", "for": ["julian_brack", "honoria_brack"], "through": "landing", "why": "A dining room, with Julian's room above it. For ten years it was full.",
+						"rooms": [{"id": "dining_room", "name": "the dining room", "floor": 0, "use": "living", "hearth": true}, {"id": "julians_room", "name": "Julian's room", "floor": 1, "use": "bedroom", "sleeps": ["julian_brack"]}]},
+					{"kind": "porch", "years_ago": 5, "side": "front", "against": "counting_room", "for": ["honoria_brack"], "why": "Two pillars of alder, painted as marble by a man who had only been told about marble. It was to look more inviting.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the road to Goldthorpe, a little apart, although there was room nearer by.", "near": ["west_road", "landing"], "far_from": ["blandish"],
+				"edge": "A low brick wall with a gate that stands open, every day, propped with a stone.",
+				"garden": "Two box trees in tubs, and a lawn on which nobody has sat. The salt gets at the roses.",
+				"yard": {"for": "Barrels, salt and scales.", "has": ["a scale on which one could weigh a cow", "barrels in rows, with B on them", "a long trough for salting", "gulls", "a bench for people who wait; they stand"]},
+				"state": "Raked."
+			}
+		},
+		{
+			"id": "withers", "name": "Tace and Unity Withers", "means": "getting_by", "came": 66,
+			"lives_from": "Mats of reed and rush: for floors, for doors, and for the walls of every house here, under the clay.",
+			"about": "Two sisters who talk both at once, the whole day, about different things, and answer each other. They wove the walls of half the town, and so they know what is behind the other half. They took theirs out. Inside, their house is one long room with mats hung in it, and they hang them differently whenever they feel like it. One doesn't know where one will find the kitchen.",
+			"people": [
+				{"id": "tace_withers", "name": "Tace Withers", "age": 64, "race": "human", "about": "Weaver. Her name is an old word for being silent. Their mother had two wishes, and got neither."},
+				{"id": "unity_withers", "name": "Unity Withers", "age": 62, "race": "human", "about": "Weaver. Has not agreed with her sister once in 62 years, and wouldn't know what to do with a day without her."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Mat House", "kind": "cottage", "door": "tarred, and always open, with a mat before it that is for sale", "chimneys": "one, in the middle, because it is the only thing that stays in its place",
+				"looks": "Long and low, with mats that hang out of every window, in stripes. On a windy day it looks as if it breathes. It needs no voice: one hears them.",
+				"history": [
+					{"kind": "first_room", "years_ago": 66, "why": "Their parents, a loom, and the first mats. Tace was born behind one and Unity behind another.",
+						"rooms": [{"id": "room", "name": "the long room", "floor": 0, "use": "living", "hearth": true, "sleeps": ["tace_withers", "unity_withers"]}]},
+					{"kind": "bay", "years_ago": 45, "side": "left", "against": "room", "for": ["tace_withers", "unity_withers"], "why": "A second loom, a wall away from the first, so that each could hear her own. After a week they made an opening in the wall.",
+						"rooms": [{"id": "loom_room", "name": "the loom room", "floor": 0, "use": "work"}]},
+					{"kind": "change", "years_ago": 19, "against": "room", "why": "The last inner wall was taken out, and mats came in its place. It was over where the bed should stand. It has since stood everywhere.", "rooms": []},
+					{"kind": "porch", "years_ago": 11, "side": "front", "against": "room", "why": "A roof along the whole front, for weaving outside, so that people who walk by needn't miss anything.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "Between the landing and the bakery, where most people pass.", "near": ["landing", "larkin"], "far_from": ["reek"],
+				"edge": "Mats on a line, with a gap to talk through.",
+				"garden": "Rushes in a pond, and marigolds, of which one sister says that they are too close together.",
+				"yard": {"for": "Rushes, wet and dry.", "has": ["a soaking pond", "rushes spread out to dry, green on one side and gold on the other", "two stools, back to back", "a low basket with a blanket, for Minnow Wadlow"]},
+				"state": "It was tidied this morning, twice, in two ways."
+			}
+		},
+		{
+			"id": "stoop", "name": "The Stoops", "means": "getting_by", "came": 70,
+			"lives_from": "The piles and the Planks. The town pays him by the plank, in fish.",
+			"about": "An alder pile lasts for ever under water and for ever in the air, and rots where the one meets the other. So Gilbert goes round, the year through, with a hammer, and listens. He has replaced each pile under his own house twice, one at a time, each new one a little beside the old. It now stands four strides further out than his father built it, and nobody in it has noticed except Ada.",
+			"people": [
+				{"id": "gilbert_stoop", "name": "Gilbert Stoop", "age": 42, "race": "human", "partner": "ada_stoop", "about": "Knows each plank by its sound, and walks in the dark by ear. On land he trips."},
+				{"id": "ada_stoop", "name": "Ada Stoop", "age": 39, "race": "human", "partner": "gilbert_stoop", "about": "It was she who asked for the loud plank before the alehouse. The other wives have thanked her. So has one husband."},
+				{"id": "enid_stoop", "name": "Enid Stoop", "age": 17, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Dives to see how the piles stand, and can hold her breath for as long as her mother can be angry, nearly."},
+				{"id": "ned_stoop", "name": "Ned Stoop", "age": 14, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Lent the pile and the boot for the sixth leg, and has asked five times when they get it back. The boot was his."},
+				{"id": "lettice_stoop", "name": "Lettice Stoop", "age": 11, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Takes a coin from strangers for walking on the Planks. There has never been such a toll."},
+				{"id": "humphrey_stoop", "name": "Humphrey Stoop", "age": 8, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Has fallen in from every plank there is. He is doing them in order."},
+				{"id": "ivy_stoop", "name": "Ivy Stoop", "age": 5, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Can't swim yet, so she is on a rope, from the lowest ring. Unties it, waits until somebody has seen it, and ties it again."}
+			],
+			"gone": [],
+			"house": {
+				"called": "Stoop's Piles", "kind": "cottage", "door": "tarred, and with a mark where the old one was", "chimneys": "one, of clay, which has been moved less than the house",
+				"looks": "A house that has walked, very slowly, and left a row of old piles behind it like footprints. A hollow log with five notes, one for each child.",
+				"history": [
+					{"kind": "first_room", "years_ago": 70, "built_of": {"footing": "piles, over the water"}, "why": "Gilbert's grandfather drove the first piles of the Planks, and lived on the ones that were over.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "change", "years_ago": 32, "against": "kitchen", "for": ["gilbert_stoop"], "why": "A hatch, for looking at the piles. Fish came up through it too, and nobody sent them back.", "rooms": []},
+					{"kind": "bay", "years_ago": 18, "side": "left", "against": "kitchen", "for": ["gilbert_stoop", "ada_stoop"], "built_of": {"footing": "piles, over the water"}, "why": "Ada married him on the day that the piles for her own room stood, and not on the day before.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["gilbert_stoop", "ada_stoop", "ivy_stoop"]}]},
+					{"kind": "roof_room", "years_ago": 13, "against": "kitchen", "for": ["enid_stoop", "ned_stoop"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Enid and Ned. The floor is of planks that were returned.",
+						"rooms": [{"id": "loft", "name": "the loft", "floor": 1, "use": "bedroom", "sleeps": ["ned_stoop", "humphrey_stoop"]}]},
+					{"kind": "gallery", "years_ago": 11, "side": "front", "against": "kitchen", "for": ["lettice_stoop", "ned_stoop", "enid_stoop"], "why": "A walk round the house, with a rail and iron rings at five heights. Whoever can't swim is tied to one.", "rooms": []},
+					{"kind": "wing", "years_ago": 7, "side": "right", "against": "kitchen", "for": ["humphrey_stoop", "enid_stoop", "lettice_stoop"], "built_of": {"footing": "piles, over the water"}, "why": "Humphrey was born and there were four in the loft. The girls drew lots with the boys for the new room, and Lettice held the straws.",
+						"rooms": [{"id": "girls_room", "name": "the girls' room", "floor": 0, "use": "bedroom", "sleeps": ["enid_stoop", "lettice_stoop"]}]},
+					{"kind": "change", "years_ago": 4, "against": "kitchen", "why": "The last of the old piles was replaced, for the second time. Ada laid a string from the corner of the alehouse, and measured.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the Planks behind the alehouse, and a little further behind it each year.", "near": ["planks", "shallows", "gudgeon"], "far_from": ["fields"],
+				"edge": "The old piles.",
+				"garden": "Moss, on the north side, and one gooseberry on a pile that sprouted.",
+				"yard": {"for": "Piles and planks.", "has": ["a raft with a pile driver on it: a stone, a rope and a song", "piles lying in the water, to stay wet", "planks sorted by note", "small clothes on a line, dripping", "a row of iron rings"]},
+				"state": "Wet, and under repair."
+			}
+		},
+		{
+			"id": "wadlow", "name": "Eli Wadlow, and Minnow", "means": "poor", "came": 2,
+			"lives_from": "Eels, with traps of willow. Nobody at Reedby eats them. The donkeys take them to Goldthorpe, under a cloth.",
+			"about": "He came from Eelstow, by sea and up the Reed River, with a barge, a daughter of two and no wish to be on the water again. Ruth had died the winter before. He sailed until there was no more river, pulled the barge on the shore, and turned it over, so that he couldn't change his mind. It is a good roof. In the evening Minnow asks which way it was going.",
+			"people": [
+				{"id": "eli_wadlow", "name": "Eli Wadlow", "age": 33, "race": "human", "partner": "ruth_wadlow", "about": "Eel catcher. Says of himself that he is only here until spring, and has planted an apple tree."},
+				{"id": "minnow_wadlow", "name": "Minnow Wadlow", "age": 4, "race": "human", "parents": ["eli_wadlow", "ruth_wadlow"], "about": "Calls the ceiling the floor. Is at the Withers sisters' by day, and talks for two."}
+			],
+			"gone": [
+				{"id": "ruth_wadlow", "name": "Ruth Wadlow", "age": 28, "race": "human", "partner": "eli_wadlow", "how": "died", "years_ago": 3, "about": "Eli's wife. She steered, and he did the traps. It was the coughing sickness of the Fens."}
+			],
+			"house": {
+				"called": "The Barge", "kind": "other", "door": "a hatch from its deck, hung upright, tarred; the name RUTH is on it, and he has left it on", "chimneys": "one, through the hole for the mast",
+				"looks": "The hull of a barge, upside down, black and round-backed like something asleep, on walls of clay as high as a table. Inside one looks up at ribs. A string of eel hooks and shells.",
+				"history": [
+					{"kind": "first_room", "years_ago": 2, "for": ["eli_wadlow", "minnow_wadlow"], "built_of": {"roof": "the hull of a barge, tarred", "frame": "its ribs"}, "why": "It rained, and Minnow was cold. The whole of Reedby came to turn it, forty people, without being asked. Nobody said much.",
+						"rooms": [{"id": "hold", "name": "the hold", "floor": 0, "use": "living", "hearth": true, "sleeps": ["eli_wadlow", "minnow_wadlow"]}]},
+					{"kind": "shed", "years_ago": 1, "side": "right", "against": "hold", "why": "For the eels, in a tank, after a night on which they got out and Minnow was very happy.",
+						"rooms": [{"id": "eel_shed", "name": "the eel shed", "floor": 0, "use": "animals"}]}
+				]
+			},
+			"plot": {
+				"lies": "On the shore west of the landing, where the keel cut the clay when he pulled it up.", "near": ["landing", "reeds", "withers"], "far_from": [],
+				"edge": "The groove of the keel, in which there is water, and on Sundays a small boat of bark.",
+				"garden": "An apple tree of one summer, tied to a rudder.",
+				"yard": {"for": "Eel traps.", "has": ["traps of willow, like bottles", "a wheel that steers nothing, at the height of a child", "willow rods in a bundle", "a mast, lying down, with washing on it"]},
+				"state": "Half unpacked, for two years."
+			}
+		},
+		{
+			"id": "larkin", "name": "The Larkins", "means": "comfortable", "came": 8,
+			"lives_from": "Bread in the morning, and at noon fish pies, with the head looking out, so that one knows what one gets.",
+			"about": "A miller's son from Goldthorpe and an innkeeper's daughter, who met over a sack that had got wet. Flour is never quite dry here, and Reedby likes its bread heavy, but there are limits. Every morning Rupert throws the first roll into the lake. If it floats, he opens. If it sinks, the ducks have a good day, and everybody eats pie.",
+			"people": [
+				{"id": "rupert_larkin", "name": "Rupert Larkin", "age": 34, "race": "human", "partner": "winifred_larkin", "about": "Baker. Up at midnight, and so the only one who sees what goes over the Planks at that hour. He nods, and bakes."},
+				{"id": "winifred_larkin", "name": "Winifred Larkin", "age": 29, "race": "human", "partner": "rupert_larkin", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Makes the pies, and gives each head an expression. People have recognised themselves."},
+				{"id": "alfie_larkin", "name": "Alfie Larkin", "age": 5, "race": "human", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Runs after the roll, along the shore, and says how it went. He takes it very seriously."},
+				{"id": "june_larkin", "name": "June Larkin", "age": 1, "race": "human", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Rises when put in a warm place, like everything here."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Floating Roll", "kind": "house", "door": "tarred below, and floury above", "chimneys": "a very wide one, with room for three cats round it",
+				"looks": "A house that is all chimney, with a floor built round it for the warmth and a counter to the street. A baking tin and a stick.",
+				"history": [
+					{"kind": "first_room", "years_ago": 8, "for": ["rupert_larkin", "winifred_larkin"], "built_of": {"walls": "brick and clay on the side of the oven"}, "why": "First the oven, then a wall round it, then a wedding. It had to be on land: nobody lets a baker build a fire on piles.",
+						"rooms": [{"id": "bakehouse", "name": "the bakehouse", "floor": 0, "use": "work", "hearth": true}]},
+					{"kind": "upper_floor", "years_ago": 6, "against": "bakehouse", "for": ["alfie_larkin", "rupert_larkin", "winifred_larkin"], "stair": {"kind": "inside", "from": "bakehouse"}, "why": "Alfie was coming, and over the oven it is warm and, for Reedby, dry.",
+						"rooms": [{"id": "upstairs_kitchen", "name": "the upstairs kitchen", "floor": 1, "use": "living"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["rupert_larkin", "winifred_larkin", "june_larkin"]}, {"id": "alfies_corner", "name": "Alfie's corner", "floor": 1, "use": "bedroom", "sleeps": ["alfie_larkin"]}]},
+					{"kind": "bay", "years_ago": 4, "side": "left", "against": "bakehouse", "for": ["winifred_larkin"], "why": "The pie shop, with a counter on the street. Until then one bought pies through the bedroom, up the stairs.",
+						"rooms": [{"id": "pie_shop", "name": "the pie shop", "floor": 0, "use": "shop"}]},
+					{"kind": "lean_to", "years_ago": 2, "side": "back", "against": "bakehouse", "why": "The flour loft was wet, the flour cellar was a well, and this is on stilts, with a cat.",
+						"rooms": [{"id": "flour_store", "name": "the flour store", "floor": 0, "use": "store"}]}
+				]
+			},
+			"plot": {
+				"lies": "Off the landing, and upwind of the smokehouse, which he checked for a year.", "near": ["landing", "withers"], "far_from": ["reek"],
+				"edge": "A shelf along the wall, for people to eat at.",
+				"garden": "Dill, parsley and leeks, all for the pies, and a high fence, all for the ducks.",
+				"yard": {"for": "Wood, flour and heads.", "has": ["alder split small", "sacks on a rack, off the ground", "a tub of fish heads, sorted by expression", "pie dishes in a stack as high as Alfie", "a line drawn on the shore from which he throws"]},
+				"state": "White, with paw prints."
+			}
+		},
+		{
+			"id": "strake", "name": "The Strakes", "means": "comfortable", "came": 78,
+			"lives_from": "Boats: flat ones for the reed, narrow ones for the nets. Each boat on the lake was built here, except one very small one with an engine.",
+			"about": "No boat of a Strake has ever leaned. That is what they sell. So when Wilhelmina Tumblewick asked for a hull of oak, as large as a barn, Agnes built her the best one of her life; and when she was told that it had to lean, she put down her adze. She has offered to build legs that don't lean either. The two of them have not raised their voices once in three years. People find that worse.",
+			"people": [
+				{"id": "agnes_strake", "name": "Agnes Strake", "age": 47, "race": "human", "partner": "conrad_strake", "parents": ["maud_stannard", "josiah_stannard"], "about": "Boatbuilder, and the reeve's daughter. Looks along things with one eye shut, also along people. Goes at night to look at her hull, and has twice met Wilhelmina there."},
+				{"id": "conrad_strake", "name": "Conrad Strake", "age": 50, "race": "human", "partner": "agnes_strake", "parents": ["obadiah_strake"], "about": "Tars and caulks what she builds, and most of the town's doors. He thinks that it could lean a little, and has been careful to say it to nobody."},
+				{"id": "elias_strake", "name": "Elias Strake", "age": 22, "race": "human", "parents": ["agnes_strake", "conrad_strake"], "about": "Has built a boat by himself. It leans. It is under a tarpaulin behind the hall, and nobody mentions the tarpaulin."},
+				{"id": "marian_strake", "name": "Marian Strake", "age": 18, "race": "human", "parents": ["agnes_strake", "conrad_strake"], "about": "Carves the names. Painted that of the Punctual, on the first day, and asked if they were sure."},
+				{"id": "obadiah_strake", "name": "Obadiah Strake", "age": 79, "race": "human", "about": "Taught Agnes the trade when she was fifteen, and then hoped very hard that his son would marry her. Sleeps in a bunk, with a board, although the house has never moved."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Keel", "kind": "house", "door": "tarred, round at the corners, and it closes like the lid of a box", "chimneys": "one, bolted through the roof like a funnel",
+				"looks": "A house built by people who only knew how to build a boat: curved walls of overlapping boards, a keel under the floor, and no straight line anywhere. They say that in a flood it would float. Two planks that clap.",
+				"history": [
+					{"kind": "first_room", "years_ago": 78, "for": ["obadiah_strake"], "built_of": {"walls": "overlapping boards, tarred, on curved ribs", "footing": "a keel, on blocks"}, "why": "Obadiah's father had a wife, a baby and an unfinished boat. He finished it as a house. He meant to do a real one later.",
+						"rooms": [{"id": "cabin", "name": "the cabin", "floor": 0, "use": "living", "hearth": true, "sleeps": ["obadiah_strake"]}]},
+					{"kind": "shed", "years_ago": 60, "side": "right", "against": "cabin", "why": "The building hall. Before that they built outdoors, and each boat was half full of rain when it was done, which was at least a test.",
+						"rooms": [{"id": "building_hall", "name": "the building hall", "floor": 0, "use": "work"}]},
+					{"kind": "upper_floor", "years_ago": 26, "against": "cabin", "for": ["agnes_strake", "conrad_strake"], "stair": {"kind": "inside", "from": "cabin"}, "why": "Agnes married in. It was she who built it, and her father-in-law held the nails.",
+						"rooms": [{"id": "upper_deck", "name": "the upper deck", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["agnes_strake", "conrad_strake"]}]},
+					{"kind": "wing", "years_ago": 17, "side": "left", "against": "cabin", "for": ["elias_strake", "marian_strake"], "why": "Two cabins for two children, exactly the same size, to the width of a shaving. They measured.",
+						"rooms": [{"id": "eliass_room", "name": "Elias's room", "floor": 0, "use": "bedroom", "sleeps": ["elias_strake"]}, {"id": "marians_room", "name": "Marian's room", "floor": 0, "use": "bedroom", "sleeps": ["marian_strake"]}]},
+					{"kind": "change", "years_ago": 5, "against": "building_hall", "why": "The end wall of the hall was taken out, to let the hull of the Punctual through. A sail hangs there now. The wall comes back when the boat is finished.", "rooms": []}
+				]
+			},
+			"plot": {
+				"lies": "On the shore between the landing and the reed, with a slip into the water.", "near": ["landing", "shallows"], "far_from": ["tumblewick"],
+				"edge": "Boats, on their sides, waiting.",
+				"garden": "A row of young oaks, for the grandchildren to build with. They are as high as a knee.",
+				"yard": {"for": "Boats, from log to lake.", "has": ["a slip, greased with fish oil", "ribs in a steam box", "a tar pot that has never been cold", "shavings to one's ankles", "something under a tarpaulin"]},
+				"state": "It smells better than any other yard."
+			}
+		},
+		{
+			"id": "reddaway", "name": "The Reddaways", "means": "comfortable", "came": 52,
+			"lives_from": "Thatching, from April to November, wherever a roof of the plain has had enough: Honeywell in spring, then Goldthorpe, then whoever shouts loudest.",
+			"about": "A thatcher sits for days beside a smoke hole, and hears everything. Silas tells it all in the alehouse, but he changes the town. So at Reedby they laugh about something that happened at Lapwing Green, and only at Lapwing Green do they know that it was here. He has known for a year that Jem Sallow works at a honey press. When Abel asks, he says that the boy has his hands wet all day.",
+			"people": [
+				{"id": "silas_reddaway", "name": "Silas Reddaway", "age": 46, "race": "human", "partner": "blanche_reddaway", "about": "Thatcher. Starts at Honeywell each spring with Damaris Pellow's bottle shed, because it is the roof most likely to need him again before he leaves."},
+				{"id": "blanche_reddaway", "name": "Blanche Reddaway", "age": 45, "race": "human", "partner": "silas_reddaway", "about": "Ties the bundles and the bargains. Has put a bucket under the leak each autumn for fifteen years, and moves it a little closer to his chair."},
+				{"id": "una_reddaway", "name": "Una Reddaway", "age": 20, "race": "human", "parents": ["silas_reddaway", "blanche_reddaway"], "about": "On roofs since she was six, and by now better than he is. Puts a bird of straw on each ridge that she did herself. He has counted eleven of them on roofs that he thought were his."}
+			],
+			"gone": [],
+			"house": {
+				"called": "The Pattern", "kind": "cottage", "door": "tarred, under a little thatched hood of its own", "chimneys": "one, with a collar of plaited reed",
+				"looks": "A small house under the largest and strangest roof of Reedby: waves, points, plaits, a ridge like a cock's comb, and eleven straw birds. Round the back there is moss, and a hole. A wooden bird that knocks.",
+				"history": [
+					{"kind": "first_room", "years_ago": 52, "why": "Silas's father came to do one roof, and there was always one more.",
+						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
+					{"kind": "shed", "years_ago": 45, "side": "right", "against": "kitchen", "why": "For reed, ladders and hazel pegs. Until then they climbed over the ladders to get to bed.",
+						"rooms": [{"id": "ladder_shed", "name": "the ladder shed", "floor": 0, "use": "store"}]},
+					{"kind": "wing", "years_ago": 21, "side": "left", "against": "kitchen", "for": ["silas_reddaway", "blanche_reddaway", "una_reddaway"], "why": "Una was on her way. The place where the two roofs meet is the finest piece of work in the town, and Silas wakes people up to show it.",
+						"rooms": [{"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["silas_reddaway", "blanche_reddaway"]}]},
+					{"kind": "change", "years_ago": 15, "against": "kitchen", "why": "The pattern roof, on the side of the road. Customers never knew what to call what they wanted. Since then he hasn't had time for the other side.", "rooms": []},
+					{"kind": "roof_room", "years_ago": 13, "against": "kitchen", "for": ["una_reddaway"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "For Una, who was found on the roof anyway. It has a window through which one can climb out. She asked for a small one, and he made it her size, and a bit larger, for later.",
+						"rooms": [{"id": "unas_room", "name": "Una's room", "floor": 1, "use": "bedroom", "sleeps": ["una_reddaway"]}]}
+				]
+			},
+			"plot": {
+				"lies": "On the road to Goldthorpe, with its good side towards it.", "near": ["west_road", "rushworth"], "far_from": [],
+				"edge": "A fence with a thatched top, as a sample.",
+				"garden": "Hazel, for pegs, and beans that climb up a ladder that is no longer trusted.",
+				"yard": {"for": "Reed, combed and cut to length.", "has": ["seven ladders, by height", "a roof on four posts, as high as one's waist, for learning on", "hazel pegs, twisted, by the thousand", "a leather knee pad, only the left one", "a bucket, waiting for autumn"]},
+				"state": "Very neat, seen from the road."
+			}
+		}
+	],
+	"ties": [
+		{"kind": "kin", "between": ["stannard", "strake"], "people": ["maud_stannard", "agnes_strake"], "what": "Mother and daughter. Maud paid out the chest for the boat that Agnes built. They eat together on Sundays, and talk about the soup."},
+		{"kind": "kin", "between": ["sallow", "dace"], "people": ["keturah_sallow", "abel_sallow", "judith_dace"], "what": "Mother, son and daughter. When Luke is loud, Judith opens the window and her mother knocks on the floor with an oar."},
+		{"kind": "kin", "between": ["rushworth", "lovell"], "people": ["dorothy_rushworth", "garrett_rushworth", "hester_lovell"], "what": "Mother, son and daughter. In the week after Stephen died, Garrett cut her a stack of reed that would do for three roofs. It was what he had to say."},
+		{"kind": "kin", "between": ["gudgeon", "larkin"], "people": ["mabel_gudgeon", "winifred_larkin"], "what": "Mother and daughter. Pies go out over the Planks and beer comes back, and each thinks that she is ahead."},
+		{"kind": "quarrel", "between": ["strake", "tumblewick"], "people": ["agnes_strake", "wilhelmina_tumblewick"], "what": "Whether a boat may lean. Each has proved that she is right. The two sums hang side by side on the scaffold, and people from Goldthorpe come to look at them."},
+		{"kind": "quarrel", "between": ["tumblewick", "plum"], "people": ["wilhelmina_tumblewick", "bodkin_plum"], "what": "The sixth leg, and whether it was the knee. They write each other letters about it, which Asa Lovell carries over, sixty strides. On Sunday mornings the other five have been oiled. Nobody has written about that."},
+		{"kind": "quarrel", "between": ["dace", "rushworth"], "people": ["luke_dace", "garrett_rushworth"], "what": "The reed: whether to cut it under water, where it dies. Luke has shouted about it for eleven years, and Garrett hasn't answered yet. Everybody expects that he will."},
+		{"kind": "quarrel", "between": ["mallory", "sallow"], "people": ["edwin_mallory", "abel_sallow", "rhoda_mallory"], "what": "Two hundred ducks on the Sallows' stretch, each morning, among the spawn. Maud ruled that ducks have no thumb and can't be measured. It is the only case that she has lost."},
+		{"kind": "works_for", "between": ["lovell", "tumblewick"], "people": ["asa_lovell"], "what": "Holds, oils and fetches, and polishes the brass plate with his sleeve because it is brass. He is paid in biscuits, and in being asked what he thinks."},
+		{"kind": "works_for", "between": ["stoop", "stannard"], "people": ["gilbert_stoop"], "what": "Maud orders the planks. She walks over them once a year in her heaviest boots, and he walks behind her and winces."},
+		{"kind": "works_for", "between": ["wadlow", "brack"], "people": ["eli_wadlow"], "what": "Salts fish in autumn, when the eels are gone. He came after the dry summer, so he says good morning, and Septimus has raised his pay twice."},
+		{"kind": "friend", "between": ["lovell", "tumblewick"], "people": ["hester_lovell", "thaddeus_tumblewick", "wilhelmina_tumblewick"], "what": "She gave them the key of her father-in-law's house. Thaddeus leaves a loaf on her sill, on a warm brick. On the day in August they shut the boiler down, and it is the only day on which they do."},
+		{"kind": "friend", "between": ["reek", "tumblewick"], "people": ["dorcas_reek", "thaddeus_tumblewick"], "what": "The apology, on Fridays, with biscuits. It takes three hours by now, and she makes the tea."},
+		{"kind": "friend", "between": ["reek", "pannell"], "people": ["jabez_reek", "philippa_pannell"], "what": "A quarter of an hour at midnight, over baskets. The donkeys stand very still for it, except Don't."},
+		{"kind": "friend", "between": ["rushworth", "brack"], "people": ["noll_rushworth", "leonora_brack"], "what": "They met on the ice, when he told the new lad that he was holding the sickle wrong. When he whistles in the reed, a window opens at the Salt House."},
+		{"kind": "friend", "between": ["stannard", "thole"], "people": ["maud_stannard", "isaac_thole"], "what": "She was on the water that morning, nine years ago, and saw how large it was. She held up her thumb to it, and rowed on. She has never said a word, and listens to every version."},
+		{"kind": "friend", "between": ["withers", "wadlow"], "people": ["tace_withers", "unity_withers", "minnow_wadlow"], "what": "Minnow spends her days between two looms. She has learned to follow both stories."},
+		{"kind": "friend", "between": ["sallow", "mallory"], "people": ["kezia_sallow", "giles_mallory"], "what": "Swimming lessons, six eggs each, behind the Post. He can do it with one foot on the bottom."},
+		{"kind": "friend", "between": ["wadlow", "plum"], "people": ["eli_wadlow", "bodkin_plum"], "what": "Two who are only here for the time being. They eat eel together, on the balcony, with the ladder up."},
+		{"kind": "trades_with", "between": ["rushworth", "reddaway"], "people": ["garrett_rushworth", "silas_reddaway"], "what": "Three thousand bundles a year. Silas talks for an hour, Garrett nods, and it turns out that he has sold them for more than last time."},
+		{"kind": "trades_with", "between": ["dace", "brack"], "people": ["judith_dace", "septimus_brack"], "what": "The largest catch for the most salt. She names a sum and looks at him. He misses the days on which she named it with a joke."},
+		{"kind": "trades_with", "between": ["pannell", "larkin"], "people": ["philippa_pannell", "rupert_larkin"], "what": "Flour from his brother's mill at Goldthorpe. Before she sets out she drinks something hot in the bakehouse. They don't talk, and it is good company."},
+		{"kind": "trades_with", "between": ["tumblewick", "gudgeon"], "people": ["thaddeus_tumblewick", "mabel_gudgeon"], "what": "One coin each year on next spring. She has tried to refuse it."}
+	],
+	"beyond": [
+		{"settlement": "honeywell", "kind": "kin", "households": ["sallow"], "what": "Jem, the eldest, who married Posy Hobday last year. They think that he works on the brook, because he wrote that he had found work and that one hears the water. Abel has told the whole alehouse. The child comes in winter, and the cradle that hangs there already is the one that he made for Jem."},
+		{"settlement": "honeywell", "kind": "quarrel", "households": ["dace", "sallow"], "what": "Damaris Pellow rinses her mead tubs in the brook, and on those days the perch swim in circles. Luke Dace has sent her word every year that it is a disgrace. The word is so worded that she will be offended and go on. They have not asked her to stop."},
+		{"settlement": "honeywell", "kind": "trade", "households": ["reddaway", "rushworth", "gudgeon"], "what": "Silas Reddaway in spring, with reed for the roofs, and Bronwen Maddock's cart for more of it. It is paid in mead, since they have no coin there, and the Dry Foot sells it by the cup."},
+		{"settlement": "goldthorpe", "kind": "trade", "households": ["pannell", "brack", "larkin", "reddaway"], "what": "Fish, eels and thatch, for flour, iron and straw rope. In the week of the horse fair the Reeks smoke day and night."},
+		{"settlement": "goldthorpe", "kind": "kin", "households": ["larkin"], "what": "Rupert's brother, who has the mill, and thinks that Rupert will be back when he has had enough of the damp."},
+		{"settlement": "cragfoot", "kind": "trade", "households": ["pannell", "rushworth"], "what": "Whetstones for the sickles. The goblins there buy the fish heads that Winifred has no use for, and once sent one back, because it looked unhappy."},
+		{"settlement": "samphire", "kind": "trade", "households": ["brack"], "what": "The salt, twice a year, by cart. The carters there greet Septimus by name, and he goes along for the last mile."},
+		{"settlement": "cogwater", "kind": "kin", "households": ["tumblewick", "plum"], "what": "Wilhelmina's sister, who keeps their workshop dusted. She asks in each letter whether they need money. They answer that it walks nearly."},
+		{"settlement": "eelstow", "kind": "kin", "households": ["wadlow"], "what": "Ruth's mother, on her island in the Fens. Eli can't write. Ivo Blandish does it for him, for eels, and corrects the grammar."},
+		{"settlement": "barleymoot", "kind": "trade", "households": ["brack", "mallory", "blandish", "reek"], "what": "Salt perch, pillows, leeches, and smoked fish for the great hall."}
+	]
+}

@@ -209,7 +209,7 @@ func test_the_prompt_carries_the_lore_the_materials_the_base_types_and_the_budge
 	var system := _crafter.build_system_prompt()
 	assert_string_contains(system, _world.lore.premise)
 	for id in _world.base_types:
-		assert_string_contains(system, "- %s: " % id, "base type %s listed" % id)
+		assert_eq(system.contains("- %s: " % id), id != "lantern", "base type %s: all but the lantern can be crafted (#507)" % id)
 	assert_string_contains(system, "Stats: insight, defense.", "goggles' allowed stats")
 	assert_string_contains(system, "\"consumed\"")
 	var message := _crafter.build_user_message({"brass_cog": 1, "glowmoss": 2}, "goggles to see in the dark")
@@ -223,6 +223,8 @@ func test_the_prompt_carries_the_lore_the_materials_the_base_types_and_the_budge
 func test_the_prompt_marks_gear_and_asks_for_its_three_colours() -> void:
 	var system := _crafter.build_system_prompt()
 	for id in _world.base_types:
+		if id == "lantern":
+			continue
 		var line: String = Array(system.split("\n")).filter(func(l: String) -> bool: return l.begins_with("- %s: " % id))[0]
 		assert_eq(line.ends_with(" Gear."), _world.base_types[id].has("slot"), "%s is marked gear only if worn" % id)
 	assert_string_contains(system, "\"tints\": {\"primary\": \"#rrggbb\", \"secondary\": \"#rrggbb\", \"trim\": \"#rrggbb\"}")

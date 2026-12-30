@@ -8,7 +8,7 @@ const SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "r
 
 
 ## Registers [constant SECTIONS] with the SaveSystem, which hands over what a loaded save or a new
-## game holds of them at once. [param save_player] and [param load_player] stand in for
+## game holds of them at once, and then gives the player what everybody has ([method Player.receive_kit]). [param save_player] and [param load_player] stand in for
 ## [method Player.save_state] and [method Player.load_state].
 static func register(player: Player, save_player := player.save_state, load_player: Callable = player.load_state) -> void:
 	var save_system := player.get_node_or_null(^"/root/SaveSystem")
@@ -22,6 +22,9 @@ static func register(player: Player, save_player := player.save_state, load_play
 	save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
 	save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
 	save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
+	# After all of it is loaded: now, or later when the game loads another save.
+	player.receive_kit()
+	save_system.loaded.connect(player.receive_kit.unbind(1))
 
 
 ## Takes them away again; [param node] is any node in the tree.

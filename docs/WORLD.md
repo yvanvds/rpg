@@ -59,9 +59,10 @@ know the cities and what lies beside them, and those round Mossbrook
 ### Cities, towns, camps and groves
 
 They are planned on the map (#381), which the owner approved on 2026-12-26; only
-Mossbrook is built, as [a map of its own](#the-map). Each has its people, its footprint and the
+Mossbrook is built, as [a map of its own](#the-map). Each has its people, its land and the
 reason why it is there in the layout. How the peoples live is in
-[Peoples and settlements](design/peoples-and-settlements.md).
+[Peoples and settlements](design/peoples-and-settlements.md), and how a town is made in
+[Towns and houses](design/towns.md).
 
 | City | People | Why there |
 |---|---|---|
@@ -99,6 +100,18 @@ have five groves: the Old Grove above Mossbrook, Hollowheart in the middle of th
 Elderwood, Rainmother in the Gloamwood, the Lantern Oaks in the Southwood and the
 Winter Mothers in the Northfirs. **Fairies** have nine small ones, from Heron Ring in
 the Moss Fens to Snow Cup, high in the Frostspine.
+
+### The people of the towns
+
+A town starts from who lives there, so its people are made up first. They are nowhere in the
+game yet. Each town has a page of its own:
+
+- [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
+  their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
+  an inn; and a museum of every beehive that was ever a bad idea.
+- [Reedby](towns/reedby.md) (#499): fishers and reed cutters, who need each other's half of the lake;
+  a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
+  that was to walk three years ago, with the gnomes who are still building it.
 
 ## Factions
 

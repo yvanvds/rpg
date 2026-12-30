@@ -124,6 +124,9 @@ func test_an_unknown_base_type_is_refused() -> void:
 	assert_eq(outcome.consumed, {}, "nothing consumed")
 	assert_eq(outcome.flavour_text, CraftingRules.UNUSABLE_LINE)
 	assert_string_contains(outcome.notes[0], "unknown base type \"airship\"")
+	outcome = CraftingRules.resolve_reply(_reply({"base_type": "lantern"}), CHOSEN, _world)
+	assert_false(outcome.success, "a lantern can't be crafted (#507)")
+	assert_false(CraftingRules.item_within_budget({"base_type": "lantern", "name": "Lamp"}, 10, 1, _world).success, "nor earned as somebody's work")
 
 	outcome = CraftingRules.resolve_reply({"success": true, "flavour_text": "It works!"}, CHOSEN, _world)
 	assert_false(outcome.success, "success without an item")

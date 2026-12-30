@@ -223,7 +223,8 @@ town is built:
 
 - **Consistency**: relationships, households, homes and workplaces have to agree
   across all of a settlement's sheets. The idea is a census tool that lays out
-  the skeleton before the sheets are written.
+  the skeleton before the sheets are written. A town's file is that skeleton
+  ([How a town is written down](towns.md#how-a-town-is-written-down), #491).
 - **Sameness**: the sheets must not all sound alike.
 - **Review**: nobody reads 10,000 sheets, so they are reviewed by checks and
   samples.

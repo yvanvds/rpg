@@ -2,13 +2,15 @@
 
 Which peoples live in Aerendel, how they live, and where: the plan of the cities,
 towns, camps and groves of [the continent](world-building.md#the-continent). It
-also has the sizes that buildings must reckon with. The bodies of the playable
+also has the sizes that buildings must reckon with. How a town and its houses are made
+is in [Towns and houses](towns.md). The bodies of the playable
 races are in [Player character](player-character.md), the places themselves in
 [`data/world/layout.json`](../../data/world/layout.json).
 
 Decided with the owner on 2026-12-26 (#381), unless it says otherwise. The
 settlements are **planned, not built**: they are places on the map, without a
-house or a street. Those are planned when a town is built, one at a time.
+house or a street. Those are planned when a town is built, one at a time
+([Towns and houses](towns.md)).
 
 ## The peoples
 
@@ -49,7 +51,9 @@ cities are common knowledge, and the dryads' part in the Elder Pact is the warde
 ![The settlements of the continent](../images/world_overview.jpg)
 
 There are four kinds. How one is written down is in
-[the layout spec](world-building.md#the-settlements).
+[the layout spec](world-building.md#the-settlements). The circle or outline that a
+settlement has there is **its land**, not its built-up area: how much of it has houses
+differs from one to the next ([Its land](towns.md#its-land), #490).
 
 - **Six cities**, whose places the owner chose:
 

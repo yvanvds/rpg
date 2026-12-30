@@ -148,7 +148,7 @@ const NOT_GROWN_FIELDS: Array[String] = ["skin_color", "hair", "beard", "hair_co
 const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
 const BASE_TYPE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
-	"mesh": "text", "icon": "text", "tint": "color", "slot?": "text", "gear?": "text",
+	"mesh": "text", "icon": "text", "tint": "color", "slot?": "text", "gear?": "text", "crafted?": "bool",
 }
 const MATERIALS_FILE_FIELDS := {"properties": "dict", "materials": "list"}
 const MATERIAL_FIELDS := {

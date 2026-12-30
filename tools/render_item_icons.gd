@@ -14,7 +14,8 @@ extends SceneTree
 ## A worn base type (one with a "gear" piece, docs/design/gear.md) is
 ## drawn as its gear piece (GearPiece) with its tints white, and its mask is
 ## the piece's own tint mask, unshaded: R, G and B where the primary,
-## secondary and trim channels go. A weapon is laid on its side first.
+## secondary and trim channels go. A weapon is laid on its side first. A hung
+## piece (the lantern) takes no tints: its mask is black.
 ##
 ## Each icon (with its mask) is an asset of its own
 ## (tools/asset_manifest.json, docs/design/assets.md), named by
@@ -243,7 +244,10 @@ func _set_gear_pass(model: Node3D, piece: GearPiece, mask: bool) -> void:
 		return
 	var flat := StandardMaterial3D.new()
 	flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flat.albedo_texture = load(GearPiece.GEAR_DIR + piece.id + "_mask.png")
+	if piece.mask_path() != "":
+		flat.albedo_texture = load(piece.mask_path())
+	else:
+		flat.albedo_color = Color.BLACK
 	instance.material_override = flat
 
 

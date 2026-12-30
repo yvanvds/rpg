@@ -573,6 +573,12 @@ a baked model; what plays them in the game is in [Faces that live](#faces-that-l
   do not come through them with the sliders at their ends. The inside of the lips and cheeks is
   skin, and bright red, so the mouth has a dark lining just in front of it, which moves as that
   skin does (#341).
+  Nothing hangs in it, on any face (#345). The fold inside the upper lip stays where it is as the
+  mouth opens (`LIP_FOLD` in `build_base_body.py`; MakeHuman's own shape pulls it down, out under
+  the lip of many faces). And a nose that points down over a high mouth, but hardly stands out, is held up:
+  [`CharacterNose`](../../scripts/characters/character_nose.gd) gives the tip, and then the length,
+  only as much of its slider as there is room for over the lip. A nose that hangs before the
+  lip keeps all of it.
   It is wet, but the gums less than the teeth and the tongue: they are few, large triangles, on which a
   sharp highlight of the sun breaks into white streaks. Each has its roughness in a gradient in
   `mouth.tres` (#340).
@@ -618,6 +624,8 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   behind and slightly right of the player's head, so walls pull it in instead
   of being clipped; when it is pulled into the character, the character hides.
   Beside a wall it comes nearer to the middle, so that it never looks from inside it (#383).
+  It goes in at once and back slowly, and comes from over the shoulder when a wall beside a door hides
+  the player from it, or it would jump in [narrow rooms](houses.md#the-camera) (#492).
   Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
   limits. It is put in its place in every frame, round the player
   [as that frame shows them](tech.md), so it goes on evenly at any frame rate and turns at
@@ -627,7 +635,7 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, C to
-  dive (see [Swimming](#swimming)), E to interact, I for the [inventory](items.md), B for the
+  dive (see [Swimming](#swimming)), T to light the [lantern](gear.md#the-lantern) or put it out, E to interact, I for the [inventory](items.md), B for the
   [recipe book](crafting.md), J for the [quest log](quests.md), Esc for the [settings](settings.md),
   F5 to save. Where there is no settings window (the test scenes), Esc
   releases the cursor and a click captures it again. Every
