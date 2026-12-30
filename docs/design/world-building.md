@@ -855,6 +855,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and
 | `build_rocks.py` | 97 s | 8 s | 13 s | the same |
 | `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
 | `build_fields.py` (#496) | 28 s, with Honeywell alone | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
+| `build_towns.py` (#493) | 4 to 9 s | | | the same: a town is laid out whole, when something of it is in the tile |
 | `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
 
 Measured once, on 2026-12-30, on the owner's machine with other work on 4 to 8 of its 24 cores. `x3z3` has the most trees of all, 100,000 of the Elderwood. In #483 the build of all became faster too: the trees took 676 s before it and the seven tools after the ground 30 minutes, with more other work going on,
@@ -3184,6 +3185,66 @@ The GPU, in ms, on the owner's laptop (RTX 5070 Laptop, 2026-12-30), with `tools
 - **A field costs at most a millisecond, and mostly less than none**: what grows on it hides the ground and what is behind it. On Medium the GPU had little to do, so its clock may have been low, and those numbers are only a rough guide.
 - **Of the CPU** no difference was found between a walk with the fields and one without: 12 to 23 ms both ways, which other work on the machine decided.
 
+### The towns
+
+The houses that stand on the land (#493): one walks in from the road, through the door and up the stairs, without loading. The first is the Hobdays', in Honeywell. How a house is made, and what there is of it from near and from afar, is in [Houses](houses.md#in-the-world); what a town is, in [Towns](towns.md).
+
+**Which house stands where** is in `data/world/towns/<settlement id>.json`, such as [Honeywell's](../../data/world/towns/honeywell.json). A town gets houses by such a file, and no other way; without one the world is as it was.
+
+| Of each of its `houses` | What it is |
+| - | - |
+| `house` | which one of `assets/houses/`, by its id |
+| `at` | x and z of its middle |
+| `faces` | which way its front looks, in degrees from north over east |
+| `id` | only when the same house stands twice: a name of its own, that no other house of any town has |
+
+[`tools/worldgen/build_towns.py`](../../tools/worldgen/build_towns.py) puts them on the ground that is there ([`towns.py`](../../tools/worldgen/towns.py)), in about 5 s, and writes `world_build/towns/`. A house that is new or was built again is also cut into the parts that the game loads
+([`finish_towns.gd`](../../tools/worldgen/finish_towns.gd)), in about 4 s.
+
+- **When to run it**: after the ground, the water, the trees, the groves, the rocks, the wonders and the fields, for it looks at all of those; and again when one of them, a file of a town or a house changed. **When it says that it dug, or that ground is to be as it was, run `build_regions.py` and `build_meadows.py` after it**, in that order; else nothing.
+- **For a try** `--only x2z4` does only the towns with something in that tile, and the two others take the same. All towns together take seconds, so it is seldom needed.
+- **It moves nothing.** It stops, and names the place, when a house would stand in a tree, a rock, a road, water, a footpath, a field or another house, or off the town's land. Then nothing is written, and the towns stay as they were. Turn the house or move it; the core of the fields in `farmland.json` is where there is room.
+- **How high it stands**: as high as the highest ground under it, less what fits under its floors. Where the ground falls away, its walls go on down in stones, and steps go down from its doors.
+- **What is dug**: only where the ground would stand more than 0.2 m up its walls, or fall away more than 0.8 m under them. Then a level place is cut into the slope, for the house and 1.6 m round it, with a bank behind it. It never takes more than 2.5 m, and nothing is ever raised. On the steep north side of Honeywell a house needs 2 to 4.5 m, so it is better turned along the slope there.
+
+**In the game**, [`Towns`](../../scripts/world/towns.gd) reads it, and hangs under the terrain as the [caves](#a-cave) do:
+
+- **The floors are ground too**: `GroundHeight.floor_under()` gives the floor of the room somebody is in, also of two over each other, and that of a stair. So a game that is [saved](saves.md) upstairs goes on upstairs, and nobody is put on the roof.
+- **The land gives way**: no grass, flowers or litter within its walls; right beside them they grow. Trees, bushes and stones are kept away when it is built.
+- **The weather stays outside.** What falls stops at the roof, by [the look upwards](sky-and-weather.md) that is also used under a rock; a house that comes nearer and gets solid has it look again.
+- **Every house is a place** in the walk's list (P), by its id: one arrives before its front door. With a room after it one starts inside: `--at hobday.kitchen`. The rooms' ids are in the file of the town's people, in [`data/towns/`](../../data/towns/honeywell.json).
+
+```sh
+godot --path . scenes/debug/world_walk.tscn -- --at hobday --hour 18.5         # before the door, in the evening
+godot --path . scenes/debug/world_walk.tscn -- --at hobday.landing             # upstairs
+godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      # from the fields, to walk to it
+godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --no-towns      # the land without it
+```
+
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): over the land, in with the key, up the stair and down, and out. Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
+time and names every frame that took too long.
+
+[`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre.
+
+#### What the towns cost
+
+The GPU, in ms a frame, on the owner's laptop (RTX 5070 Laptop, 2026-12-30), with `tools/measure_world_walk.gd`, by day; no other render ran, but other work kept some of the cores busy. "The owner's" are Medium with the owner's effects. On Medium the GPU was at work for less than all of the time, so its clock may have been
+low and those numbers are a rough guide.
+
+| Where | Medium, 1920 × 1080 | The owner's, 2560 × 1440 |
+| - | - | - |
+| Before the house, `-3110,1396` (`251`): without it; with it | 6.0; 5.8 | 21.4; 21.6 |
+| In its kitchen | 3.2 | 11.1 |
+| Upstairs | 3.2 | 10.7 |
+| 35 of the Hobdays' house, 31 in view, `-3052,1240` (`220`): without them; with them | 7.9; 7.8 | 24.5; 23.5 |
+| The same 35 from their middle, `-3168,1408` (`0`): without them; with them | 7.2; 7.3 | 23.8; 21.4 |
+| In the kitchen, with the 34 others round it | 3.9 | 12.5 |
+
+- **A town of 35 houses costs nothing that one can measure outside**: they hide as much as they are. Indoors the others take about 1 ms. So 34 m for the rooms is no problem, and needs no shorter distance.
+- **35 of one house share their meshes.** Of different ones each has about 6 MB of files, of which the 5 MB of the outside and the rooms are only there within 120 and 64 m. What that takes of the memory was not measured.
+- **Godot has room for 64 reflection probes, and crashes past that**: it did so with 13 houses side by side (#494). A probe that was drawn once keeps its place for as long as it is in the world, also when it is hidden. A house lights its rooms by them, so `House` has them only while it is shown, and
+  frees them after. The rooms are shown of the 20 nearest houses at most (`Towns.MOST_SHOWN`), each with one probe, and only the nearest house has one more for each of its rooms: at most 27 for the Hobdays' seven, 30 for a house of ten. The caves and the water have 16 in the whole world. A walk through 36 houses wall to wall, with all their doors open and with drawing on, had at most 43 of all of them.
+
 ### Tracks in snow and sand
 
 Feet leave prints in snow and sand, and kick up what is loose (#335). `GroundTracks`
@@ -3614,6 +3675,8 @@ godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the b
 godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
 godot --path . scenes/debug/world_walk.tscn -- --no-rocks                # without the rocks outside the forests
 godot --path . scenes/debug/world_walk.tscn -- --no-meadows              # without the flowers and bushes of the open land
+godot --path . scenes/debug/world_walk.tscn -- --at hobday.kitchen       # in a room of a house that stands there
+godot --path . scenes/debug/world_walk.tscn -- --no-towns                # without the houses
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 godot --path . scenes/debug/world_walk.tscn -- --hour 23                 # by the sun and the moons at that hour, and it stays that hour
 ```
@@ -3625,7 +3688,7 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
 - **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. So is every [brook](#the-brooks) with a name, halfway, and every cave, before its mouth; and the passes, the summits and the
-  fields in the snow of [`climbs.json`](#the-passes-and-the-summits), and [the small lakes](#the-small-lakes) with a name, from their shore.
+  fields in the snow of [`climbs.json`](#the-passes-and-the-summits), and [the small lakes](#the-small-lakes) with a name, from their shore, and every [house](#the-towns), before its front door.
 - **At a city, town, camp or grove one arrives at its edge** (#422), looking at its middle: in the south, or else at the
   nearest side, and if need be farther in, where the ground is dry, not steep and free of trees. Mossbrook is a
   fixed point too, where the game starts, so there one arrives in the middle.

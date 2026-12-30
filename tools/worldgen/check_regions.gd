@@ -123,7 +123,7 @@ func _check_regions(terrain: Terrain3D, tile: String, heights: PackedFloat32Arra
 						"is missing" if highest >= deep else "is there", highest])
 
 
-## What build_fields.py dug and raised round the towns (#496), for each its map and by how much.
+## What build_fields.py dug and raised round the towns (#496), and build_towns.py for their houses, for each its map and by how much.
 func _dug(world: String) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var farmland := Farmland.open(world)
@@ -133,6 +133,11 @@ func _dug(world: String) -> Array[Dictionary]:
 			_problems.append("what is dug round %s is not whole" % farm.id)
 			continue
 		found.append({"map": farm.ground, "much": bytes.to_float32_array()})
+	# And what build_towns.py dug for the houses (#493).
+	var towns: Variant = JSON.parse_string(FileAccess.get_file_as_string(world.path_join("towns/towns.json"))) if FileAccess.file_exists(world.path_join("towns/towns.json")) else null
+	for id: String in towns.towns if towns is Dictionary else []:
+		var town: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(world.path_join("towns/%s.json" % id)))
+		found.append({"map": town.ground, "much": FileAccess.get_file_as_bytes(world.path_join("towns/%s_dug.bin" % id)).to_float32_array()})
 	return found
 
 

@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
 yet.** The people of [Honeywell](../towns/honeywell.md) (#491) and [Reedby](../towns/reedby.md) (#499) are written, and
-the first of Honeywell's houses can be walked through (#492; [Houses](houses.md)). What is not written here is not
+the first of Honeywell's houses (#492; [Houses](houses.md)) stands on its land (#493). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -155,6 +155,11 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
 A room has an `id`, a `name`, its `floor` (0 is the ground, -1 the cellar), its `use` (`living`,
 `bedroom`, `guests`, `work`, `shop`, `store`, `animals`, `passage`), and as needed `hearth`, the older room
 that it lies `over`, and who `sleeps` in it. Everybody sleeps in exactly one room.
+
+### What stands where
+
+`data/towns/` says who lives in a town and what their houses are like. **Which house stands where** on the land is in a file of its own, `data/world/towns/<settlement id>.json` (#493), beside what else is
+laid out on the continent. What it holds, and which tools to run after a change to it, is in [The towns](world-building.md#the-towns).
 
 ## Still open
 

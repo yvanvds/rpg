@@ -17,6 +17,8 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --no-wonders                # without the mushrooms, the crystals and the ice
 ##     godot scenes/debug/world_walk.tscn -- --no-meadows                # without the flowers and the bushes of the open land
 ##     godot scenes/debug/world_walk.tscn -- --no-fields                 # without what grows and stands on the fields
+##     godot scenes/debug/world_walk.tscn -- --no-towns                  # without the houses of the towns
+##     godot scenes/debug/world_walk.tscn -- --at hobday                 # before the front door of a house (#493), and with hobday.landing in one of its rooms
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##     godot scenes/debug/world_walk.tscn -- --hour 23                   # by the sun and the moons at that hour, and it stays that hour
 ##
@@ -28,7 +30,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--no-fields] [--wind LEVEL|0..1] [--hour HOUR]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--no-fields] [--no-towns] [--wind LEVEL|0..1] [--hour HOUR]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -37,7 +39,7 @@ const WIND := &"world_walk_wind"
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const CONVERSATION := "res://scenes/ui/conversation.tscn"
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\ntools/worldgen/build_fields.py\n" + BUILD_REGIONS \
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\ntools/worldgen/build_fields.py\ntools/worldgen/build_towns.py\n" + BUILD_REGIONS \
 		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -86,6 +88,8 @@ const CLEAR_OF_TRUNKS := 2.0
 @export var with_meadows := true
 ## False for a walk without what grows and stands on the fields.
 @export var with_fields := true
+## With the houses of the towns (#493).
+@export var with_towns := true
 ## How strong the wind is, 0 to 1; it goes by the clock if not a number.
 @export var wind_strength := NAN
 ## The hour that it stays, 0 to 24; the light of a clear day if not a number.
@@ -125,6 +129,8 @@ var bushes: TreeField
 var farmland: Farmland
 ## And what stands on them, or null.
 var farm_things: FarmThings
+## The houses, or null where none stand.
+var towns: Towns
 ## The tracks in snow and sand.
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
@@ -174,7 +180,7 @@ func _ready() -> void:
 		_read_places()
 		if start.is_empty():
 			start = place_ids()[0]
-		elif _coordinates(start) == Vector2.INF and not start in place_ids():
+		elif _coordinates(start) == Vector2.INF and not start in place_ids() and _room_of(start) == Vector3.INF:
 			problem = "There is no place \"%s\". The places are:\n\n%s" % [start, ", ".join(place_ids())]
 	if not problem.is_empty():
 		_show_problem()
@@ -196,6 +202,8 @@ func _ready() -> void:
 		_open_meadows(facts)
 	if with_fields:
 		_open_fields(facts)
+	if with_towns:
+		_open_towns(facts)
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
@@ -204,6 +212,8 @@ func _ready() -> void:
 	add_child(loose)
 	loose.begin(terrain, player.water, player, light.get_node(^"Sun"))
 	_arrive()
+	if towns != null and with_towns:
+		towns.warm_up(player.get_node(^"%Camera3D"))
 	_build_ui()
 
 
@@ -267,13 +277,17 @@ func place_ids() -> Array:
 	return _layout.keys()
 
 
-## Puts the player at [param where], an id of the layout or "x,z", looking
+## Puts the player at [param where], an id of the layout, "x,z" or a room of a house ("hobday.landing"), looking
 ## [param heading] degrees from north over east, or as the place has it. Where there
 ## is no ground to stand on, they fly. Returns whether there is such a place.
 func go_to(where: String, heading := NAN) -> bool:
 	var at := _coordinates(where)
 	var toward := at + Vector2(0, -1)
-	if at == Vector2.INF:
+	var in_room := _room_of(where)
+	if in_room != Vector3.INF:
+		at = Vector2(in_room.x, in_room.z)
+		toward = at + Vector2(0, -1)
+	elif at == Vector2.INF:
 		if not _layout.has(where):
 			return false
 		var view := _view_of(where)
@@ -283,7 +297,9 @@ func go_to(where: String, heading := NAN) -> bool:
 	var direction := Vector2.from_angle(deg_to_rad(heading - 90.0)) if is_finite(heading) else (toward - at).normalized()
 	player.look_toward(Vector3(direction.x, 0, direction.y))
 	var place := Vector3(at.x, _sea_level, at.y)
-	if GroundHeight.at(terrain, place, -INF) < _sea_level - WADE:
+	if in_room != Vector3.INF:
+		_put_down(in_room + Vector3.UP * 0.1)
+	elif GroundHeight.at(terrain, place, -INF) < _sea_level - WADE:
 		player.global_position = place + Vector3.UP * 5.0
 		fly()
 	else:
@@ -440,6 +456,8 @@ func _make_ground_solid() -> void:
 		rocks.solidify_near(player.global_position)
 	if wonders != null:
 		wonders.solidify_near(player.global_position)
+	if towns != null:
+		towns.solidify_near(player.global_position)
 
 
 func _move_in_flight(delta: float) -> void:
@@ -465,7 +483,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 	with_wonders = not "--no-wonders" in args
 	with_meadows = not "--no-meadows" in args
 	with_fields = not "--no-fields" in args
-	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows", "--no-fields"]))
+	with_towns = not "--no-towns" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows", "--no-fields", "--no-towns"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -623,6 +642,24 @@ func _open_fields(facts: Dictionary) -> void:
 		grass.sow(farmland)
 
 
+## The houses are opened with the places, for each is one.
+func _open_towns(facts: Dictionary) -> void:
+	if towns == null:
+		return
+	if towns.ground != facts.ground:
+		player.show_message("Towns", "Of an earlier ground", "Run tools/worldgen/build_towns.py.", BvToasts.KIND_WARNING)
+	towns.begin(player, light)
+	towns.sun_cycle = get_node_or_null(^"SunCycle")
+	terrain.add_child(towns)
+	if grass != null:
+		grass.map.towns = towns
+
+
+## Where one stands in the room of a house that is called that, or Vector3.INF.
+func _room_of(where: String) -> Vector3:
+	return towns.stand_in(where) if towns != null else Vector3.INF
+
+
 func _read_places() -> void:
 	var spec := BuiltRegions.read_json(layout)
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
@@ -657,6 +694,11 @@ func _read_places() -> void:
 	wonders = WonderField.open(world) if with_wonders else null
 	for place: Dictionary in wonders.landmarks if wonders != null else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": "wonder", "at": place.from, "look": place.look}
+	# The houses (#493), from before their front doors.
+	towns = Towns.open(world) if with_towns else null
+	for house: TownHouse in towns.houses if towns != null else []:
+		var from := house.before_door()
+		_layout[house.id] = {"id": house.id, "name": "%s in %s" % [house.called, house.town.capitalize()], "type": "house", "at": [from[0].x, from[0].y], "look": rad_to_deg(from[1].angle()) + 90.0}
 	# The passes, the summits and the fields in the snow (#441): they lie beside the layout that they fit.
 	var climbs := layout.get_base_dir().path_join("climbs.json")
 	for place: Dictionary in BuiltRegions.read_json(climbs).get("places", []) if FileAccess.file_exists(climbs) else []:
@@ -757,6 +799,8 @@ func _can_stand(at: Vector2) -> bool:
 			return false
 	if rocks != null and rocks.is_in_the_way(place, CLEAR_OF_TRUNKS) or wonders != null and wonders.is_in_the_way(place, CLEAR_OF_TRUNKS):
 		return false
+	if towns != null and towns.is_in_the_way(place, CLEAR_OF_TRUNKS):
+		return false
 	return not [trees, bushes].any(func(some: TreeField) -> bool: return some != null and Array(some.near(place, CLEAR_OF_TRUNKS)).any(some.is_solid))
 
 
@@ -797,6 +841,8 @@ func _highest_in(box: Rect2, step: float) -> Rect2:
 
 func _show_problem() -> void:
 	printerr("world_walk.gd: " + problem)
+	if towns != null:
+		towns.free()
 	# There is nothing to stand on.
 	player.free()
 	player = null

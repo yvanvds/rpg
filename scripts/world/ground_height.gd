@@ -8,7 +8,8 @@ extends RefCounted
 ## not use get_height(): that is the height of the nearest vertex, up to 0.8 m off.
 ##
 ## Under the ground there may be a cave ([Caves], #383), and [method at] is then the hill over it. What can be in one
-## asks [method floor_under] and [method is_under]. The first also has the floor of a bridge ([RootBridges], #464) for who is on it.
+## asks [method floor_under] and [method is_under]. Both also know the rooms of the houses ([Towns], #493), which can lie over each other, and the first has the floor of a bridge ([RootBridges], #464) for who
+## is on it.
 
 ## Metres that something may be under the ground and still be on it.
 const SUNK := 0.5
@@ -31,10 +32,10 @@ static func on_ground(terrain: Terrain3D, place: Vector3) -> Vector3:
 	return Vector3(place.x, at(terrain, place, place.y), place.z)
 
 
-## The height of what is under who is at [param place]: the floor of the cave that they are in or of the bridge that they are on, and else the ground,
+## The height of what is under who is at [param place]: the floor of the cave or the room that they are in or of the bridge that they are on, and else the ground,
 ## as [method at] has it.
 static func floor_under(terrain: Terrain3D, place: Vector3, otherwise := NAN) -> float:
-	var height := _cave_floor(terrain, place)
+	var height := _floor_inside(terrain, place)
 	if is_finite(height):
 		return height
 	height = at(terrain, place, otherwise)
@@ -44,9 +45,15 @@ static func floor_under(terrain: Terrain3D, place: Vector3, otherwise := NAN) ->
 	return maxf(height, over) if is_finite(over) else height
 
 
-## Whether [param place] is in a cave, with or without the ground over it.
+## Whether [param place] is in a cave, with or without the ground over it, or in a room of a house.
 static func is_under(terrain: Terrain3D, place: Vector3) -> bool:
-	return is_finite(_cave_floor(terrain, place))
+	return is_finite(_floor_inside(terrain, place))
+
+
+static func _floor_inside(terrain: Terrain3D, place: Vector3) -> float:
+	var towns := Towns.of(terrain)
+	var height := towns.floor_at(place) if towns != null else NAN
+	return height if is_finite(height) else _cave_floor(terrain, place)
 
 
 static func _cave_floor(terrain: Terrain3D, place: Vector3) -> float:

@@ -33,16 +33,20 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 albedo = house_colour(UV, house_place(place, facing), UV2, COLOR, 0.0).rgb;
-	albedo *= mix(1.0, 0.09, COLOR.b);
+	// Not past what the corners say, as in house_outside.gdshader.
+	vec4 piece = clamp(COLOR, 0.0, 1.0);
+	vec2 own = clamp(UV2, 0.0, 1.0);
+	float comes = clamp(comes_in, 0.0, 1.0);
+	vec3 albedo = house_colour(UV, house_place(place, facing), own, piece, 0.0).rgb;
+	albedo *= mix(1.0, 0.09, piece.b);
 	ALBEDO = albedo;
 	NORMAL_MAP = texture(normal_texture, UV).rgb;
 	NORMAL_MAP_DEPTH = bump;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	AO = comes_in * (1.0 - 0.3 * UV2.x);
+	AO = comes * (1.0 - 0.3 * own.x);
 	AO_LIGHT_AFFECT = 0.0;
-	EMISSION = albedo * (least_light * (1.0 - comes_in) + fire_color * (glow * fire * fire_strength));
+	EMISSION = albedo * (least_light * (1.0 - comes) + fire_color * (clamp(glow, 0.0, 1.0) * fire * fire_strength));
 }
 
 void light() {
@@ -50,7 +54,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// The fill lights are the ones without specular light.
 		float shadow = clamp((ATTENUATION - sun_in_shadow) / (1.0 - sun_in_shadow), 0.0, 1.0);
-		comes = SPECULAR_AMOUNT <= 0.0 ? 0.0 : mix(shadow, ATTENUATION, comes_in * comes_in);
+		comes = SPECULAR_AMOUNT <= 0.0 ? 0.0 : mix(shadow, ATTENUATION, clamp(comes_in * comes_in, 0.0, 1.0));
 	}
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * comes * max(dot(NORMAL, LIGHT), 0.0);
 }

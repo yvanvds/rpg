@@ -5,8 +5,8 @@ bit, its walls and roof, the light in its rooms, and its doors. What was decided
 [Towns and houses](towns.md).
 
 Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands
-in no town yet. Whether it is approved is in the [asset manifest](../../tools/asset_manifest.json), as for each asset. What the generator can't build yet is
-for #494, and putting houses on the land of the continent for #493.
+there since #493 ([In the world](#in-the-world)). Whether it is approved is in the [asset manifest](../../tools/asset_manifest.json), as for each asset. What the generator can't build yet is
+for #494.
 
 ## To walk through one
 
@@ -189,6 +189,26 @@ shut the whole window.
 
 [`House`](../../scripts/world/house.gd) sees to it in the game. Whoever puts a house in a scene calls its `light_by()`.
 
+## In the world
+
+Which house stands where, and how it gets onto the ground, is in [The towns](world-building.md#the-towns) (#493). `build_towns.py` cuts the scene of a house into parts there
+([`house_parts.gd`](../../tools/houses/house_parts.gd)), and [`TownHouse`](../../scripts/world/town_house.gd) has only what one can see from where one is. This goes by the scene alone, so any house can be cut, and
+the generator knows nothing of it.
+
+| Metres from its walls | What there is | Triangles |
+|---|---|---|
+| everywhere | the walls and roof from afar, the panes, the dark behind them, and the smoke | 19,000 |
+| within 85 | instead, all of its outside, with levels of detail | 120,000 |
+| within 34, or 64 through an open door | also the rooms, the doors, the fires and their light | 111,000 more |
+
+- **It is read long before one sees it**, by other threads: its outside from 120 m on, its rooms from 64 m. What is solid comes in blocks of 4 m, one a frame. Who is put down inside has it at once.
+- **From afar** it is the same house with a sixth of the triangles: every surface goes as coarse as 0.46 m allows by Godot's own measure, and what faces nearly the same way at one place is one corner.
+- **The panes hide that there are no rooms**: from 30 m on they are dark, and in the evening those of a room with a fire glow, as much as that fire lights it.
+- **A door to outside is lit on its outer side as the outside is**, near by and from afar, and no light of the rooms falls there. With the material of the rooms, as `generate_houses.gd` makes it, it turned brighter at once where the real doors came, and the shutters beside it didn't.
+- **It is dark behind the panes and the doors** while there are no rooms. The sky shone through the house in gaps narrower than a pixel, beside the bars and the leaves of the doors, and flickered as one walked.
+- **A shader clamps what the corners of a mesh say.** With MSAA a pixel at the edge of a triangle can be reckoned just outside of it, and gets a value past any corner's. On thin timbers that gave black and bright specks that flickered in the same way.
+- **On a slope** the stones of its walls go on into the ground, and there are more steps before its doors, 0.19 m high.
+
 ## The camera
 
 In a narrow room the camera of the player, 3.5 m behind them, always has a wall, a post or a door frame in its way. It goes nearer at once, or it would be in the wall. Since
@@ -215,8 +235,8 @@ house than without it, on an RTX 5070 Laptop, on 2026-12-30 (#492):
 | In the kitchen, 15:00 | 1.1 ms | 3.2 ms |
 | In the kitchen, 22:00, with both fires | 2.4 ms | 5.4 ms |
 
-Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained nothing this near. From afar they would take a mesh of 51,000 triangles to some hundreds: a whole town of these
-needs that, or simpler ones (#493).
+Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained nothing this near. From afar they do: see [In the world](#in-the-world), and
+[what 35 such houses cost](world-building.md#what-the-towns-cost).
 
 ## What is tested
 

@@ -96,6 +96,17 @@ class World:
         def near(x, z):
             return (x > low[0] - 20) & (z > low[1] - 20) & (x < low[0] + side + 20) & (z < low[1] + side + 20)
 
+        trees, rocks = self.standing(near)
+        # A road ends where the land of the town begins, and goes on to its houses.
+        roads = list(self.roads)
+        for line in self.roads:
+            for end in (line[0], line[-1]):
+                if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
+                    roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
+        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns)
+
+    def standing(self, near):
+        """What stands and lies at the places of which [near] says so: the trees, with the room that they need, and the rocks and the like, each as x, z and its radius."""
         trees, rocks = [np.zeros((0, 3))], [np.zeros((0, 3))]
         found = build_wonders.read_wood(self.folder, self.ground["input"], near)
         if found is not None:
@@ -106,14 +117,7 @@ class World:
             for circles, wide in build_wonders.circles_of_rocks(self.folder, what, about, near):
                 here = near(*circles.T)
                 rocks.append(np.column_stack([circles, wide])[here])
-        trees, rocks = np.concatenate(trees), np.concatenate(rocks)
-        # A road ends where the land of the town begins, and goes on to its houses.
-        roads = list(self.roads)
-        for line in self.roads:
-            for end in (line[0], line[-1]):
-                if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
-                    roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
-        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns)
+        return np.concatenate(trees), np.concatenate(rocks)
 
 
 def lines_of(folder):

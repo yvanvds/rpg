@@ -57,6 +57,7 @@ import signposts  # noqa: E402
 import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
+import towns  # noqa: E402
 import wonders  # noqa: E402
 from noise import fractal, smoothstep  # noqa: E402
 
@@ -97,11 +98,12 @@ class Builder:
     def plough(self, world):
         """Puts the fields round the towns on it, with their own trees and bushes among those of the settings, and the ground as it is dug there."""
         self.fields = farmland.Built(world, self.ground["input"])
+        self.towns = towns.Built(world, self.ground["input"])
         if self.fields.farms:
             self.settings["bushes"] = {**self.settings["bushes"], **{name: {**meadows.BUSH, **tree} for name, tree in farmland.read_settings()["trees"].items()}}
             self.fields.stamp(self.meadows)
         self.painter.with_fields(self.fields)
-        self.tiles = farmland.Dug(self.tiles, self.fields)
+        self.tiles = towns.Dug(farmland.Dug(self.tiles, self.fields), self.towns)
 
     def is_open(self, x, z):
         """How open the land is at each place, 0 to 1: at the edge of a forest as much as the wood is gone there, and else wholly."""

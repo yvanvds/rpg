@@ -203,6 +203,8 @@ func _arrive() -> void:
 	sun_cycle.now = weather
 	add_child(sun_cycle)
 	caves.sun_cycle = sun_cycle
+	if towns != null:
+		towns.sun_cycle = sun_cycle
 	low_clouds = LowClouds.new()
 	low_clouds.weather = sky
 	low_clouds.now = weather
@@ -216,6 +218,8 @@ func _arrive() -> void:
 	falling.sun_cycle = sun_cycle
 	add_child(falling)
 	falling.begin(terrain, player.water, player)
+	if towns != null:
+		towns.changed.connect(falling.open_sky.forget)
 	loose.weather = weather
 	dust = SettledDust.new()
 	dust.weather = weather

@@ -1,0 +1,6 @@
+{
+	"_comment": "What stands where in Honeywell (#493; docs/design/towns.md, \"What stands where\"). tools/worldgen/build_towns.py puts it there. So far the Hobdays' house alone, as a trial: #497 lays out the town.",
+	"houses": [
+		{"house": "hobday", "at": [-3132, 1408], "faces": 61}
+	]
+}
