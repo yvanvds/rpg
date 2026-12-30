@@ -223,7 +223,7 @@ Its trunk is solid as any other. [`tests/test_tree_field.gd`](../../tests/test_t
 
 ### The water trees and the burning bush
 
-Made in #459 (draft). They stand in the desert, so they are wonders, [as all that grows there](world-building.md#the-ochre-waste), and not kinds of tree: [`tools/mage_shapes.gd`](../../tools/mage_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+Made in #459 (approved). They stand in the desert, so they are wonders, [as all that grows there](world-building.md#the-ochre-waste), and not kinds of tree: [`tools/mage_shapes.gd`](../../tools/mage_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
 
 | Id | High | What it is |
 | - | - | - |
@@ -246,7 +246,7 @@ Made in #459 (draft). They stand in the desert, so they are wonders, [as all tha
 
 ### The guard trees
 
-Made in #460 (draft). They [keep people away from something](nature.md#trees-that-mages-made), and move by themselves, so each has a skeleton. They are wonders too, put down by hand: [`tools/guard_shapes.gd`](../../tools/guard_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+Made in #460 (approved). They [keep people away from something](nature.md#trees-that-mages-made), and move by themselves, so each has a skeleton. They are wonders too, put down by hand: [`tools/guard_shapes.gd`](../../tools/guard_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
 
 | Id | High | Strikes | What it is |
 | - | - | - | - |
@@ -289,7 +289,7 @@ After a change to the shape: `godot --headless -s tools/generate_root_bridges.gd
 
 ### The trees by the roads
 
-Made in #463 (draft): [signpost trees and umbrella trees](nature.md#trees-that-mages-made). They are wonders too: [`tools/roadside_shapes.gd`](../../tools/roadside_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+Made in #463 (approved): [signpost trees and umbrella trees](nature.md#trees-that-mages-made). They are wonders too: [`tools/roadside_shapes.gd`](../../tools/roadside_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
 
 **A signpost tree** is put together in the game by [`SignTree`](../../scripts/world/sign_tree.gd), of a trunk and one branch for each name:
 
@@ -309,7 +309,7 @@ Made in #463 (draft): [signpost trees and umbrella trees](nature.md#trees-that-m
 
 ### The resting places
 
-Made in #465 (draft): the [plants of the resting places](nature.md#plants-of-the-resting-places) and what travellers left there. They are wonders too: [`tools/rest_shapes.gd`](../../tools/rest_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it. The three plants move, so each is a node of its own in the game, a [`RestPlant`](../../scripts/world/rest_plant.gd); a part that
+Made in #465 (approved): the [plants of the resting places](nature.md#plants-of-the-resting-places) and what travellers left there. They are wonders too: [`tools/rest_shapes.gd`](../../tools/rest_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it. The three plants move, so each is a node of its own in the game, a [`RestPlant`](../../scripts/world/rest_plant.gd); a part that
 moves by itself, such as a lid or a bell, is a node in its scene.
 
 **A bed bush**, `bed_bush_a`, `_b` (with a high back) and `_c` (long, low, with a few flowers), is a soft hull of moss and down under some 2,300 cards of leaves. [`bed_bush.gdshaderinc`](../../scenes/world/bed_bush.gdshaderinc) moves both, and [`BedBush`](../../scripts/world/bed_bush.gd) says how far:
@@ -331,7 +331,7 @@ closes in 4.2 s and the bell rings for 9 s; 12 to 40 s after the rain it opens. 
 
 ### The Nearly Garden
 
-Made in #466 (draft): what stands in [the garden of a mage and a tinkerer](nature.md#the-nearly-garden) that nearly worked. Wonders too: [`tools/failed_shapes.gd`](../../tools/failed_shapes.gd) has their shapes, and `generate_wonders.gd` makes them. No tree kind and no texture came with them: bark, leaves, stone and metal are those that
+Made in #466 (approved): what stands in [the garden of a mage and a tinkerer](nature.md#the-nearly-garden) that nearly worked. Wonders too: [`tools/failed_shapes.gd`](../../tools/failed_shapes.gd) has their shapes, and `generate_wonders.gd` makes them. No tree kind and no texture came with them: bark, leaves, stone and metal are those that
 there were, some in a colour of their own.
 
 - **What already could do it** is only told to: the umbrella tree `"opens": "dry"`, the kettle gourd `"boils": "over"`, with a crust of lime (`failed_crust`) below it. The signpost is `signpost_a`, with a branch of its own, `signpost_arm_self`, which turns round over its name and points at its own trunk.
@@ -614,7 +614,7 @@ godot --headless -s tools/generate_wonders.gd -- --only coil_a
 
 ## The gardens of the desert
 
-What people keep by the water of the desert's settlements (#450), and still `draft`; which settlement has what is in [World building](world-building.md#the-gardens-by-the-water). All of it is made and drawn in code, by the same tool with the shapes of
+What people keep by the water of the desert's settlements (#450), approved by the owner on 2026-12-30; which settlement has what is in [World building](world-building.md#the-gardens-by-the-water). All of it is made and drawn in code, by the same tool with the shapes of
 [`tools/garden_shapes.gd`](../../tools/garden_shapes.gd):
 
 | Kinds | What they are |
