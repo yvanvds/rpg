@@ -28,6 +28,11 @@ var _saved := {}
 var _look: Node3D
 var _house: House
 var _player: Player
+## So far to the side one looks for a way round what stands between, in squares of so many metres.
+var _looks_round := 4.0
+var _by := 0.125
+## What is lower than this one steps over.
+var _steps_over := 0.4
 
 
 func before_all() -> void:
@@ -50,9 +55,10 @@ func _go_fast(times: int) -> void:
 	Engine.max_physics_steps_per_frame = _steps * times
 
 
+## Without its plot, unless [param arguments] name one: what is round a house is walked through in tests/test_plot_walk.gd.
 func _open(arguments: String) -> void:
 	_look = load(LOOK).instantiate()
-	_look.arguments = arguments.split(" ")
+	_look.arguments = (arguments if "--plot" in arguments else arguments + " --plot none").split(" ")
 	_player = _look.get_node(^"Player")
 	_player.capture_mouse = false
 	add_child(_look)
@@ -245,6 +251,11 @@ func _go_through(door: HouseDoor, with_it: bool) -> String:
 	return await _walk_to(door.threshold() + way * BEFORE)
 
 
+## [param at], as high as the floor is there: those of a house are level.
+func _on_floor(at: Vector3) -> Vector3:
+	return at
+
+
 ## Walks to [param point] with the key, straight there or, when it [param goes_round], round what stands between.
 func _walk_to(point: Vector3, reach := REACH, goes_round := true) -> String:
 	var space := _player.get_world_3d().direct_space_state
@@ -256,13 +267,17 @@ func _walk_to(point: Vector3, reach := REACH, goes_round := true) -> String:
 	(near.shape as SphereShape3D).radius = 0.06
 	near.exclude = [_player.get_rid()]
 	var problem := ""
-	var left := 700 + int(40.0 * _player.global_position.distance_to(point))
 	var stands := 0
 	var was := Vector3.INF
 	var ways: Array[Vector3] = []
 	if goes_round:
-		ways = WayRound.turns(_player, point)
+		ways = WayRound.turns(_player, point, _looks_round, _by, _steps_over, _on_floor)
 	ways.append(point)
+	# Time for the whole way there, and not only for how far it is.
+	var far := _player.global_position.distance_to(ways[0])
+	for i in range(1, ways.size()):
+		far += ways[i - 1].distance_to(ways[i])
+	var left := 700 + int(40.0 * far)
 	Input.action_press(&"move_forward")
 	while problem.is_empty():
 		var to := ways[0] - _player.global_position

@@ -1,0 +1,51 @@
+{
+	"_comment": "Spotless, up to the shed of her son. The path was drawn straight, and laid round the roots of a lime that is no longer there.",
+	"household": "lightbourne",
+	"town": "honeywell",
+	"age": 0.2,
+	"tidy": 0.85,
+	"edge": [
+		{"kind": "dressed_wall", "closed": true, "line": [[-1.0, 15.0], [6.0, 15.5], [13.2, 15.4], [17.0, 13.0], [16.6, 6.0], [15.8, -1.0], [13.4, -7.0], [7.0, -10.8], [-1.0, -11.6], [-7.0, -14.2], [-14.0, -16.2], [-20.6, -13.6], [-22.2, -6.0], [-19.6, 1.0], [-20.0, 8.5], [-17.4, 14.6], [-9.0, 15.8]], "gates": [
+			{"at": [-1.0, 15.0], "kind": "boards", "wide": 1.5, "high": 1.15, "closes_after": 3.5, "paint": "#1c1c1e"},
+			{"at": [13.2, 15.4], "kind": "gap", "wide": 1.8}
+		]}
+	],
+	"paths": [
+		{"of": "flags", "line": [[-1.0, 16.2], [-0.5, 11.6], [-1.6, 7.6], [-1.6, 3.9]], "wide": 1.6},
+		{"of": "flags", "line": [[-1.9, 7.8], [-6.2, 8.5], [-10.6, 7.7]], "wide": 1.3},
+		{"of": "flags", "line": [[13.2, 16.6], [12.4, 10], [13.6, 4], [12.8, 0.6], [11.0, 0.2]], "wide": 1.3}
+	],
+	"ground": [
+		{"of": "gravel", "around": [[-18.2, 11.0], [-13, 12.6], [-9.4, 9.2], [-12.8, 6.2], [-13.2, -3.2], [-17.8, -4.4], [-17.5, 3.6]], "soft": 0.25},
+		{"at": [3, 10], "size": [24, 11], "grass": 0.3},
+		{"of": "mud", "at": [-10.6, -10.4], "size": [4.8, 2.8], "turn": 24, "much": 0.8}
+	],
+	"things": [
+		{"thing": "bleaching_table", "at": [-16.0, 9.4], "faces": 77, "how": {"long": 2.8, "done": 0.8}},
+		{"thing": "bleaching_table", "at": [-12.6, 11.9], "faces": 12, "how": {"long": 2.4, "done": 0.35}},
+		{"thing": "wick_rack", "at": [-17.2, 5.6], "faces": 82, "how": {"long": 1.9}},
+		{"thing": "wick_rack", "at": [-16.8, 3.0], "faces": 101, "how": {"long": 1.9}},
+		{"thing": "copper", "at": [-14.0, 0.4]},
+		{"_comment": "Since the fire. Where one grabs them without looking.", "thing": "bucket", "apart": 0.4, "groups": [{"at": [-15.6, 1.2], "count": 3, "faces": 80}], "how": {"holds": "sand", "iron": true}, "paint": "#7a1f1a"},
+		{"thing": "bucket", "apart": 0.4, "groups": [{"at": [-15.8, -0.8], "count": 3, "faces": 80}], "how": {"holds": "water", "iron": true}},
+		{"thing": "shelter", "at": [-15.8, -9.6], "faces": 40, "how": {"wide": 3.2, "deep": 2.6, "roof": "boards", "walls": ["back", "left", "right"], "high": 2.3}},
+		{"thing": "kettle", "at": [-12.3, -7.0], "faces": 50},
+		{"thing": "wheel", "at": [-11.0, -9.6], "faces": 30, "how": {"wide": 0.7, "leans": 0.4}},
+		{"thing": "crate", "at": [-10.0, -10.9], "faces": 64, "how": {"long": 0.8, "loose": true}},
+		{"thing": "tub", "at": [-13.0, -11.0], "how": {"size": 0.8, "iron": true}},
+		{"thing": "hoops", "at": [-9.0, -9.2], "faces": 10},
+		{"thing": "bench", "at": [6.0, 6.1], "faces": -4, "how": {"of": "backed", "long": 1.9}},
+		{"thing": "broom", "at": [-11.9, 5.7], "faces": 0},
+		{"thing": "slate", "at": [11.7, 3.2], "faces": 20, "how": {"text": "CANDLES", "wide": 0.7, "high": 0.32, "low": 0.85, "letters": 0.085}}
+	],
+	"beds": [
+		{"line": [[-3.6, 9.2], [-3.0, 11.4], [-4.2, 13.2], [-7.4, 13.8]], "wide": [1.2, 1.7, 1.5, 1.1], "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.9}]},
+		{"at": [3.0, 11.4], "size": [4.2, 3.2], "turn": 24, "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.95}, {"plant": "garden_rose", "gap": 0.8, "scale": 1.15}, {"plant": "garden_rose", "gap": 1.0}]},
+		{"line": [[8.0, 13.9], [10.4, 12.9], [10.6, 10.2]], "wide": [1.0, 1.7, 0.9], "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.8, "sown": true}]},
+		{"_comment": "One that was let live, because it had come up by itself, and white.", "at": [7.9, 8.2], "size": [1.7, 1.3], "turn": -30, "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.9}]}
+	],
+	"trees": [
+		{"tree": "wild_rose", "at": [10.6, 6.6], "size": 0.55, "turn": 60}
+	],
+	"stands": {"gate": [-1.0, 17], "door": [-1.6, 5.2], "yard": [-12.6, 6.4], "garden": [6.4, 11.2], "back": [1.0, -9.0], "shed": [-12.6, -8.6]}
+}

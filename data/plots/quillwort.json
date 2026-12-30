@@ -1,0 +1,34 @@
+{
+	"_comment": "In order, says Quillwort, who counted the poppies when she sowed them in a ring. That was nine summers ago, and poppies can't count.",
+	"household": "quillwort",
+	"town": "honeywell",
+	"age": 0.35,
+	"tidy": 0.7,
+	"paths": [
+		{"of": "flags", "line": [[0.4, 9.4], [1.2, 7.0], [0.5, 5.2], [0.9, 3.3]], "wide": 0.62, "step": 0.55}
+	],
+	"ground": [
+		{"of": "worn", "at": [0.9, 7.6], "size": [2.2, 1.4], "turn": 30, "much": 0.7, "soft": 0.4},
+		{"around": [[0, 7.4], [5.6, 5.6], [7.2, 0.4], [4.4, -5.6], [-1.4, -6.8], [-6.6, -4.0], [-7.2, 2.4], [-4.4, 6.6]], "grass": 0.32}
+	],
+	"things": [
+		{"thing": "bench", "at": [3.0, 5.0], "faces": 12, "how": {"of": "low", "long": 1.3}},
+		{"thing": "sticks_sorted", "at": [-2.4, 4.6], "faces": -19, "how": {"count": 7}},
+		{"thing": "splitting_block", "at": [-3.9, 3.5], "faces": 30},
+		{"thing": "washing", "at": [-4.9, 0.6], "faces": 72, "how": {"size": 0.3, "long": 1.7, "hangs": ["shirt", "shift:0.8", "stocking", "stocking", "cloth", "trousers", "shirt:1.1", "apron", "sheet:0.8", "cloth"]}},
+		{"thing": "slate", "at": [2.0, 6.5], "faces": -6, "how": {"text": "OWING\n~~~~~~~~\nPellow   IIII\nHobday   II\nTunstall  I\nFlorian  IIII IIII", "letters": 0.036, "wide": 0.56, "high": 0.62, "low": 0.42}},
+		{"thing": "bucket", "at": [3.5, 3.4], "how": {"holds": "water", "size": 0.6}},
+		{"thing": "firewood", "at": [-2.2, -3.6], "faces": 193, "how": {"long": 1.1, "high": 0.5}}
+	],
+	"beds": [
+		{"line": [[4.2, 2.0], [5.0, 1.0], [4.8, -0.4]], "wide": [1.0, 1.6, 1.1], "rim": "boards", "high": 0.1, "rows": [{"plant": "chives", "gap": 0.26, "scale": 0.8}, {"plant": "onion", "gap": 0.16, "scale": 0.8}, {"plant": "strawberry", "gap": 0.32, "scale": 0.8, "sown": true}, {"plant": "leek", "gap": 0.16, "scale": 0.7}]}
+	],
+	"patches": [
+		{"plant": "poppy", "line": [[2.6, 7.4], [6.2, 7.9], [9.6, 5.6], [11.2, 1.2]], "wide": 2.5, "gap": 0.24, "strays": 2.4},
+		{"plant": "poppy", "at": [-6.4, -4.6], "size": [4.6, 2.2], "turn": 35, "gap": 0.25, "strays": 2.0},
+		{"plant": "poppy", "at": [-3.4, 7.2], "size": [2.6, 1.1], "turn": -18, "gap": 0.22, "strays": 1.2},
+		{"plant": "poppy", "at": [5.4, 0.6], "size": [1.4, 2.4], "turn": 10, "gap": 0.3, "strays": 1.0},
+		{"plant": "daisy", "at": [-2.4, 0.4], "size": [11, 12], "gap": 0.8}
+	],
+	"stands": {"gate": [0.6, 10], "door": [0.8, 3.9], "yard": [-1.2, 6.2], "garden": [3.6, 2.4], "back": [0.6, -5.8]}
+}

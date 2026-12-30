@@ -15,7 +15,9 @@ const SOLID := 2
 const SHADES := 4
 const ALL := SEEN | SOLID | SHADES
 ## Metres that the texture of a surface is wide.
-const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8}
+const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
+		# And what stands round a house (tools/plots/).
+		"straw": 1.15, "hay": 1.15, "dark": 0.8, "bark": 0.9, "wicker": 0.5, "soil": 1.6, "matte": 1.0, "cloth": 1.0, "shiny": 1.0, "water": 2.0}
 ## The textures with boards in them: how many there are across it, and where the first begins. A board that is built is one of those.
 const BOARDS_ACROSS := 12.95
 const FIRST_BOARD := 0.0355
@@ -67,6 +69,8 @@ var shade := PackedVector3Array()
 ## Of each triangle of [member shade] the surface it is of.
 var shade_of := PackedStringArray()
 var rng := RandomNumberGenerator.new()
+## How worn the edges of a box are, against those in a house.
+var wear := 1.0
 
 var _noise := FastNoiseLite.new()
 ## Where everything is that is on the plan; without it, there.
@@ -420,7 +424,7 @@ func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := 
 	var is_board := kind in ["boards", "paint"]
 	var half := size / 2.0
 	var small := minf(size.x, minf(size.y, size.z))
-	var worn := clampf(small * 0.3, 0.002, 0.03)
+	var worn := clampf(small * 0.3 * wear, 0.002, 0.03 * wear)
 	if own == Vector2.INF:
 		own = piece()
 	var along := grain if grain >= 0 else (size.max_axis_index() as int)

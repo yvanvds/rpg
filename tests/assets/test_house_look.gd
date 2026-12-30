@@ -18,9 +18,10 @@ func after_each() -> void:
 	_clock.paused = _saved.paused
 
 
-func _open(arguments: String) -> Node3D:
+## Most of this is about the houses, and quicker without their plots.
+func _open(arguments: String, with_plot := false) -> Node3D:
 	var look: Node3D = load(LOOK).instantiate()
-	look.arguments = arguments.split(" ", false)
+	look.arguments = (arguments if with_plot or "--plot" in arguments else arguments + " --plot none").split(" ", false)
 	look.get_node(^"Player").capture_mouse = false
 	add_child_autofree(look)
 	return look
@@ -75,21 +76,37 @@ func test_its_keys() -> void:
 
 
 func test_the_porch_looks_out_on_what_it_was_built_for() -> void:
-	var look := _open("")
+	var look := _open("", true)
 	assert_eq(look.house.views.map(func(view: Dictionary) -> String: return view.of), ["hives"])
-	var hives: Array = look.house.get_node(^"Hives").get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D)
-	assert_eq(hives.size(), 30)
+	# They are of its plot (#495), in groups on both sides of the path.
+	var plot: Plot = look.plots[look.house]
 	var door: HouseDoor = look.house.doors()[0]
-	assert_true(hives.all(func(hive: MeshInstance3D) -> bool: return hive.position.z > door.position.z + 5.0), "before the porch, with room to walk")
+	assert_gt(plot.stands.gate.z, door.position.z + 10.0, "behind the hives")
+
+
+func test_one_can_stand_at_the_places_of_a_plot_on_a_slope_or_have_none() -> void:
+	var look := _open("--house sallow --at garden --slope 5", true)
+	assert_eq(look.problem, "")
+	var player: Player = look.get_node(^"Player")
+	var garden: Vector3 = look.plots[look.house].stands.garden
+	assert_lt(player.global_position.distance_to(look.house.to_global(garden)), 0.3)
+	assert_lt(look.ground_at(Vector2(0, 15)), look.ground_at(Vector2(0, 8)), "it falls to the front")
+	var without := _open("--house sallow --plot none")
+	assert_eq(without.problem, "")
+	assert_eq(without.plots.size(), 0)
+	assert_string_contains(_open("--house sallow --plot nowhere").problem, "nowhere")
 
 
 func test_all_houses_stand_along_a_lane() -> void:
-	var look := _open("--house all --at sallow")
+	var look := _open("--house all --at sallow", true)
 	assert_eq(look.problem, "")
 	assert_gt(look.houses.size(), 12)
 	var boxes: Array = look.houses.map(func(house: House) -> AABB: return house.transform * look._all_of(house))
 	for i in boxes.size():
 		assert_gt(absf((boxes[i] as AABB).get_center().z), 9.0, "the lane is free")
+		var own: Rect2 = look.plots[look.houses[i]].reaches
+		var turned: AABB = look.houses[i].transform * AABB(Vector3(own.position.x, 0, own.position.y), Vector3(own.size.x, 1, own.size.y))
+		assert_gt(minf(absf(turned.position.z), absf(turned.end.z)), 3.0, "and no plot lies on it")
 		for j in i:
 			assert_false((boxes[i] as AABB).intersects(boxes[j]))
 	var player: Player = look.get_node(^"Player")

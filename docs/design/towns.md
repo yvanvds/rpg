@@ -39,7 +39,9 @@ decided; what we know to be open is [at the end](#still-open).
 ## The plot
 
 The unit a town is made of is **the plot**: house, porch, garden and work yard
-together. A trade mostly changes the yard and the ground floor.
+together. A trade mostly changes the yard and the ground floor. How what lies round the house is described
+and laid out is in [Plots](plots.md) (#495). Plots, streets and all else in a town are
+[made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## A house
 

@@ -120,8 +120,10 @@ yards and quirks follow from them. A house is generated from a description, as o
 that grew over time, and the player can enter every one. No town is built yet; the first
 house can be walked through on its own. Human towns on the Goldmead come first.
 
-More: [Towns and houses](design/towns.md), and [Houses](design/houses.md) for how one is
-made.
+Round each house lies its plot: a garden, and a yard that shows what the household does.
+
+More: [Towns and houses](design/towns.md), [Houses](design/houses.md) for how one is made, and
+[Plots](design/plots.md) for what lies round it.
 
 ### Dryads
 

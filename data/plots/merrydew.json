@@ -1,0 +1,72 @@
+{
+	"_comment": "Swept twice a day, and still nothing in it is straight: the wall was moved out for the brewhouse, and again for the mead room, by people who had the stones and no string.",
+	"household": "merrydew",
+	"town": "honeywell",
+	"age": 0.35,
+	"tidy": 0.7,
+	"edge": [
+		{"kind": "stone_wall", "closed": true, "line": [[-1.4, 12.4], [6.0, 12.2], [13.5, 14.8], [19.6, 10.5], [20.6, 0.5], [19.0, -11.0], [14.8, -19.5], [8.6, -25.8], [-1.0, -27.6], [-10.0, -26.2], [-19.5, -26.8], [-23.6, -21.0], [-20.0, -12.5], [-17.9, -5.5], [-21.6, -1.5], [-23.2, 6.0], [-23.6, 14.0], [-19.0, 20.4], [-12.9, 20.2], [-7.4, 19.4], [-5.3, 16.6], [-4.4, 13.6]], "gates": [
+			{"at": [-1.4, 12.4], "kind": "gap", "wide": 2.0},
+			{"at": [-12.9, 20.2], "kind": "gap", "wide": 3.0}
+		]}
+	],
+	"paths": [
+		{"of": "flags", "line": [[-1.4, 13.6], [-1.0, 10.2], [-1.9, 7.4], [-1.9, 5.0]], "wide": 1.5},
+		{"of": "cobbles", "line": [[-12.9, 21.6], [-13.6, 17.4], [-12.8, 13.8]], "wide": 3.0},
+		{"of": "cobbles", "line": [[-14.4, 14.6], [-16.0, 7.0], [-14.7, -1.0], [-15.9, -8.4], [-13.2, -15.2], [-5.4, -16.4], [2, -15]], "wide": 1.9},
+		{"of": "worn", "line": [[-2.2, 8.8], [-4.2, 11.8], [-6.4, 14.4]], "wide": 1.0},
+		{"of": "worn", "line": [[4, -15.6], [7.6, -18.2], [12.2, -18.0], [13.6, -11.2], [12.0, -4.4], [12.9, 2.6], [10.4, 6.7], [4, 7.6], [-1.4, 8.9]], "wide": 0.9}
+	],
+	"ground": [
+		{"of": "cobbles", "around": [[-21.6, 16.2], [-15.6, 18.8], [-7.4, 17.6], [-5.2, 14.2], [-12.4, 12.4], [-13.7, 5.6], [-20.6, 3.8]], "soft": 0.3},
+		{"of": "cobbles", "around": [[-6, -12.4], [6.9, -12.6], [8.3, -17.0], [1, -19.0], [-6.8, -17.4]], "soft": 0.3}
+	],
+	"things": [
+		{"thing": "drain", "at": [-13.4, 15.0], "faces": -6, "how": {"long": 13}},
+		{"thing": "cauldron_rack", "at": [-20.2, 9.0], "faces": 97, "how": {"count": 3}},
+		{"thing": "shelter", "at": [-18.7, 1.2], "faces": 82, "how": {"wide": 4.2, "deep": 3.0, "roof": "slate", "high": 2.6, "walls": ["back"]}},
+		{"thing": "press", "at": [-19.1, 1.9], "faces": 88},
+		{"thing": "tub", "at": [-18.8, -0.2], "how": {"cloth": true}},
+		{"thing": "barrel_rack", "at": [-20.2, 14.1], "faces": 74, "how": {"count": 4, "high": 2, "years": [3, 3, 2, 2]}},
+		{"thing": "barrel_rack", "at": [-5.2, -20.6], "faces": 7, "how": {"count": 5, "high": 2, "years": [1, 1, 2]}},
+		{"thing": "barrel", "apart": 0.88, "groups": [{"at": [-8.0, 16.4], "count": 4, "faces": 190}, {"at": [-16.6, 16.8], "count": 2, "faces": 150}], "with": [{"years": 4}, {"years": 4}, {"years": 5}, {"years": 5}, {"years": 3}]},
+		{"thing": "barrel", "at": [6.4, -13.9], "how": {"open": true, "holds": "water"}},
+		{"thing": "broom", "at": [-5.0, 12.7], "faces": 200},
+		{"thing": "hive_plinth", "at": [16.2, 4.2], "faces": -103, "how": {"long": 3.3}, "bears": [
+			{"thing": "hive", "at": [-1.35, 0.04], "up": 0.18, "faces": 6, "how": {"legs": false, "boxes": 2, "roof": "gable"}},
+			{"thing": "hive", "at": [-0.45, -0.05], "up": 0.18, "faces": -4, "how": {"legs": false, "boxes": 3, "roof": "gable"}},
+			{"thing": "hive", "at": [1.0, 0.02], "up": 0.18, "faces": -15, "how": {"legs": false, "boxes": 2}}
+		]},
+		{"thing": "hive_plinth", "at": [15.2, -3.4], "faces": -80, "how": {"long": 5.0}, "bears": [
+			{"thing": "hive", "at": [-2.15, 0.04], "up": 0.18, "faces": -6, "how": {"legs": false, "boxes": 2, "roof": "gable"}},
+			{"thing": "hive", "at": [-1.3, -0.05], "up": 0.18, "faces": 9, "how": {"legs": false, "boxes": 1, "roof": "gable"}},
+			{"thing": "hive", "at": [-0.5, 0.02], "up": 0.18, "faces": 2, "how": {"legs": false, "boxes": 2}},
+			{"thing": "hive", "at": [0.75, 0.04], "up": 0.18, "faces": -8, "how": {"legs": false, "boxes": 3, "roof": "gable"}},
+			{"thing": "hive", "at": [1.95, -0.05], "up": 0.18, "faces": 11, "how": {"legs": false, "boxes": 2, "roof": "gable"}}
+		]},
+		{"thing": "hive_plinth", "at": [16.6, -10.8], "faces": -98, "how": {"long": 4.1}, "bears": [
+			{"thing": "hive", "at": [-1.65, 0.04], "up": 0.18, "faces": 5, "how": {"legs": false, "boxes": 1}},
+			{"thing": "hive", "at": [-0.3, -0.05], "up": 0.18, "faces": -12, "how": {"legs": false, "boxes": 2, "roof": "gable"}},
+			{"thing": "hive", "at": [0.55, 0.02], "up": 0.18, "faces": 3, "how": {"legs": false, "boxes": 2, "roof": "gable"}},
+			{"thing": "hive", "at": [1.55, 0.04], "up": 0.18, "faces": 17, "how": {"legs": false, "boxes": 1, "roof": "gable"}}
+		]},
+		{"thing": "bench", "at": [4.4, 5.6], "faces": 5, "how": {"of": "stones", "long": 1.9}},
+		{"thing": "firewood", "at": [-9.6, -13.2], "faces": 176, "how": {"long": 4.4, "high": 1.3}},
+		{"thing": "watering_can", "at": [9.9, -19.8], "faces": 30},
+		{"thing": "rake", "at": [-0.4, -25.5], "faces": 6, "how": {"leans": true}}
+	],
+	"beds": [
+		{"line": [[-1.0, -22.2], [3.8, -23.6], [9.4, -21.7]], "wide": [2.4, 3.6, 2.6], "rim": "stones", "rows": [{"plant": "beans", "gap": 0.36}, {"plant": "beans", "gap": 0.36}, {"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}]},
+		{"line": [[-18.2, -19.4], [-13.0, -23.0], [-8.0, -22.4]], "wide": [3.0, 4.3, 2.8], "rim": "stones", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "beans", "gap": 0.36}, {"plant": "beans", "gap": 0.36}, {"plant": "onion", "gap": 0.2}]},
+		{"line": [[5.0, 9.6], [9.2, 10.3], [13.6, 9.3]], "wide": [1.5, 2.2, 1.5], "rim": "stones", "rows": [{"plant": "thyme", "gap": 0.34, "sown": true}, {"plant": "scabious", "gap": 0.34, "sown": true}, {"plant": "scabious", "gap": 0.36, "sown": true}, {"plant": "thyme", "gap": 0.34, "sown": true}]}
+	],
+	"patches": [
+		{"at": [6, 8], "size": [21, 9], "gap": 1, "grass": 0.4},
+		{"at": [14, -11], "size": [7, 30], "gap": 1, "grass": 0.45},
+		{"plant": "daisy", "at": [6, 7.4], "size": [16, 7], "gap": 0.8}
+	],
+	"trees": [
+		{"tree": "apple_old", "at": [10.6, -14.4], "size": 0.62, "turn": 80}
+	],
+	"stands": {"gate": [-1.4, 14.8], "door": [-1.7, 7.2], "yard": [-11.6, 15.6], "garden": [-1.6, -19.4], "back": [2.4, -14.6], "hives": [13.2, -5.5]}
+}

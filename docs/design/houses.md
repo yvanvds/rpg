@@ -6,7 +6,8 @@ bit, its walls and roof, the light in its rooms, and its doors. What was decided
 
 Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands there since #493 ([In the world](#in-the-world)). Since #494
 **each of the 13 households there has its own**, from a hovel to a farmhouse; the other twelve stand in no town yet. Which ones are approved is in the
-[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is for #495.
+[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495), which is not on the land of the continent yet. A house, and all in it, is
+[made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## To walk through one
 
@@ -21,7 +22,7 @@ godot scenes/debug/house_look.tscn -- --body tallest_elf        # or gnome, dwar
 ```
 
 It needs no built world. `--at` also takes `front`, `back`, `left` and `right`. **H** goes on to the next hour, **B** to the next body, **V** to the next wind, and **F** shows
-where the furniture has its place. What a porch looks out on stands there in plain, so far only hives: the yard round a house is for #495. Saving is off there: nothing that one does reaches a saved game.
+where the furniture has its place. Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
 
 ## How a house is described
 

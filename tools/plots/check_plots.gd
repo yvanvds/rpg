@@ -1,0 +1,165 @@
+extends SceneTree
+## Measures the plots of data/plots/ by hand, after a change to them (#495; docs/design/plots.md, "To check one"): what stands in a wall, before a door or in something else, what floats or sinks in on a slope, and what each
+## costs. Ends with 1 when something is wrong.
+##
+##     godot --headless -s tools/plots/check_plots.gd                              # all
+##     godot --headless -s tools/plots/check_plots.gd -- --only brindle --slope 8  # one, on steeper land
+
+const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
+const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const HOUSE := "res://assets/houses/%s.scn"
+## Metres that something may be over the ground at a corner of its foot, more than its feet reach into that; and how far it may be in it.
+const FLOATS := 0.06
+const SINKS := 0.2
+## Room before a door, and how much two things may be in each other.
+const BEFORE_DOOR := 0.95
+const IN_OTHER := 0.06
+## Metres of an edge that may be as straight as a ruler. A string goes straight from stick to stick.
+const STRAIGHT := 6.0
+## A corner of the described outline this near to a right one, in degrees, with both sides this near to an axis, was drawn on squared paper.
+const RIGHT := 5.0
+
+
+func _init() -> void:
+	var only := PackedStringArray()
+	var slope := 6.0
+	var arguments := OS.get_cmdline_user_args()
+	for i in range(0, arguments.size() - 1, 2):
+		if arguments[i] == "--only":
+			only.append(arguments[i + 1])
+		elif arguments[i] == "--slope":
+			slope = arguments[i + 1].to_float()
+	var is_wrong := false
+	for id in only if not only.is_empty() else PlotBuilder.all_of():
+		var found := measure(PlotBuilder.read(id), slope)
+		print("%s: %s" % [id, found[0]])
+		for problem: String in found[1]:
+			print("    ", problem)
+			is_wrong = true
+	quit(1 if is_wrong else 0)
+
+
+## [what it costs, what is wrong] of [param plot], on land that falls [param slope] degrees to the front and the right.
+static func measure(plot: Dictionary, slope: float) -> Array:
+	var falls := tan(deg_to_rad(slope))
+	var ground := func(at: Vector2) -> float: return -(0.35 * at.x + 0.94 * at.y) * falls
+	var house: House = (load(HOUSE % plot.get("house", plot.get("household", ""))) as PackedScene).instantiate()
+	var builder := PlotBuilder.new()
+	var made := builder.build(plot, house, ground)
+	if made == null:
+		house.free()
+		return ["", Array(builder.problems)]
+	var problems := Array(builder.problems)
+	var things := builder.placed.filter(func(one: Dictionary) -> bool: return one.has("foot"))
+	for one in things:
+		if not one.borne:
+			problems.append_array(_how_it_stands(one, ground))
+	for door in house.doors():
+		if "" in door.leads and door.position.y < 1.5:
+			var out := door.way * (1.0 if door.leads[1] == "" else -1.0)
+			var at := door.position + door.basis * Vector3(door.size.x / 2.0, 0, 0) + out * BEFORE_DOOR / 2.0
+			var free := AABB(at - Vector3(0.4, 0, 0.4), Vector3(0.8, 1.9, 0.8))
+			for one in builder.placed:
+				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(free))):
+					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
+	for one in things:
+		if not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
+			problems.append("%s at %s is in the house" % [one.thing, _where(one)])
+	for i in things.size():
+		for k in i:
+			if _is_in_other(things[i], things[k]):
+				problems.append("%s at %s and %s at %s are in each other" % [things[i].thing, _where(things[i]), things[k].thing, _where(things[k])])
+	for one in things:
+		for edge in builder.placed:
+			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, _box(one, solid))):
+				problems.append("%s at %s stands in the %s" % [one.thing, _where(one), edge.kind])
+				break
+	problems.append_array(_too_neat(plot, builder.placed))
+	var count := 0
+	for node: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, true):
+		for i in node.mesh.get_surface_count():
+			count += (node.mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+	var plants := made.plants.reduce(func(sum: int, kind: Dictionary) -> int: return sum + kind.places.size() / 5, 0) as int
+	var costs := "%d triangles, %d plants, %d things, %.0f x %.0f m" % [count, plants, things.size(), made.reaches.size.x, made.reaches.size.y]
+	made.free()
+	house.free()
+	return [costs, problems]
+
+
+## What nobody would have made so who had no ruler (docs/design/art-direction.md, "Made by hand, not with a ruler").
+static func _too_neat(plot: Dictionary, placed: Array) -> Array:
+	var problems := []
+	var stand := {}
+	for one: Dictionary in placed:
+		if one.thing == "edge":
+			var straight := PlotHand.straightest(one.line)
+			if one.kind != "string" and straight > STRAIGHT:
+				problems.append("%.1f m of the %s are straight" % [straight, one.kind])
+		elif one.has("foot") and not one.borne:
+			stand.get_or_add(one.thing, PackedVector2Array()).append(Vector2(one.at.origin.x, one.at.origin.z))
+	for thing: String in stand:
+		var neat := PlotHand.too_neat(stand[thing])
+		if neat != "":
+			problems.append("the %d of %s stand %s" % [stand[thing].size(), thing, neat])
+	for edge: Dictionary in plot.get("edge", []):
+		for i in range(1, edge.line.size() - 1):
+			var before := (_point(edge.line[i]) - _point(edge.line[i - 1])).angle()
+			var after := (_point(edge.line[i + 1]) - _point(edge.line[i])).angle()
+			var off := deg_to_rad(RIGHT)
+			if absf(absf(angle_difference(before, after)) - PI / 2.0) < off and absf(angle_difference(before, snappedf(before, PI / 2.0))) < off:
+				problems.append("the %s has a right angle at %s" % [edge.kind, edge.line[i]])
+	return problems
+
+
+static func _point(of: Array) -> Vector2:
+	return Vector2(of[0], of[1])
+
+
+static func _is_on(line: PackedVector2Array, box: AABB) -> bool:
+	var flat := _flat(box)
+	for one in line:
+		if flat.has_point(one):
+			return true
+	return false
+
+
+static func _how_it_stands(one: Dictionary, ground: Callable) -> Array:
+	var foot: Rect2 = one.foot
+	var most := -INF
+	var least := INF
+	for corner: Vector2 in [foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y), foot.get_center()]:
+		var at: Vector3 = one.at * Vector3(corner.x, 0, corner.y)
+		var over: float = at.y - ground.call(Vector2(at.x, at.z))
+		most = maxf(most, over)
+		least = minf(least, over)
+	if most > FLOATS - one.seen.position.y:
+		return ["%s at %s is %.2f m over the ground" % [one.thing, _where(one), most]]
+	return ["%s at %s is %.2f m in the ground" % [one.thing, _where(one), -least]] if least < -SINKS else []
+
+
+static func _where(one: Dictionary) -> String:
+	return "(%.1f, %.1f)" % [one.at.origin.x, one.at.origin.z]
+
+
+static func _box(one: Dictionary, solid: Dictionary) -> AABB:
+	return (one.at as Transform3D) * ((solid.at as Transform3D) * AABB(-solid.size / 2.0, solid.size))
+
+
+static func _flat(box: AABB) -> Rect2:
+	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+
+
+static func _is_in(house: House, at: Vector2) -> bool:
+	return house.rooms.any(func(room: Dictionary) -> bool: return room.box.position.y < 1.0 and room.box.end.y > 0.5 and _flat(room.box).has_point(at))
+
+
+## What is borne, and what stands under a roof on posts, may be in the box of the other.
+static func _is_in_other(one: Dictionary, other: Dictionary) -> bool:
+	if one.borne or other.borne:
+		return false
+	for a: Dictionary in one.solids:
+		for b: Dictionary in other.solids:
+			var shared := _box(one, a).intersection(_box(other, b))
+			if minf(shared.size.x, minf(shared.size.y, shared.size.z)) > IN_OTHER:
+				return true
+	return false

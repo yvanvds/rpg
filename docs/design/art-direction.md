@@ -379,6 +379,31 @@ says what else is meant for it. Characters, props and foliage follow
   look of three of them on 2026-12-25 (#282), as the recipe for the others (#305), and later that day
   all of them.
 
+## Made by hand, not with a ruler
+
+The owner's verdict of 2026-12-30 on the first plots (#495). It holds for **everything that people make, build, plant or
+put down**: houses, fences, gardens, streets, fields, market stalls, and what stands on them.
+
+> "Everything is rectangular. It's all straight lines and 90 degrees turns. The real world does not work that way. It
+> needs bending. [...] The crops are too neatly placed. The hay is stacked too perfect. [...] it needs to be messy. Who
+> places all their bee hives in a perfect line? Or oval. [...] why would the poppies be in a perfect circle. Linen hanging
+> out drying has the same problem: it's just sheets, all equally large."
+
+- **Ask of every line, row and circle who made it so, and why.** A fence bends because it follows a lane, goes round a
+  tree, or was moved out when a room was added. Without such a reason the shape is wrong, also when it is not straight: an oval
+  is as much a drawing as a square.
+- **What there are many of stands in loose groups**, where somebody had a reason: out of the wind, in the sun, next to the
+  last one. Not in a line, on an arc, or all as far apart.
+- **Nothing is all of one size or one age.** Washing is the clothes of the people who live there; a bed has gaps, weeds
+  and a corner that was picked; flowers sow themselves, in drifts and strays.
+- **Heaps sag**, lean, and are taken from at one side. What fell off lies next to them.
+- **Edges are worn.** No model has a corner that could cut.
+- **A tidy household is tidier, never ruled.** "Messy" doesn't mean in the way: one still walks everywhere.
+- **It is the generator that bends**, so that no data file can give a ruled line, and the data starts from a good shape
+  too: a wavy rectangle is still a rectangle. Look at each layout from straight above and at eye level before
+  the owner sees it. For plots, `tools/plots/plot_hand.gd` does the bending, and
+  `tools/plots/check_plots.gd` says what is too straight or too neat ([Plots](plots.md#nothing-is-straight)).
+
 ## The skin
 
 Decided in #301: a body to look at from near, on which pores, bones and muscles show, and which is still

@@ -1,0 +1,417 @@
+extends RefCounted
+## What the things of a plot are put together from (#495; docs/design/plots.md): the pieces of a house (HouseSkin), with what a house has none of: poles, rods, ropes, cloth, leaves, and stuff that has one colour,
+## such as clay, wax and glass. PlotThings makes the things with it, PlotEdges what stands round a plot, and PlotBuilder puts all of it together.
+##
+## A surface is named after its material: "outside/<name>" is that of the houses (assets/houses/), and "plot/<name>" one of assets/plots/. What is on "plot/matte", "plot/shiny" and "plot/cloth" has its colour in its
+## corners, and so has a leaf; [method tint] says which.
+
+const HouseSkin := preload("res://tools/houses/house_skin.gd")
+const HouseHand := preload("res://tools/houses/house_hand.gd")
+const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const TIMBER := "outside/timber"
+const BOARDS := "outside/boards"
+const PAINT := "outside/paint"
+const STONE := "outside/stone"
+const IRON := "outside/iron"
+const BRASS := "outside/brass"
+const BARK := "plot/bark"
+const ROPE := "plot/rope"
+const STRAW := "plot/straw"
+const HAY := "plot/hay"
+const WICKER := "plot/wicker"
+const SOIL := "plot/soil"
+const MATTE := "plot/matte"
+const SHINY := "plot/shiny"
+const CLOTH := "plot/cloth"
+const LEAVES := "plot/leaves"
+const DARK := "plot/dark"
+const WATER := "plot/water"
+const FOLDERS := {"outside": "res://assets/houses/outside_%s.tres", "plot": "res://assets/plots/%s.tres"}
+## The green between the leaves of a hedge.
+const LEAFY := Color(0.17, 0.2, 0.09)
+const UP := Vector3.UP
+
+var skin: HouseSkin
+var rng: RandomNumberGenerator
+## What is solid: {"at": Transform3D, "size": Vector3} of a box, or with "round" for a cylinder of that width.
+var solids: Array[Dictionary] = []
+## What is written somewhere: {"at": Transform3D, "text", "high": metres of a capital, "color"}.
+var words: Array[Dictionary] = []
+## Where a flame burns at dusk: {"at": Vector3}.
+var lamps: Array[Vector3] = []
+## How tidy they are who made it, 0 to 1: how much it leans, sags and misses. Not even at 1 is anything straight.
+var tidy := 0.35
+
+var _sways := FastNoiseLite.new()
+
+
+func _init(seed_number: int, age := 0.45) -> void:
+	skin = HouseSkin.new(seed_number)
+	rng = skin.rng
+	skin.hand = HouseHand.new()
+	skin.hand.age = age
+	skin.hand.bow = 0.8
+	# What stands out in the rain and is used each day has no sharp edges left.
+	skin.wear = 1.45
+	_sways.seed = seed_number
+	_sways.frequency = 0.34
+
+
+## A number of chance, up to [param most] either way.
+func off(most: float) -> float:
+	return rng.randf_range(-most, most)
+
+
+func off3(most: float) -> Vector3:
+	return Vector3(off(most), off(most), off(most))
+
+
+## How far it has gone from where it was put, there and so far along: from -1 to 1. What stands together leans together. [param of] keeps one thing that does from another.
+func _sway(s: float, of := 0.0) -> float:
+	return clampf(_sways.get_noise_2d(s, of * 37.0) * 1.7, -1.0, 1.0) * (1.0 - 0.65 * tidy)
+
+
+## Whether one in [param among] of its pieces is not as the others: gone, mended or fallen. Where people are tidy that is seldom so.
+func _is_off(among: float) -> bool:
+	return rng.randf() < (1.0 - 0.6 * tidy) / among
+
+
+# -- What is solid ----------------------------------------------------------------
+
+func solid(middle: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
+	solids.append({"at": Transform3D(turned, middle), "size": size})
+
+
+## Something round that stands upright.
+func solid_round(foot: Vector3, wide: float, high: float) -> void:
+	solids.append({"at": Transform3D(Basis.IDENTITY, foot + UP * high / 2.0), "size": Vector3(wide, high, wide), "round": true})
+
+
+# -- Pieces of a house ---------------------------------------------------------------
+
+func box(name: String, middle: Vector3, size: Vector3, turned := Basis.IDENTITY, grain := -1, soot := 0.0) -> void:
+	var along: int = size.max_axis_index()
+	if size[along] > 0.6 and (grain < 0 or grain == along) and maxf(size[(along + 1) % 3], size[(along + 2) % 3]) < size[along] * 0.6:
+		_plank(name, middle, size, turned, along, soot)
+		return
+	skin.box(name, middle, turned, size, HouseSkin.SEEN, soot, grain)
+
+
+## A long piece, such as a board: a little hollow or round, turned in itself, nowhere quite as wide, its edges worn and its ends not cut square.
+func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: int, soot: float) -> void:
+	var on := skin.surface(name)
+	var tile: float = HouseSkin.TILES[name.get_file()]
+	var is_board := name.get_file() in ["boards", "paint"]
+	var u := (along + 1) % 3
+	var v := (along + 2) % 3
+	if size[v] > size[u]:
+		u = v
+		v = (along + 1) % 3
+	var way := turned[along].normalized()
+	var wide := turned[u].normalized()
+	var out := turned[v].normalized()
+	var long := size[along]
+	var half := Vector2(size[u], size[v]) / 2.0
+	var own := skin.piece()
+	var starts := Vector2(rng.randf(), rng.randf())
+	var which := rng.randi() % 12
+	var parts := clampi(ceili(long / 0.42), 2, 9)
+	var bows := Vector2(off(0.007), off(0.009)) * minf(long, 2.6)
+	var twists := off(0.045) * minf(long, 2.0)
+	var narrows := off(0.05)
+	var ends := Vector2(off(0.09), off(0.09)) * half.x
+	var before := PackedInt32Array()
+	for i in parts + 1:
+		var t := float(i) / parts
+		var is_end := i in [0, parts]
+		var at := middle + way * long * (t - 0.5) + wide * bows.x * sin(PI * t) + out * bows.y * sin(PI * t)
+		var a := wide.rotated(way, twists * (t - 0.5))
+		var b := out.rotated(way, twists * (t - 0.5))
+		var w := half.x * (1.0 + narrows * (t * 2.0 - 1.0) + off(0.022)) - 0.004 * float(is_end)
+		var d := half.y * (1.0 + off(0.05)) - 0.2 * half.y * float(is_end)
+		var worn := minf(d * rng.randf_range(0.5, 0.8), 0.02)
+		var here := PackedInt32Array()
+		var points := PackedVector3Array()
+		var ways := PackedVector3Array()
+		var places := PackedFloat32Array()
+		for corner: Array in [[-1.0, -1.0, true], [1.0, -1.0, false], [1.0, 1.0, true], [-1.0, 1.0, false]]:
+			for first: bool in [corner[2], not corner[2]]:
+				# On the edge, then on the flat of it, or the other way round.
+				var x: float = corner[0] * (w - (0.0 if first else worn * 1.3))
+				var y: float = corner[1] * (d - (worn if first else 0.0))
+				points.append(at + a * x + b * y + (way * (ends.x if i == 0 else ends.y) * x / half.x if is_end else Vector3.ZERO))
+				ways.append((a * corner[0] * (1.0 if first else 0.35) + b * corner[1] * (0.35 if first else 1.0)).normalized())
+				places.append(x)
+		for k in 9:
+			var j := k % 8
+			var uv := Vector2(t * long, places[j]) / tile + starts
+			if is_board:
+				uv.y = (HouseSkin.FIRST_BOARD + which + 0.05 + 0.9 * (places[j] / (2.2 * half.x) + 0.5)) / HouseSkin.BOARDS_ACROSS
+			here.append(on.add(points[j], ways[j], way, uv, soot, own, 0.3 * float(is_end)))
+		for k in 8 if i > 0 else 0:
+			skin._two(on, [before[k], before[k + 1], here[k + 1], here[k]], ways[k] + ways[(k + 1) % 8])
+		if is_end:
+			var looks := way * (-1.0 if i == 0 else 1.0)
+			var corners := PackedInt32Array()
+			for k in 8:
+				var from := points[k] - at
+				corners.append(on.add(points[k], looks, wide, starts + Vector2(from.dot(a), from.dot(b)) / tile, soot, own, 0.35))
+			for k in range(1, 7):
+				skin._three(on, corners[0], corners[k], corners[k + 1], looks)
+		before = here
+
+
+## A board from [param from] to [param to], [param wide] along [param across].
+func board(name: String, from: Vector3, to: Vector3, wide: float, thick: float, across := UP) -> void:
+	var ahead := (to - from).normalized()
+	var side := (across - ahead * across.dot(ahead)).normalized()
+	box(name, (from + to) / 2.0, Vector3(from.distance_to(to), wide, thick), Basis(ahead, side, ahead.cross(side)), 0)
+
+
+## A squared timber.
+func beam(from: Vector3, to: Vector3, wide: float, deep: float, out := Vector3.BACK, name := TIMBER) -> void:
+	if absf((to - from).normalized().dot(out)) > 0.9:
+		out = Vector3.RIGHT
+	skin.timber(name, PackedVector3Array([from, to]), wide, deep, out)
+
+
+func lathe(name: String, foot: Vector3, profile: Array[Vector2], count := 14, up := UP) -> void:
+	skin.lathe(name, foot, profile, count, up)
+
+
+func lump(name: String, middle: Vector3, size: Vector3, round := 0.05, rough := 0.012, turned := Basis.IDENTITY) -> void:
+	skin.lump(name, middle, turned, size, round, rough, HouseSkin.SEEN)
+
+
+# -- Round, bent and soft -------------------------------------------------------------
+
+## Something round along [param path], as thick there as [param radii] say, or from the first to the last of only two. With [param ends] it is cut off flat.
+func pole(name: String, path: PackedVector3Array, radii: Array, sides := 7, ends := true, end_name := "") -> void:
+	var on := skin.surface(name)
+	var tile: float = HouseSkin.TILES.get(name.get_file(), 1.0)
+	var own := skin.piece()
+	var starts := Vector2(rng.randf(), rng.randf())
+	var aside := Vector3.ZERO
+	var rows: Array[PackedInt32Array] = []
+	var gone := 0.0
+	for i in path.size():
+		if i > 0:
+			gone += path[i].distance_to(path[i - 1])
+		var way := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		if aside == Vector3.ZERO:
+			aside = way.cross(Vector3(0.31, 0.17, 0.93))
+		aside = (aside - way * aside.dot(way)).normalized()
+		var ahead := way.cross(aside)
+		var t := float(i) / (path.size() - 1)
+		var thick: float = radii[i] if radii.size() == path.size() else lerpf(radii[0], radii[-1], t)
+		var row := PackedInt32Array()
+		for k in sides + 1:
+			var turn := TAU * k / sides
+			var out := aside * cos(turn) + ahead * sin(turn)
+			# The grain of all wood goes up in its texture.
+			row.append(on.add(path[i] + out * thick, out, way.cross(out), starts + Vector2(turn * thick, gone) / tile, 0.0, own))
+		rows.append(row)
+		if ends and i in [0, path.size() - 1]:
+			var cut := skin.surface(end_name) if not end_name.is_empty() else on
+			var looks := way * (-1.0 if i == 0 else 1.0)
+			var corners := PackedInt32Array()
+			for k in sides:
+				var turn := TAU * k / sides
+				var out := (aside * cos(turn) + ahead * sin(turn)) * thick
+				corners.append(cut.add(path[i] + out, looks, aside, starts + Vector2(out.dot(aside), out.dot(ahead)) / tile, 0.0, own, 0.3))
+			for k in range(1, sides - 1):
+				skin._three(cut, corners[0], corners[k], corners[k + 1], looks)
+	for i in rows.size() - 1:
+		for k in sides:
+			var middle := (on.normals[rows[i][k]] + on.normals[rows[i][k + 1]])
+			skin._two(on, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], middle)
+
+
+## A pole that somebody cut in the wood: with its bark, or without, and never straight; [param bow] is how much it is not, against the usual.
+func stick(from: Vector3, to: Vector3, thick: float, thin := 0.0, name := BARK, sides := 6, bow := 1.0) -> void:
+	var long := from.distance_to(to)
+	var parts := clampi(roundi(long / 0.5), 1, 5)
+	var bend := off3(0.02 * minf(long, 2.5) * bow)
+	var turns := off3(0.011 * minf(long, 2.5) * bow)
+	var path := PackedVector3Array()
+	for i in parts + 1:
+		var t := float(i) / parts
+		path.append(from.lerp(to, t) + bend * sin(PI * t) + turns * sin(TAU * t) + (off3(thick * 0.25) if i > 0 and i < parts else Vector3.ZERO))
+	pole(name, path, [thick, thin if thin > 0.0 else thick * 0.8], sides, true, TIMBER if name == BARK else "")
+
+
+## A rope or a cord from one place to another, that hangs down by [param sags] metres in its middle.
+func rope(from: Vector3, to: Vector3, thick := 0.012, sags := 0.0, name := ROPE) -> void:
+	var parts := maxi(1, ceili(from.distance_to(to) / 0.35)) if sags > 0.0 else 1
+	var path := PackedVector3Array()
+	for i in parts + 1:
+		var t := float(i) / parts
+		path.append(from.lerp(to, t) + Vector3.DOWN * sags * 4.0 * t * (1.0 - t))
+	pole(name, path, [thick, thick], 5, false)
+
+
+## A ring round [param middle] that lies across [param up].
+func ring(name: String, middle: Vector3, radius: float, thick: float, up := UP, share := 1.0, sides := 5) -> void:
+	var one := up.cross(Vector3(0.2, 0.3, 0.93)).normalized()
+	var other := up.cross(one)
+	var path := PackedVector3Array()
+	var parts := maxi(6, ceili(16 * share))
+	for i in parts + 1:
+		var turn := TAU * share * i / parts
+		path.append(middle + (one * cos(turn) + other * sin(turn)) * radius)
+	pole(name, path, [thick, thick], sides, share < 1.0)
+
+
+## A piece of cloth over the squares of a grid: [param place] says of (0 to 1 across, 0 to 1 down) where it is, and how far the wind moves it, in w.
+func cloth(place: Callable, across: int, down: int, color: Color, name := CLOTH) -> void:
+	var on := skin.surface(name)
+	var first := on.vertices.size()
+	var grid: Array[Vector3] = []
+	var moves := PackedFloat32Array()
+	for j in down + 1:
+		for i in across + 1:
+			var at: Vector4 = place.call(float(i) / across, float(j) / down)
+			grid.append(Vector3(at.x, at.y, at.z))
+			moves.append(at.w)
+	var row := across + 1
+	for j in down + 1:
+		for i in across + 1:
+			var k := j * row + i
+			var u := grid[k + 1 if i < across else k] - grid[k - 1 if i > 0 else k]
+			var v := grid[k + row if j < down else k] - grid[k - row if j > 0 else k]
+			_corner(on, grid[k], u.cross(v).normalized(), Vector2(float(i) / across * u.length() * across / 2.0, grid[k].y), Vector2(moves[k], 1.0), Color(color, 0.35))
+	for j in down:
+		for i in across:
+			var a := first + j * row + i
+			on.indices.append_array([a, a + row, a + 1, a + 1, a + row, a + row + 1])
+
+
+## Whatever [param makes] puts on a surface of one colour is of that [param color], each piece a little lighter or darker.
+func tint(color: Color, makes: Callable, varies := 0.06) -> void:
+	var before := {}
+	for name: String in [MATTE, SHINY]:
+		before[name] = skin.surface(name).vertices.size()
+	makes.call()
+	for name: String in before:
+		var on := skin.surface(name)
+		for i in range(before[name], on.vertices.size()):
+			var light := 1.0 + varies * (on.colors[i].a * 2.0 - 1.0)
+			on.colors[i] = Color(color.r * light, color.g * light, color.b * light, 0.0)
+			on.others[i] = Vector2(0.0, 1.0 - 0.6 * on.others[i].x)
+
+
+## Leaves on the skin of something, such as a hedge: [param count] twigs, each where [param place] says: [where, which way is out].
+func leaves(count: int, place: Callable, size: float, name := LEAVES, wild := 0.03) -> void:
+	var on := skin.surface(name)
+	for i in count:
+		var there: Array = place.call()
+		var at: Vector3 = there[0]
+		var normal: Vector3 = there[1]
+		var is_wild := rng.randf() < wild
+		var across := Vector3(rng.randfn(), 0.7 + rng.randfn(), rng.randfn()).slide(normal).normalized()
+		var way := (across + normal * (rng.randf_range(1.0, 2.0) if is_wild else rng.randf_range(0.12, 0.42)) + UP * float(is_wild)).normalized()
+		var large := size * rng.randf_range(0.8, 1.2) * (1.3 if is_wild else 1.0)
+		var up := (normal + 0.35 * off3(1.0)).slide(way).normalized()
+		var side := way.cross(up)
+		var foot := at - way * large * 0.4 - normal * 0.02
+		var cell := Rect2(0.5 * (rng.randi() % 2), 0.5 * (rng.randi() % 2), 0.5, 0.5).grow(-0.004)
+		var chance := rng.randf()
+		var first := on.vertices.size()
+		var looks := (normal + 0.25 * way).normalized()
+		for corner: Vector2 in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(-0.5, 1), Vector2(0.5, 1)]:
+			_corner(on, foot + way * large * corner.y + side * large * corner.x, looks, Vector2(cell.position.x + cell.size.x * (0.5 + corner.x), cell.end.y - cell.size.y * corner.y), Vector2((0.03 if is_wild else 0.008) * corner.y, chance), Color.WHITE)
+		on.indices.append_array([first, first + 1, first + 3, first, first + 3, first + 2])
+
+
+## The dark within the leaves: a box with its [param size], its corners cut off.
+func dark(middle: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
+	var on := skin.surface(DARK)
+	var before := on.vertices.size()
+	skin.lump(DARK, middle, turned, size, minf(0.12, size[size.min_axis_index()] * 0.4), 0.02, HouseSkin.SEEN)
+	for i in range(before, on.vertices.size()):
+		on.colors[i] = Color(LEAFY, 0.0)
+		on.others[i] = Vector2(0.0, 0.6)
+
+
+static func _corner(on: HouseSkin.Surface, at: Vector3, normal: Vector3, uv: Vector2, other: Vector2, color: Color) -> void:
+	on.vertices.append(at)
+	on.normals.append(normal)
+	on.tangents.append_array([1.0, 0.0, 0.0, 1.0])
+	on.uvs.append(uv)
+	on.others.append(other)
+	on.colors.append(color)
+
+
+# -- Straw, thatch and earth ------------------------------------------------------------
+
+## Loose stalks at [param from] that stick out towards [param way].
+func tuft(name: String, from: Vector3, way: Vector3, long: float, count: int, wide := 0.05) -> void:
+	var on := skin.surface(name)
+	way = way.normalized()
+	for i in count:
+		var foot := from + off3(wide)
+		var out := (way + off3(0.42)).normalized()
+		var side := out.cross(Vector3(off(1.0), 1.0, off(1.0))).normalized() * 0.006
+		var top := foot + out * long * rng.randf_range(0.5, 1.1)
+		var uv := Vector2(rng.randf(), rng.randf())
+		var own := skin.piece()
+		for turned in 2:
+			var normal := (out.cross(side).normalized() * (1.0 if turned == 0 else -1.0) + UP * 0.8).normalized()
+			var three := PackedInt32Array([on.add(foot - side, normal, out, uv, 0.0, own), on.add(foot + side, normal, out, uv + Vector2(0.0, 0.012), 0.0, own), on.add(top + Vector3.DOWN * 0.04 * long, normal, out, uv + Vector2(0.2, 0.006), 0.0, own)])
+			on.indices.append_array([three[0], three[1], three[2]] if turned == 0 else [three[0], three[2], three[1]])
+
+
+## Something round and uneven that was heaped or grown: from [param foot] up, with [param profile] of (radius, height); its rim wavers by the share [param uneven], and its top is off its middle by the share [param lop].
+func heap(name: String, foot: Vector3, profile: Array[Vector2], uneven := 0.12, sides := 18, squash := Vector3.ONE, lop := 0.0) -> void:
+	var on := skin.surface(name)
+	var tile: float = HouseSkin.TILES.get(name.get_file(), 1.0)
+	var own := skin.piece()
+	var from := Vector3(rng.randf(), rng.randf(), rng.randf()) * 60.0
+	var rows: Array[PackedInt32Array] = []
+	var highest := maxf(profile[-1].y, 0.001)
+	var falls := Vector3(cos(from.x), 0.0, sin(from.x)) * lop * profile[0].x
+	var place := func(i: int, turn: float) -> Vector3:
+		var way := Vector3(cos(turn), 0.0, sin(turn))
+		var bump := 1.0 + uneven * (1.5 * skin._noise.get_noise_3dv(from + way * 1.1 + UP * profile[i].y * 1.3) + 0.8 * skin._noise.get_noise_3dv(from + way * 3.7 + UP * profile[i].y * 4.0))
+		return foot + (way * profile[i].x * bump + UP * profile[i].y * (1.0 + 0.3 * (bump - 1.0)) + falls * pow(clampf(profile[i].y / highest, 0.0, 1.0), 1.4)) * squash
+	var gone := 0.0
+	for i in profile.size():
+		if i > 0:
+			gone += profile[i].distance_to(profile[i - 1])
+		var row := PackedInt32Array()
+		for k in sides + 1:
+			var turn := TAU * (k % sides) / sides
+			var at: Vector3 = place.call(i, turn)
+			var along: Vector3 = place.call(i, turn + 0.15) - place.call(i, turn - 0.15)
+			var up: Vector3 = place.call(mini(i + 1, profile.size() - 1), turn) - place.call(maxi(i - 1, 0), turn)
+			var normal := along.cross(up).normalized() if along.length() > 0.001 else UP
+			if normal.dot(Vector3(cos(turn), 0.3, sin(turn))) < 0.0:
+				normal = -normal
+			row.append(on.add(at, normal, along.normalized() if along.length() > 0.001 else Vector3.RIGHT, Vector2(TAU * k / sides * maxf(profile[0].x, 0.2), gone) / tile, 0.0, own, clampf(0.7 - profile[i].y * 2.0, 0.0, 0.7)))
+		rows.append(row)
+	for i in rows.size() - 1:
+		for k in sides:
+			skin._two(on, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], on.normals[rows[i][k]] + on.normals[rows[i + 1][k + 1]])
+
+
+## A roof of straw over a rectangle round (0, 0), [param half] as wide and deep: as high as [param height] says of (x, z), and so [param thick].
+func thatch(half: Vector2, height: Callable, thick := 0.24) -> void:
+	var xs := HouseSkin.lines(-half.x, half.x, 0.35)
+	var zs := HouseSkin.lines(-half.y, half.y, 0.3, [0.0])
+	skin.sheet("outside/thatch", xs, zs, height, true, Callable(), HouseSkin.SEEN)
+	skin.sheet("outside/thatch", xs, zs, func(at: Vector2) -> float: return height.call(at) - thick, false, Callable(), HouseSkin.SEEN)
+	for side: float in [-1.0, 1.0]:
+		for rim: Array in [[xs, true], [zs, false]]:
+			var marks: PackedFloat32Array = rim[0]
+			var is_x: bool = rim[1]
+			for i in marks.size() - 1:
+				var four := PackedVector3Array()
+				for one: Array in [[marks[i], 0.0], [marks[i + 1], 0.0], [marks[i + 1], thick], [marks[i], thick]]:
+					var at := Vector2(one[0], half.y * side) if is_x else Vector2(half.x * side, one[0])
+					four.append(Vector3(at.x, height.call(at) - one[1], at.y))
+				skin.face("outside/thatch", four, Vector3(0, 0, side) if is_x else Vector3(side, 0, 0), Vector3.RIGHT if is_x else Vector3.BACK, Vector3.ZERO, HouseSkin.SEEN, 0.5)
+
+
+## Words on something, their middle at [param at], seen from where that looks along +Z.
+func say(text: String, at: Transform3D, high: float, color := Color(0.09, 0.06, 0.04)) -> void:
+	words.append({"text": text, "at": at, "high": high, "color": color})
