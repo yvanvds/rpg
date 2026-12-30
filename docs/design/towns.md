@@ -5,7 +5,7 @@ Which towns there are, where they lie and who lives there is in
 [Peoples and settlements](peoples-and-settlements.md#the-settlements).
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **Nothing
-of it is built yet.** What is not written here is not decided; what we know to be
+of it is built yet**; the people of [Honeywell](../towns/honeywell.md) are written (#491). What is not written here is not decided; what we know to be
 open is [at the end](#still-open).
 
 ## A town
@@ -71,7 +71,86 @@ Human towns come first, on and round the Goldmead:
 
 **Mossbrook** on the continent waits until this recipe works.
 
+## How a town is written down
+
+Built in #491. Each town has one file, `data/towns/<settlement id>.json`, written before its
+houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, linked from
+[`WORLD.md`](../WORLD.md#the-people-of-the-towns). The first is
+[Honeywell's](../../data/towns/honeywell.json).
+
+- **The file is the source** for the houses, the plots and the layout of the town, and later for the
+  sheets of its people. What a generator needs beside it, such as sizes, comes with that generator.
+- **The game doesn't read it yet**: its people are in no prompt and nowhere in the world.
+- **The ids of people are NPC ids**, unique in the whole world: first name and surname, such as
+  `rafe_hobday`. When somebody gets a sheet in `data/npcs/`, it has the same id, name, age and race.
+- **Years count back from now**: `years_ago` is 0 for what is being done this year.
+
+[`TownRecords`](../../scripts/world/town_records.gd) reads such a file and checks it, and
+[`tests/test_town_records.gd`](../../tests/test_town_records.gd) (gate 2) does so for every town.
+
+### The town itself
+
+| Field | What it is |
+|---|---|
+| `id`, `name` | Those of the settlement in the layout. |
+| `about`, `beginning`, `worry` | What it is, how it began, and what it is worried about. |
+| `builds_with` | What the land gives: `footing`, `frame`, `walls`, `roof`. |
+| `landmarks` | `{id: what it is}`: the road, the brook, the well. A plot may lie near one. |
+| `customs`, `quirks` | `{id, name, what}`; a quirk is something small that one sees, with the `households` where. |
+| `has`, `lacks` | What there is, with the `households` that have it; what there isn't, with `how` people manage and the settlement where they go (`go_to`). |
+| `big_thing` | The one thing that one remembers the town by: `id`, `name`, `keeper` (a person who lives there), `what`, `story`, and what else it needs. |
+| `households` | See below. |
+| `ties` | Between two households: `kind` (`kin`, `friend`, `quarrel`, `works_for`, `trades_with`), `between`, the `people` and `what`. With `works_for` the first household works for the second. |
+| `beyond` | The same with another settlement. The file of that town should agree with it. |
+
+### A household
+
+| Field | What it is |
+|---|---|
+| `id`, `name`, `about` | |
+| `means` | `poor`, `getting_by`, `comfortable`, `well_off` or `rich`. |
+| `came` | How many years ago the family came, at most the age of the house. |
+| `lives_from` | |
+| `people` | `id`, `name`, `age`, `race`, `about`, and where it applies `partner` and `parents` (ids, in any household). |
+| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. |
+| `house` | `called`, `kind` (`hovel`, `cottage`, `house`, `farmhouse`, `mansion`, `other`), `door`, `chimneys`, `looks`, `history`. |
+| `plot` | Where it `lies`, `near` and `far_from` (households and landmarks), its `edge`, `garden`, `yard` (what it is `for`, what it `has`) and the `state` it is in. |
+
+### The history of a house
+
+A list of steps, the oldest first. The first is the first room, with its hearth. Each has `kind`,
+`years_ago`, `why`, its `rooms`, and as needed:
+
+- `against`: the older room it was added to. `side`: at which side of it, `left`, `right`, `front` or `back`, seen by
+  who stands before the front door. Only one addition with rooms goes at each side of a room.
+- `for`: the people it was made for, who were alive and there, or on their way.
+- `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
+  `through`: or else the older room on the same floor by which one comes in.
+- `built_of`: when it is made of something else than the rest of the town. `unfinished`: what is there so far.
+
+| Kind | What it is |
+|---|---|
+| `first_room` | What the house began with. |
+| `bay` | The house made longer: the same ridge goes on. |
+| `wing` | A part with a roof of its own that meets the old one. |
+| `lean_to` | A low part under a single slope. |
+| `shed` | A building for goods or animals that stands against the house. |
+| `gate_room` | A room over a gate, with nothing below. |
+| `upper_floor` | The roof was raised, and a floor put under it. |
+| `roof_room` | A room made under the roof that was there. |
+| `turret` | A small part that rises above the roof. |
+| `cellar` | Under a room. |
+| `porch`, `gallery` | Outside, at the door or upstairs. They have no rooms. |
+| `change` | Something that was altered: a door boarded up, a hole that became a chimney. |
+
+A room has an `id`, a `name`, its `floor` (0 is the ground, -1 the cellar), its `use` (`living`,
+`bedroom`, `guests`, `work`, `shop`, `store`, `animals`, `passage`), and as needed `hearth`, the older room
+that it lies `over`, and who `sleeps` in it. Everybody sleeps in exactly one room.
+
 ## Still open
+
+- **How large a fairy is.** [Honeywell's two](../towns/honeywell.md#quillwort-and-nib) live above a room for people
+  of ordinary size, in a former dovecote, so they are reckoned to be small.
 
 - **The sizes of human houses**: doors, stairs, passages and ceilings. Only those
   of gnome houses have starting numbers.

@@ -101,6 +101,15 @@ Elderwood, Rainmother in the Gloamwood, the Lantern Oaks in the Southwood and th
 Winter Mothers in the Northfirs. **Fairies** have nine small ones, from Heron Ring in
 the Moss Fens to Snow Cup, high in the Frostspine.
 
+### The people of the towns
+
+A town starts from who lives there, so its people are made up first. They are nowhere in the
+game yet. Each town has a page of its own:
+
+- [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
+  their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
+  an inn; and a museum of every beehive that was ever a bad idea.
+
 ## Factions
 
 | Faction | In short | Wants |

@@ -4076,6 +4076,9 @@ as one line naming the file.
     gives in to a threat ([Conduct](law.md#conduct)).
   - `model` stays as the fallback for an NPC without a `body`; an NPC with
     one keeps it too.
+- `data/towns/<settlement id>.json`: the people of a town and their houses, written before the
+  town is built (#491). The game doesn't load it. The format is in
+  [Towns and houses](towns.md#how-a-town-is-written-down).
 - `data/items/base_types.json`, `materials.json` and `items.json`: the base
   item types, the materials and the ready-made items (see [Items](items.md)).
 

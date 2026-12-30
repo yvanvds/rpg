@@ -1,0 +1,178 @@
+extends GutTest
+## The people of the towns (data/towns/, scripts/world/town_records.gd): that every town's file agrees with
+## itself and with the world, and that its page for the owner (docs/towns/) agrees with the file.
+
+const WorldDataScript := preload("res://scripts/world/world_data.gd")
+const HONEYWELL := "honeywell"
+
+
+## A town of two households with nothing wrong in it: old Ann with her son Bo, and next door her daughter Cy with Di, who has a stair.
+static func _town() -> Dictionary:
+	return {
+		"id": "ham", "name": "Ham", "about": "A.", "beginning": "B.", "worry": "W.",
+		"builds_with": {"footing": "f", "frame": "f", "walls": "w", "roof": "r"}, "landmarks": {"well": "The well."},
+		"customs": [], "has": [{"what": "a baker", "households": ["ash"]}], "lacks": [{"what": "a smith", "go_to": "farport", "how": "On foot."}],
+		"quirks": [], "big_thing": {"id": "it", "name": "It", "keeper": "ann_ash", "what": "W.", "story": "S."},
+		"households": [
+			_household("ash", [_person("ann_ash", 60), _person("bo_ash", 30, ["ann_ash"])], {"far_from": ["well"]}, [
+				{"kind": "first_room", "years_ago": 50, "why": "W.", "rooms": [_room("kitchen", 0, ["ann_ash", "bo_ash"], true)]},
+				{"kind": "porch", "years_ago": 0, "why": "W.", "side": "front", "against": "kitchen", "rooms": []}]),
+			_household("birch", [_person("cy_birch", 25, ["ann_ash"], "di_birch"), _person("di_birch", 26, [], "cy_birch")], {"near": ["ash"]}, [
+				{"kind": "first_room", "years_ago": 50, "why": "W.", "rooms": [_room("kitchen", 0, [], true)]},
+				{"kind": "roof_room", "years_ago": 5, "why": "W.", "against": "kitchen", "for": ["cy_birch"], "stair": {"kind": "ladder", "from": "kitchen"}, "rooms": [_room("loft", 1, ["cy_birch"])]},
+				{"kind": "wing", "years_ago": 4, "why": "W.", "side": "left", "against": "kitchen", "through": "loft", "rooms": [_room("far_loft", 1, ["di_birch"])]}]),
+		],
+		"ties": [{"kind": "kin", "between": ["ash", "birch"], "people": ["bo_ash", "di_birch"], "what": "W."},
+			{"kind": "works_for", "between": ["ash", "birch"], "people": ["bo_ash"], "what": "W."}],
+		"beyond": [{"settlement": "farport", "kind": "trade", "households": ["ash"], "what": "W."}],
+	}
+
+
+static func _person(id: String, age: int, parents := [], partner := "") -> Dictionary:
+	var person := {"id": id, "name": id.capitalize(), "age": age, "race": "human", "about": "A."}
+	if not parents.is_empty():
+		person["parents"] = parents
+	if partner != "":
+		person["partner"] = partner
+	return person
+
+
+static func _room(id: String, level: int, sleeps := [], hearth := false) -> Dictionary:
+	return {"id": id, "name": id, "floor": level, "use": "living", "hearth": hearth, "sleeps": sleeps}
+
+
+static func _household(id: String, people: Array, places: Dictionary, history: Array) -> Dictionary:
+	var plot := {"lies": "L.", "near": [], "far_from": [], "edge": "E.", "garden": "G.", "yard": {"for": "F.", "has": []}, "state": "S."}
+	plot.merge(places, true)
+	return {"id": id, "name": id.capitalize(), "means": "poor", "came": 40, "lives_from": "L.", "about": "A.", "people": people, "gone": [],
+		"house": {"called": "C.", "kind": "cottage", "door": "red", "chimneys": "one", "looks": "L.", "history": history}, "plot": plot}
+
+
+static func _around() -> Dictionary:
+	return {"settlements": {"ham": {"id": "ham", "name": "Ham", "people": ["human"], "others": []}, "farport": {"id": "farport", "name": "Farport"}},
+		"npcs": {}}
+
+
+func test_every_town_agrees_with_itself_and_with_the_world() -> void:
+	var around := TownRecords.world_around()
+	var towns: Array[Dictionary] = []
+	assert_has(TownRecords.ids(), HONEYWELL)
+	for id in TownRecords.ids():
+		var town := TownRecords.read(id)
+		assert_eq(town.get("id"), id, "the id of %s.json" % id)
+		var problems := TownRecords.problems(town, around)
+		assert_eq(problems, PackedStringArray(), "%s:\n%s" % [id, "\n".join(problems)])
+		if problems.is_empty():
+			towns.append(town)
+	assert_eq(TownRecords.shared_ids(towns), PackedStringArray(), "a person's id is used once in the world")
+
+
+func test_the_page_of_every_town_tells_of_everybody() -> void:
+	var world_doc := FileAccess.get_file_as_string("res://docs/WORLD.md")
+	for id in TownRecords.ids():
+		var page := FileAccess.get_file_as_string("res://docs/towns/%s.md" % id)
+		var words := " ".join(page.replace("**", "").replace("\n", " ").split(" ", false))
+		var town := TownRecords.read(id)
+		assert_string_contains(world_doc, "(towns/%s.md)" % id, "docs/WORLD.md links the page of %s" % id)
+		assert_string_contains(words, town.big_thing.name)
+		for household: Dictionary in town.households:
+			assert_string_contains(page, "### %s\n" % household.name)
+			for person: Dictionary in household.people:
+				assert_string_contains(words, "%s (%d)" % [str(person.name).get_slice(" ", 0), person.age], "%s with their age" % person.name)
+			for person: Dictionary in household.gone:
+				assert_string_contains(page, str(person.name).get_slice(" ", 0), "%s, who is gone" % person.name)
+
+
+func test_honeywell_has_houses_for_poor_and_better_off() -> void:
+	var town := TownRecords.read(HONEYWELL)
+	assert_between(town.households.size(), 10, 15, "about 12 households")
+	var kinds := {}
+	var races := {}
+	for household: Dictionary in town.households:
+		kinds[household.house.kind] = true
+		for person: Dictionary in household.people:
+			races[person.race] = true
+	for kind: String in ["hovel", "cottage", "farmhouse"]:
+		assert_has(kinds, kind)
+	assert_eq(races.keys(), ["human", "fairy"], "as the layout says")
+
+
+func test_nobody_of_a_town_is_in_the_game_yet() -> void:
+	var world: WorldDataScript = autofree(WorldDataScript.new())
+	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	for id in TownRecords.ids():
+		for person: String in TownRecords.everyone(TownRecords.read(id)):
+			assert_eq(world.get_npc(person), {}, person)
+
+
+func test_a_good_town_has_no_problems() -> void:
+	assert_eq(TownRecords.problems(_town(), _around()), PackedStringArray())
+
+
+## One change to the good town for each case, and what is said of it.
+func test_each_problem_is_one_line() -> void:
+	var cases := {
+		"$.households[0]: missing required property \"plot\"": func(t: Dictionary) -> void: t.households[0].erase("plot"),
+		"two people \"bo_ash\"": func(t: Dictionary) -> void: t.households[0].people.append(_person("bo_ash", 30, ["ann_ash"])),
+		"\"Bo Ash\" is no id: lower case, with underscores": func(t: Dictionary) -> void: t.households[0].gone = [
+			{"id": "Bo Ash", "name": "B", "age": 3, "race": "human", "about": "A.", "how": "died", "years_ago": 1}],
+		"bo_ash: partner \"nobody\" doesn't exist": func(t: Dictionary) -> void: t.households[0].people[1].partner = "nobody",
+		"cy_birch: di_birch doesn't name them as partner": func(t: Dictionary) -> void: t.households[1].people[1].erase("partner"),
+		"di_birch: too young for a partner": func(t: Dictionary) -> void: t.households[1].people[1].age = 17,
+		"bo_ash: parent \"nobody\" doesn't exist": func(t: Dictionary) -> void: t.households[0].people[1].parents = ["ann_ash", "nobody"],
+		"bo_ash: only 10 years younger than parent ann_ash": func(t: Dictionary) -> void: t.households[0].people[1].age = 50,
+		"bo_ash: born after parent old_ash was gone": func(t: Dictionary) -> void:
+			t.households[0].people[1].parents = ["ann_ash", "old_ash"]
+			t.households[0].gone = [{"id": "old_ash", "name": "O", "age": 50, "race": "human", "about": "A.", "how": "died", "years_ago": 32}],
+		"bo_ash: the layout has no gnome in Ham": func(t: Dictionary) -> void: t.households[0].people[1].race = "gnome",
+		"big_thing: keeper \"nobody\" doesn't live here": func(t: Dictionary) -> void: t.big_thing.keeper = "nobody",
+		"has: household \"oak\" doesn't exist": func(t: Dictionary) -> void: t.has[0].households = ["oak"],
+		"lacks: \"moon\" is no other settlement": func(t: Dictionary) -> void: t.lacks[0].go_to = "moon",
+		"beyond: \"ham\" is no other settlement": func(t: Dictionary) -> void: t.beyond[0].settlement = "ham",
+		"birch: plot: \"oak\" is no other household and no landmark": func(t: Dictionary) -> void: t.households[1].plot.near = ["oak"],
+		"tie works_for of ash and birch: \"nobody\" doesn't live in either": func(t: Dictionary) -> void: t.ties[1].people = ["bo_ash", "nobody"],
+		"tie works_for of ash and birch: nobody of the first household works": func(t: Dictionary) -> void: t.ties[1].people = ["cy_birch"],
+		"tie friend of ash and birch: names nobody of one of them": func(t: Dictionary) -> void: t.ties[1].merge({"kind": "friend"}, true),
+		"cy_birch and their parent ann_ash live apart, and their households have no tie of kin": func(t: Dictionary) -> void: t.ties.remove_at(0),
+		"tie kin of ash and birch: bo_ash and di_birch are no family": func(t: Dictionary) -> void: t.households[1].people[0].erase("parents"),
+		"ash: came 60 years ago, before the house was there": func(t: Dictionary) -> void: t.households[0].came = 60,
+		"ash: the first room has no hearth": func(t: Dictionary) -> void: t.households[0].house.history[0].rooms[0].hearth = false,
+		"ash: \"bo_ash\" sleeps nowhere": func(t: Dictionary) -> void: t.households[0].house.history[0].rooms[0].sleeps = ["ann_ash"],
+		"birch: wing of 4 years ago: \"cy_birch\" sleeps in far_loft, and elsewhere too": func(t: Dictionary) -> void:
+			t.households[1].house.history[2].rooms[0].sleeps = ["di_birch", "cy_birch"],
+		"birch: wing of 9 years ago: the history isn't in order": func(t: Dictionary) -> void: t.households[1].house.history[2].years_ago = 9,
+		"birch: roof_room of 5 years ago: no way to loft": func(t: Dictionary) -> void: t.households[1].house.history[1].erase("stair"),
+		"birch: wing of 4 years ago: kitchen is on another floor": func(t: Dictionary) -> void: t.households[1].house.history[2].through = "kitchen",
+		"birch: wing of 4 years ago: \"against\" names no older room": func(t: Dictionary) -> void: t.households[1].house.history[2].against = "hall",
+		"birch: wing of 4 years ago: needs a side": func(t: Dictionary) -> void: t.households[1].house.history[2].erase("side"),
+		"birch: wing of 4 years ago: the left of kitchen is taken": func(t: Dictionary) -> void:
+			t.households[1].house.history[1] = {"kind": "bay", "years_ago": 5, "why": "W.", "side": "left", "against": "kitchen",
+				"stair": {"kind": "ladder", "from": "kitchen"}, "rooms": [_room("loft", 1, ["cy_birch"])]},
+		"birch: roof_room of 5 years ago: loft is on floor 0": func(t: Dictionary) -> void:
+			t.households[1].house.history[1].rooms[0].floor = 0
+			t.households[1].house.history[2].through = "loft"
+			t.households[1].house.history[2].rooms[0].floor = 0,
+		"birch: roof_room of 28 years ago: cy_birch wasn't born": func(t: Dictionary) -> void: t.households[1].house.history[1].years_ago = 28,
+		"birch: moat of 4 years ago: no kind of addition": func(t: Dictionary) -> void:
+			t.households[1].house.history[2].kind = "moat"
+			t.households[1].house.history[1].rooms[0].sleeps = ["cy_birch", "di_birch"],
+	}
+	for problem: String in cases:
+		var town := _town()
+		cases[problem].call(town)
+		var problems := TownRecords.problems(town, _around())
+		assert_eq(Array(problems), [problem])
+
+
+func test_a_sheet_is_about_the_same_person() -> void:
+	var around := _around()
+	around.npcs["bo_ash"] = {"name": "Bo Ash", "age": 30.0, "race": "human"}
+	assert_eq(TownRecords.problems(_town(), around), PackedStringArray())
+	around.npcs.bo_ash.age = 31.0
+	assert_eq(Array(TownRecords.problems(_town(), around)), ["bo_ash: another age than in their sheet"])
+
+
+func test_an_id_is_used_in_one_town() -> void:
+	var other := _town()
+	other.households.remove_at(1)
+	assert_eq(Array(TownRecords.shared_ids([_town(), other])), ["ann_ash", "bo_ash"])

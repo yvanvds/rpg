@@ -63,6 +63,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`tech.md`](tech.md) | The engine, the tools and their versions. |
 
 These are not design files, and stay where they are: [`WORLD.md`](../WORLD.md)
-(the authored world, for the owner) and
+(the authored world, for the owner), with
+the people of each town in [`docs/towns/`](../towns/honeywell.md), and
 [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md) (the runbook for the AI asset
 pipeline).
