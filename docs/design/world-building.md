@@ -1079,7 +1079,7 @@ Terrain3D can have 32, so there is room for one more.
 | Roads | cobbles |
 
 **The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them, and so are the cobbles of
-the paved roads (#382), on 2026-12-26; the four for beds, banks and coasts (#307) are still `draft`. The eight
+the paved roads (#382), on 2026-12-26; the four for beds, banks and coasts (#307) on 2026-12-30. The eight
 textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
 their blades of grass were longer than an arm, and their tiles showed as squares.
 

@@ -581,7 +581,7 @@ ice. Glow, shape and size mark what is magic about them, and not their colour.
 
 ## Cacti and other plants of the desert
 
-What grows and stands in the Ochre Waste (#415), and still `draft`. The same tool builds it into `assets/wonders/`, with the shapes of [`tools/desert_shapes.gd`](../../tools/desert_shapes.gd); where it stands is in
+What grows and stands in the Ochre Waste (#415), approved. The same tool builds it into `assets/wonders/`, with the shapes of [`tools/desert_shapes.gd`](../../tools/desert_shapes.gd); where it stands is in
 [World building](world-building.md#the-ochre-waste). Each is made anew for each level of detail, from the same trunk and arms with fewer sides and fewer leaves, and there are two or three of most, so that one does not meet the same one again.
 
 | Kinds | What they are |
@@ -633,7 +633,7 @@ What people keep by the water of the desert's settlements (#450), approved by th
 
 ## The water plants
 
-Made in #418, and still `draft`. Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in
+Made in #418 (approved). Where they stand is in [The water plants](world-building.md#the-water-plants). [`tools/generate_water_plants.gd`](../../tools/generate_water_plants.gd) builds them into `assets/plants/`, in
 the same way as the small plants of [the undergrowth](#the-undergrowth), each near by and lighter for farther away:
 
 | Plant | What it is |
