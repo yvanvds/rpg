@@ -94,7 +94,7 @@ def check(world, layout, caves, forests, what, what_fell, godot):
     print(f"{len(facts['signs'])} signpost trees with {sum(len(one['arms']) for one in facts['signs'])} names" + (f"; none at {', '.join(bare)}" if bare else ""))
     if len(facts["landmarks"]) != len(settings["places"]):
         there = {place["id"] for place in facts["landmarks"]}
-        problems.append(f"not all places of wonders.json and guard_trees.json are there, but for {', '.join(place['id'] for place in settings['places'] if place['id'] not in there)}")
+        problems.append(f"not all places of wonders.json, guard_trees.json and resting_places.json are there, but for {', '.join(place['id'] for place in settings['places'] if place['id'] not in there)}")
     return problems
 
 

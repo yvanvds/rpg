@@ -8,7 +8,7 @@ extends Node3D
 ##     godot scenes/debug/asset_look.tscn -- --show umbrella_tree_a --rain 1                    # as it is in the rain
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.tscn -- --show dewlight --hour 14 --hour 23 --out DIR   # pictures
 ##
-## H goes on to the next hour, V to the next wind, and R begins and ends the rain that an umbrella tree feels (#463); none is seen to fall. A signpost tree has some [constant NAMES]. With --out it writes <DIR>/<hour>.jpg for each hour given, or for all of [constant HOURS], and ends.
+## H goes on to the next hour, V to the next wind, and R begins and ends the rain that an umbrella tree (#463) and a weathervane thistle (#465) feel; none is seen to fall. A signpost tree has some [constant NAMES]. With --out it writes <DIR>/<hour>.jpg for each hour given, or for all of [constant HOURS], and ends.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const USAGE := "-- --show ID [--show ID]... [--palette ID] [--ground NAME] [--wind LEVEL] [--rain 0|1] [--hour HOUR]... [--out DIR]"
@@ -141,6 +141,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		for tree in shown.values():
 			if tree is UmbrellaTree:
 				tree.rains = _rain
+			elif tree is WindThistle:
+				tree.feels = _rain
 
 
 func _make(id: String) -> Node3D:
@@ -155,6 +157,10 @@ func _make(id: String) -> Node3D:
 				by_road.rains = _rain
 				by_road.camera = _player.get_node(^"%Camera3D")
 			return by_road
+		var resting := RestPlant.of(id)
+		if resting != null:
+			_begin_resting(resting)
+			return resting
 		var guard := GuardTree.of(found)
 		if guard == null:
 			return found.instantiate()
@@ -184,9 +190,19 @@ func _make(id: String) -> Node3D:
 	return root
 
 
+func _begin_resting(plant: RestPlant) -> void:
+	plant.camera = _player.get_node(^"%Camera3D")
+	if plant is WindThistle:
+		(plant as WindThistle).feels = _rain
+	elif plant is BedBush:
+		(plant as BedBush).walker = _player
+
+
 static func _box_of(thing: Node3D) -> AABB:
 	var box := AABB()
 	for mesh: GeometryInstance3D in thing.find_children("*", "GeometryInstance3D", true, false):
+		if mesh.get_parent().name == &"Steam":
+			continue
 		var own := mesh.transform * mesh.get_aabb()
 		box = own if box.size == Vector3.ZERO else box.merge(own)
 	return box

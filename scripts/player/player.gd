@@ -327,6 +327,7 @@ func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 	var on_floor := is_on_floor()
 	if here != null and on_floor:
 		speed *= PlayerSwimming.wade_factor(here.level - global_position.y, get_float_depth())
+	speed *= BedBush.pace_at(get_tree(), global_position)
 
 	var wanted := direction * speed
 	var change := acceleration if on_floor else air_acceleration

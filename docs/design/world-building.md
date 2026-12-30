@@ -2443,6 +2443,39 @@ godot scenes/world/continent.tscn -- --at=1768,356.5 --look=300 --hour=14 --weat
 
 **What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30): one signpost with four names, near by, 9.0 → 8.7 ms on Medium at 1920 × 1080 and 26.7 → 26.6 ms on the owner's settings at 2560 × 1440; two open umbrella trees above one, in the rain, 8.3 → 8.3 ms (the GPU was at work for only half of that time, so this one is not exact) and 26.6 → 26.9 ms. Nothing had to move for them.
 
+### The resting places
+
+Sixteen [resting places](nature.md#plants-of-the-resting-places) (#465) lie by the roads and tracks, each put there by hand in [`data/world/resting_places.json`](../../data/world/resting_places.json); [what stands there](trees-and-foliage.md#the-resting-places) are wonders. Each has a bed bush, a kettle gourd or a weathervane thistle, or two of those, with something to sit on and the ash of a fire:
+
+| Id and name | Where | What it has | To look at it in the game |
+| - | - | - | - |
+| `dripless_rest`, The Coachmen's Bed | beside `dripless` | bed a, gourd b; log | `--at=-89.1,2467.3 --look=347` |
+| `second_opinion`, Second Opinion | beside `late_opener` | thistle b; stumps | `--at=1089.6,-2267.8 --look=96` |
+| `cobblers_tea`, The Cobbler's Kettle | beside `cobblers_rest` | gourd a; stone | `--at=2335.8,-992.1 --look=178` |
+| `halfway_bed`, Halfway to Bed | beside `mossbrook_roof` | bed b, thistle c; stumps | `--at=-1924.1,-921.9 --look=192` |
+| `withy_kettle`, The Patched Kettle | beside `withy_roof` | gourd c; stumps | `--at=-2974.9,2463.3 --look=76` |
+| `mules_bed`, The Mule's Bed | beside `mule_umbrella` | bed c; log | `--at=941.6,4628.5 --look=337` |
+| `last_warning`, The Last Warning | beside `last_dry_spot` | thistle a, gourd b; stone | `--at=1758.8,5926.4 --look=320` |
+| `snowmelt_kettle`, Snowmelt | in the snow, by the path to Underfrost | gourd c; log | `--at=2497.1,-5196.9 --look=320` |
+| `saltgarth_watch`, The Saltgarth Watch | by the sea, east of Saltgarth | gourd a, thistle b; stone | `--at=-535.6,-6825.1 --look=28` |
+| `five_more_minutes`, Five More Minutes | in the wood between Mossgill and Coldford | bed b; stumps | `--at=704.8,-3433.5 --look=186` |
+| `trailside_down`, Trailside Down | by the coast trail west of Evenbough | bed a, thistle a; stone | `--at=-6130.3,-1332.5 --look=312` |
+| `gale_and_kettle`, The Gale and Kettle | the east coast road north of Washford | gourd b, thistle c; log | `--at=6518.6,-755.2 --look=116` |
+| `the_optimist`, The Optimist | the Ochre Waste, south-west of Sandglass | thistle c; stone | `--at=4141.4,4216.9 --look=180` |
+| `tollmans_nap`, The Tollman's Nap | the cobbled road from Barleymoot to Cogwater | bed c, gourd a; stumps | `--at=1588.9,2950.5 --look=148` |
+| `lapwing_lodging`, Lapwing Lodging | the poppy fields north of Lapwing Green | bed b, gourd c; log | `--at=-3989.5,3168.9 --look=180` |
+| `two_opinions`, The Two Prophets | between Sedgeford and Sedgemouth | thistle a, thistle b; stumps | `--at=-4464.6,5049.1 --look=108` |
+
+Start with `godot scenes/world/continent.tscn --` and what the table says, and if need be `--hour=22` or `--weather=clear`. **U** goes on to the next weather, after clear, wind and mist rain: a thistle then closes, and rings, before the first drops.
+
+- **The file** says of each its `id`, `name` and `why` (a line of its story), where it `lies` (x, z and the way in which one looks who comes from the road), how many metres round that the ground is `trodden`, and its `pieces`, each with its `at`, metres to the right and ahead, and its `way`: 0 has the front of a bed or a gourd towards the road.
+- **[`rests.py`](../../tools/worldgen/rests.py) reads it**, for three builders. `build_wonders.py` puts them down. `build_regions.py` paints the trodden ground bare. `build_meadows.py` keeps the bushes out.
+- **Where one piece has no room**, between trees, rocks, roads, water and settlements, `build_wonders.py` prints `NO ROOM` and leaves that whole place out, and `check_wonders.py` fails.
+- **The game finds them by id**: `WonderField.rest_plant(BedBush.BEGINS, "mules_bed")`, or the nearest with `rest_plants_near()`. The second of a kind at one place has `_2` after its id. The built world lists them under `rests`.
+- **A gourd can stand anywhere**: as a piece of a place in `wonders.json` it has the id of that place, and `"boils": "over"` there makes it one that has boiled over for years.
+
+**Nothing had to move or go for them.** **What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30), at `dripless_rest` with its bush and its gourd: in the bush 9.3 → 8.7 ms on Medium at 1920 × 1080; before it 8.8 → 8.9 ms (the GPU was at work for only half of that time, so this one is not exact), and before it 35.1 → 34.8 ms on the owner's settings at 2560 × 1440 (turns between 30 and 36 ms, because other work ran beside it). In the bush that was not measured on those settings.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes

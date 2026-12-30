@@ -533,6 +533,11 @@ func _by_clock(hours: float) -> Dictionary:
 	return with_magic(in_climates(random_seed, hours, climates), magic[0], magic[1] * magic_here.get(magic[0], 0.0))
 
 
+## What the weather will be here [param hours] of the game from now, the parts of [constant FAIR]: for what feels it coming. When it is [member fixed], that.
+func ahead(hours: float) -> Dictionary:
+	return _by_clock(_time() + hours) if fixed.is_empty() else _wanted
+
+
 func _time() -> float:
 	return clock.day * 24.0 + clock.hour if clock != null else 0.0
 

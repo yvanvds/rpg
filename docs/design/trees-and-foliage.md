@@ -307,6 +307,28 @@ Made in #463 (draft): [signpost trees and umbrella trees](nature.md#trees-that-m
 
 [The small scene](#to-look-at-one-by-day-and-at-night) shows both: `--show signpost_a` has some names, and **R** (or `--rain 1`) opens an umbrella tree. [`tests/test_roadside_trees.gd`](../../tests/test_roadside_trees.gd) has the player walk against them, stand under a roof in the rain, and wait for it to fold.
 
+### The resting places
+
+Made in #465 (draft): the [plants of the resting places](nature.md#plants-of-the-resting-places) and what travellers left there. They are wonders too: [`tools/rest_shapes.gd`](../../tools/rest_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it. The three plants move, so each is a node of its own in the game, a [`RestPlant`](../../scripts/world/rest_plant.gd); a part that
+moves by itself, such as a lid or a bell, is a node in its scene.
+
+**A bed bush**, `bed_bush_a`, `_b` (with a high back) and `_c` (long, low, with a few flowers), is a soft hull of moss and down under some 2,300 cards of leaves. [`bed_bush.gdshaderinc`](../../scenes/world/bed_bush.gdshaderinc) moves both, and [`BedBush`](../../scripts/world/bed_bush.gd) says how far:
+
+- **It closes** in 1.7 s round who steps into the hollow, and opens in 1.3 s when they leave. In three of ten times it lets go 0.45 to 0.85 s late.
+- **It holds nobody.** Only the low cushion in the hollow is solid. In its rim the player goes at 0.62 of their speed, and at 0.3 as long as it is late: so to leave it takes less than a second longer than on open ground, on every side. Leaves right before the camera are not drawn, and nothing stops the camera.
+- **Who saved in it** wakes up in it, closed in as they were.
+- **For sleeping**: `guest` is who is in it, `entered` and `left` are signals, and `bed()` says where one lies.
+
+**A kettle gourd**, `kettle_gourd_a` (on three legs), `_b` (a bottle gourd on a crook) and `_c` (wide, between two posts, with a copper patch), is a skin with its colours in the mesh and [metal](#the-trees-that-mages-made) as the taps of the water trees have. [`KettleGourd`](../../scripts/world/kettle_gourd.gd) has its lid rattle; the
+steam is a few cards that a shader sends up ([`steam.gdshader`](../../scenes/world/steam.gdshader)). `"boils": "over"` gives it a hopping lid, more steam, and froth down its sides. For tea, `tap()` is where that comes out.
+
+**A weathervane thistle**, `wind_thistle_a`, `_b` (tall, with three heads that never opened) and `_c` (low and crooked), has a head with a blend shape `closed`. [`WindThistle`](../../scripts/world/wind_thistle.gd) turns it with the one [wind](wind.md), and asks the weather what comes in 0.65 hours of the game, 39 s (`Weather.ahead`). It
+closes in 4.2 s and the bell rings for 9 s; 12 to 40 s after the rain it opens. When one sets the weather by hand it closes at once, before the clouds are there. `WindThistle.rang` is for the sound, later.
+
+**What travellers left**: `rest_log`, `rest_stumps`, `rest_stone`, `old_fire_a` and `old_fire_b` (with a stick for a pot), put together from the dead wood and the rocks that there were. They don't move.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows them all; there **R** closes a thistle, and one can step into a bush. [`tests/test_resting_places.gd`](../../tests/test_resting_places.gd) has the player walk into the bushes and out on every side, save in one, and look round, and waits for rain with the thistles.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
@@ -629,7 +651,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.t
 
 - **Walk round it** as in the game. **H** goes on to the next hour (14, 19.5 and 23, or those given), **V** to the next wind.
 - **`--palette`** gives the leaves the colours of [a forest](#leaf-colours); **`--ground`** is a texture of `assets/ground/`, such as `moss`, `leaves_large`, `desert_gravel` or `snow_soft` (`soil_turf` if not given).
-- **`--rain 1`** or **R** lets an umbrella tree feel rain; none is seen to fall.
+- **`--rain 1`** or **R** lets an umbrella tree and a weathervane thistle feel rain; none is seen to fall.
 - **What glows does so as in the game**, with the light that it throws on the ground and on the player.
 - **What it does not show**: other trees round it and the shade of a forest, a slope, how it looks from far away, and how often one meets it. For that, [try it on a few tiles of the world](world-building.md#a-few-tiles-at-a-time).
 

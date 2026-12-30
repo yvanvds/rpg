@@ -442,6 +442,36 @@ func test_a_guard_tree_has_its_ring_to_itself_or_is_left_out() -> void:
 	assert_string_contains(output[0], "[[1.0, 1.0, 0.0, 0.0]]")
 
 
+## A resting place (#465) has its pieces as it lists them, and the game finds them by its id; one of which a piece has no room is left out, which is said. A gourd can stand at any place, and boil over there.
+func test_a_resting_place_is_there_whole_or_is_left_out() -> void:
+	if not _has_world():
+		return
+	var wonders := _wonders()
+	for kind: String in ["bed_bush_a", "kettle_gourd_b", "rest_stone"]:
+		wonders.kinds[kind] = {"tilt": 0.0}
+	wonders.places[0].pieces.append({"kind": "kettle_gourd_b", "at": [WARDEN.x - 14.0, WARDEN.y], "boils": "over"})
+	var pieces: Array = [{"kind": "bed_bush_a", "at": [-2, 1], "way": 20}, {"kind": "kettle_gourd_b", "at": [2, 1]}, {"kind": "rest_stone", "at": [1, -2], "way": 0, "size": 1.0}]
+	_write("resting_places.json", {"places": [{"id": "nap", "name": "The Nap", "why": "One is tired.", "lies": [WARDEN.x, WARDEN.y, 90], "trodden": 4.0, "pieces": pieces},
+			{"id": "drafty", "name": "The Drafty One", "why": "It stands in the road.", "lies": [0, World.ROAD_Z, 0], "trodden": 4.0, "pieces": pieces}]})
+	var built := _build(wonders)
+	var checked := _run(CHECK, ["--wonders", _scratch("wonders.json")])
+	wonders.places[0].pieces[-1].boils = "jam"
+	var wrong := _build(wonders)
+	DirAccess.remove_absolute(_scratch("resting_places.json"))
+	assert_eq(built[0], 0, built[1])
+	assert_string_contains(built[1], "NO ROOM: the resting place drafty is left out")
+	assert_string_contains(checked[1], "but for drafty")
+	assert_ne(wrong[0], 0)
+	assert_string_contains(wrong[1], "and not jam")
+	var field: WonderField = autofree(WonderField.open(_scratch("world")))
+	assert_eq(field.rests.map(func(rest: Dictionary) -> String: return rest.id), ["court", "nap"])
+	var bed := field.rest_plant(BedBush.BEGINS, "nap")
+	assert_almost_eq(Vector2(bed.position.x, bed.position.z), WARDEN + Vector2(1, -2), Vector2(0.05, 0.05), "to the left and ahead, for who looks east")
+	assert_eq((field.rest_plant(KettleGourd.BEGINS, "nap") as KettleGourd).boils, KettleGourd.GENTLY)
+	assert_eq((field.rest_plant(KettleGourd.BEGINS, "court") as KettleGourd).boils, KettleGourd.OVER)
+	assert_eq(field.trodden_in(Rect2(WARDEN.x - 2, WARDEN.y - 2, 4, 4)).size(), 1)
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
