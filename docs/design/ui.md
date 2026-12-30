@@ -172,6 +172,11 @@ fantasy" look for the UI, which the 3D world's move to
     signals. `Player.show_message` is a toast too ("Pack full", "Game
     saved", "Saving is off"); warnings and failures get their title
     colours. They fade per the motion rules.
+  - The **caption** (`Hud.say`, #462), low in the middle, says what somebody calls
+    out who is not in a talk with the player, with their name over it, as the
+    [burning bush](npcs.md#the-burning-bush) does. It shows whether the player looks at
+    them or not, stays for as long as it takes to read (3 s at least), and
+    makes way for a talk.
 
   Health, aether and stamina bars, dials, the hotbar, the minimap and the
   pause menu are still to come.

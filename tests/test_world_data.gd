@@ -388,6 +388,30 @@ func test_world_doc_matches_the_data() -> void:
 		assert_string_contains(doc, npc.name)
 		assert_string_contains(doc, "`%s`" % npc.id)
 		assert_string_contains(doc, npc.race)
+	for voice in world.voices.values():
+		assert_string_contains(doc, voice.name)
+		assert_string_contains(doc, "`%s`" % voice.id)
+		assert_string_contains(doc, voice.race)
+
+
+func test_a_voice_is_found_but_is_no_resident() -> void:
+	var world := _load(WorldDataScript.DEFAULT_DIR)
+	assert_eq(world.voices.keys(), ["burning_bush"])
+	assert_eq(world.get_npc("burning_bush").name, "The Burning Bush")
+	assert_does_not_have(world.npc_ids(), "burning_bush")
+	assert_eq(_load(VALID_DIR).voices, {}, "a world needs none")
+
+
+func test_what_a_voice_calls_is_checked() -> void:
+	var world := _load(WorldDataScript.DEFAULT_DIR)
+	var calls: Dictionary = world.get_npc("burning_bush").calls.duplicate(true)
+	calls.erase("gone")
+	calls.near = [" "]
+	calls.sing = ["La."]
+	world._check_calls("voices/b.json", calls)
+	assert_eq(world.errors.size(), 3, "\n".join(world.errors))
+	for part: String in ["calls.gone", "calls.near", "unknown key \"sing\""]:
+		assert_true(Array(world.errors).any(func(error: String) -> bool: return error.contains(part)), part)
 
 
 ## Who has water in the desert has a garden by it (#450): at its edge, where no house will stand.

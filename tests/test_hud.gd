@@ -48,6 +48,19 @@ func test_a_message_is_a_toast() -> void:
 	assert_eq(_hud.last_toast(), Hud.toast_text(card))
 
 
+func test_what_somebody_calls_out_is_a_caption_for_a_while() -> void:
+	assert_false(_hud.caption.visible)
+	var short := _hud.say("The Burning Bush", "Mortal!")
+	assert_eq(short, Hud.CAPTION_LEAST)
+	assert_gt(_hud.say("The Burning Bush", "I am in the middle of a sentence, and it is a long one, so you will wait."), short)
+	assert_true(_hud.caption.visible)
+	assert_eq(_hud.caption_name.text, "The Burning Bush")
+	await wait_seconds(short + 0.2)
+	assert_true(_hud.caption.visible, "the first one's time doesn't take the second away")
+	_hud.hush()
+	assert_false(_hud.caption.visible)
+
+
 func test_what_goes_into_a_watched_inventory_is_toasted_once() -> void:
 	var pack := Inventory.new()
 	_hud.watch_inventory(pack)

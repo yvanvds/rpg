@@ -34,6 +34,7 @@ const GRASS := &"world_walk_grass"
 const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
+const CONVERSATION := "res://scenes/ui/conversation.tscn"
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
 const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
 		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
@@ -112,6 +113,9 @@ var trees: TreeField
 var rocks: RockField
 ## The mushrooms, the crystals and the ice, or null.
 var wonders: WonderField
+## The voice of the burning bush (#462), and the window in which one talks with it; or null where it doesn't stand.
+var talking_bush: TalkingBush
+var conversation: Conversation
 ## The bushes of the open land, or null.
 var bushes: TreeField
 ## The tracks in snow and sand.
@@ -569,6 +573,11 @@ func _open_wonders(facts: Dictionary) -> void:
 		wonders.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 		if grass != null:
 			grass.map.wonders = wonders
+		talking_bush = TalkingBush.of(wonders, player)
+		if talking_bush != null:
+			add_child(talking_bush)
+			conversation = (load(CONVERSATION) as PackedScene).instantiate()
+			add_child(conversation)
 
 
 func _open_meadows(facts: Dictionary) -> void:

@@ -241,7 +241,7 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	var people: Array[CollisionObject3D] = [player]
 	for npc in npcs:
 		_them.append(Subject.new(npc))
-		people.append(npc)
+		people.append_array(npc.get_bodies())
 	_panel_top = PANEL_GUESS
 	_panel_part = Rect2(-0.5, -1.0, 1.0, PANEL_GUESS + 1.0)
 	_blockers = SightBlockers.new(get_world_3d(), people)

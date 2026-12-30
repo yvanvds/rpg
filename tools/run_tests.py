@@ -345,6 +345,7 @@ SECONDS = {
     "tests/test_wonders_solid.gd": 73,
     "tests/test_gardens_solid.gd": 13,
     "tests/test_water_trees.gd": 12,
+    "tests/test_talking_bush_continent.gd": 28,
     "tests/test_guard_trees.gd": 33,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 5,

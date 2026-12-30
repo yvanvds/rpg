@@ -57,6 +57,8 @@ func _init(player: Player, npc: Node3D) -> void:
 	_direction = _way().normalized()
 	if npc.has_method(&"eye_position"):
 		_distance = distance_for(npc.eye_position().y - player.eye_position().y)
+	if npc.has_method(&"get_talk_distance"):
+		_distance = maxf(_distance, npc.get_talk_distance())
 	if player.swimming or _way().length() <= _distance + LEAST:
 		is_over = true
 	elif player.is_on_floor():

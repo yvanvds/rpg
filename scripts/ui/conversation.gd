@@ -266,8 +266,13 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	quest_log = brain.registry.hooks.call("get_quest_log") as QuestLog \
 			if brain.registry.hooks != null and brain.registry.hooks.has_method("get_quest_log") else null
 	_start([the_npc], the_player)
-	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
-	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
+	_panel.accessibility_name = "Conversation with %s" % _in_sentence(npc.display_name())
+	_append("[i]You approach %s.[/i]" % _escape(_in_sentence(npc.display_name())))
+	var said := npc.get_opening_line()
+	if said != "":
+		brain.has_said(said)
+		_show_line(said)
+		_append("[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(said)])
 	_hand_over()
 	_show_offer()
 	opened.emit(npc)
@@ -300,11 +305,8 @@ func open_hearing(case: Dictionary, judges: Array[Npc], the_player: Player) -> H
 
 ## [param the_npc]'s side of a conversation with [param the_player].
 func _make_brain(the_npc: Npc, the_player: Player) -> NpcBrain:
-	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
-	# preload cycle through scenes/npc/npc.tscn).
-	var hooks := the_npc.get_parent().get("world_hooks") as NpcWorldHooks
 	var made := NpcBrain.new(the_npc.npc_id, _world(), _provider(),
-			NpcActionRegistry.create_default(hooks, the_npc.memory, _world()), the_npc.memory)
+			NpcActionRegistry.create_default(the_npc.get_world_hooks(), the_npc.memory, _world()), the_npc.memory)
 	made.inventory = the_npc.inventory
 	made.player_name = the_player.character_name
 	made.player_looks = the_player.appearance
@@ -394,6 +396,8 @@ func close() -> void:
 		brain.abandon_turn()
 	if brain != null:
 		brain.finish()
+	if hearing == null and not ended and is_instance_valid(the_npc):
+		the_npc.left_by_player(busy)
 	var the_hearing := hearing
 	hearing = null
 	_session += 1
@@ -815,7 +819,8 @@ func _set_input_enabled(enabled: bool) -> void:
 	_message_input.editable = enabled
 	_speak_button.disabled = not enabled
 	_give_button.disabled = not enabled
-	_give_button.visible = hearing == null
+	# Where there is no village nothing changes hands.
+	_give_button.visible = hearing == null and npc != null and npc.village != null
 
 
 func _speak(text: String) -> void:
@@ -842,8 +847,13 @@ func _clear_notes() -> void:
 	_narration.hide()
 
 
+## "Marta" of "Marta Hollyhock", but all of "The Burning Bush", which is no name.
 static func _first_name(full_name: String) -> String:
-	return full_name.get_slice(" ", 0)
+	return full_name if full_name.begins_with("The ") else full_name.get_slice(" ", 0)
+
+
+static func _in_sentence(full_name: String) -> String:
+	return "the " + full_name.trim_prefix("The ") if full_name.begins_with("The ") else full_name
 
 
 func _append(bbcode: String) -> void:

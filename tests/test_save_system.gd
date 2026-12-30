@@ -107,6 +107,16 @@ func test_what_nobody_registered_for_stays_in_the_save() -> void:
 	assert_does_not_have(_saves.collect().world, "quests", "a new game knows nothing of it")
 
 
+func test_an_entry_that_nobody_there_has_stays_beside_those_they_have() -> void:
+	var data: Dictionary = _saves.collect()
+	data.directories.npc_memory = {"bo": {"summary": "I know them."}, "bush": {"summary": "Old."}}
+	assert_eq(_saves.write_slot(data), OK)
+	assert_eq(_saves.load_game(), OK)
+	_saves.unregister_directory("npc_memory")
+	_saves.register_directory("npc_memory", func() -> Dictionary: return {"bush": {"summary": "New."}}, func(_data: Dictionary) -> void: pass)
+	assert_eq(_saves.collect().directories.npc_memory, {"bo": {"summary": "I know them."}, "bush": {"summary": "New."}})
+
+
 func test_a_new_game_can_start_from_given_sections() -> void:
 	assert_eq(_saves.save_game(), OK)
 	var before := FileAccess.get_file_as_string(_slot().path_join(_saves.WORLD_FILE))

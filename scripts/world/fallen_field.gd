@@ -132,6 +132,11 @@ func is_solid(piece: int) -> bool:
 	return not _shapes[_number_of_kind(piece)].is_empty()
 
 
+## What is solid of the piece of that number now, or null while nobody is near.
+func body_of(piece: int) -> StaticBody3D:
+	return _solid.get(piece)
+
+
 func _number_of_kind(piece: int) -> int:
 	return _firsts.bsearch(piece, false) - 1
 

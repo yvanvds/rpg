@@ -231,6 +231,41 @@ town is built:
 - **Tests**: some tests loop over every NPC.
 - **Portraits**: at about 55 KB each, they cannot all be committed.
 
+## The burning bush
+
+**Built in #462 (2026-12-30).** The [burning bush](nature.md#trees-that-mages-made) in the desert talks. The
+owner chose its character and what is behind it; the story is in
+[`WORLD.md`](../WORLD.md#the-burning-bush), and its sheet in
+[`data/voices/burning_bush.json`](../../data/voices/burning_bush.json).
+
+- **A talk with it is a talk with an NPC**: the same window, prompt, checks and memory.
+  `TalkingBush` ([`scripts/npc/talking_bush.gd`](../../scripts/npc/talking_bush.gd)) is an `Npc` without a body,
+  a gaze or a schedule: the bush that one sees and bumps into is the world's, and this
+  is only its voice. The humour comes from its pride: it never jokes.
+- **It is a voice, not a resident.** Its sheet has no schedule, goods, relationships or faction, and it has no part in the news,
+  the law or the quests. `WorldData.get_npc` finds it, `npc_ids()` doesn't list it.
+- **It can't go anywhere or bring anything**, by the engine: `RootedWorldHooks` names the actions that it can never do
+  (`impossible_actions`), so that its prompt doesn't offer them, and refuses one that the model proposes all the same.
+- **What it says by itself is written**, and the engine picks it: no LLM is asked. The lines are in the sheet's `calls`, and all of a list are
+  used before one comes again.
+
+  | List | When |
+  |---|---|
+  | `first` | the player comes within 9 m for the first time |
+  | `near`, `known`, `fond`, `wary` | they come again after being 30 m off, by what it remembers and its attitude |
+  | `leaving`, `cut` | they walk 2.5 m from where a talk ended; `cut` when its answer wasn't there yet |
+  | `gone` | they are 14 m off after a talk. Then it sulks, for up to 4 minutes |
+  | `back` | they come back after that, or turn round at once |
+
+  They show as a caption of the [HUD](ui.md), also when the bush is behind the camera. A talk opens with what it has just called, and
+  the model knows that it did. That somebody walked off, and what it called after them, goes into its memory.
+- **Its flames answer** (`FireLight.burns`): up when it is proud or angry, low when it is sad or sulks, flickering while it listens and beating while it
+  speaks. The small light that one sees from afar doesn't follow: nobody would notice.
+- **One talks to it from the edge of its fire**, 2.7 m from its middle, and the camera shows its flames where it would show a head.
+
+`tests/test_talking_bush.gd` has what it does by itself, `tests/test_talking_bush_continent.gd` meets it in the game, and
+`tests/test_talking_bush_live.gd` has four short talks with the real model.
+
 ## NPC memory
 
 NPCs remember the player across sessions; their memory is persisted in

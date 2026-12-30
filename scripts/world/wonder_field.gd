@@ -114,6 +114,12 @@ func of_kind(id: String, place: Vector3, reach: float) -> PackedInt32Array:
 	return PackedInt32Array(Array(near(place, reach)).filter(func(piece: int) -> bool: return kind_of(piece) == id))
 
 
+## The number of the bush that burns, or -1 where there is none.
+func burning_bush() -> int:
+	var kind := _kinds.find(BURNING_BUSH)
+	return _ranges[kind].x if kind >= 0 else -1
+
+
 ## The numbers of the water trees with a tap whose tap is within [param reach] metres of [param place].
 func taps_near(place: Vector3, reach: float) -> PackedInt32Array:
 	return PackedInt32Array(Array(near(place, reach + 2.0 * TAP.z)).filter(func(piece: int) -> bool:

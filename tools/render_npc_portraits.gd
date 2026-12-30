@@ -6,7 +6,9 @@ extends SceneTree
 ## gear, or its KayKit "model", unarmed), written to
 ## assets/mossbrook_portraits/<npc_id>.png,
 ## and the silhouette an NPC without a portrait gets
-## (assets/mossbrook_portraits/silhouette.png).
+## (assets/mossbrook_portraits/silhouette.png). What talks and is nobody
+## (data/voices/, the burning bush) is drawn whole, from the scene of its id in
+## assets/wonders/.
 ##
 ## Each model stands in its idle pose in an offscreen viewport, turned a
 ## little, under a warm key light, a cool fill and a rim light, seen from
@@ -54,6 +56,11 @@ const FOV_DEG := 24.0
 const VIEW_DIRECTION := Vector3(0.0, 0.12, 1.0)
 ## The ground: lit at 50 % 30 %, iron-700 out to surface-well at the edge.
 const GROUND_CENTER := Vector2(0.5, 0.3)
+## What a voice looks like, and the box of it that is shown, on the ground that
+## it stands on: its light would not show on a transparent one.
+const VOICE_SCENE := "res://assets/wonders/%s.scn"
+const VOICE_BOX := AABB(Vector3(-1.3, -0.4, -0.5), Vector3(2.6, 2.5, 1.0))
+const VOICE_SEC := 1.5
 ## The model the silhouette is cut from.
 const SILHOUETTE_MODEL := "Knight"
 
@@ -68,6 +75,8 @@ func _init() -> void:
 	var owned := {}
 	for npc_id: String in _world.npc_ids():
 		owned[npc_id] = [NpcPortrait.path_for(npc_id)]
+	for id: String in _world.voices:
+		owned[id] = [NpcPortrait.path_for(id)]
 	owned[SILHOUETTE_ID] = [NpcPortrait.SILHOUETTE]
 	var manifest: RefCounted = AssetManifest.open()
 	var build: Variant = manifest.select("render_npc_portraits.gd", owned, OS.get_cmdline_user_args())
@@ -124,6 +133,13 @@ func _render_all(ids: Array, manifest: RefCounted) -> void:
 	var ok := true
 	for id: String in ids:
 		var silhouette := id == SILHOUETTE_ID
+		if _world.voices.has(id):
+			var shown := await _render_voice(viewport, camera, environment, id, ground)
+			if _save(shown, NpcPortrait.path_for(id)):
+				written.append(NpcPortrait.path_for(id))
+			else:
+				ok = false
+			continue
 		var sheet: Dictionary = {"model": SILHOUETTE_MODEL} if silhouette else _world.npcs[id]
 		var path := NpcPortrait.SILHOUETTE if silhouette else NpcPortrait.path_for(id)
 		var image := await _render(viewport, camera, sheet, silhouette)
@@ -155,6 +171,32 @@ func _render(viewport: SubViewport, camera: Camera3D, sheet: Dictionary, silhoue
 	_frame(camera, model)
 	var image := await _grab(viewport)
 	model.free()
+	return image
+
+
+## The voice [param id] before [param ground], at the portrait size.
+func _render_voice(viewport: SubViewport, camera: Camera3D, environment: Environment, id: String, ground: Image) -> Image:
+	var thing: Node3D = (load(VOICE_SCENE % id) as PackedScene).instantiate()
+	viewport.add_child(thing)
+	var sky := CanvasLayer.new()
+	sky.layer = -100
+	var picture := TextureRect.new()
+	picture.texture = ImageTexture.create_from_image(ground)
+	sky.add_child(picture)
+	viewport.add_child(sky)
+	viewport.transparent_bg = false
+	environment.background_mode = Environment.BG_CANVAS
+	environment.background_canvas_max_layer = -100
+	var distance := VOICE_BOX.size.y / 2.0 / tan(deg_to_rad(FOV_DEG) / 2.0) + VOICE_BOX.size.z
+	camera.look_at_from_position(VOICE_BOX.get_center() + VIEW_DIRECTION.normalized() * distance, VOICE_BOX.get_center())
+	await create_timer(VOICE_SEC).timeout
+	var image := await _grab(viewport)
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(NpcPortrait.SIZE, NpcPortrait.SIZE, Image.INTERPOLATE_LANCZOS)
+	thing.free()
+	sky.free()
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	viewport.transparent_bg = true
 	return image
 
 

@@ -631,6 +631,7 @@
 		"res://assets/mossbrook_items/stone.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_items/trinket.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_portraits/brannoc.png": {"tool": "res://tools/render_npc_portraits.gd", "status": "approved"},
+		"res://assets/mossbrook_portraits/burning_bush.png": {"tool": "res://tools/render_npc_portraits.gd", "status": "draft"},
 		"res://assets/mossbrook_portraits/elowen.png": {"tool": "res://tools/render_npc_portraits.gd", "status": "approved"},
 		"res://assets/mossbrook_portraits/fizzwick.png": {"tool": "res://tools/render_npc_portraits.gd", "status": "approved"},
 		"res://assets/mossbrook_portraits/marta.png": {"tool": "res://tools/render_npc_portraits.gd", "status": "approved"},

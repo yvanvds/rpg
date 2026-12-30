@@ -15,6 +15,9 @@ extends CanvasLayer
 ##   order of whoever keeps the law reads "By order of the village council" and
 ##   "Order fulfilled", and the
 ##   player's short messages ([method toast]).
+## - The caption, at the bottom: what somebody calls out who is not in a talk
+##   with the player ([method say]), with who it is. It needs no answer, and
+##   shows whether the player looks at them or not.
 
 ## The toasts' eyebrows.
 const ITEM_ACQUIRED := "Item acquired"
@@ -26,17 +29,29 @@ const ORDER_FULFILLED := "Order fulfilled"
 ## How far below the middle of the screen the world prompt sits.
 const PROMPT_BELOW_CENTRE := UiTokens.SPACE_7 * 2
 
+## How many seconds a caption stays: at least, and for each letter.
+const CAPTION_LEAST := 3.0
+const CAPTION_A_LETTER := 0.06
+## How wide the text of a caption is at most, and how far it stays from the bottom.
+const CAPTION_WIDTH := 560
+const CAPTION_ABOVE_BOTTOM := UiTokens.SPACE_7 * 2
+
 ## The world data, for item icons and quest objectives; the WorldData
 ## autoload when null at ready.
 var world: Object
 
 var _inventory: Inventory
 var _quest_log: QuestLog
+## Counts what was said, so that an older caption doesn't take away a newer one.
+var _captions := 0
 
 @onready var world_prompt: Control = %WorldPrompt
 @onready var prompt_hint: BvKeyhint = %PromptHint
 @onready var prompt_name: Label = %PromptName
 @onready var toasts: BvToasts = %Toasts
+@onready var caption: Control = %Caption
+@onready var caption_name: Label = %CaptionName
+@onready var caption_text: Label = %CaptionText
 
 
 func _ready() -> void:
@@ -45,6 +60,10 @@ func _ready() -> void:
 	world_prompt.offset_top = PROMPT_BELOW_CENTRE
 	world_prompt.offset_bottom = PROMPT_BELOW_CENTRE
 	hide_prompt()
+	caption.offset_top = -CAPTION_ABOVE_BOTTOM
+	caption.offset_bottom = -CAPTION_ABOVE_BOTTOM
+	caption_text.custom_minimum_size.x = CAPTION_WIDTH
+	caption.hide()
 
 
 ## Shows the world prompt: [param key] and [param verb] ("E", "Talk"), and
@@ -64,6 +83,28 @@ func hide_prompt() -> void:
 
 func is_prompt_visible() -> bool:
 	return world_prompt.visible
+
+
+## Shows that [param who] says [param text], for as long as it takes to read.
+## Returns how many seconds that is.
+func say(who: String, text: String) -> float:
+	_captions += 1
+	var mine := _captions
+	caption_name.text = who
+	caption_text.text = text
+	caption.reset_size()
+	caption.show()
+	var stays := maxf(CAPTION_LEAST, CAPTION_A_LETTER * text.length())
+	get_tree().create_timer(stays, false).timeout.connect(func() -> void:
+		if mine == _captions:
+			caption.hide())
+	return stays
+
+
+## Takes the caption away.
+func hush() -> void:
+	_captions += 1
+	caption.hide()
 
 
 ## Shows a toast: [param eyebrow] says what happened, [param title] what it

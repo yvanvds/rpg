@@ -39,7 +39,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     was decided and why, whether it is settled, whether there was a hearing and the
     id of its order, and the
     number the next case id takes; loaded after the events and dropped with an
-    error when its event is not there);
+    error when its event is not there), `voices` (whether the
+    [burning bush](npcs.md#the-burning-bush) has met the player, and was left standing);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](npcs.md#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read

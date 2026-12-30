@@ -195,6 +195,34 @@ room, and gossip). *Secrets:* the tavern is deep in debt, she knows Brannoc is
 buying the council's drinks, and she has half-promised the Company her vote
 without telling Elowen. Tavern most of the day, the well in the afternoon.
 
+### The burning bush
+
+**The Burning Bush** (`burning_bush`,
+[`data/voices/burning_bush.json`](../data/voices/burning_bush.json)): a thorn bush, 411, in
+everlasting flames, on a rise in the Ochre Waste between Hare Wells and Long
+Shadow. Travellers call the place The Fire That Was Left On, which it finds an
+insult. It is no spirit, no god and no mage speaking from afar: the bush itself is
+conscious, and proud of it. Mortals burn up so quickly.
+
+*What it tells*: the Great Kindling. The greatest mages of the realm burned nine
+nights of spells on that rise, to kindle one mind that would outlast every king,
+and the forest that stood there drew back out of respect. The number of mages
+differs each time.
+
+*What happened*: a tired travelling mage, Wendel Tarbuck, hated getting up at night
+to put wood on. He muttered a spell over the nearest thorn bush, slept, made his tea
+on it in the morning, said "bit smoky", and walked on. He never knew that it had
+woken up, and it has never heard another word from its maker. It tells this only to
+someone it has come to trust.
+
+It has stood by the caravan ways for four centuries: it has seen much, heard more,
+since people talk freely when they think that only a fire is listening, and gets the
+rest wrong with great certainty (the sea is a well that somebody forgot to cover).
+Its sore spot is that it can't go anywhere. Whoever points that out, or walks off
+while it speaks, has won, and it knows. Who stays or comes back matters more to it
+than it will admit. How it behaves is in
+[NPCs](design/npcs.md#the-burning-bush).
+
 ## The law
 
 The village council keeps the law in Mossbrook: **Marta** and **Fizzwick**, who

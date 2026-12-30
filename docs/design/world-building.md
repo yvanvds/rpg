@@ -3933,6 +3933,10 @@ as one line naming the file.
   - `petition`, which `banish` needs: how a banished player pleads to come back,
     `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
     schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
+- `data/voices/<id>.json`: what talks and is no resident, now only
+  [the burning bush](npcs.md#the-burning-bush) (#462). An NPC's fields without `faction`, `relationships`, `schedule`,
+  `inventory` and `body`, and with `calls`: the lines that it says by itself, in lists that
+  are all required (`VOICE_CALLS` in `scripts/world/world_data.gd`).
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf, dwarf, gnome and goblin, and the rest of the race list is an
   [open question](../DESIGN.md#open-questions)), `age`, `role`, `faction` (an id, or

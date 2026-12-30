@@ -7,7 +7,7 @@ extends "res://scripts/debug/world_walk.gd"
 ## water and grass, and for now also flying, the list of places and hiding the grass. This adds what
 ## makes it a game: the character with its clothes, the pack, the recipe book and the settings, the
 ## clock with its sun and night, and saving and loading. There are no towns, NPCs, quests or law here
-## yet; what a save of the village holds of them stays in it (SaveSystem.collect).
+## yet, but for the burning bush, which talks (TalkingBush, #462); what a save of the village holds of them stays in it (SaveSystem.collect).
 ##
 ## A new game starts at the layout's first fixed point, and so does a save made in the village, whose
 ## coordinates mean nothing here. A save made here goes on where the player was, also in the water or
@@ -22,6 +22,8 @@ signal started
 
 ## This map in a save ([member Player.map]).
 const MAP := "continent"
+## Where a save has what the burning bush knows, beside its memory, which is with those of the NPCs.
+const VOICES_SECTION := "voices"
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 ## The frames drawn behind the cover at least, in which the near brooks and stones are read, the
 ## shaders are made and the light settles, and at most, however the player is.
@@ -106,6 +108,10 @@ func _exit_tree() -> void:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
 	PlayerSave.unregister(self)
+	var saves := get_node_or_null(^"/root/SaveSystem")
+	if saves != null and talking_bush != null:
+		saves.unregister_section(VOICES_SECTION)
+		saves.unregister_directory(NpcSpawner.MEMORY_DIRECTORY)
 	_let_time_go()
 
 
@@ -153,6 +159,12 @@ func _arrive() -> void:
 	recipe_book_screen.setup(player)
 	settings_screen.setup(player)
 	PlayerSave.register(player, _save_player, _load_player)
+	var saves := get_node_or_null(^"/root/SaveSystem")
+	if saves != null and talking_bush != null:
+		saves.register_section(VOICES_SECTION, func() -> Dictionary: return {talking_bush.npc_id: talking_bush.save_state()},
+				func(data: Dictionary) -> void: talking_bush.load_state(data.get(talking_bush.npc_id, {})))
+		saves.register_directory(NpcSpawner.MEMORY_DIRECTORY, func() -> Dictionary: return {talking_bush.npc_id: talking_bush.memory.to_dict()},
+				func(data: Dictionary) -> void: talking_bush.memory.from_dict(data.get(talking_bush.npc_id, {})))
 	if _has_place:
 		_go_on()
 	else:
