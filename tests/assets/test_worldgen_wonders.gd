@@ -462,3 +462,93 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		var built := _build(wonders)
 		assert_ne(built[0], 0)
 		assert_string_contains(built[1], wrong[1])
+
+
+## Each at the end of a road, as far from the fork as the world goes, and the way that the road to it takes from the fork, in degrees from north over east (#463).
+const FORK := Vector2(-200, 100)
+const VILLAGES := {"northend": [Vector2(-200, -70), 0.0], "eastend": [Vector2(0, 80), 84.3], "westend": [Vector2(-450, 100), 270.0]}
+const ROADS := """
+import json, sys
+import numpy as np
+folder, at = sys.argv[1], json.load(open(sys.argv[2]))
+lines, facts, first = [], [], 0
+for name, (x, z) in at['ends'].items():
+    a, b = np.array(at['fork'], float), np.array([x, z], float)
+    long = float(np.hypot(*(b - a)))
+    t = np.linspace(0.0, 1.0, int(long / 2.0) + 1)[:, None]
+    line = np.column_stack([a + t * (b - a), np.full(len(t), 100.0), np.full(len(t), 3.0)])
+    facts.append({'id': 'road_' + name, 'from': 'fork_1', 'to': name, 'importance': 'main', 'surface': 'earth', 'width': 3.0, 'length': long, 'count': len(line), 'first': first, 'crossings': []})
+    first += len(line)
+    lines.append(line)
+np.save(folder + '/roads.npy', np.concatenate(lines).astype(np.float32))
+json.dump({'roads': facts}, open(folder + '/roads.json', 'w'))
+"""
+
+
+## A signpost tree stands at a fork and tells the truth; one put there by hand says what it is told to, and the check finds a lie at a fork.
+func test_a_signpost_stands_at_a_fork_and_tells_the_truth() -> void:
+	if not _has_world() or not _make_ground("roads", -600.0):
+		return
+	_world = "roads"
+	var layout := FileAccess.get_file_as_string(_scratch("layout.json"))
+	var ends := {}
+	var villages: Array = []
+	for id: String in VILLAGES:
+		var at: Vector2 = VILLAGES[id][0]
+		ends[id] = [at.x, at.y]
+		villages.append({"id": id, "name": id.capitalize(), "kind": "city" if id == "westend" else "town", "at": ends[id], "radius": 12})
+	_write("layout.json", {"features": [], "settlements": villages})
+	var output := []
+	_write("ends.json", {"fork": [FORK.x, FORK.y], "ends": ends})
+	assert_eq(OS.execute(_python(), PackedStringArray(["-B", "-c", ROADS, _scratch("roads/ground"), _scratch("ends.json")]), output, true), 0, "".join(output))
+	var wonders := _wonders()
+	wonders.regions = {}
+	wonders.brackets = {}
+	for kind: String in ["signpost_a", "signpost_b", "signpost_c", "signpost_old", "signpost_arm_old", "umbrella_tree_a"]:
+		wonders.kinds[kind] = {"tilt": 0.0}
+	wonders.places = [{"id": "contrary", "name": "The Contrary One", "from": [-440, 440], "pieces": [{"kind": "umbrella_tree_a", "at": [-440, 430], "opens": "dry"}]}]
+	var built := _build(wonders)
+	assert_eq(built[0], 0, built[1])
+	var field: WonderField = autofree(WonderField.open(_scratch("roads")))
+	field._load()
+	assert_eq(field.signposts.size(), 1)
+	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.id), ["contrary"], "that at a fork is none of the places that people know")
+	assert_eq(field.umbrellas.map(func(tree: UmbrellaTree) -> String: return tree.opens), ["dry"])
+	var post := field.signposts[0]
+	var stands := Vector2(post.position.x, post.position.z)
+	assert_lt(stands.distance_to(FORK), 11.0)
+	for id: String in VILLAGES:
+		var nearest := Geometry2D.get_closest_point_to_segment(stands, FORK, VILLAGES[id][0])
+		assert_gt(stands.distance_to(nearest), 1.5 + 0.7, "beside the road to %s" % id)
+		var branch := Array(post.says).find(id.capitalize())
+		assert_gt(branch, -1, "it names %s" % id)
+		assert_almost_eq(post.points[branch], VILLAGES[id][1] as float, 1.0, "along the road to %s" % id)
+	assert_eq(post.says.size(), 3, "and says nothing twice")
+	var checks: Array[String] = ["--wonders", _scratch("wonders.json")]
+	var checked := _run(CHECK, checks)
+	assert_eq(checked[0], 0, checked[1])
+	var path := _scratch("roads/wonders/wonders.json")
+	var facts := FileAccess.get_file_as_string(path)
+	assert_string_contains(facts, '"Northend"')
+	FileAccess.open(path, FileAccess.WRITE).store_string(facts.replace('"Northend"', '"Eastend"').replace('"Westend"', '"Applewick"'))
+	checked = _run(CHECK, checks)
+	assert_eq(checked[0], 1)
+	assert_string_contains(checked[1], "along a road that does not go there")
+	assert_string_contains(checked[1], "Applewick, which is no settlement")
+	# By hand: the names of the fork, and what nobody checks.
+	wonders.places.append({"id": "stubborn", "name": "The Stubborn One", "from": [FORK.x, FORK.y - 3.0], "pieces": [{"kind": "signpost_old", "at": [FORK.x, FORK.y + 6.0],
+			"signs": {"roads": true, "arms": [{"says": "Applewick", "points": 45, "arm": "signpost_arm_old"}]}}]})
+	built = _build(wonders)
+	assert_eq(built[0], 0, built[1])
+	field = autofree(WonderField.open(_scratch("roads")))
+	field._load()
+	assert_eq(field.signposts.size(), 1, "in the place of the other")
+	assert_eq(field.signposts[0].says.size(), 4)
+	assert_true("Northend" in field.signposts[0].says and "Applewick" in field.signposts[0].says)
+	checked = _run(CHECK, checks)
+	assert_eq(checked[0], 0, checked[1])
+	wonders.places[1].pieces[0].signs = {"arms": [{"says": "Applewick"}]}
+	built = _build(wonders)
+	assert_eq(built[0], 2)
+	assert_string_contains(built[1], "an arm of stubborn needs points")
+	FileAccess.open(_scratch("layout.json"), FileAccess.WRITE).store_string(layout)

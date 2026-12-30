@@ -287,6 +287,26 @@ A [bridge willow](nature.md#trees-that-mages-made) (#464) is three things: two t
 After a change to the shape: `godot --headless -s tools/generate_root_bridges.gd -- --only tarnhold_roots`, look at it with `scenes/debug/asset_look.tscn` and in the world, and walk over all of them with
 [`tools/worldgen/walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd).
 
+### The trees by the roads
+
+Made in #463 (draft): [signpost trees and umbrella trees](nature.md#trees-that-mages-made). They are wonders too: [`tools/roadside_shapes.gd`](../../tools/roadside_shapes.gd) has their shapes, in code, and `generate_wonders.gd` makes them of it.
+
+**A signpost tree** is put together in the game by [`SignTree`](../../scripts/world/sign_tree.gd), of a trunk and one branch for each name:
+
+- **The trunks** are `signpost_a`, `signpost_b` and `signpost_c`, some 5.3 m high with their twigs, and `signpost_old`, twice as thick and crooked, for the stubborn one. Each has room for five branches, the lowest above the heads of who passes.
+- **The branches** are `signpost_arm_a`, `_b` and `_c`, with 0.8, 1.1 and 1.45 m of flat wood; a name gets the shortest on which it fits, and is made a little smaller when it fits on none. `signpost_arm_old` is large and crooked.
+- **The names** are letters on both sides of the wood (`Label3D`, in EB Garamond, 15.5 cm for a capital), thickened a little: or the thin strokes are gone from a few metres. One reads them from more than 5 m by day and at dusk, and hardly at night. They are lit as the wood is, so no name glows.
+- **Only the trunk is solid.** So nobody is stopped by a branch, in flight either.
+
+**An umbrella tree**, `umbrella_tree_a` (5.1 m), `_b` (6.1 m, the widest, with a roof of 3.75 m to each side) and `_c` (4.7 m, bent), is one mesh with leaves that a shader folds ([`umbrella_leaf.gdshader`](../../scenes/world/umbrella_leaf.gdshader)), and [`UmbrellaTree`](../../scripts/world/umbrella_tree.gd) says how far:
+
+- **It goes by the weather of the game.** When it begins to rain it waits 1 to 7.5 s and opens in 6 to 9 s, each tree its own, so two beside each other never do it together. 35 to 90 s after the rain it folds, in 9 to 13 s. Who comes while it rains finds it open.
+- **Under an open one it is dry.** Its roof is solid to what looks up for rain and to nothing else, so no drop falls below it and the player doesn't get wet there; one bumps into no leaf. The four nearest tell the shaders of the ground, the grass and what lies on it (`dry_spots`, in [`rain.gdshaderinc`](../../scenes/shaders/rain.gdshaderinc)) where it stays dry. The ground turns dry there within some 12 s; the player's own wet skin dries as anywhere.
+- **`"opens": "dry"`** makes one that does it the other way round, for [who puts it down](world-building.md#the-trees-by-the-roads).
+- `UmbrellaTree.turned` says that one begins to open or to fold, for a sound later.
+
+[The small scene](#to-look-at-one-by-day-and-at-night) shows both: `--show signpost_a` has some names, and **R** (or `--rain 1`) opens an umbrella tree. [`tests/test_roadside_trees.gd`](../../tests/test_roadside_trees.gd) has the player walk against them, stand under a roof in the rain, and wait for it to fold.
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
@@ -609,6 +629,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.t
 
 - **Walk round it** as in the game. **H** goes on to the next hour (14, 19.5 and 23, or those given), **V** to the next wind.
 - **`--palette`** gives the leaves the colours of [a forest](#leaf-colours); **`--ground`** is a texture of `assets/ground/`, such as `moss`, `leaves_large`, `desert_gravel` or `snow_soft` (`soil_turf` if not given).
+- **`--rain 1`** or **R** lets an umbrella tree feel rain; none is seen to fall.
 - **What glows does so as in the game**, with the light that it throws on the ground and on the player.
 - **What it does not show**: other trees round it and the shade of a forest, a slope, how it looks from far away, and how often one meets it. For that, [try it on a few tiles of the world](world-building.md#a-few-tiles-at-a-time).
 

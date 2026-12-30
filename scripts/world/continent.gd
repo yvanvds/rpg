@@ -74,8 +74,9 @@ var _sky_hour := -INF
 
 
 func _ready() -> void:
-	# Its command line is the clock's (--hour), not that of the walk.
+	# Its command line is the clock's (--hour) and the weather's, not that of the walk.
 	read_arguments = false
+	apply_command_line(OS.get_cmdline_user_args())
 	for action: StringName in SKY_KEYS:
 		if not InputMap.has_action(action):
 			var key := InputEventKey.new()
@@ -138,6 +139,16 @@ func _process(delta: float) -> void:
 ## Saves the game (the save_game action); see [method PlayerSave.save_game].
 func save_game() -> bool:
 	return PlayerSave.save_game(player)
+
+
+## Reads "--at=PLACE" or "--at=X,Z", and "--look=DEGREES" from north over east, from [param args]: where a new game starts, to look at something in it (#463).
+func apply_command_line(args: PackedStringArray) -> void:
+	for arg in args:
+		var value := arg.get_slice("=", 1)
+		if arg.begins_with("--at=") and not value.is_empty():
+			start = value
+		elif arg.begins_with("--look=") and value.is_valid_float():
+			look = value.to_float()
 
 
 ## Nothing in the world moves before it is there.

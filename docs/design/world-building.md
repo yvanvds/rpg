@@ -2396,6 +2396,53 @@ Each is a place [in the walk](#a-walk-on-the-continent) by that id: one then sta
 
 So a limb hides more than it costs. In [the small scene](trees-and-foliage.md#to-look-at-one-by-day-and-at-night), where it hides nothing, the tree takes 0.2 ms and the dust 0.3 ms on Medium. Its movement takes about 0.1 ms of the processor, for the one or two that are near.
 
+### The trees by the roads
+
+[Signpost trees and umbrella trees](trees-and-foliage.md#the-trees-by-the-roads) (#463) are put down by `build_wonders.py`, so it runs again after a change to the roads or to the settlements, and `build_meadows.py` after it: no bush grows within 3.2 m of a signpost, or under the roof of an umbrella tree.
+
+**A signpost tree at every fork** where three roads or more meet, a deer path not counted: sixty, with 209 names. [`signposts.py`](../../tools/worldgen/signposts.py) works out where each stands and what it says:
+
+- **None of the names is written down.** They follow from the built roads and the layout: along each road the nearest city, town or camp to which that road is the best way, and along the main roads the next city too, up to five.
+- **It stands** beside the roads, 1.5 to 11 m from the middle of the fork, clear of trunks, rocks, water and the lamp trees. Where there is no room the build prints `NO ROOM`, and where a road leads nowhere that another one doesn't `NO NAME` (one road each at `fork_22`, `fork_64` and `fork_65`).
+- **It tells the truth**: `check_wonders.py` works out anew, from the roads alone, whether each branch points along a road and whether that road goes to what it says, by a way that is at most a quarter longer than the best one. It fails when one lies.
+
+**By hand** they are pieces of a place in [`wonders.json`](../../data/world/wonders.json), as all others:
+
+| Key of the piece | What it is |
+| - | - |
+| `"signs"`, of a signpost | what it says. `"roads": true` gives it the names of the fork within 20 m of it, whose own tree then stays away; `"arms"` is a list of others, and either can be left out |
+| `"says"` and `"points"`, of an arm | the name, and the way it points in degrees from north over east. Nobody checks those: a tree can be wrong, and all its branches can point the same way |
+| `"arm"` and `"letters"`, of an arm | if need be the branch, such as `signpost_arm_old`, and how high its capitals are, in metres |
+| `"opens"`, of an umbrella tree | `"rain"`, or `"dry"` for one that opens when it doesn't rain |
+
+**The Stubborn Signpost** (`stubborn_signpost`, at `fork_14`) has the three true names of its fork, and points across the fields to Applewick, which burned down long ago.
+
+**The umbrella trees** stand at ten places by the roads, twelve in all:
+
+| Id and name | Where | Trees |
+| - | - | - |
+| `dripless`, The Dripless Halt | `-85,2462` | b |
+| `dry_company`, Dry Company | `1766,355` | b and c |
+| `late_opener`, The Late Opener | `1096,-2261` | a |
+| `cobblers_rest`, Cobbler's Rest | `2330,-987` | a |
+| `mossbrook_roof`, The Halfway Roof | `-1932,-917` | b |
+| `heronby_shade`, The Folded One | `-3214,-1110` | a |
+| `two_pedlars`, The Two Pedlars | `-5125,994` | c and a |
+| `withy_roof`, Withy Roof | `-2973,2457` | b |
+| `mule_umbrella`, The Mule's Umbrella | `934,4626` | a |
+| `last_dry_spot`, The Last Dry Spot | `1760,5918` | c |
+
+These eleven are places [in the walk](#a-walk-on-the-continent); the signposts at the other forks are not. To look at them in the game:
+
+```sh
+godot scenes/world/continent.tscn -- --at=2641,183.5 --look=203 --hour=14                  # the stubborn one
+godot scenes/world/continent.tscn -- --at=2968,-1089 --look=190 --hour=14                  # an ordinary one
+godot scenes/world/continent.tscn -- --at=2330,-998 --look=181 --hour=14 --weather=rain    # an umbrella tree: it is open when one comes; U changes the weather
+godot scenes/world/continent.tscn -- --at=1768,356.5 --look=300 --hour=14 --weather=rain   # under the roof of the first of two
+```
+
+**What they cost**: nothing that can be told. GPU time of a frame without → with them, by turns, on the owner's laptop (2026-12-30): one signpost with four names, near by, 9.0 → 8.7 ms on Medium at 1920 × 1080 and 26.7 → 26.6 ms on the owner's settings at 2560 × 1440; two open umbrella trees above one, in the rain, 8.3 → 8.3 ms (the GPU was at work for only half of that time, so this one is not exact) and 26.6 → 26.9 ms. Nothing had to move for them.
+
 ### Hollow trees
 
 A hollow tree is a hiding spot (#426): for the player who looks into it, and later for what hides there. The Elderwood had 51, all of one shape; the owner expected more, and now it has 236, in five shapes
@@ -3413,6 +3460,7 @@ starting the game; towns and NPCs come back later.
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
   places, **G** hides the grass, **V** sets [the wind](wind.md), and **K**, **L** and **O** set [the clouds, the sun and the rest of the sky](sky-and-weather.md#to-look-at-it), and **U** the weather. In flight a panel says so; on foot nothing of it shows.
+- **`--at=PLACE` or `--at=X,Z`, and `--look=DEGREES`** (from north over east) say where a new game starts, to look at something in it (#463): `godot scenes/world/continent.tscn -- --at=dry_company --hour=19`.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.

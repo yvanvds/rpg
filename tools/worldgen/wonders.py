@@ -9,7 +9,8 @@ data/world/wonders.json says what there is, in the way that rocks.json does for 
 - a region that lies "over" the others has only sets of its own, which lie there beside those of the others: so the plants of the desert grow where the crystals of a
   mountain lie too;
 - "places": what is put down by hand, a few pieces together, with what stands "round" it. One that "lies" somewhere, as the gardens by the water of the desert do (#450), has
-  all its places in metres from there, to the right and ahead, for who looks that way. "why" is a line of its story;
+  all its places in metres from there, to the right and ahead, for who looks that way. A piece that is a signpost tree has "signs" (signposts.py), and an umbrella tree says in "opens" whether it
+  does that in the "rain", as they do, or when it is "dry" (#463). "why" is a line of its story;
 - "brackets": how many of the old trees and of the fallen trunks of a part have shelves of fungus, and which. Where a trunk is, only its mesh says, so place_on_wood.gd
   finds that out. A forest can have several of these, and one with "top" grows on top of what fell.
 
@@ -31,7 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "wonders.json")
 SIZES = os.path.join(HERE, "..", "..", "assets", "wonders", "sizes.json")
 PLACE = {"ring": 0.0, "guards": "", "id": None, "name": None, "why": "", "from": None, "lies": [], "clear": 6.0, "seed": 0, "cover": "snowy", "pieces": None, "round": []}
-OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0}
+OF_PLACE = {"kind": None, "at": None, "way": 0.0, "size": 1.0, "signs": {}, "opens": "rain"}
+SIGNS = {"roads": False, "arms": []}
+OF_ARM = {"says": None, "points": None, "arm": "", "letters": 0.0}
 ROUND = {"kinds": None, "count": None, "at": None, "size": None}
 BRACKETS = {"trees": [], "fallen": [], "kinds": None, "glowing": None, "count": [1, 1], "size": None, "high": None, "parts": None, "from": 2.6, "top": False}
 GLADE, BY, FOOT = "glade_", "by_", "foot"
@@ -60,6 +63,14 @@ def read_settings(path=SETTINGS, sizes=SIZES):
     for i, place in enumerate(settings["places"]):
         place = settings["places"][i] = filled(f"the place {place.get('id')}", place, PLACE)
         place["pieces"] = [filled(f"a piece of {place['id']}", piece, OF_PLACE) for piece in place["pieces"]]
+        for piece in place["pieces"]:
+            if piece["opens"] not in ("rain", "dry"):
+                raise stands.SettingsError(f"{file}: the {piece['kind']} of {place['id']} opens when it is \"rain\" or \"dry\", and not {piece['opens']}")
+            if piece["signs"]:
+                piece["signs"] = filled(f"the signs of {place['id']}", piece["signs"], SIGNS)
+                # What is not said about an arm the game chooses (scripts/world/sign_tree.gd).
+                piece["signs"]["arms"] = [{key: value for key, value in filled(f"an arm of {place['id']}", arm, OF_ARM).items() if value not in ("", 0.0) or key == "points"} for arm in piece["signs"]["arms"]]
+                known(f"the signs of {place['id']}", [arm["arm"] for arm in piece["signs"]["arms"] if "arm" in arm])
         place["round"] = [filled(f"what is round {place['id']}", piece, ROUND) for piece in place["round"]]
         if place["cover"] not in rocks.LAYERS:
             raise stands.SettingsError(f"{file}: the place {place['id']} is covered by an unknown {place['cover']}")

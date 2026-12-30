@@ -93,3 +93,22 @@ func test_a_guard_tree_wakes_for_the_player() -> void:
 	player.global_position = tree.global_position + Vector3(0, 0, tree.reach + 3.0)
 	await wait_process_frames(3)
 	assert_true(tree.awake)
+
+
+## A signpost tree has names there, and an umbrella tree opens with the key for the rain (#463).
+func test_the_trees_by_the_roads_do_what_they_do_in_the_game() -> void:
+	var look := _open("--show signpost_b --show umbrella_tree_c")
+	assert_eq(look.problem, "")
+	assert_gt((look.shown.signpost_b as SignTree).says.size(), 2)
+	var tree := look.shown.umbrella_tree_c as UmbrellaTree
+	await wait_process_frames(3)
+	assert_eq(tree.open, 0.0)
+	assert_eq(tree.rain(), 0.0)
+	var rains := InputEventKey.new()
+	rains.keycode = KEY_R
+	rains.pressed = true
+	look._unhandled_key_input(rains)
+	assert_eq(tree.rain(), 1.0)
+	look = _open("--show umbrella_tree_c --rain 1")
+	await wait_process_frames(3)
+	assert_eq((look.shown.umbrella_tree_c as UmbrellaTree).open, 1.0)

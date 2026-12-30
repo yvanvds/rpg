@@ -778,7 +778,7 @@ void fragment() {
 	// Rain darkens it and makes it smoother, and stands in the low places where nothing grows (#387).
 	float puddle = 0.0;
 	if (rain_state.x > 0.0) {
-		float wetted = rain_state.x * soaks;
+		float wetted = rain_state.x * soaks * rain_reaches(place);
 		sum.albedo *= mix(vec3(1.0), vec3(0.66, 0.64, 0.62), wetted);
 		sum.rough = mix(sum.rough, 0.5, 0.75 * wetted);
 		if (away < 90.0) {

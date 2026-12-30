@@ -5,18 +5,22 @@ extends Node3D
 ##     godot scenes/debug/asset_look.tscn -- --show striderwood                                 # an id: of a tree, a rock, a plant, a mushroom, dead wood
 ##     godot scenes/debug/asset_look.tscn -- --show dewlight --show glowcap_a --hour 23         # some beside each other, at night
 ##     godot scenes/debug/asset_look.tscn -- --show oak_broad --palette elderwood --ground moss # with the leaves of a forest, on another ground
+##     godot scenes/debug/asset_look.tscn -- --show umbrella_tree_a --rain 1                    # as it is in the rain
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.tscn -- --show dewlight --hour 14 --hour 23 --out DIR   # pictures
 ##
-## H goes on to the next hour, V to the next wind. With --out it writes <DIR>/<hour>.jpg for each hour given, or for all of [constant HOURS], and ends.
+## H goes on to the next hour, V to the next wind, and R begins and ends the rain that an umbrella tree feels (#463); none is seen to fall. A signpost tree has some [constant NAMES]. With --out it writes <DIR>/<hour>.jpg for each hour given, or for all of [constant HOURS], and ends.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
-const USAGE := "-- --show ID [--show ID]... [--palette ID] [--ground NAME] [--wind LEVEL] [--hour HOUR]... [--out DIR]"
+const USAGE := "-- --show ID [--show ID]... [--palette ID] [--ground NAME] [--wind LEVEL] [--rain 0|1] [--hour HOUR]... [--out DIR]"
 ## Where the things are, each a scene or, of the plants, a mesh.
 const FOLDERS: Array[String] = ["res://assets/trees/%s.scn", "res://assets/rocks/%s.scn", "res://assets/wonders/%s.scn", "res://assets/fallen/%s.scn", "res://assets/bridges/%s.scn", "res://assets/plants/%s.res"]
 const GROUND := "res://assets/ground/%s_%s.webp"
 const HOURS: Array[float] = [14.0, 19.5, 23.0]
 const NEXT_HOUR := KEY_H
 const NEXT_WIND := KEY_V
+const RAINS := KEY_R
+## What a signpost tree says here, and where it points.
+const NAMES: Array[Dictionary] = [{"says": "Lapwing Green", "points": 75.0}, {"says": "Mossbrook", "points": 285.0}, {"says": "Barleymoot", "points": 120.0}, {"says": "Reedby", "points": 20.0}]
 ## Metres from one thing to the next, and from the player to the nearest; and how far to the side of the player something low stands: or one doesn't see it.
 const APART := 1.5
 const NEAREST := 2.0
@@ -43,12 +47,13 @@ var _out := ""
 var _lights: Dictionary[OmniLight3D, Vector2] = {}  # Of each how strong it is, and whether it is out by day.
 var _lamps: Array[OmniLight3D] = []  # Those of them that come on as a lamp tree does (#458).
 var _wind: Wind
+var _rain := 0.0
 
 @onready var _player: CharacterBody3D = $Player
 
 
 func _ready() -> void:
-	var asked := {"--show": [], "--hour": [], "--palette": [""], "--ground": ["soil_turf"], "--wind": ["breeze"], "--out": [""]}
+	var asked := {"--show": [], "--hour": [], "--palette": [""], "--ground": ["soil_turf"], "--wind": ["breeze"], "--rain": ["0"], "--out": [""]}
 	for i in range(0, arguments.size(), 2):
 		var is_last := i + 1 >= arguments.size()
 		if is_last or not asked.has(arguments[i]) or arguments[i] == "--hour" and not arguments[i + 1].is_valid_float():
@@ -58,6 +63,7 @@ func _ready() -> void:
 		else:
 			asked[arguments[i]] = [arguments[i + 1]]
 	if problem.is_empty():
+		_rain = asked["--rain"][0].to_float()
 		show_things(asked["--show"], asked["--palette"][0], asked["--ground"][0])
 	if not Wind.LEVELS.has(asked["--wind"][0]):
 		problem = "there is no wind %s" % asked["--wind"][0]
@@ -130,12 +136,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		clock.hour = _hours[(_hours.find(clock.hour) + 1) % _hours.size()]
 	elif event.keycode == NEXT_WIND:
 		_wind.fixed = Wind.LEVELS.values()[(Wind.LEVELS.values().find(_wind.fixed) + 1) % Wind.LEVELS.size()]
+	elif event.keycode == RAINS:
+		_rain = 1.0 - _rain
+		for tree in shown.values():
+			if tree is UmbrellaTree:
+				tree.rains = _rain
 
 
 func _make(id: String) -> Node3D:
 	var path: String = FOLDERS.filter(func(folder: String) -> bool: return ResourceLoader.exists(folder % id))[0] % id
 	var found := load(path)
 	if found is PackedScene:
+		var by_road: Node3D = SignTree.of(id, Transform3D.IDENTITY, NAMES)
+		if by_road == null:
+			by_road = UmbrellaTree.of(id)
+		if by_road != null:
+			if by_road is UmbrellaTree:
+				by_road.rains = _rain
+				by_road.camera = _player.get_node(^"%Camera3D")
+			return by_road
 		var guard := GuardTree.of(found)
 		if guard == null:
 			return found.instantiate()

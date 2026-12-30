@@ -209,6 +209,17 @@ func test_the_main_menu_starts_the_continent() -> void:
 
 
 ## #384: the smallest race and the greenest one, played on the continent, saved and loaded.
+## "--at" and "--look", to look at something in the game (#463).
+func test_the_command_line_says_where_a_new_game_starts() -> void:
+	var game: Continent = autofree(SCENE.instantiate())
+	game.apply_command_line(["--at=-120.5,88", "--hour=14", "--look=203"])
+	assert_eq(game.start, "-120.5,88")
+	assert_eq(game.look, 203.0)
+	game.apply_command_line(["--at=dry_company", "--look=west", "--at="])
+	assert_eq(game.start, "dry_company")
+	assert_eq(game.look, 203.0, "what is no number is not read")
+
+
 func test_a_gnome_and_a_goblin_are_played_saved_and_loaded() -> void:
 	for race: String in ["gnome", "goblin"]:
 		_restart()

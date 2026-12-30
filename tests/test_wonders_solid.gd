@@ -10,7 +10,7 @@ const APART := 40.0
 const SINKS := 0.04
 const HOVERS := 0.04
 const FASTER := 3
-const THROUGH: Array[String] = ["desert_leaf.gdshader", "glassthorn.gdshader", "wet_ground.gdshader"]
+const THROUGH: Array[String] = ["desert_leaf.gdshader", "glassthorn.gdshader", "wet_ground.gdshader", "umbrella_leaf.gdshader"]
 
 var _ticks := Engine.physics_ticks_per_second
 ## Of each: its kind, and where it stands.
