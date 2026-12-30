@@ -33,7 +33,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   [walk on it](#a-walk-on-the-continent), in a scene of its own.
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
-  without a loading screen**.
+  without a loading screen** ([Towns and houses](towns.md#inside)).
 
 ### The layout spec
 
@@ -108,7 +108,7 @@ and why, is in [Peoples and settlements](peoples-and-settlements.md). The code i
 | `id`, `name` | As of a feature. An id is used once in the whole layout; only a settlement at a fixed point has the id of that, and its place. |
 | `kind` | `city`, `town`, `camp` or `grove`. |
 | `at` | Its middle, `[x, z]`. |
-| `radius` or `outline` | Its footprint: metres round `at`, or three or more points round it. |
+| `radius` or `outline` | Its footprint: metres round `at`, or three or more points round it. That is [its land](towns.md#its-land), not its built-up area (#490). |
 | `people` | Its main peoples, one or more of `human`, `elf`, `dwarf`, `gnome`, `goblin`, `dryad` and `fairy`. |
 | `others` | Who else lives there; may be empty. |
 | `why` | One sentence: why it is there. |

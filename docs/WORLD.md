@@ -59,9 +59,10 @@ know the cities and what lies beside them, and those round Mossbrook
 ### Cities, towns, camps and groves
 
 They are planned on the map (#381), which the owner approved on 2026-12-26; only
-Mossbrook is built, as [a map of its own](#the-map). Each has its people, its footprint and the
+Mossbrook is built, as [a map of its own](#the-map). Each has its people, its land and the
 reason why it is there in the layout. How the peoples live is in
-[Peoples and settlements](design/peoples-and-settlements.md).
+[Peoples and settlements](design/peoples-and-settlements.md), and how a town is made in
+[Towns and houses](design/towns.md).
 
 | City | People | Why there |
 |---|---|---|
