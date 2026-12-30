@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/house_outside.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/houses/textures/boards_albedo.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/houses/textures/boards_normal.webp" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ground/variation.webp" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/stain_texture = ExtResource("4")
+shader_parameter/painted = 1.0
+shader_parameter/pieces = 0.4
+shader_parameter/bump = 1.0
+shader_parameter/dirty = 0.8
+shader_parameter/stains = 0.5

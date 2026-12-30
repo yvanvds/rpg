@@ -52,6 +52,10 @@ const CAMERA_CLEARANCE := 0.3
 const CAMERA_DIVES_AT := 0.6
 const CAMERA_RISES_AT := 0.3
 const CAMERA_DIVE_SEC := 0.6
+## How fast the camera goes back when what held it is gone: in a second to all but e^-this of it.
+const CAMERA_GOES_BACK := 2.5
+## When the player has been behind something for so long, such as the wall beside a door, the camera's eye comes from over the shoulder to where it sees them. Not at once: one passes many trees.
+const CAMERA_LOSES_SEC := 0.15
 ## On its way through it skips this much on either side of the surface, in metres. Nearer, the
 ## surface would cut through the near plane, and one would see half of each side (#296).
 const CAMERA_CUT := 0.07
@@ -215,6 +219,11 @@ var _put_in_frame := -1
 @onready var _camera: Camera3D = %Camera3D
 ## How far to the side the camera's eye is, over the shoulder.
 @onready var _shoulder := _camera.h_offset
+## How much nearer the camera is than it would be in the open, for what is behind the player; and how far away it is then.
+var _held_back := 0.0
+## For how long something is between them and the camera's eye.
+var _hidden_for := 0.0
+@onready var _drawn_reach := _spring_arm.spring_length
 @onready var _eye_shape := SphereShape3D.new()
 ## The camera of a talk, which takes over from [member _camera] for as long as it lasts.
 @onready var talk_camera: TalkCamera = %TalkCamera
@@ -314,7 +323,7 @@ func _physics_process(delta: float) -> void:
 	_soak_or_dry(here, delta)
 	_update_interactable()
 	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
-			else _spring_arm.get_hit_length() >= hide_model_within
+			else _drawn_reach >= hide_model_within
 	_look()
 
 
@@ -574,13 +583,18 @@ func _place_camera(delta: float) -> void:
 	var angles := _camera_angles(now.z)
 	var turned := Basis.from_euler(angles)
 	var lift := _camera_lift
-	var reach := _free_reach(pivot + Vector3.UP * lift, turned, now.y)
+	# In at once, or it would be in a wall; but out again slowly. In a narrow room it would jump to and fro all the time, at each post and each door (#492).
+	var held := now.y - _free_reach(pivot + Vector3.UP * lift, turned, now.y)
+	_held_back = maxf(held, lerpf(_held_back, held, 1.0 - exp(-CAMERA_GOES_BACK * delta))) if delta > 0.0 else held
+	var reach := maxf(now.y - _held_back, 0.0)
+	_drawn_reach = reach
 	if water != null and walks:
 		lift = _lift_over(water.at(_eye_at(pivot, turned, reach)), pivot.y, angles.x, reach, now.w, delta)
 	_camera.global_transform = Transform3D(turned, pivot + Vector3.UP * lift + turned.z * reach)
 	# Over the shoulder, but not in the wall beside them (#383). Away from it, it goes back slowly.
 	var aside := _free_aside(_camera.global_position, turned) if walks else _shoulder
-	_camera.h_offset = minf(aside, lerpf(_camera.h_offset, _shoulder, 1.0 - exp(-6.0 * delta)) if delta > 0.0 else _shoulder)
+	var wanted := _seen_aside(pivot + Vector3.UP * lift, aside, delta) if walks else _shoulder
+	_camera.h_offset = minf(aside, lerpf(_camera.h_offset, wanted, 1.0 - exp(-6.0 * delta)) if delta > 0.0 else wanted)
 
 
 func _camera_step() -> Vector4:
@@ -641,6 +655,24 @@ func _free_aside(from: Vector3, turned: Basis) -> float:
 	query.collision_mask = _spring_arm.collision_mask
 	query.exclude = [get_rid()]
 	return _shoulder * get_world_3d().direct_space_state.cast_motion(query)[0]
+
+
+## How far to the side the camera's eye should be, up to [param aside] or else all of [member _shoulder], to see the player's head at [param head]: less when they have been hidden for a while.
+func _seen_aside(head: Vector3, aside: float, delta: float) -> float:
+	var space := get_world_3d().direct_space_state
+	var sees := func(share: float) -> bool:
+		var eye := _camera.global_position + _camera.global_basis.x * aside * share
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(head, eye, _spring_arm.collision_mask, [get_rid()])).is_empty()
+	if sees.call(1.0):
+		_hidden_for = 0.0
+		return _shoulder
+	_hidden_for += delta
+	if _hidden_for < CAMERA_LOSES_SEC:
+		return _shoulder
+	for share: float in [0.7, 0.4]:
+		if sees.call(share):
+			return aside * share
+	return 0.0
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them

@@ -398,7 +398,7 @@ func test_a_shared_helper_runs_the_tests_of_every_tool_that_uses_it() -> void:
 		"tools/asset_pipeline/batch.py": ["cleanup", "cull", "pipeline", "queue", "triage"],
 		"tools/blender/run.sh": ["blender", "build_base_body", "build_dryad", "build_hair", "build_skin", "build_underwear", "cleanup",
 				"triage"],
-		"tools/asset_manifest.gd": ["asset_manifest", "check_asset", "generate_trees"],
+		"tools/asset_manifest.gd": ["asset_manifest", "check_asset", "generate_houses", "generate_trees"],
 		"tools/blender/asset_manifest.py": ["asset_manifest", "build_base_body", "build_dryad", "build_hair", "build_skin", "build_underwear",
 				"cleanup", "pipeline", "queue", "triage"],
 		"tools/gear_clipping.gd": ["check_asset"],

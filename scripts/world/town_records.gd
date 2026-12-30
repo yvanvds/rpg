@@ -23,6 +23,7 @@ const HOUSES: Array[String] = ["hovel", "cottage", "house", "farmhouse", "mansio
 const USES: Array[String] = ["living", "bedroom", "guests", "work", "shop", "store", "animals", "passage"]
 const SIDES: Array[String] = ["left", "right", "front", "back"]
 const STAIRS: Array[String] = ["inside", "outside", "ladder"]
+const CORNERS: Array[String] = ["front_left", "front_right", "back_left", "back_right"]
 const TIES: Array[String] = ["kin", "friend", "quarrel", "works_for", "trades_with"]
 const BEYOND: Array[String] = ["kin", "friend", "quarrel", "trade"]
 ## What a house's history is made of. "side": it stands against one side of an older room. "rooms": it has
@@ -65,7 +66,7 @@ const ROOM := {"type": "object", "additionalProperties": false, "required": ["id
 const STEP := {"type": "object", "additionalProperties": false, "required": ["kind", "years_ago", "why", "rooms"], "properties": {
 	"kind": TEXT, "years_ago": YEARS, "why": TEXT, "side": {"type": "string", "enum": SIDES}, "against": TEXT,
 	"for": TEXTS, "stair": STAIR, "through": TEXT, "unfinished": TEXT, "rooms": {"type": "array", "items": ROOM},
-	"built_of": {"type": "object", "additionalProperties": TEXT}}}
+	"built_of": {"type": "object", "additionalProperties": TEXT}, "sags": {"type": "string", "enum": CORNERS}, "view": TEXT}}
 const HOUSE := {"type": "object", "additionalProperties": false, "required": ["called", "kind", "door", "chimneys", "looks", "history"],
 	"properties": {"called": TEXT, "kind": {"type": "string", "enum": HOUSES}, "door": TEXT, "chimneys": TEXT, "looks": TEXT,
 		"history": {"type": "array", "minItems": 1, "items": STEP}}}
@@ -335,6 +336,10 @@ static func _check_house(household: Dictionary, all: Dictionary, found: PackedSt
 			sides[side] = true
 		if kind.rooms == step.rooms.is_empty():
 			found.append("%s: %s" % [name, "has no room" if kind.rooms else "has no rooms of its own"])
+		if step.has("sags") and step.kind != "upper_floor":
+			found.append("%s: only a floor that was put on the house sags at a corner" % name)
+		if step.has("view") and not step.kind in ["porch", "gallery"]:
+			found.append("%s: only a porch or a gallery has a view" % name)
 		_check_who_for(name, step, all, found)
 		_check_way_in(name, step, rooms, found)
 		for room: Dictionary in step.rooms:

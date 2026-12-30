@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/house_inside.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/rocks/textures/granite_albedo.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/rocks/textures/granite_normal.webp" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ground/variation.webp" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/stain_texture = ExtResource("4")
+shader_parameter/tint = Color(1.0, 0.98, 0.93, 1)
+shader_parameter/tint_other = Color(1.0, 0.84, 0.62, 1)
+shader_parameter/lighter = 1.5
+shader_parameter/pieces = 0.38
+shader_parameter/bump = 1.2
+shader_parameter/dirt = Color(0.36, 0.3, 0.24, 1)
+shader_parameter/dirty = 0.95
+shader_parameter/stains = 0.4

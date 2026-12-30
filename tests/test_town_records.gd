@@ -16,7 +16,7 @@ static func _town() -> Dictionary:
 		"households": [
 			_household("ash", [_person("ann_ash", 60), _person("bo_ash", 30, ["ann_ash"])], {"far_from": ["well"]}, [
 				{"kind": "first_room", "years_ago": 50, "why": "W.", "rooms": [_room("kitchen", 0, ["ann_ash", "bo_ash"], true)]},
-				{"kind": "porch", "years_ago": 0, "why": "W.", "side": "front", "against": "kitchen", "rooms": []}]),
+				{"kind": "porch", "years_ago": 0, "why": "W.", "side": "front", "view": "well", "against": "kitchen", "rooms": []}]),
 			_household("birch", [_person("cy_birch", 25, ["ann_ash"], "di_birch"), _person("di_birch", 26, [], "cy_birch")], {"near": ["ash"]}, [
 				{"kind": "first_room", "years_ago": 50, "why": "W.", "rooms": [_room("kitchen", 0, [], true)]},
 				{"kind": "roof_room", "years_ago": 5, "why": "W.", "against": "kitchen", "for": ["cy_birch"], "stair": {"kind": "ladder", "from": "kitchen"}, "rooms": [_room("loft", 1, ["cy_birch"])]},
@@ -153,6 +153,8 @@ func test_each_problem_is_one_line() -> void:
 			t.households[1].house.history[2].through = "loft"
 			t.households[1].house.history[2].rooms[0].floor = 0,
 		"birch: roof_room of 28 years ago: cy_birch wasn't born": func(t: Dictionary) -> void: t.households[1].house.history[1].years_ago = 28,
+		"birch: roof_room of 5 years ago: only a floor that was put on the house sags at a corner": func(t: Dictionary) -> void: t.households[1].house.history[1].sags = "back_left",
+		"birch: wing of 4 years ago: only a porch or a gallery has a view": func(t: Dictionary) -> void: t.households[1].house.history[2].view = "well",
 		"birch: moat of 4 years ago: no kind of addition": func(t: Dictionary) -> void:
 			t.households[1].house.history[2].kind = "moat"
 			t.households[1].house.history[1].rooms[0].sleeps = ["cy_birch", "di_birch"],

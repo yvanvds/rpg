@@ -43,8 +43,14 @@ func test_ignores_out_of_range() -> void:
 
 
 func test_range_is_horizontal() -> void:
-	var above := _make(Vector3(0, 3, -1))
+	var above := _make(Vector3(0, 2, -1))
 	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [above], RANGE, ANGLE), above)
+
+
+func test_not_through_a_floor() -> void:
+	var upstairs := _make(Vector3(0, 3.1, -1))
+	var downstairs := _make(Vector3(0, -3.1, -1))
+	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [upstairs, downstairs], RANGE, ANGLE))
 
 
 func test_ignores_what_is_behind() -> void:

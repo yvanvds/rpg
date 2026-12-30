@@ -190,11 +190,11 @@
 						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
 					{"kind": "lean_to", "years_ago": 44, "side": "back", "against": "kitchen", "for": ["sarey_hobday"], "why": "The honey kitchen. Honey gets into everything, and Sarey gave Barnabas the choice: a room for it, or a wife.",
 						"rooms": [{"id": "honey_kitchen", "name": "the honey kitchen", "floor": 0, "use": "work", "hearth": true}]},
-					{"kind": "upper_floor", "years_ago": 22, "against": "kitchen", "for": ["rafe_hobday", "linnet_hobday"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Rafe married Linnet. They lifted the roof with the whole town on ropes, put a floor under it, and let it down again. It sags at the corner where the Merrydews let go first.",
+					{"kind": "upper_floor", "years_ago": 22, "against": "kitchen", "for": ["rafe_hobday", "linnet_hobday"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Rafe married Linnet. They lifted the roof with the whole town on ropes, put a floor under it, and let it down again. It sags at the corner where the Merrydews let go first.", "sags": "front_left",
 						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["rafe_hobday", "linnet_hobday", "thirza_hobday"]}, {"id": "posys_room", "name": "Posy's room", "floor": 1, "use": "bedroom", "sleeps": ["peg_hobday", "dilly_hobday"]}]},
 					{"kind": "wing", "years_ago": 10, "side": "right", "against": "kitchen", "for": ["tam_hobday", "barnabas_hobday", "sarey_hobday"], "through": "landing", "why": "Tam was the fourth child, and there was no door left that one could shut. The old people got the room below, and the boys the one above, under a roof of its own that meets the old one.",
 						"rooms": [{"id": "grandfathers_room", "name": "grandfather's room", "floor": 0, "use": "bedroom", "sleeps": ["barnabas_hobday"]}, {"id": "boys_loft", "name": "the boys' loft", "floor": 1, "use": "bedroom", "sleeps": ["jory_hobday", "tam_hobday"]}]},
-					{"kind": "porch", "years_ago": 8, "side": "front", "against": "kitchen", "for": ["barnabas_hobday"], "why": "Rafe built it for his father the year after Sarey died, with its view on the hives, so that he would come outside again. In the second week he did.", "rooms": []}
+					{"kind": "porch", "years_ago": 8, "side": "front", "against": "kitchen", "for": ["barnabas_hobday"], "why": "Rafe built it for his father the year after Sarey died, with its view on the hives, so that he would come outside again. In the second week he did.", "view": "hives", "rooms": []}
 				]
 			},
 			"plot": {

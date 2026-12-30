@@ -4,9 +4,10 @@ How a town is thought up, what stands on its land, and what its houses are like.
 Which towns there are, where they lie and who lives there is in
 [Peoples and settlements](peoples-and-settlements.md#the-settlements).
 
-Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **Nothing
-of it is built yet**; the people of [Honeywell](../towns/honeywell.md) are written (#491). What is not written here is not decided; what we know to be
-open is [at the end](#still-open).
+Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
+yet.** The people of [Honeywell](../towns/honeywell.md) are written (#491), and the first of its houses can be walked
+through (#492; [Houses](houses.md)). What is not written here is not decided; what we know to be open is
+[at the end](#still-open).
 
 ## A town
 
@@ -45,7 +46,8 @@ together. A trade mostly changes the yard and the ground floor.
   way, and differ in how far they grew.
 - **Some storybook in the roofs**: large, sagging, with fat chimneys.
 - **Generated from a description, floor plan first.** Houses are not made by the
-  [AI image-to-3D pipeline](art-direction.md).
+  [AI image-to-3D pipeline](art-direction.md). How it works, and the sizes of a human house, are in
+  [Houses](houses.md) (#492).
 
 ### Inside
 
@@ -127,6 +129,9 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
 - `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
   `through`: or else the older room on the same floor by which one comes in.
 - `built_of`: when it is made of something else than the rest of the town. `unfinished`: what is there so far.
+- `sags`: of an `upper_floor`, the corner at which the house has come down since, when the story says so: `front_left`,
+  `front_right`, `back_left` or `back_right`. `view`: of a `porch` or a `gallery`, what it was built to look at, as `yard` or the
+  landmarks name it. Both may be left out.
 
 | Kind | What it is |
 |---|---|
@@ -152,8 +157,6 @@ that it lies `over`, and who `sleeps` in it. Everybody sleeps in exactly one roo
 - **How large a fairy is.** [Honeywell's two](../towns/honeywell.md#quillwort-and-nib) live above a room for people
   of ordinary size, in a former dovecote, so they are reckoned to be small.
 
-- **The sizes of human houses**: doors, stairs, passages and ceilings. Only those
-  of gnome houses have starting numbers.
 - **The houses of the other peoples**: what shape elves, dwarves and gnomes give
   theirs.
 - **Locks**: which doors are locked once people live there, and when.

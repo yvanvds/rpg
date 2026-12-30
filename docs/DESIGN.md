@@ -117,10 +117,11 @@ More: [Peoples and settlements](design/peoples-and-settlements.md).
 
 A town starts from who lives there: its households are made up first, and its houses,
 yards and quirks follow from them. A house is generated from a description, as one room
-that grew over time, and the player can enter every one. Nothing of this is built yet;
-human towns on the Goldmead come first.
+that grew over time, and the player can enter every one. No town is built yet; the first
+house can be walked through on its own. Human towns on the Goldmead come first.
 
-More: [Towns and houses](design/towns.md).
+More: [Towns and houses](design/towns.md), and [Houses](design/houses.md) for how one is
+made.
 
 ### Dryads
 
@@ -349,8 +350,8 @@ settled, move the decision into its concept's file
   stowed or sheathed (on the back or belt, or not shown) and drawn when
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](design/npcs.md#npcs-in-the-village)).
-- **Towns and houses**: the sizes of human houses, the houses of the other peoples,
-  locks, furniture, and what follows after the first three towns, listed in
+- **Towns and houses**: the houses of the other peoples, locks, furniture, and what
+  follows after the first three towns, listed in
   [their own file](design/towns.md#still-open).
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
   for their schedules and behaviour; and what needs combat: `arrest`,
