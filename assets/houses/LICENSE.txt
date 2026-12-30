@@ -7,7 +7,8 @@ scans of Poly Haven (https://polyhaven.com):
 - reed_roof_04 (the thatch) and rough_wood (the timber), by Rob Tuytel
 - clay_plaster (the limewash), by Amal Kumar
 - weathered_brown_planks (the boards), by Dimitrios Savva and Rico Cilliers
-The stones have the granite of the rocks, assets/rocks/textures/.
+The stones, the bricks and the slate have the granite of the rocks, assets/rocks/textures/, and
+the roofs of turf that of the ground, assets/ground/.
 
 License of what is made for this project (see CREDITS.md for which files):
 Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International

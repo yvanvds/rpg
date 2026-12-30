@@ -1,0 +1,13 @@
+{
+	"_comment": "The tally house of the fairies, a dovecote. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/quillwort.scn from it.",
+	"town": "honeywell",
+	"household": "quillwort",
+	"seed": 4952,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.5, "kept_inside": 0.9, "hearth": "cobbles", "stair_side": "plaster", "stair_rail": "turned", "stair_steps": "painted", "hearth_side": "left"},
+		"tally_room": {"deep": 4.7, "long": 4.7, "pitch": 1.05, "walls": 2.6, "eaves": 0.6, "stair_at": "left", "ends": {"all": "round"}, "holes": true},
+		"fairy_floor": {"chimney": "teacup", "window": 0.85},
+		"nibs_loft": {"long": 3.0, "pitch": 1.9, "walls": 2.5, "window": 0.8, "gold_door": true}
+	}
+}

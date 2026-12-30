@@ -1,10 +1,14 @@
 extends Node3D
-## A walk round and through a house on a bare piece of ground, by day and at night, with the game's own light, wind and player (#492; docs/design/houses.md, "To walk through one"). It needs no
+## A walk round and through a house, or through all of them (#494), on a bare piece of ground, by day and at night, with the game's own light, wind and player (#492; docs/design/houses.md, "To walk through one"). It needs no
 ## built world.
 ##
 ##     godot scenes/debug/house_look.tscn                                   # the Hobdays' house, from before its front door, in the afternoon
 ##     godot scenes/debug/house_look.tscn -- --at landing --hour 22         # in a room, by its id, at night
 ##     godot scenes/debug/house_look.tscn -- --body tallest_elf             # as another body: one of BODIES
+##
+##     godot scenes/debug/house_look.tscn -- --house brindle                # another house, by its household
+##     godot scenes/debug/house_look.tscn -- --house brindle --at -4,9      # from there: metres from its middle to the right and to the front
+##     godot scenes/debug/house_look.tscn -- --house all --at quillwort     # all that are built, side by side along a lane; from its head, or from before one of them
 ##
 ## What its porch looks out on stands there in plain, until a yard is laid out round a house (#495): so far that can be hives.
 ##
@@ -12,8 +16,12 @@ extends Node3D
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
-const USAGE := "-- [--house ID] [--at ROOM|front|back|left|right] [--hour HOUR]... [--body BODY] [--wind LEVEL]"
+const USAGE := "-- [--house ID|all] [--at ROOM|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL]"
 const HOUSE := "res://assets/houses/%s.scn"
+const ALL := "all"
+## Of all houses along a lane: how far their fronts are from its middle, and metres between two of them.
+const LANE := 9.0
+const BETWEEN := 6.0
 const GROUND := "res://assets/ground/soil_turf_%s.webp"
 const HOURS: Array[float] = [15.0, 19.6, 23.0, 8.0]
 ## A body: its race, and how high its height slider is, 0 to 1; or below 0 as the race has it.
@@ -24,6 +32,9 @@ const NEXT_WIND := KEY_V
 const FURNITURE := KEY_F
 ## Metres from the house where one begins outside.
 const BEFORE := 8.0
+## How much more than a cellar is dug out for it, and how far the ground goes on round one.
+const DUG := 0.12
+const FAR := 500.0
 const TILE := 3.0  # Metres that the texture of the ground is wide.
 ## The hives stand in half a circle: how many, how wide it is, and how far its middle is before the porch.
 const HIVES := 30
@@ -33,6 +44,8 @@ const HIVES_BEFORE := 6.5
 ## What it is started with, as USAGE has it.
 var arguments := OS.get_cmdline_user_args()
 var house: House
+## The same, or all of them.
+var houses: Array[House] = []
 ## What is wrong with the arguments, or "".
 var problem := ""
 
@@ -40,6 +53,7 @@ var _hours: Array[float] = []
 var _body := "human"
 var _wind: Wind
 var _places: Node3D
+var _nearest: House
 
 @onready var _player: Player = $Player
 
@@ -54,23 +68,30 @@ func _ready() -> void:
 		else:
 			asked[arguments[i]] = [arguments[i + 1]]
 	var id: String = asked["--house"][0]
-	if problem.is_empty() and not ResourceLoader.exists(HOUSE % id):
+	var is_all := id == ALL
+	if is_all:
+		_build_lane()
+	elif problem.is_empty() and not ResourceLoader.exists(HOUSE % id):
 		problem = "there is no house %s" % id
 	if not BODIES.has(asked["--body"][0]):
 		problem = "there is no body %s" % asked["--body"][0]
 	if not Wind.LEVELS.has(asked["--wind"][0]):
 		problem = "there is no wind %s" % asked["--wind"][0]
 	if problem.is_empty():
-		house = (load(HOUSE % id) as PackedScene).instantiate()
+		if not is_all:
+			houses = [(load(HOUSE % id) as PackedScene).instantiate()]
+		house = houses[0]
 		var place := _place_of(asked["--at"][0])
-		if place.is_empty():
+		if place.is_empty() and is_all:
+			problem = "there is no house %s" % asked["--at"][0]
+		elif place.is_empty():
 			problem = "there is no room %s: %s" % [asked["--at"][0], ", ".join(house.rooms.map(func(room: Dictionary) -> String: return room.id))]
 		else:
 			_player.position = place[0]
 			_player.look_toward(place[1])
 	if not problem.is_empty():
-		if house != null:
-			house.free()
+		for one in houses:
+			one.free()
 		printerr("house_look.gd: %s; usage: %s" % [problem, USAGE])
 		if get_tree().current_scene == self:
 			get_tree().quit(2)
@@ -88,11 +109,15 @@ func _ready() -> void:
 	var cycle := SunCycle.new()
 	cycle.world_environment = light
 	add_child(cycle)
-	add_child(house)
-	house.light_by(light, cycle, _player)
-	for view in house.views:
-		if view.of == "hives":
-			_put_hives(view)
+	for one in houses:
+		add_child(one)
+		one.light_by(light, cycle, _player)
+	if not is_all:
+		for view in house.views:
+			if view.of == "hives":
+				_put_hives(view)
+	# Before anything is drawn.
+	_process(0.0)
 	if asked["--body"][0] != "human":
 		be(asked["--body"][0])
 
@@ -108,14 +133,78 @@ func be(body: String) -> void:
 	_player.set_appearance(look)
 
 
+## Puts all houses on both sides of a lane along X, their fronts to it, each with room for how wide it is.
+func _build_lane() -> void:
+	var ids: Array[String] = []
+	for file in ResourceLoader.list_directory("res://assets/houses"):
+		if file.ends_with(".scn"):
+			ids.append(file.get_basename())
+	ids.sort()
+	var gone := [0.0, 0.0]
+	for id in ids:
+		var one: House = (load(HOUSE % id) as PackedScene).instantiate()
+		one.name = id
+		houses.append(one)
+		var side := 0 if gone[0] <= gone[1] else 1
+		var all := _all_of(one)
+		var way := 1.0 if side == 0 else -1.0
+		one.rotation.y = 0.0 if side == 0 else PI
+		var low := all.position.x if side == 0 else -all.end.x
+		one.position = Vector3(gone[side] - low, 0.0, -way * (LANE + all.end.z))
+		gone[side] += all.size.x + BETWEEN
+
+
+## The box round all rooms of [param one].
+static func _all_of(one: House) -> AABB:
+	return one.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box))
+
+
+## Leaves only the house that the player is in or nearest to the probes of its rooms, which are for who stands in them. Godot has room for 64, and stops with a crash when more
+## than that are in the world and were drawn; all houses together have more. Each keeps the one that its rooms have their light from, as one sees them through the windows.
+func _process(_delta: float) -> void:
+	if houses.size() < 2:
+		return
+	var nearest: House
+	var least := INF
+	for one in houses:
+		var here := one.to_local(_player.global_position)
+		var box := _all_of(one)
+		var far := here.distance_to(here.clamp(box.position, box.end))
+		if far < least:
+			least = far
+			nearest = one
+	if nearest == _nearest:
+		return
+	_nearest = nearest
+	for one in houses:
+		for probe: ReflectionProbe in one.find_children("*", "ReflectionProbe", false, false):
+			probe.visible = one == nearest or probe.reflection_mask == House.RENDER_LAYER
+			# One that is only hidden keeps its place among the 64 from the first time it was drawn: it has to be out of the world.
+			RenderingServer.instance_set_scenario(probe.get_instance(), get_world_3d().scenario if probe.visible else RID())
+
+
 ## [where one stands, and the way one looks] for the [param place], a room or a side of the house; [] when there is none.
 func _place_of(place: String) -> Array:
+	if houses.size() > 1:
+		if place == "front":
+			return [Vector3(-BEFORE, 0.0, 0.0), Vector3.RIGHT]
+		for one in houses:
+			if one.name == place:
+				var before := one.transform * (_all_of(one).get_center() * Vector3(1, 0, 1))
+				return [Vector3(before.x, 0.0, 0.0), -one.basis.z]
+		return []
 	const SIDES := {"front": Vector3.BACK, "back": Vector3.FORWARD, "left": Vector3.LEFT, "right": Vector3.RIGHT}
 	if SIDES.has(place):
-		var all: AABB = house.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box))
+		var all := _all_of(house)
 		var way: Vector3 = SIDES[place]
 		var middle := all.get_center() * Vector3(1, 0, 1)
 		return [middle + way * (absf(way.dot(all.size)) / 2.0 + BEFORE), -way]
+	var where := place.split_floats(",")
+	if place.count(",") == 1 and place.replace(",", "").replace("-", "").replace(".", "").is_valid_int():
+		var all := _all_of(house)
+		var at := Vector3(where[0], 0.0, where[1])
+		var to := at.clamp(all.position, all.end) - at
+		return [at, Vector3(to.x, 0.0, to.z).normalized() if to.length() > 0.01 else Vector3.FORWARD]
 	for room in house.rooms:
 		if room.id == place:
 			var box: AABB = room.box
@@ -146,22 +235,26 @@ func _show_furniture() -> void:
 		return
 	_places = Node3D.new()
 	add_child(_places)
-	for room in house.rooms:
-		for thing: Dictionary in room.furniture:
-			var box: AABB = thing.box
-			var block := MeshInstance3D.new()
-			var mesh := BoxMesh.new()
-			mesh.size = box.size - Vector3.ONE * 0.04
-			block.mesh = mesh
-			block.position = box.get_center()
-			block.transparency = 0.35
-			_places.add_child(block)
-			var label := Label3D.new()
-			label.text = "%s: %s" % [room.name, thing.for]
-			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.pixel_size = 0.003
-			label.position = box.get_center() + Vector3.UP * (box.size.y / 2.0 + 0.2)
-			_places.add_child(label)
+	for one in houses:
+		var there := Node3D.new()
+		there.transform = one.transform
+		_places.add_child(there)
+		for room in one.rooms:
+			for thing: Dictionary in room.furniture:
+				var box: AABB = thing.box
+				var block := MeshInstance3D.new()
+				var mesh := BoxMesh.new()
+				mesh.size = box.size - Vector3.ONE * 0.04
+				block.mesh = mesh
+				block.position = box.get_center()
+				block.transparency = 0.35
+				there.add_child(block)
+				var label := Label3D.new()
+				label.text = "%s: %s" % [room.name, thing.for]
+				label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				label.pixel_size = 0.003
+				label.position = box.get_center() + Vector3.UP * (box.size.y / 2.0 + 0.2)
+				there.add_child(label)
 
 
 ## Thirty hives round who sits on the porch, in the colour of the door.
@@ -212,7 +305,7 @@ static func _hive(seed_number: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for name in skin.surfaces:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin.surfaces[name].arrays())
-		mesh.surface_set_material(mesh.get_surface_count() - 1, load("res://assets/houses/%s.tres" % name.replace("/", "_").replace("outside_iron", "inside_iron")))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, load("res://assets/houses/%s.tres" % name.replace("/", "_")))
 	return mesh
 
 
@@ -226,3 +319,39 @@ func _lay_ground() -> void:
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3.ONE / TILE
 	($Ground/Mesh as MeshInstance3D).material_override = material
+	var holes: Array[Rect2] = []
+	for one in houses:
+		for cellar in one.cellars():
+			var box := one.transform * cellar
+			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(DUG))
+	if holes.is_empty():
+		return
+	# Of pieces, with nothing where a cellar is.
+	var xs := [-FAR, FAR]
+	var zs := [-FAR, FAR]
+	for hole in holes:
+		xs.append_array([hole.position.x, hole.end.x])
+		zs.append_array([hole.position.y, hole.end.y])
+	xs.sort()
+	zs.sort()
+	$Ground/Shape.queue_free()
+	$Ground/Mesh.queue_free()
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			var middle := Vector2(xs[i] + xs[i + 1], zs[j] + zs[j + 1]) / 2.0
+			if holes.any(func(hole: Rect2) -> bool: return hole.has_point(middle)):
+				continue
+			var size := Vector3(xs[i + 1] - xs[i], 1.0, zs[j + 1] - zs[j])
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = size
+			shape.shape = box
+			shape.position = Vector3(middle.x, -0.5, middle.y)
+			$Ground.add_child(shape)
+			var piece := MeshInstance3D.new()
+			var mesh := PlaneMesh.new()
+			mesh.size = Vector2(size.x, size.z)
+			piece.mesh = mesh
+			piece.material_override = material
+			piece.position = Vector3(middle.x, 0.0, middle.y)
+			$Ground.add_child(piece)

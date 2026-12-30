@@ -2,13 +2,19 @@ extends RefCounted
 ## Who built a part of a house, and when (#492; docs/design/houses.md, "Built bit by bit"): each step of a house's history has its own. From the years follows how old the part looks and what was
 ## the fashion then; so two parts built soon after each other look alike, and what came a generation later doesn't.
 
+const HouseStuff := preload("res://tools/houses/house_stuff.gd")
 ## Years after which a part looks as old as it ever will.
 const OLD := 80.0
+## How well people keep the wash on their walls when nothing else is said, by their means (data/towns/<town>.json): from 0, when they never do, to 1, when they chalk them every spring.
+const KEPT := {"poor": 0.0, "getting_by": 0.2, "comfortable": 0.6, "well_off": 0.9, "rich": 1.0}
+const CLEAN := 0.11
+## People wash the walls of their rooms more often than the outside of the house: as a share of its age.
+const AGE_INSIDE := 0.5
 ## The fashions, by how many years ago they began at least: large panels between heavy, bent wood; uprights close to each other; small squares of thin sawn wood. What only leans on a house is
 ## clad in boards, whenever it came.
 const FASHIONS := {"panels": 45, "studs": 15, "squares": 0}
 
-## "panels", "studs", "squares" or "boards".
+## "panels", "studs", "squares", "boards", or "stone", which has none.
 var fashion := "panels"
 var years := 0
 ## 0 when it is new, 1 when it is as old as OLD.
@@ -24,18 +30,23 @@ var rail := 0.0
 var rails := PackedFloat32Array()
 ## The wash on its walls: 0 is white, 0.5 cream, and 1 a yellow that was meant to be cream.
 var wash := 0.5
+## How old the wash looks outside and inside: 0 is chalked this spring, CLEAN is clean but not white any more, and 1 is as worn as it gets. By how old the part is, unless somebody sees to it.
+var wash_age := Vector2(0.5, 0.25)
 ## How large the stones are under it against the usual, and how high the wall of them is.
 var stone := Vector2.ONE
 var base := 0.42
 ## How large its windows are against the usual, and how many panes one is high.
 var window := Vector2.ONE
 var panes := 3
+## What it is built of (HouseStuff): "daub" between timbers, "stone" or "boards"; and "thatch", "slate" or "turf". What it is built of is not a matter of fashion, but of the land.
+var walls := "daub"
+var roof := "thatch"
 ## How far the points of the straw on its ridge come down against the usual.
 var points := 1.0
 
 
-## Those of all the steps of [param history].
-static func all_of(history: Array, seed_number: int) -> Array:
+## Those of all the steps of [param history], in a town that [param builds_with] what its land gives. A step can be "built_of" something else; and a change that says so is about the part it changed.
+static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_number, "hands"])
 	# No two walls that stand beside each other get the same wash.
@@ -54,12 +65,50 @@ static func all_of(history: Array, seed_number: int) -> Array:
 			hand.wash = washes[washed % 3]
 			washed += 1
 		hands.append(hand)
+		hand.walls = HouseStuff.walls(builds_with.get("walls", ""))
+		hand.roof = HouseStuff.roof(builds_with.get("roof", ""))
+		if hand.fashion == "boards":
+			hand.walls = "boards"
+	for i in history.size():
+		var of: Dictionary = history[i].get("built_of", {})
+		var part: RefCounted = hands[i]
+		if history[i].kind == "change":
+			for j in i:
+				if history[j].get("rooms", []).any(func(room: Dictionary) -> bool: return room.id == history[i].get("against", "")):
+					part = hands[j]
+			if not of.is_empty():
+				# It was built again.
+				part.years = hands[i].years
+				part.age = hands[i].age
+				part.keep(-1.0, -1.0)
+		if of.has("walls"):
+			part.walls = HouseStuff.walls(of.walls)
+		if of.has("roof"):
+			part.roof = HouseStuff.roof(of.roof)
+		if part.walls == "stone" and part.fashion != "stone":
+			part.fashion = "stone"
+			part.posts = 99.0
+			part.braces = Vector2.ZERO
+			part.rail = 0.0
+			part.rails = PackedFloat32Array()
 	return hands
+
+
+## Its walls are kept so well [param outside] and [param inside], as KEPT; below 0 nothing is known of it.
+func keep(outside: float, inside: float) -> void:
+	wash_age = Vector2(_washed(age, outside), _washed(age * AGE_INSIDE, inside))
+
+
+static func _washed(old: float, kept: float) -> float:
+	if kept <= 0.0:
+		return old
+	return lerpf(old, minf(old, CLEAN), kept * 2.0) if kept < 0.5 else lerpf(minf(old, CLEAN), 0.0, kept * 2.0 - 1.0)
 
 
 func _build(years_ago: int, is_clad: bool, is_first: bool, rng: RandomNumberGenerator) -> void:
 	years = years_ago
 	age = clampf(pow(years / OLD, 0.7), 0.0, 1.0)
+	keep(-1.0, -1.0)
 	wide = lerpf(0.8, 1.32, age) * rng.randf_range(0.95, 1.05)
 	bow = lerpf(0.75, 1.8, age)
 	astray = lerpf(0.7, 1.5, age)

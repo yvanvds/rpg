@@ -35,6 +35,8 @@ const DIMS := 2.5
 @export var rooms: Array[Dictionary] = []
 ## Of each stair: the ids of the rooms "from" and "to", and where its "foot" and its "top" are, a step before and after it.
 @export var stairs: Array[Dictionary] = []
+## The same of each stair on the outside, which leads "to" the door of a room.
+@export var outside_stairs: Array[Dictionary] = []
 ## What a porch was built to look at: "of" what, as the town's records call it, "from" where somebody sits there, and the "way" to look. Who lays out the yard puts it there.
 @export var views: Array[Dictionary] = []
 ## A key of [constant BURN].
@@ -120,6 +122,15 @@ func room_at(at: Vector3) -> int:
 		if here.y > box.position.y - 0.25 and here.y < box.end.y + 0.12 and Geometry2D.is_point_in_polygon(Vector2(here.x, here.z), rooms[i].outline):
 			return i
 	return -1
+
+
+## The rooms under the ground, from their floors: whoever puts the house down leaves the ground out there, or it would lie in them.
+func cellars() -> Array[AABB]:
+	var found: Array[AABB] = []
+	for room in rooms:
+		if (room.box as AABB).position.y < -1.0:
+			found.append(room.box)
+	return found
 
 
 ## Where the floor of the room [param id] is free, for who is put there.

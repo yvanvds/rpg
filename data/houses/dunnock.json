@@ -1,0 +1,12 @@
+{
+	"_comment": "Enoch Dunnock's, the first house of the town. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/dunnock.scn from it.",
+	"town": "honeywell",
+	"household": "dunnock",
+	"seed": 4944,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "kept_inside": 0.45, "hearth": "slabs", "hearth_side": "left"},
+		"room": {"deep": 5.0, "long": 6.2, "pitch": 1.2, "walls": 1.85, "eaves": 0.8, "ends": {"right": "round"}, "chimney": "clay", "overgrown": true, "hatch": "back"},
+		"winter_room": {"long": 3.9, "deep": 2.9, "pitch": 0.42, "walls": 1.8, "ends": {"front": "hip", "back": "hip"}, "out": []}
+	}
+}

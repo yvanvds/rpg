@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/house_outside.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ground/variation.webp" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/stain_texture = ExtResource("4")
+shader_parameter/tint = Color(0.72, 0.47, 0.16, 1)
+shader_parameter/tint_other = Color(0.42, 0.36, 0.2, 1)
+shader_parameter/pieces = 0.12
+shader_parameter/dirt = Color(0.3, 0.42, 0.34, 1)
+shader_parameter/dirty = 0.5
+shader_parameter/stains = 0.55

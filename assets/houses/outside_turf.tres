@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/house_outside.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_turf_albedo.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_turf_normal.webp" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ground/variation.webp" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/stain_texture = ExtResource("4")
+shader_parameter/tint = Color(1.02, 0.96, 0.84, 1)
+shader_parameter/tint_other = Color(0.98, 0.92, 0.72, 1)
+shader_parameter/bump = 1.2
+shader_parameter/dirty = 0.3
+shader_parameter/stains = 0.5
+shader_parameter/moss = Color(0.24, 0.34, 0.1, 1)
+shader_parameter/mossy = 0.0

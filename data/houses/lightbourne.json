@@ -1,0 +1,15 @@
+{
+	"_comment": "The Candle House, with its tower. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/lightbourne.scn from it.",
+	"town": "honeywell",
+	"household": "lightbourne",
+	"seed": 4948,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 1.0, "kept_inside": 1.0, "hearth": "blocks", "stair_side": "stones", "stair_rail": "turned", "stair_steps": "stone", "hearth_side": "left"},
+		"kitchen": {"on_door": "flame", "deep": 6.4, "pitch": 1.42, "walls": 2.4, "chimney": "tall"},
+		"wax_kitchen": {"hearth": "arch", "deep": 6.4, "from": 0.3, "long": 7.4, "walls": 2.75, "out": ["front"], "hearth_at": "front", "chimney": "cowl"},
+		"dipping_loft": {"stair_side": "plaster", "stair_rail": "bars", "stair_steps": "solid", "walls": 2.5, "corner": "back_left", "long": 3.9, "pitch": 1.7, "windows": 0},
+		"candle_window": {"window": 1.0, "windows": 4, "candle": true},
+		"shop": {"deep": 4.8, "long": 5.6, "from": 0.5, "out": ["right"]}
+	}
+}

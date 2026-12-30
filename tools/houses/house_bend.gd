@@ -7,6 +7,7 @@ extends RefCounted
 ## - what was added stands at an angle to it, by [constant TURNS], and higher or lower, by [constant RISES];
 ## - a corner has sunk, and the floors go down with it;
 ## - the walls lean, bulge and wave;
+## - some never learned to make a corner, and built an end, or all of it, round (#494);
 ## - a floor that was put on it later never came down quite where the old walls are: it comes out over the front, by [constant JETTY], more at one end than at the other, and it sags at a corner.
 
 const HousePlan := preload("res://tools/houses/house_plan.gd")
@@ -24,7 +25,7 @@ const WAVES := 0.055
 const ROUGH := 0.024
 const BULGE := 1.3
 ## How much higher the floor of a wing is than that of the old house, and of a lean-to: at least and at most. In the doorway one goes up or down by that.
-const RISES := {"wing": Vector2(0.1, 0.16), "lean_to": Vector2(-0.12, -0.05)}
+const RISES := {"wing": Vector2(0.1, 0.16), "lean_to": Vector2(-0.12, -0.05), "shed": Vector2(-0.1, -0.04)}
 ## How far the floor above comes out over the front in the middle of it, at least and at most, and how much more or less at its ends, as a share; behind the stair nothing of that is left.
 const JETTY := Vector2(0.3, 0.4)
 const JETTY_TURNS := Vector2(0.3, 0.5)
@@ -35,6 +36,12 @@ const ASIDE := Vector2(0.08, 0.14)
 const GIVES_WAY := 0.36
 const GIVES_WAY_WIDE := 2.9
 
+## How round a round end is, from 0, square, to 1, half a circle; and how much farther it comes out in its middle, as a share of half the width of the house, so that its room is no smaller.
+const BOWS := 0.6
+const BOWS_OUT := 0.22
+## A house that is round all over: the radius of a wall against half the width that it has on the plan.
+const ROUND := 1.128
+
 var crooked := 1.0
 ## How far the floor above comes out, 0 where it doesn't.
 var jetty := 0.0
@@ -44,12 +51,18 @@ var levels := Vector2.ZERO
 var goes_out := true
 
 var _first := Rect2()
+## Half the width of a house that is round, or 0; and of each round end: [where it begins, the way it looks (-1 or 1), half the width of the house, the middle].
+var _round := 0.0
+var _bows: Array[Array] = []
 ## How the floor above lies on the old walls: how much the jetty differs from one end to the other, how far it is aside, and between which x that is so; and the corner that has come down, how far and
 ## from which height to which.
 var _turned := 0.0
 var _aside := 0.0
 var _free := [true, true]
 var _wing_at := [-INF, INF]
+## The same of a low wing under slates, which that floor doesn't take along; and how high what is over such a wing begins: (Vector2) -> height.
+var _slates_at := [-INF, INF]
+var _over := Callable()
 var _corner := Vector2.ZERO
 var _gives := 0.0
 var _gives_from := Vector2.ZERO
@@ -79,6 +92,13 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		middle += Vector3(one.x, 0.0, one.z) / 4.0
 	for i in 4:
 		_corners[i] -= middle
+	if plan.blocks[0].is_round:
+		_round = plan.blocks[0].rect.size.x / 2.0
+	for block in plan.blocks:
+		for i in 2 if block.is_along_x() else 0:
+			if block.rounds[i]:
+				var half := block.outer().size.y / 2.0
+				_bows.append([block.outer().position.x + half if i == 0 else block.outer().end.x - half, -1.0 if i == 0 else 1.0, half, block.rect.get_center().y])
 	for block in plan.blocks:
 		if block.parent == null:
 			continue
@@ -93,10 +113,13 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		if is_x and block.floors > 1:
 			_free[1 if way > 0.0 else 0] = false
 			_wing_at[1 if way > 0.0 else 0] = edge
-	if plan.blocks[0].floors < 2:
+		elif is_x and block.parent == plan.blocks[0] and plan.builder(block).roof == "slate":
+			_slates_at[1 if way > 0.0 else 0] = edge
+			_over = func(place: Vector2) -> float: return plan.blocks[0].slope(place) - 0.25
+	if not plan.blocks[0].raised or _round > 0.0:
 		return
 	levels = Vector2(HousePlan.floor_y(1) - HousePlan.BOARDS, HousePlan.floor_y(1) - 0.01)
-	var front_is_free := not plan.blocks.any(func(block: HousePlan.Block) -> bool: return block.side == "front")
+	var front_is_free := not plan.blocks.any(func(block: HousePlan.Block) -> bool: return block.side == "front") and plan.galleries.is_empty()
 	if front_is_free:
 		jetty = rng.randf_range(JETTY.x, JETTY.y)
 		_turned = rng.randf_range(JETTY_TURNS.x, JETTY_TURNS.y) * _either(rng)
@@ -120,14 +143,31 @@ static func _turn(rng: RandomNumberGenerator) -> float:
 
 ## Where a place of the plan is in the house.
 func at(place: Vector3) -> Vector3:
-	return place + _off(place) * crooked
+	return place + _off(place) * crooked + _rounded(place)
+
+
+## How far a place of a round house is from where it is on the plan.
+func _rounded(place: Vector3) -> Vector3:
+	if _round > 0.0:
+		var most := maxf(_round, maxf(absf(place.x), absf(place.z)))
+		return Vector3(place.x * (ROUND * sqrt(1.0 - place.z * place.z / (2.0 * most * most)) - 1.0), 0.0, place.z * (ROUND * sqrt(1.0 - place.x * place.x / (2.0 * most * most)) - 1.0))
+	var off := Vector3.ZERO
+	for bow in _bows:
+		var far: float = (place.x - bow[0]) * bow[1]
+		if far > 0.0:
+			# Each square round the point where the end begins becomes rounder: that of the walls, and that of the eaves round it.
+			var aside: float = place.z - bow[3]
+			var rounder := lerpf(1.0, maxf(far, absf(aside)) / sqrt(far * far + aside * aside), BOWS)
+			off.x += bow[1] * far * (rounder * (1.0 + BOWS_OUT * smoothstep(0.0, bow[2], far)) - 1.0)
+			off.z += aside * (rounder - 1.0)
+	return off
 
 
 ## Where on the plan a place in the house is.
 func back(there: Vector3) -> Vector3:
 	var place := there
-	for i in 8:
-		place = there - _off(place) * crooked
+	for i in 8 if _round == 0.0 and _bows.is_empty() else 40:
+		place = there - _off(place) * crooked - _rounded(place)
 	return place
 
 
@@ -192,8 +232,21 @@ func _put_on(place: Vector3, u: float, v: float) -> Vector3:
 		var into: float = place.x - _wing_at[1] if place.x > _wing_at[1] - 0.6 else _wing_at[0] - place.x
 		here = 1.0 - clampf(into / HousePlan.WALL, 0.0, 1.0)
 		here *= 1.0 - smoothstep(-0.6, 0.0, into) * clampf((place.z - _first.end.y - 0.15) / 0.75, 0.0, 1.0)
+	# Nor a low one beside it: reed takes that up, but slates would have a step there, all along.
+	here *= 1.0 - _under_slates(place)
 	off.z = here * up * comes_out(place.x) * clampf((place.z - _first.position.y - JETTY_FROM) / (_first.size.y - JETTY_FROM), 0.0, 1.0)
 	off.x = here * up * _aside * (1.0 if _free[0] else u) * (1.0 if _free[1] else 1.0 - u)
 	var far := Vector2(place.x, place.z).distance_to(_corner) / GIVES_WAY_WIDE
 	off.y = -here * _gives * exp(-far * far) * clampf(inverse_lerp(_gives_from.x, _gives_from.y, place.y), 0.0, 1.0)
 	return off
+
+
+## How much of a place is of a low wing under slates, 0 to 1: beside the first part, and before it where the wing stands out, up to the roof of that.
+func _under_slates(place: Vector3) -> float:
+	var into := maxf(place.x - _slates_at[1], _slates_at[0] - place.x)
+	if into < -1.2:
+		return 0.0
+	if place.y > _over.call(Vector2(place.x, place.z)):
+		# Past what hangs over of it.
+		return clampf((into - HousePlan.WALL - 0.55) / 0.4, 0.0, 1.0)
+	return maxf(clampf(into / HousePlan.WALL - 1.0, 0.0, 1.0), smoothstep(-1.2, -0.6, into) * smoothstep(_first.end.y + 0.05, _first.end.y + 0.65, place.z))

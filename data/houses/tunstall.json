@@ -1,0 +1,13 @@
+{
+	"_comment": "The Tunstalls' cooperage, with a home on top. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/tunstall.scn from it.",
+	"town": "honeywell",
+	"household": "tunstall",
+	"seed": 4947,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.35, "kept_inside": 0.4, "hearth": "arch", "hearth_side": "left"},
+		"workshop": {"deep": 6.4, "long": 9.4, "pitch": 1.12, "walls": 2.4, "second_door": "white", "chimney": "wide"},
+		"upstairs_kitchen": {"hearth": "hood", "barrels": 5, "long": 5.4, "stair_at": "left"},
+		"fiddle_room": {"deep": 3.4}
+	}
+}

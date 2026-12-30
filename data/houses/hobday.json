@@ -3,5 +3,8 @@
 	"town": "honeywell",
 	"household": "hobday",
 	"seed": 492,
-	"hearths": "evening"
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0}
+	}
 }

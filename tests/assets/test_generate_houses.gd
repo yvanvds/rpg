@@ -1,16 +1,19 @@
 extends GutTest
-## The tool that builds the houses, tools/generate_houses.gd with tools/houses/ (#492; docs/design/houses.md), on two small histories of its own, never on the houses in data/houses/.
+## The tool that builds the houses, tools/generate_houses.gd with tools/houses/ (#492, #494; docs/design/houses.md), on small histories of its own. Of the houses in data/houses/ it makes only the
+## plans, which takes no time: that one can reach each of their rooms, open each door, and has the room for what is done there.
 ##
 ## - The same history and seed give the same house, light and all; another history gives another one, and what it can't build yet it refuses with a reason.
 ## - One can go everywhere: every room has a way to it, the doors and the way before them are free, and the furniture has its place where it is in nobody's way.
 ## - The roof is closed where an addition meets the old house: who looks up from a room sees out through a window or a door only, who looks at it from outside never sees into a room or the
 ##   back of anything, and no thatch is in a room.
 ## - A wall has a thickness, and a window is at the same place on both sides of it.
+## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
 
 const GenerateHouses := preload("res://tools/generate_houses.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseShape := preload("res://tools/houses/house_shape.gd")
+const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseHand := preload("res://tools/houses/house_hand.gd")
 const HouseStones := preload("res://tools/houses/house_stones.gd")
 const SEED := 11
@@ -31,6 +34,29 @@ const LARGE: Array[Dictionary] = [
 		{"id": "below", "name": "the room below", "floor": 0, "use": "guests"}, {"id": "above", "name": "the room above", "floor": 1, "use": "bedroom", "sleeps": ["d", "e"]}]},
 	{"kind": "porch", "years_ago": 2, "side": "front", "against": "hall", "view": "the pond", "rooms": []},
 ]
+## What LARGE has not: a round end, a tower on the roof, a room in the roof by a ladder and one by a stair on the outside, a cellar, a shed and a room over a gate.
+const ODD: Array[Dictionary] = [
+	{"kind": "first_room", "years_ago": 70, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+	{"kind": "roof_room", "years_ago": 40, "against": "hall", "stair": {"kind": "ladder", "from": "hall"}, "rooms": [{"id": "roof", "name": "the room in the roof", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]},
+	{"kind": "turret", "years_ago": 20, "against": "roof", "stair": {"kind": "ladder", "from": "roof"}, "rooms": [{"id": "tower", "name": "the tower", "floor": 2, "use": "work"}]},
+	{"kind": "shed", "years_ago": 10, "side": "back", "against": "hall", "built_of": {"walls": "fieldstone", "roof": "slate"}, "rooms": [{"id": "barn", "name": "the barn", "floor": 0, "use": "animals"}]},
+]
+const ODD_BUILT := {"hall": {"ends": {"left": "round"}, "chimney": "round"}, "roof": {"dormers": {"front": 1}}, "barn": {"door": "wide"}}
+const TALL: Array[Dictionary] = [
+	{"kind": "first_room", "years_ago": 60, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+	{"kind": "cellar", "years_ago": 50, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [{"id": "cellar", "name": "the cellar", "floor": -1, "use": "store"}]},
+	{"kind": "upper_floor", "years_ago": 30, "against": "hall", "stair": {"kind": "outside", "from": "hall"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]},
+	{"kind": "gallery", "years_ago": 20, "side": "front", "against": "up", "view": "the pond", "rooms": []},
+	{"kind": "gate_room", "years_ago": 9, "side": "right", "against": "hall", "through": "up", "rooms": [{"id": "gate", "name": "the room over the gate", "floor": 1, "use": "bedroom", "sleeps": ["b"]}]},
+]
+## A house whose wing, of stone and slate, stands out past it in front, with a tower on the corner of that.
+const STONE: Array[Dictionary] = [
+	{"kind": "first_room", "years_ago": 60, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+	{"kind": "upper_floor", "years_ago": 40, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]},
+	{"kind": "wing", "years_ago": 20, "side": "left", "against": "hall", "built_of": {"walls": "fieldstone", "roof": "slate"}, "rooms": [{"id": "works", "name": "the works", "floor": 0, "use": "work", "hearth": true}]},
+	{"kind": "turret", "years_ago": 10, "against": "works", "built_of": {"walls": "fieldstone", "roof": "slate"}, "stair": {"kind": "inside", "from": "works"}, "rooms": [{"id": "loft", "name": "the loft", "floor": 1, "use": "work"}]},
+]
+const STONE_BUILT := {"works": {"deep": 6.4, "from": 0.3, "long": 7.4, "walls": 2.75, "out": ["front"], "hearth_at": "front"}, "loft": {"corner": "back_left", "long": 3.9, "walls": 2.5, "pitch": 1.7, "windows": 0}}
 const BAY := {"kind": "bay", "years_ago": 10, "side": "right", "against": "room", "rooms": [{"id": "end", "name": "the end", "floor": 0, "use": "bedroom", "sleeps": ["b"]}]}
 
 var _shapes := {}
@@ -38,7 +64,7 @@ var _shapes := {}
 
 func _shape(history: Array) -> HouseShape:
 	if not _shapes.has(history):
-		_shapes[history] = HouseShape.new(HousePlan.of(history, SEED), SEED)
+		_shapes[history] = HouseShape.new(HousePlan.of(history, SEED, ODD_BUILT if history == ODD else STONE_BUILT if history == STONE else {}), SEED)
 	return _shapes[history]
 
 
@@ -81,7 +107,7 @@ func test_another_history_gives_another_house() -> void:
 	assert_eq(ids.call([SMALL[0], BAY]), ["room", "end"])
 	assert_eq(HousePlan.of(LARGE, SEED).stairs.size(), 1)
 	assert_eq(HousePlan.of(SMALL, SEED).stairs.size(), 0)
-	assert_true(HousePlan.of(LARGE, SEED).porch.has_area())
+	assert_eq(HousePlan.of(LARGE, SEED).porches.size(), 1)
 
 
 func test_a_wing_is_at_its_side() -> void:
@@ -99,9 +125,11 @@ func test_it_refuses_what_it_can_not_build() -> void:
 	var tower := {"kind": "tower", "side": "left", "against": "room", "rooms": []}
 	var lost := BAY.duplicate(true)
 	lost.against = "nowhere"
-	var bare := BAY.duplicate(true)
-	bare.unfinished = "Posts and beams stand."
-	for history: Array in [[], [BAY], [SMALL[0], tower], [SMALL[0], lost], [SMALL[0], bare]]:
+	# With no stair, nobody could come into it.
+	var shut := ODD[1].duplicate(true)
+	shut.erase("stair")
+	shut.against = "room"
+	for history: Array in [[], [BAY], [SMALL[0], tower], [SMALL[0], lost], [SMALL[0], shut]]:
 		assert_ne(HousePlan.of(history, SEED).problem, "", str(history).left(80))
 	for data: Dictionary in [{"history": SMALL, "hearths": "sometimes"}, {"town": "honeywell", "household": "nobody"}, {"history": []}]:
 		var made := GenerateHouses.make(data, 0)
@@ -111,38 +139,102 @@ func test_it_refuses_what_it_can_not_build() -> void:
 
 # -- The plan ---------------------------------------------------------------------
 
-func test_one_can_go_everywhere() -> void:
-	for history: Array in [SMALL, LARGE, [SMALL[0], BAY]]:
-		var plan: HousePlan = HousePlan.of(history, SEED)
-		assert_eq(plan.problem, "")
-		var seen: Array[HousePlan.Room] = [plan.rooms[0]]
-		for i in plan.rooms.size():
-			for room in seen.duplicate():
-				for opening in plan.openings_of(room):
-					for other in opening.rooms:
-						if opening.kind == "door" and other != null and other not in seen:
-							seen.append(other)
-				for stair in plan.stairs:
-					if room == stair.from and stair.to not in seen:
-						seen.append(stair.to)
-		assert_eq(seen.size(), plan.rooms.size(), "every room has a way to it")
-		assert_true(plan.front_door in plan.openings and plan.front_door.is_outside())
-		for door in plan.openings:
-			if door.kind == "door":
-				assert_gte(door.wide, HousePlan.DOOR.x)
-				assert_gte(door.high, HousePlan.DOOR.y)
+## The rooms of [param plan] that one can come to from before the front door, by the doors that have ground, a stair or a floor before them, and by the stairs.
+static func _reached(plan: HousePlan) -> Array[HousePlan.Room]:
+	var seen: Array[HousePlan.Room] = []
+	for opening in plan.openings:
+		if opening.kind == "door" and opening.is_outside() and (opening.y < 1.0 or plan.outside_stairs.any(func(stair: HousePlan.Outside) -> bool: return stair.door == opening)):
+			seen.append(opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1])
+	for room in seen:
+		for opening in plan.openings_of(room):
+			for other in opening.rooms:
+				if opening.kind == "door" and other != null and other not in seen:
+					seen.append(other)
+		for stair in plan.stairs:
+			if room in [stair.from, stair.to]:
+				for other: HousePlan.Room in [stair.from, stair.to]:
+					if other not in seen:
+						seen.append(other)
+	return seen
 
 
-func test_what_stands_in_a_room_is_in_nobodys_way() -> void:
-	for history: Array in [SMALL, LARGE, [SMALL[0], BAY]]:
-		var plan: HousePlan = HousePlan.of(history, SEED)
-		for room in plan.rooms:
-			for i in room.furniture.size():
-				var rect: Rect2 = room.furniture[i].rect
-				var called := "%s in %s" % [room.furniture[i].for, room.id]
-				assert_true(room.rect.grow(0.01).encloses(rect), called)
-				for other: Rect2 in room.free + room.taken + room.furniture.slice(0, i).map(func(one: Dictionary) -> Rect2: return one.rect):
-					assert_false(rect.grow(-0.02).intersects(other), "%s stands free" % called)
+## What is wrong with [param plan] for who lives there: a room without a way to it, a door that is too small or that doesn't open, a piece of furniture in the way.
+static func _wrong(plan: HousePlan) -> PackedStringArray:
+	if not plan.problem.is_empty():
+		return [plan.problem]
+	var wrong := PackedStringArray()
+	var reached := _reached(plan)
+	for room in plan.rooms:
+		if room.is_bare:
+			continue
+		if room not in reached:
+			wrong.append("no way to %s" % room.id)
+		if room.use.is_empty():
+			wrong.append("nobody knows what %s is for" % room.id)
+		for i in room.furniture.size():
+			var rect: Rect2 = room.furniture[i].rect
+			var called := "%s in %s" % [room.furniture[i].for, room.id]
+			if not room.rect.grow(0.01).encloses(rect):
+				wrong.append("%s goes through a wall" % called)
+			for other: Rect2 in room.free + room.taken + room.furniture.slice(0, i).map(func(one: Dictionary) -> Rect2: return one.rect):
+				if rect.grow(-0.02).intersects(other):
+					wrong.append("%s is in the way" % called)
+	if plan.front_door not in plan.openings or not plan.front_door.is_outside():
+		wrong.append("no front door")
+	for door in plan.openings:
+		if door.kind != "door":
+			continue
+		var called := "the door at %s" % door.place(door.middle)
+		if door.wide < HousePlan.DOOR.x or door.high < HousePlan.DOOR.y:
+			wrong.append("%s is too small" % called)
+		for inside in door.rooms:
+			var way := (Vector2.DOWN if door.along == "x" else Vector2.RIGHT) * (1.0 if inside == door.rooms[1] else -1.0)
+			var aside := Vector2(way.y, way.x).abs() * 0.3
+			if inside != null and [-1.0, 1.0].any(func(off: float) -> bool: return plan.ceiling(inside, door.place(door.middle) + way * (door.thick / 2.0 + 0.4) + aside * off) < inside.y + 2.5):
+				wrong.append("one hits one's head at %s in %s" % [called, inside.id])
+		# Where its leaf turns nothing stands: the chimney, a stair or a bed.
+		var into := door.rooms[door.into]
+		if into == null:
+			wrong.append("%s opens to the outside" % called)
+			continue
+		var before := (Vector2.DOWN if door.along == "x" else Vector2.RIGHT) * (1.0 if door.into == 1 else -1.0)
+		var free := Rect2(door.place(door.middle) + before * (door.thick / 2.0 + 0.45) - Vector2.ONE * 0.4, Vector2.ONE * 0.8)
+		if (into.taken + into.furniture.map(func(one: Dictionary) -> Rect2: return one.rect)).any(func(rect: Rect2) -> bool: return rect.grow(-0.03).intersects(free)):
+			wrong.append("something stands behind %s" % called)
+	return wrong
+
+
+func test_one_can_go_everywhere_and_nothing_is_in_the_way() -> void:
+	for history: Array in [SMALL, LARGE, [SMALL[0], BAY], ODD, TALL]:
+		for number in 4:
+			assert_eq(_wrong(HousePlan.of(history, SEED + number, ODD_BUILT if history == ODD else {})), PackedStringArray(), "%s, seed %d" % [history[-1].kind, SEED + number])
+
+
+## The one test that looks at the houses of a town (#494 asks for it), and only at their plans.
+func test_the_plan_of_each_house_that_is_described_works_for_who_lives_there() -> void:
+	var files := Array(DirAccess.get_files_at("res://data/houses")).filter(func(file: String) -> bool: return file.ends_with(".json"))
+	assert_gt(files.size(), 12)
+	for file: String in files:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/houses/" + file))
+		var town: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/towns/%s.json" % data.town))
+		var household: Dictionary = town.households.filter(func(one: Dictionary) -> bool: return one.id == data.household)[0]
+		var plan: HousePlan = HousePlan.of(household.house.history, int(data.seed), data.get("built", {}), town.get("builds_with", {}))
+		assert_eq(_wrong(plan), PackedStringArray(), file)
+		assert_eq(HouseShape.gap_in(plan), "", "%s: walls all round" % file)
+		var described: Array = household.house.history.reduce(func(sum: Array, step: Dictionary) -> Array: return sum + step.rooms, [])
+		for room: Dictionary in described:
+			var built := plan.room(room.id)
+			assert_not_null(built, "%s has %s" % [file, room.id])
+			if built == null or built.is_bare:
+				continue
+			var things := built.furniture.map(func(one: Dictionary) -> String: return one.for)
+			if not room.get("sleeps", []).is_empty():
+				assert_true("bed" in things, "%s: room for a bed in %s" % [file, room.id])
+			if room.use != "passage":
+				assert_gt(things.size(), 0, "%s: room for something along the walls of %s" % [file, room.id])
+
+
+func test_a_bedroom_has_a_place_for_a_bed() -> void:
 	var large: HousePlan = HousePlan.of(LARGE, SEED)
 	for id: String in ["old", "new", "above", "below"]:
 		assert_true(large.room(id).furniture.any(func(one: Dictionary) -> bool: return one.for == "bed"), "%s has a place for a bed" % id)
@@ -151,7 +243,7 @@ func test_what_stands_in_a_room_is_in_nobodys_way() -> void:
 # -- The walls and the roof ---------------------------------------------------------
 
 func test_the_roof_is_closed_from_outside() -> void:
-	for history: Array in [SMALL, LARGE]:
+	for history: Array in [SMALL, LARGE, ODD]:
 		var shape := _shape(history)
 		var mesh := _wall_mesh(shape)
 		var bounds := shape.plan.blocks[0].outer()
@@ -201,7 +293,7 @@ static func _holes(shape: HouseShape) -> Array[AABB]:
 
 
 func test_the_roof_is_closed_from_the_rooms() -> void:
-	for history: Array in [SMALL, LARGE]:
+	for history: Array in [SMALL, LARGE, ODD]:
 		var shape := _shape(history)
 		var mesh := _wall_mesh(shape)
 		var holes := _holes(shape)
@@ -223,7 +315,7 @@ func test_the_roof_is_closed_from_the_rooms() -> void:
 
 
 func test_no_thatch_is_in_a_room() -> void:
-	for history: Array in [SMALL, LARGE]:
+	for history: Array in [SMALL, LARGE, ODD]:
 		var shape := _shape(history)
 		var inside := []
 		for there in shape.skin.surfaces["outside/thatch"].vertices:
@@ -231,7 +323,9 @@ func test_no_thatch_is_in_a_room() -> void:
 			var at := shape.skin.bender.back(there)
 			for room in shape.plan.rooms:
 				var flat := Vector2(at.x, at.z)
-				if room.rect.grow(-0.05).has_point(flat) and at.y > room.y + 0.1 and at.y < shape.plan.ceiling(room, flat) - 0.05:
+				# Beside a window in the slope it is right behind the cheek of that.
+				var high := [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].map(func(off: Vector2) -> float: return shape.plan.ceiling(room, flat + off * 0.06)).min() as float
+				if room.rect.grow(-0.05).has_point(flat) and at.y > room.y + 0.1 and at.y < high - 0.05:
 					inside.append([room.id, at])
 		assert_eq(inside.size(), 0, str(inside.slice(0, 4)))
 
@@ -335,7 +429,7 @@ func test_a_wing_stands_higher_and_a_porch_looks_at_what_it_is_for() -> void:
 		heights[id] = shape.skin.bend(Vector3(at.x, room.y, at.y)).y
 	assert_gt(heights.below, heights.hall + 0.02)
 	assert_lt(heights.dairy, heights.hall)
-	assert_eq(shape.plan.view, "the pond")
+	assert_eq(shape.plan.porches[0].view, "the pond")
 
 
 func test_stones_fill_a_wall_and_leave_its_holes_free() -> void:
@@ -350,6 +444,171 @@ func test_stones_fill_a_wall_and_leave_its_holes_free() -> void:
 			assert_true(at.x > -0.001 and at.x < 4.001 and at.y > -0.001 and at.y < 2.001 and not hole.grow(-0.01).has_point(at), str(at))
 	assert_between(all, 0.72 * (8.0 - 1.2), 8.0 - 1.2, "the rest is what lies between them")
 	assert_gt(laid.size(), 50)
+
+
+# -- What else a house can have (#494) --------------------------------------------------
+
+func test_a_wing_that_stands_out_has_its_own_corner() -> void:
+	var shape := _shape(STONE)
+	assert_eq(shape.plan.problem, "")
+	var works := shape.plan.room("works").block
+	assert_true(HousePlan.stands_out(works, "front"))
+	assert_eq(HouseShape.gap_in(shape.plan), "")
+	var mesh := _wall_mesh(shape)
+	var corner := works.outer().end
+	for off: float in [0.05, 0.12, 0.2, 0.28]:
+		for y: float in [0.6, 1.4, 2.2]:
+			var there := shape.skin.bend(Vector3(corner.x - off, y, corner.y))
+			assert_false(mesh.intersect_ray(there + Vector3(0.0, 0.0, 0.6), Vector3.FORWARD).is_empty() or mesh.intersect_ray(there + Vector3(0.0, 0.0, 0.6), Vector3.FORWARD).position.z < there.z - 0.15, "%.2f from the corner, %.1f high" % [off, y])
+	# The check sees such a wall when it is open.
+	works.flush = true
+	var open := HouseShape.gap_in(shape.plan)
+	works.flush = false
+	assert_ne(open, "")
+
+
+func test_slates_lie_in_rows_and_end_at_a_tower() -> void:
+	var shape := _shape(STONE)
+	var slate: HouseSkin.Surface = shape.skin.surfaces["outside/slate"]
+	var stretched := 0
+	var count := 0
+	for i in range(0, slate.indices.size(), 3):
+		if slate.normals[slate.indices[i]].y < 0.3:
+			continue
+		for j in 3:
+			var a := slate.indices[i + j]
+			var b := slate.indices[i + (j + 1) % 3]
+			var long := slate.vertices[a].distance_to(slate.vertices[b])
+			if long > 0.1:
+				count += 1
+				stretched += int(absf(slate.uvs[a].distance_to(slate.uvs[b]) / long - 1.0) > 0.45)
+	assert_gt(count, 1000)
+	assert_lt(float(stretched) / count, 0.02, "as large on the roof as they are, in a wave of it too")
+	# Two pieces of the slope that meet have the same rows there, or a slate is broken.
+	var works := shape.plan.room("works").block
+	var rows: Dictionary[Vector3, float] = {}
+	var broken := 0
+	for i in slate.vertices.size():
+		var there := shape.skin.bender.back(slate.vertices[i])
+		# Not the eaves of the tower; and the cut edges have a row of their own, right under the ridge.
+		if slate.normals[i].y < 0.3 or slate.uvs[i].y < 0.3 or there.z < works.rect.get_center().y + 1.0 or there.z > works.outer().end.y:
+			continue
+		var at := slate.vertices[i].snappedf(0.001)
+		broken += int(absf(rows.get_or_add(at, slate.uvs[i].y) - slate.uvs[i].y) > 0.01)
+	assert_gt(rows.size(), 200)
+	assert_eq(broken, 0)
+	# Nothing of the roof that the tower took away is left round that.
+	var tower := shape.plan.room("loft").block.outer()
+	var left := 0
+	for at in slate.vertices:
+		var there := shape.skin.bender.back(at)
+		if there.y < 5.0 and there.z > tower.position.y + 0.3 and there.z < tower.end.y - 0.3 and there.x < tower.position.x - 0.1:
+			left += 1
+	assert_eq(left, 0)
+
+
+func test_each_kind_of_addition_is_where_it_belongs() -> void:
+	var odd: HousePlan = HousePlan.of(ODD, SEED, ODD_BUILT)
+	assert_eq(odd.stairs.map(func(stair: HousePlan.Stair) -> String: return stair.kind), ["ladder", "ladder"])
+	for stair in odd.stairs:
+		assert_lte(HousePlan.STOREY / stair.steps(), 0.34, "the player walks up without jumping")
+	var hall := odd.room("hall").rect
+	assert_true(hall.grow(0.01).encloses(odd.room("roof").rect), "in the roof, between its slopes")
+	assert_true(odd.room("roof").rect.grow(1.0).encloses(odd.room("tower").rect))
+	assert_gt(odd.room("tower").y, odd.room("roof").y + 3.0)
+	assert_lt(odd.room("barn").rect.end.y, hall.position.y, "behind the hall")
+	assert_eq(odd.openings.filter(func(opening: HousePlan.Opening) -> bool: return opening.look == "dormer").size(), 1)
+	assert_true(odd.openings.any(func(opening: HousePlan.Opening) -> bool: return opening.look == "wide" and odd.room("barn") in opening.rooms), "a wide door for the cow")
+	var tall: HousePlan = HousePlan.of(TALL, SEED)
+	assert_lt(tall.room("cellar").y, -2.5)
+	assert_eq(tall.outside_stairs.size(), 1)
+	assert_eq(tall.outside_stairs[0].room, tall.room("up"))
+	assert_eq(tall.galleries.size(), 1)
+	assert_eq(tall.galleries[0].view, "the pond")
+	assert_gt(tall.room("gate").rect.position.x, tall.room("hall").rect.end.x)
+	assert_false(tall.openings.any(func(opening: HousePlan.Opening) -> bool: return opening.y < 1.0 and opening.is_outside() and tall.room("gate") in opening.rooms), "nothing is under it")
+
+
+func test_what_it_is_made_of_is_apart_from_its_shape() -> void:
+	var hands := HouseHand.all_of(ODD, SEED)
+	assert_eq([hands[0].walls, hands[0].roof], ["daub", "thatch"])
+	assert_eq([hands[3].walls, hands[3].roof], ["stone", "slate"], "as its own step says")
+	var town := HouseHand.all_of(ODD, SEED, {"walls": "slate-grey stone", "roof": "slate"})
+	assert_true(town.all(func(hand: HouseHand) -> bool: return hand.walls == "stone" and hand.roof == "slate"), "or all of it as in its town")
+	var same: HousePlan = HousePlan.of(ODD, SEED, ODD_BUILT, {"walls": "stone", "roof": "slate"})
+	var plan: HousePlan = HousePlan.of(ODD, SEED, ODD_BUILT)
+	assert_eq(same.rooms.map(func(room: HousePlan.Room) -> Rect2: return room.rect), plan.rooms.map(func(room: HousePlan.Room) -> Rect2: return room.rect))
+	assert_true(_shape(ODD).skin.surfaces.has("outside/slate") and _shape(ODD).skin.surfaces.has("outside/thatch"))
+
+
+func test_its_walls_are_as_white_as_its_people_keep_them() -> void:
+	var hands := func(how_built: Dictionary) -> Array: return HousePlan.of(LARGE, SEED, how_built).hands
+	var worn: Array = hands.call({})
+	assert_almost_eq(worn[0].wash_age.x, worn[0].age, 0.001, "nobody sees to it")
+	assert_lt(worn[0].wash_age.y, worn[0].wash_age.x, "rooms are done more often")
+	var kept: Array = hands.call({"house": {"kept": 1.0}, "dairy": {"kept_inside": 0.0}})
+	assert_eq(kept[0].wash_age, Vector2.ZERO)
+	assert_eq(kept[1].wash_age, Vector2(0.0, worn[1].wash_age.y), "but for one part, on the inside")
+	assert_eq(kept[0].age, worn[0].age, "its timbers are as old as they were")
+	var last := INF
+	for share: float in [0.0, 0.2, 0.5, 0.8, 1.0]:
+		var looks: float = hands.call({"house": {"kept": share}})[0].wash_age.x
+		assert_lt(looks, last)
+		last = looks
+	for means: String in ["poor", "getting_by", "comfortable", "well_off", "rich"]:
+		assert_true(HouseHand.KEPT.has(means), means)
+
+
+func test_each_kind_of_hearth_stands_on_the_same_floor() -> void:
+	var usual := _shape(SMALL)
+	assert_eq(HousePlan.HEARTHS.keys(), HouseShape.HouseHearths.KINDS.keys())
+	for kind: String in HousePlan.HEARTHS:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"hearth": kind}}), SEED)
+		assert_eq(shape.plan.hearths[0].rect, usual.plan.hearths[0].rect, kind)
+		assert_eq(shape.fires.size(), 1, kind)
+		assert_lt(shape.fires[0].origin.distance_to(usual.fires[0].origin), 0.2, "%s: its fire is where it always is" % kind)
+		for name: String in shape.skin.surfaces:
+			assert_true(ResourceLoader.exists("res://assets/houses/%s.tres" % name.trim_suffix("/bars").replace("/", "_")) or name.begins_with("glass"), "%s: %s has a material" % [kind, name])
+	assert_string_contains(HousePlan.of(SMALL, SEED, {"house": {"hearth": "stove"}}).problem, "stove")
+
+
+func test_each_kind_of_stair_is_walked_in_the_same_way() -> void:
+	var kinds := [["plaster", "turned", "solid"], ["panels", "sawn", "painted"], ["stones", "bars", "stone"], ["boards", "rope", "boards"]]
+	var stands := {}
+	for kind: Array in [["boards", "sticks", "boards"]] + kinds:
+		var shape := HouseShape.new(HousePlan.of(ODD.slice(0, 2), SEED, {"roof": {"stair_side": kind[0], "stair_rail": kind[1], "stair_steps": kind[2]}}), SEED)
+		var stair := shape.plan.stairs[0]
+		assert_eq([stair.side_of, stair.rail, stair.steps_of], kind)
+		var there := stair.rect.grow(0.2)
+		var solid := 0
+		for at in shape.skin.solid:
+			var on_plan := shape.skin.bender.back(at)
+			solid += int(there.has_point(Vector2(on_plan.x, on_plan.z)) and on_plan.y > stair.from.y + 0.05 and on_plan.y < stair.to.y - 0.05)
+		stands[solid] = kind
+		for name: String in shape.skin.surfaces:
+			assert_true(ResourceLoader.exists("res://assets/houses/%s.tres" % name.trim_suffix("/bars").replace("/", "_")) or name.begins_with("glass"), "%s has a material" % name)
+	assert_eq(stands.size(), 1, "what is solid of it is the same: %s" % stands)
+	assert_string_contains(HousePlan.of(ODD.slice(0, 2), SEED, {"roof": {"stair_rail": "gold"}}).problem, "gold")
+
+
+func test_a_round_end_is_round() -> void:
+	var bender := _shape(ODD).skin.bender
+	var outer := _shape(ODD).plan.blocks[0].outer()
+	var square := outer.size.y / 2.0 * sqrt(2.0)
+	var middle := bender.at(Vector3(outer.position.x + outer.size.y / 2.0, 0.0, outer.get_center().y))
+	assert_lt(bender.at(Vector3(outer.position.x, 0.0, outer.end.y)).distance_to(middle), 0.96 * square, "its corners are taken off")
+	assert_lt(bender.at(Vector3(outer.position.x, 0.0, outer.get_center().y)).x, outer.position.x - 0.3, "and it comes out in its middle")
+
+
+func test_the_scene_has_every_stair_and_both_leaves_of_a_wide_door() -> void:
+	var house: House = autofree(GenerateHouses.make({"seed": SEED, "history": TALL, "hearths": "never"}, 0)[0])
+	assert_eq(house.outside_stairs.map(func(stair: Dictionary) -> String: return stair.to), ["up"])
+	assert_lt(house.outside_stairs[0].foot.y, 0.1)
+	assert_eq(house.cellars().size(), 1, "whoever puts it down has to leave the ground out there")
+	var odd: House = autofree(GenerateHouses.make({"seed": SEED, "history": ODD, "built": ODD_BUILT, "hearths": "never"}, 0)[0])
+	assert_eq(odd.cellars().size(), 0)
+	assert_eq(odd.stairs.size(), 2)
+	assert_eq(odd.get_node(^"Doors").get_children().filter(func(door: Node) -> bool: return door.has_node(^"Other")).size(), 1)
 
 
 func test_the_light_comes_in_by_the_windows() -> void:

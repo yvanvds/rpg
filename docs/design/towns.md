@@ -6,7 +6,8 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
 yet.** The people of [Honeywell](../towns/honeywell.md) (#491) and [Reedby](../towns/reedby.md) (#499) are written, and
-the first of Honeywell's houses (#492; [Houses](houses.md)) stands on its land (#493). What is not written here is not
+the houses of all of Honeywell's households can be walked through (#492, #494; [Houses](houses.md)); the first of them
+stands on its land (#493). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town

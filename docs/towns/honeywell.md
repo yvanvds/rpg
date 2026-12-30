@@ -4,8 +4,8 @@ For the owner, to get to know them (#491). The source is
 [`data/towns/honeywell.json`](../../data/towns/honeywell.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down).
-**Nobody here is in the game yet, and no house stands there.** One can already walk through the
-[Hobdays'](#the-hobdays) house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
+**Nobody here is in the game yet, and no house stands there.** One can already walk through each of the
+13 houses [on their own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
 
 ## The town
 

@@ -219,7 +219,7 @@ TOOLS = {
     },
     "generate_houses": {
         "tests": ["test_generate_houses.gd"],
-        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", *MANIFEST_GD],
+        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", *MANIFEST_GD],
     },
     "house_look": {
         "tests": ["test_house_look.gd"],
@@ -383,6 +383,7 @@ SECONDS = {
     "tests/test_hearing_village.gd": 37,
     "tests/test_house.gd": 20,
     "tests/test_house_gnome.gd": 32,
+    "tests/test_house_walk.gd": 17,
     "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,
