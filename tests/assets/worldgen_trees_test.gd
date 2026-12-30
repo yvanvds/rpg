@@ -31,7 +31,7 @@ SIZE, BIOMES = 1024.0, ['sea', 'lake', 'grassland', 'plains', 'heath', 'forest',
 os.makedirs(os.path.join(folder, 'ground'))
 def height(x, z):
     lake = np.clip((at['lake'][2] - np.hypot(x - at['lake'][0], z - at['lake'][1])) / 20, 0, 1)
-    return 100 - 6 * lake + 50 * np.clip((x - at['wall'][0]) / (at['wall'][1] - at['wall'][0]), 0, 1)
+    return 100 + at.get('swells', 0.0) * np.sin(x / 37.0) * np.cos(z / 41.0) - 6 * lake + 50 * np.clip((x - at['wall'][0]) / (at['wall'][1] - at['wall'][0]), 0, 1)
 x, z = np.meshgrid(*[np.arange(64) * 16.0 - 504.0] * 2)
 lake = height(x, z) < at['lake_level']
 np.save(os.path.join(folder, 'biome.npy'), np.where(lake, 1, np.where(x < at['wood_x'], 5, 2)).astype(np.uint8))
@@ -60,8 +60,9 @@ save('ground/ground.json', {'size': SIZE, 'tile': 512.0, 'pixel': 2.0, 'sea_leve
 """
 
 
-## Up to where there is wood in the world of a script.
+## Up to where there is wood in the world of a script, and how many metres its ground, which is flat, goes up and down.
 var wood_x := WOOD_X
+var swells := 0.0
 var _is_made := false
 
 
@@ -126,7 +127,7 @@ func _has_world() -> bool:
 func _make(name: String, up_to: float) -> bool:
 	var output := []
 	_write("places.json", {"lake": [LAKE.x, LAKE.y, LAKE.z], "lake_level": LAKE_LEVEL, "wall": [WALL.x, WALL.y], "wood_x": up_to, "river_z": RIVER_Z,
-			"river_banks": RIVER_BANKS, "brook_z": BROOK_Z, "brook_wide": BROOK_WIDE, "road_z": ROAD_Z, "road_wide": ROAD_WIDE})
+			"river_banks": RIVER_BANKS, "brook_z": BROOK_Z, "brook_wide": BROOK_WIDE, "road_z": ROAD_Z, "road_wide": ROAD_WIDE, "swells": swells})
 	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch(name), _scratch("places.json")]), output, true)
 	assert_eq(code, 0, "".join(output))
 	_write("layout.json", {
@@ -145,6 +146,24 @@ func _build(forests: Dictionary, jobs := 2, more: Array[String] = []) -> Array:
 	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(BUILD), "--world", _scratch("world"), "--layout", _scratch("layout.json"),
 			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()] + more), output, true)
 	return [code, "".join(output)]
+
+
+## The arguments for only those tiles.
+static func with_only(tiles: Array[String]) -> Array[String]:
+	var args: Array[String] = []
+	for tile in tiles:
+		args.append_array(["--only", tile])
+	return args
+
+
+## What stands or lies in the tile x1z0 by one or some fields of the game, and what does so in all other tiles: of each its kind, its place, how it is turned and how large it is.
+static func in_tile_or_not(field: Node3D, other: Node3D = null) -> Array[Dictionary]:
+	var found: Array[Dictionary] = [{}, {}]
+	for each: Node3D in [field, other]:
+		for one: int in each.count() if each != null else 0:
+			var stands: Transform3D = each.transform_of(one)
+			found[0 if stands.origin.x >= 0.0 and stands.origin.z < 0.0 else 1]["%s@%s" % [each.kind_of(one), stands]] = true
+	return found
 
 
 func _trees() -> TreeField:

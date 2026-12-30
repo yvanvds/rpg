@@ -5,6 +5,7 @@
     tools/worldgen/build_trees.py        # then this: world_build/trees/ and world_build/parts/
     tools/worldgen/build_groves.py       # and then this: the trees of the open land, beside these
     tools/worldgen/build_regions.py      # and then this, when the parts are new: it paints by them
+    tools/worldgen/build_trees.py --only x3z3    # only those of a tile of the ground (repeatable), to try something: "A few tiles at a time" there
     tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE --fallen FILE
     tools/worldgen/build_trees.py --only-parts   # the parts, the glades and the map of them, without trees
 
@@ -14,7 +15,7 @@ ground that paint.py paints there and by the causes that decide on it (causes.py
 a road, in a settlement, at the mouth of a cave or on a steep wall. Between them fallen.py lays the dead wood and the boulders of data/world/fallen.json (#400), hollows.py makes some of the old trees hollow (#426), and rarities.py puts the rare trees among them (#410). Then the forest grows once more with gradual borders
 (borders.py), and regrown.py puts that wood in the first near those (#440). In the wood that is so made magical.py puts the trees that aren't of this earth (#455). At last some get another shape of their kind (#439), and high up on the mountains they stay low (#472). Round the small lakes of data/world/small_lakes.json the wood
 opens, and lake_shores.py plants what likes the water there (#443). Godot, without a display or a GPU, then works out
-how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
+how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and finished.py writes them in world_build/trees/:
 
 - trees.bin: where which trees stand, square by square, and the numbers of each;
 - fallen.bin: in the same way the dead wood and the boulders, by fallen.py;
@@ -22,7 +23,7 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
 - glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts, and where the land is open at the edge of a forest (borders.OPEN);
 - trees.json: what is in those files, the lists of the hollow trees and of those with a name, and which ground it was made for. It is written last;
-- raw/: the trees as they were before Godot had them, for build_groves.py, which adds those of the open land (#414).
+- raw/: the trees as they were before Godot had them, for build_groves.py, which adds those of the open land (#414), and for --only (#483); and choices.json, what was chosen over a whole forest (choices.py).
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
 
@@ -36,7 +37,6 @@ import json
 import multiprocessing
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -53,9 +53,11 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 import borders  # noqa: E402
 import causes  # noqa: E402
+import choices  # noqa: E402
 import clearings  # noqa: E402
 import climbs  # noqa: E402
 import fallen  # noqa: E402
+import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import forsaken  # noqa: E402
 import glades  # noqa: E402
@@ -70,6 +72,7 @@ import ribbons  # noqa: E402
 import roads  # noqa: E402
 import settlements  # noqa: E402
 import small_lakes  # noqa: E402
+import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
@@ -88,14 +91,17 @@ BY_CAVE = 16.0  # metres round the mouth of a cave
 NUMBERS = 9  # of each tree in the raw file: x, height, z, how it is turned, how wide and how high it is, how steep it is there, a chance, and the part of the forest whose colours it has
 SEAM = 24.0  # metres past where the wood with gradual borders counts that it grows on, so that it fits what stands there
 ROUND_LANDMARK = (45.0, 100.0)  # metres from a rock that is a landmark up to which no tree of the edge of a forest stands, and from where on it is as it would be without
+ROUND_TILE = 512.0  # metres round a tile in which the forest grows with it, when only some are built: what stands farther off decides on nothing in it
 AROUND = 260.0  # metres round the land of a forest in which it still thins out, and single trees of it stand
 
 _builder = None  # What the workers get from this process.
 
 
 class Builder:
-    def __init__(self, world, layout, caves, forests, what_fell=fallen.SETTINGS, cut=None):
-        """Of the built [world]. If that is as it was before the ways up into the mountains were cut into it, [cut] is the world as it is now (climbs.py)."""
+    def __init__(self, world, layout, caves, forests, what_fell=fallen.SETTINGS, cut=None, some=None, built=None):
+        """Of the built [world]. If that is as it was before the ways up into the mountains were cut into it, [cut] is the world as it is now (climbs.py). When only the some_tiles.Tiles [some]
+        are built, the forests that are not near those have the parts that they have in [built], the folder of the parts of that world."""
+        self.some, self.built = some, built
         self.cut = (tile_files.Tiles.built(os.path.join(cut, "ground"))[0],
                     stands.Lines([line[:, [roads.X, roads.Z, roads.WIDTH]] for road, line in roads.read(os.path.join(cut, "ground")) if road["surface"] == climbs.SURFACE])) if cut else None
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(world, "ground"))
@@ -113,7 +119,7 @@ class Builder:
                 raise stands.SettingsError(f"forests.json: {name} grows in {', '.join(sorted(unknown))}, which is no settlement of the layout")
         self.fallen = fallen.read_settings(what_fell)
         fallen.check(self.settings["forests"], self.fallen)
-        self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
+        self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods, draws=some is None)
         # Not by the glades: how many trees stand round one is not up to its grass.
         self.painter.go_by(self.parts)
         self.edges, self.parts_around = borders.Edges({}, self.painter.seed), {}
@@ -123,6 +129,7 @@ class Builder:
         self.gradual = self.parts_now.with_borders(self.painter.seed)
         # The small lakes (#443) of the world as it is now, round which the wood opens.
         self.lakes, self.lake_settings = small_lakes.Built(os.path.join(cut or world, "ground")), small_lakes.beside(layout)
+        self.choices = choices.Choices(self.settings["kinds"], self.fallen["kinds"])
         if self.lakes.lakes and self.lake_settings is None:
             raise stands.SettingsError(f"there is no {small_lakes.NAME} beside {layout}, for the lakes of this world")
         # The rocks that are landmarks (#417), which have to be seen; build_rocks.py puts them down later.
@@ -152,13 +159,18 @@ class Builder:
 
         self.glades_now = self.clearings.groves(self.glades, forest_at)
         numbers = {}
-        for name, forest in self.settings["forests"].items():
-            if name not in self.parts.maps:
-                continue
-            _, grid = self.woods.land_of(name, forest_parts.CELL, AROUND if forest["edge"] else 0.0)
+
+        def round_of(name):
+            """The Round of a forest, or None."""
+            _, grid = self.woods.land_of(name, forest_parts.CELL, AROUND if self.settings["forests"][name]["edge"] else 0.0)
+            if self.some is not None and not self.some.reach(grid, 2.0 * ROUND_TILE):
+                numbers[name] = np.load(os.path.join(self.built, f"{name}.npy"))
+                return None
             height = np.nan_to_num(self.tiles.read(grid))
             slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, 2.0), grid.pixel))))
-            found = self.clearings.round(name, grid, self.parts.nearest(name, grid), slope, lambda part, name=name: self.parts.number(name, part))
+            return self.clearings.round(name, grid, self.parts.nearest(name, grid), slope, lambda part: self.parts.number(name, part))
+
+        for name, found in zip(self.parts.maps, grids.at_once(round_of, self.parts.maps)):
             if found is not None:
                 self.towns[name] = found
                 own, before = self.parts.maps[name]
@@ -226,13 +238,48 @@ class Builder:
             good &= np.hypot(x - cave["mouth"][0], z - cave["mouth"][1]) > BY_CAVE + free
         return good
 
+    def round_tile(self, tile):
+        """The same, to build only what is in and round the some_tiles.Tiles [tile], which is one: what it finds out of a forest is about that."""
+        found = copy.copy(self)
+        found.some, found.towns, found.parts_around, found.edges = tile, dict(self.towns), {}, borders.Edges({}, self.painter.seed)
+        return found
+
+    def window(self, whole):
+        """Of the grid of a [whole] forest the pieces in and round the tile, as a grid."""
+        (x0, z0, x1, z1), = self.some.boxes
+        side, across = PIECE * whole.pixel, (whole.count - 1) // PIECE
+        first, last = ([int(np.clip(rounded((at + more - start) / side), 0, across)) for at, start in ((x, whole.x0), (z, whole.z0))] for x, z, more, rounded in ((x0, z0, -ROUND_TILE, np.floor), (x1, z1, ROUND_TILE, np.ceil)))
+        count = max(end - begin for begin, end in zip(first, last)) if all(end > begin for begin, end in zip(first, last)) else 0
+        column, row = (min(begin, across - count) for begin in first)
+        return whole.part(column * PIECE, row * PIECE, count * PIECE + 1)
+
+    def alone(self, forest, land, everything, may_stand):
+        """What a step that chooses in the whole of a [forest] is given when it has only the tile to choose from: the settings of the forest, with as many of the rare and the magical trees as fall to that by how much of
+        the forest, which has [everything], is in it; the [land], where nothing can be outside it; and [may_stand] with that."""
+        half, pixel, x, z = self.tiles.size / 2, self.woods.pixel, *land.grid.places()
+        steps = (np.arange(len(everything)) + 0.5) * pixel - half
+        share = (everything & self.some.have(*np.meshgrid(steps, steps))).sum() / max(everything.sum(), 1)
+        inside = self.some.have(x, z)
+        there = copy.copy(land)
+        there.bears, there.slope = np.where(inside, land.bears, 0.0), np.where(inside, land.slope, 90.0)
+        there.part = lambda x, z: np.where(self.some.have(x, z), land.part(x, z), 0)
+        there.glades = [glade for glade in land.glades if self.some.have(np.array([glade["x"]]), np.array([glade["z"]]))[0]]
+        named = [one for one in forest["named"] if self.some.have(*(np.array([float(at)]) for at in one["at"]), -rarities.MOVES)[0]]
+        fewer = {key: {id: {**how, "groups": max(round(how["groups"] * share), 1)} for id, how in forest[key].items() if not how.get("round") or how["round"] in [one["id"] for one in named]} for key in ("rare", "magical")}
+        return {**forest, "named": named, **fewer}, there, lambda x, z, free: may_stand(x, z, free) & self.some.have(x, z)
+
     def trees_of(self, name, pool):
-        """The Trees of a forest, their Land, what lies between them: the kinds and the numbers of the dead wood and the boulders; and the trees with a name. None if it is not in this world."""
+        """The Trees of a forest, their Land, what lies between them: the kinds and the numbers of the dead wood and the boulders; and the trees with a name. None if it is not in this world. After round_tile()
+        that is of what is in and round the tile, and None if there is nothing of the forest."""
         forest = self.settings["forests"][name]
         found = self.woods.land_of(name, self.tiles.pixel, AROUND if forest["edge"] else 0.0)
         if found is None:
             return None
         mine, whole = found
+        if self.some is not None:
+            whole = self.window(whole)
+            if whole.count == 1:
+                return None
         # A wood that thins out goes on in the open land beside its own.
         everything = self.woods.round_about(mine, AROUND) if forest["edge"] else mine
         across = (whole.count - 1) // PIECE
@@ -242,6 +289,8 @@ class Builder:
         coarse = [round(PIECE * self.tiles.pixel / self.woods.pixel), *(round((start + half) / self.woods.pixel) for start in (whole.z0, whole.x0))]
         places = [(row, column) for row, column in places
                   if everything[coarse[1] + row * coarse[0]:coarse[1] + (row + 1) * coarse[0], coarse[2] + column * coarse[0]:coarse[2] + (column + 1) * coarse[0]].any()]
+        if not places:
+            return None
         side = PIECE * self.tiles.pixel
         pieces = [grids.Grid(whole.x0 + column * side, whole.z0 + row * side, self.tiles.pixel, PIECE + 1) for row, column in places]
         bears, there = np.zeros(whole.shape, np.float32), {}
@@ -271,6 +320,7 @@ class Builder:
             return np.maximum(numbers.astype(int) + 1 - self.parts.number(name, next(iter(forest["parts"]))), 0)
 
         land = stands.Land(whole, height, bears, there, self.settings["steep"], part, self.glades, name, forest["glades"].get("ways_in", (0, 0.0)))
+        land.only = self.some
 
         def may_stand(x, z, free):
             return self.may_stand(land, x, z, free, forest["grows_in"])
@@ -281,12 +331,27 @@ class Builder:
         lying = fallen.Lying()
         kind, numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, may_stand, lying)
         trees = trees.only(~gone)
-        hollows.make(forest, self.settings["kinds"], land, trees, fallen.lines(kind, numbers, self.fallen["kinds"]), may_stand)
+        # What is chosen in the whole of the forest is settled by self.choices.
+        nothing = (np.zeros(0, np.int64), np.zeros((0, fallen.NUMBERS)))
+
+        def make_hollow(alone):
+            settings, there, can = self.alone(forest, land, everything, may_stand) if alone else (forest, land, may_stand)
+            hollows.make(settings, self.settings["kinds"], there, trees, fallen.lines(kind, numbers, self.fallen["kinds"]), can)
+            return trees, nothing, []
+
+        by = [forest["seed"], forest["hollow"], {id: part["hollow"] for id, part in forest["parts"].items()}]
+        trees = self.choices.settle(name, "hollow", by, trees, whole, make_hollow)[0]
         clear = hollows.clear_of(trees, self.settings["kinds"])
         more, their_numbers, gone = fallen.lay(forest, self.settings["kinds"], self.fallen, land, trees, lambda x, z, free: may_stand(x, z, free) & clear(x, z, free), lying, last=True)
         trees = trees.only(~gone)
         kind, numbers = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers])
-        trees, named = rarities.make(magical.without(forest), self.settings["kinds"], land, trees, kind, numbers, self.fallen["kinds"], may_stand)
+
+        def make_rare(alone):
+            settings, there, can = self.alone(magical.without(forest), land, everything, may_stand) if alone else (magical.without(forest), land, may_stand)
+            found, named = rarities.make(settings, self.settings["kinds"], there, trees, kind, numbers, self.fallen["kinds"], can)
+            return found, nothing, named
+
+        trees, _, named = self.choices.settle(name, "rare", [forest["seed"], forest["rare"], magical.without(forest)["named"]], trees, whole, make_rare)
         first, forest = trees.only(np.ones(len(trees), bool)), whole_forest
         stands.with_shapes(trees, forest["shapes"], self.settings["kinds"], forest["seed"], named)
         soft = None
@@ -294,8 +359,11 @@ class Builder:
             soft, grid, zone, wood = self.borders_of(name, everything, whole, land, gradual, edge)
             withering = None
             if forest["forsaken"]:
-                places = forsaken.choose(name, forest, self.settings["kinds"], land, first, grown, named, self.glades_now, soft, self.towns.get(name), self.may_open(may_stand))
+                by = [forest["seed"], forest["forsaken"], forest["glades"]["kinds"][forest["forsaken"]["glade"]]["size"]]
+                places = self.choices.places(name, by, lambda: forsaken.choose(name, forest, self.settings["kinds"], land, first, grown, named, self.glades_now, soft, self.towns.get(name), self.may_open(may_stand)))
                 self.glades_now = forsaken.with_places(self.glades_now, places)
+                if self.some is not None:
+                    places = [place for place in places if whole.has(place["x"], place["z"])]
                 withering = forsaken.Withering(places, forest, self.settings["kinds"], grid, forest["seed"])
                 soft.fellings.append(withering)
                 zone |= withering.changed & self.woods.on(everything, grid).astype(bool)
@@ -336,8 +404,15 @@ class Builder:
             if soft is not None and name in self.parts.maps:
                 there.part = lambda x, z: in_forest(self.around(name, x, z))
             free_now = self.may_open(lambda x, z, free: may_stand(x, z, free) & self.may_stand(land, x, z, free, whole_forest["grows_in"], self.towns if self.clearings else None))
-            trees, (kind, numbers), more = magical.make(whole_forest, self.settings["kinds"], there, trees, kind, numbers, self.fallen["kinds"], free_now, self.water.beside, named)
-            named = named + more
+
+            def make_magical(alone):
+                settings, on, can = self.alone(whole_forest, there, everything, free_now) if alone else (whole_forest, there, free_now)
+                return magical.make(settings, self.settings["kinds"], on, trees, kind, numbers, self.fallen["kinds"], can, self.water.beside, named)
+
+            of_them = [one for one in whole_forest["named"] if one["kind"] in magical.kinds_of(whole_forest)]
+            by = [whole_forest["seed"], whole_forest["magical"], of_them, whole_forest["glades"].get("ways_in")]
+            trees, (more, their_numbers), named_too = self.choices.settle(name, "magical", by, trees, whole, make_magical)
+            kind, numbers, named = np.concatenate([kind, more]), np.concatenate([numbers, their_numbers]), named + named_too
         stands.stunt(trees, whole_forest["stunted"], self.settings["kinds"], land.at(land.height, trees.x, trees.z), whole_forest["seed"], named)
         return trees, land, (kind, numbers), named
 
@@ -373,6 +448,8 @@ class Builder:
         step = round(forest_parts.CELL / whole.pixel)
         grid = grids.Grid(whole.x0, whole.z0, step * whole.pixel, (whole.count - 1) // step + 1)
         own, seed = self.woods.on(mine, grid), forest["seed"]
+        if self.some is not None and name in self.towns:
+            self.towns[name] = self.towns[name].on(grid)
         thinning, reach, numbers = None, None, None
         if name in self.parts.maps:
             self.parts_around[name] = (grid, self.towns[name].numbers if name in self.towns else self.parts.nearest(name, grid))
@@ -438,7 +515,7 @@ class Builder:
         return np.array([about["free"] for about in self.settings["kinds"].values()], np.float64)[kind] * size
 
     def shores(self, sets, lies):
-        """Adds what stands and lies round the small lakes to the [sets] of the trees, (name, palette, kinds, numbers), and to what [lies] there, (kinds, numbers, set)."""
+        """Adds what stands and lies round the small lakes, or those that reach into the tile, to the [sets] of the trees, (name, palette, kinds, numbers), and to what [lies] there, (kinds, numbers, set)."""
         places = np.concatenate([np.zeros((0, 2))] + [numbers[:, [0, 2]] for *_, numbers in sets])
         reach = np.concatenate([np.zeros(0)] + [self.reach_of(kinds, numbers[:, 4]) for _, _, kinds, numbers in sets])
         of_set = np.concatenate([np.zeros(0, np.int64)] + [np.full(len(kinds), i) for i, (_, _, kinds, _) in enumerate(sets)])
@@ -447,7 +524,7 @@ class Builder:
         lying = cKDTree(lying) if len(lying) else None
         tiles, ways = self.cut or (self.tiles, self.roads)
         stood, laid = {}, {}
-        for lake in self.lakes.lakes:
+        for lake in self.near_lakes():
             land = lake_shores.Round(tiles, lake["grid"])
             off = land.at(-lake["inside"], places[:, 0], places[:, 1])
             size = (lake["grid"].count - 1) * lake["grid"].pixel
@@ -471,7 +548,7 @@ class Builder:
             mine = np.bincount(of_set[here], minlength=len(sets)) if len(here) else np.zeros(1, int)
             of = int(mine.argmax()) if mine.max() >= lake_shores.IN_FOREST else -1
             numbers = numbers_of(trees, land, self.painter.seed)
-            if sets[of][0] in self.parts.maps:
+            if of >= 0 and sets[of][0] in self.parts.maps:
                 numbers[:, -1] = self.parts_now.at(sets[of][0], trees.x, trees.z)
             stood.setdefault(of, []).append((trees.kind, numbers))
             everything = np.concatenate([places[here], trees.places()]), np.concatenate([reach[here], self.reach_of(trees.kind, trees.size)])
@@ -483,6 +560,21 @@ class Builder:
             sets[of] = (name, palette, *(np.concatenate(both) for both in zip((kinds, numbers), *some)))
             lies += [(kinds, numbers, np.full(len(kinds), of % len(sets))) for kinds, numbers in laid[of]]
         return sum(len(kinds) for some in stood.values() for kinds, _ in some), sum(len(kinds) for some in laid.values() for kinds, _ in some)
+
+    def near_forests(self):
+        """The forests with trees that have some land in the tile, or by a small lake that reaches into it."""
+        found, more = [], ROUND_TILE if self.near_lakes() else 0.0
+        steps = (np.arange(round(self.tiles.size / self.woods.pixel)) + 0.5) * self.woods.pixel - self.tiles.size / 2
+        near = self.some.have(*np.meshgrid(steps, steps), more)
+        for name, forest in self.settings["forests"].items():
+            here = self.woods.land_of(name, self.tiles.pixel) if forest["layers"] else None
+            if here is not None and ((self.woods.round_about(here[0], AROUND) if forest["edge"] else here[0]) & near).any():
+                found.append(name)
+        return found
+
+    def near_lakes(self):
+        """The small lakes that reach into the tile, or all of them."""
+        return [lake for lake in self.lakes.lakes if self.some is None or self.some.reach(lake["grid"])]
 
     def beside_ways(self, trees, land, kind, numbers, named):
         """What of the [trees] on that [land] and of what lies there, [kind] and [numbers], is not in the way of the ways up into the mountains, nor on a bank of theirs
@@ -532,22 +624,151 @@ def numbers_of(trees, land, seed):
     return np.column_stack([x, land.at(land.height, x, z), z, turn, trees.size, high, slope, chance[2], np.zeros(len(x))])
 
 
-def squares_of(kind, numbers, forest, cell=CELL):
-    """Puts what stands or lies somewhere in the order of the files: kind by kind, and in each the squares one after another. Returns the numbers of all, and for each
-    square its column and row, the kind, its forest, its first one and how many it has."""
-    squares = np.floor(numbers[:, [0, 2]] / cell).astype(np.int64)
-    order = np.lexsort((numbers[:, 0], numbers[:, 2], squares[:, 0], squares[:, 1], kind))
-    keys = np.column_stack([kind, squares, forest])[order]
-    first = np.flatnonzero(np.any(np.diff(keys, axis=0, prepend=keys[:1] - 1), axis=1)) if len(keys) else np.zeros(0, np.int64)
-    return numbers[order], np.column_stack([keys[first][:, [1, 2, 0, 3]], first, np.diff(np.append(first, len(keys)))])
-
-
 def _palette_of(part):
     """The colours that the leaves have in a [part], if it has its own."""
     return {"palette": part["palette"]} if part["palette"] else {}
 
 
-def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fell=fallen.SETTINGS):
+def say_what(say, name, trees, kind):
+    """Says what stands and lies in a forest: the kinds of its [trees], and what is of which [kind] on the ground."""
+    counts, pieces = np.bincount(trees.kind, minlength=len(_builder.settings["kinds"])), list(_builder.fallen["kinds"])
+    say(f"{name}: {len(trees)} trees" + (", in the part that \"only\" gives" if _builder.settings["forests"][name]["only"] is not None else ""))
+    print("          " + ", ".join(f"{count} {one}" for one, count in zip(_builder.settings["kinds"], counts) if count))
+    say(f"{name}: {len(kind)} pieces of dead wood and boulders")
+    print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
+
+
+def grown(builder, name, pool):
+    """What trees_of() finds of a forest: the set of its trees as shores() has it, what lies there, and those with a name. None if there is nothing of it."""
+    found = builder.trees_of(name, pool)
+    if found is None:
+        return None
+    trees, land, (kind, lying), named = found
+    forest = builder.settings["forests"][name]
+    numbers = numbers_of(trees, land, forest["seed"])
+    numbers[:, -1] = builder.colours_of(name, trees, land)
+    return (name, forest["palette"], trees.kind, numbers), (kind, lying), [{"forest": name, **one} for one in named], trees
+
+
+def grows_by(builder, forest, grid):
+    """What glades.bin has for a [forest] on [grid]."""
+    outside, kind = builder.glades_now.over(grid, forest)
+    found = np.where(outside < 0.0, kind + len(builder.parts.names), 0)
+    return np.where((found == 0) & builder.edges.is_open(grid, forest), borders.OPEN, found).astype(np.uint8)
+
+
+def in_files(sets, lies):
+    """The [sets] of trees and what [lies] there, as shores() has them, as some_tiles.Squares."""
+    nothing = (np.zeros(0, np.int64), np.zeros((0, NUMBERS)), np.zeros(0, np.int64))
+    trees = some_tiles.Squares(*some_tiles.in_order(*(np.concatenate(some) for some in zip(nothing, *((kind, some, np.full(len(some), i)) for i, (*_, kind, some) in enumerate(sets)))), CELL))
+    nothing = (np.zeros(0, np.int64), np.zeros((0, fallen.NUMBERS)), np.zeros(0, np.int64))
+    return trees, some_tiles.Squares(*some_tiles.in_order(*(np.concatenate(some) for some in zip(nothing, *lies)), CELL))
+
+
+def families_of(kinds):
+    return [kind["family"] or name.split("_")[0] for name, kind in kinds.items()]
+
+
+def build_some(world, some, facts, jobs, godot, say):
+    """Builds only what is in the some_tiles.Tiles [some] again, in a [world] of which raw/trees.json has these [facts]."""
+    out = os.path.join(world, "trees")
+    raw = os.path.join(out, "raw")
+    were, chosen = (some_tiles.read_json(path) for path in (os.path.join(out, "trees.json"), os.path.join(raw, choices.FILE)))
+    names, forests = list(_builder.settings["kinds"]), [one["id"] for one in facts["forests"]]
+    sets, lies, with_name = [(one["id"], one["palette"], np.zeros(0, np.int64), np.zeros((0, NUMBERS))) for one in facts["forests"]], [], []
+    others = set()
+    glade_map = np.fromfile(os.path.join(out, "glades.bin"), np.uint8)
+    with multiprocessing.get_context("fork").Pool(jobs) as pool:
+        for tile in some.each():
+            here = _builder.round_tile(tile)
+            here.choices = choices.Choices(_builder.settings["kinds"], _builder.fallen["kinds"], chosen)
+            mine, on_ground = [], []
+            for name in here.near_forests():
+                found = grown(here, name, pool)
+                if found is None:
+                    continue
+                of_forest, (kind, lying), named, trees = found
+                on_ground.append((kind, lying, np.full(len(kind), len(mine))))
+                mine.append(of_forest)
+                with_name += [one for one in named if tile.have(np.array([one["x"]]), np.array([one["z"]]))[0]]
+                say(f"{tile}: {name}: {int(tile.have(trees.x, trees.z).sum())} trees")
+            if here.near_lakes():
+                here.shores(mine, on_ground)
+            unknown = {name for name, *_ in mine} - set(forests)
+            if unknown:
+                raise stands.SettingsError(f"there are no trees of {', '.join(sorted(unknown))} in this world yet: that needs a build without --only")
+            for name, palette, kind, numbers in mine:
+                i, inside = forests.index(name), tile.have(numbers[:, 0], numbers[:, 2])
+                sets[i] = (name, palette, np.concatenate([sets[i][2], kind[inside]]), np.concatenate([sets[i][3], numbers[inside]]))
+            for kind, lying, which in on_ground:
+                inside = tile.have(lying[:, 0], lying[:, 2])
+                lies.append((kind[inside], lying[inside], np.array([forests.index(name) for name, *_ in mine], np.int64)[which[inside]]))
+            _splice_maps(world, here, tile, glade_map)
+            others |= here.choices.others
+    for name, step in sorted(others):
+        say(f"{choices.STEPS[step]} of {name} have other settings than when all of it was built: these tiles chose for themselves which and where, and a build of the whole world will do so anew")
+    trees, lying = in_files(sets, lies)
+    raw_trees = some_tiles.put_in(some, trees, os.path.join(raw, "trees.raw"), facts, names, CELL, "trees", PROG)
+    raw_lying = some_tiles.put_in(some, lying, os.path.join(raw, "fallen.bin"), facts["fallen"], list(_builder.fallen["kinds"]), CELL, "dead wood", PROG)
+    place = lambda one: (one["x"], one["z"])  # noqa: E731
+    new = {**facts, "kinds": names, "families": families_of(_builder.settings["kinds"]), "named": some_tiles.listed_in(some, with_name, facts["named"], place)}
+    now = {**new, "forests": were["forests"], "fallen": {"kinds": list(_builder.fallen["kinds"])},
+           "named": new["named"] + some_tiles.listed_in(some, [], [one for one in were["named"] if one["forest"] not in forests], place)}
+    if "in_the_open" in were:
+        now["in_the_open"] = some_tiles.listed_in(some, [], were["in_the_open"], lambda at: at, tuple)
+    glade_map.tofile(os.path.join(out, "glades.bin"))
+    finished.finish(out, now, trees, lying, godot, some)
+    raw_trees.write(os.path.join(raw, "trees.raw"))
+    raw_lying.write(os.path.join(raw, "fallen.bin"))
+    write_facts(raw, {**new, "count": len(raw_trees), "squares": len(raw_trees.table), "fallen": {"count": len(raw_lying), "squares": len(raw_lying.table), "kinds": list(_builder.fallen["kinds"])}})
+    say(f"written to {out}, those of {some} anew: {len(trees)} trees" + (f"; the trees of the open land are not in those now, until build_groves.py {' '.join(f'--only {name}' for name in some.names)} puts them there"
+                                                                        if len(were["forests"]) > len(forests) else ""))
+    return 0
+
+
+def _splice_maps(world, here, tile, glade_map):
+    """Puts what [here] found of the glades and the edges of the forests, for its [tile], in glades.bin, [glade_map], and in the maps of the edges."""
+    first = 0
+    for forest, (grid, _) in here.parts.maps.items():
+        own = glade_map[first:first + grid.count ** 2].reshape(grid.count, grid.count)
+        first += grid.count ** 2
+        if not tile.reach(grid):
+            continue
+        inside = tile.have(*grid.places())
+        own[inside] = grows_by(here, forest, grid)[inside]
+    for forest, (grid, *layers) in here.edges.maps.items():
+        path = os.path.join(world, "parts", f"{forest}_edge.npy")
+        about = next(one for one in some_tiles.read_json(os.path.join(world, "parts", "edges.json")) if one["forest"] == forest)
+        built = np.load(path)
+        row, column = (round((start - about[key]) / grid.pixel) for start, key in ((grid.z0, "z"), (grid.x0, "x")))
+        inside = tile.have(*grid.places())
+        for own, layer in zip(built, layers):
+            own[row:row + grid.count, column:column + grid.count][inside] = np.rint(255.0 * layer).astype(np.uint8)[inside]
+        np.save(path, built)
+
+
+def _check_parts(built, facts):
+    """Says so when the parts or the glades of the forests are not those any more that are [built], the folder of the parts, by the [facts] of raw/trees.json: the ground and all trees go by those."""
+    whole = "the ground and the trees everywhere go by them, so that needs a build without --only (to see them alone: --only-parts)"
+    parts = [{"forest": forest, "id": part, **_palette_of(_builder.settings["forests"][forest]["parts"][part])} for forest, part in _builder.parts.names]
+    if parts != facts["parts"] or [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds] != facts["glade_kinds"]:
+        raise stands.SettingsError(f"forests.json has other parts or kinds of glades than this world: {whole}")
+    for forest, (_, numbers) in _builder.parts_now.maps.items():
+        there = np.load(os.path.join(built, f"{forest}.npy"))
+        if there.shape != numbers.shape or (there != numbers).any():
+            raise stands.SettingsError(f"the parts of {forest} lie elsewhere than in this world: {whole}")
+    before = [glade for glade in some_tiles.read_json(os.path.join(built, glades.FILE))["glades"] if not forsaken.is_one(glade)]
+    if before != json.loads(json.dumps(_builder.glades_now.list)):
+        raise stands.SettingsError(f"the glades are others than in this world: {whole}")
+
+
+def write_facts(raw, facts):
+    with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, indent=1)
+        f.write("\n")
+
+
+def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fell=fallen.SETTINGS, only=None):
     global _builder
     start = time.perf_counter()
 
@@ -557,6 +778,20 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     # The forests grow on the ground as it was before the ways up into the mountains were cut (climbs.py): so nothing moves in them for those.
     before = tempfile.TemporaryDirectory(prefix="uncut_")
     was = climbs.as_it_was(world, before.name)
+    some, facts = some_tiles.of(only, world, "trees/raw/trees.json", "trees", PROG)
+    if some is not None:
+        if not all(os.path.exists(os.path.join(world, "trees", *path)) for path in (("trees.json",), ("raw", choices.FILE))):
+            raise stands.SettingsError(f"the trees in {world} are not whole, or were built before one could build only some tiles (#483): run {PROG} once without --only")
+        # The parts are laid out again, and have to stay those that are there.
+        parts, built = os.path.join(world, "parts"), os.path.join(before.name, "built")
+        shutil.copytree(parts, built)
+        try:
+            _builder = Builder(was, layout, caves, forests, what_fell, world if was != world else None, some, built)
+            _check_parts(built, facts)
+        finally:
+            shutil.copytree(built, parts, dirs_exist_ok=True)
+        say(f"the parts and the glades are laid out as they were, for {some}")
+        return build_some(world, some, facts, jobs, godot, say)
     _builder = Builder(was, layout, caves, forests, what_fell, world if was != world else None)
     if was != world:
         shutil.rmtree(os.path.join(world, "parts"), ignore_errors=True)
@@ -579,22 +814,15 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
             if not forest["layers"]:
                 # Open land that only has parts, such as a desert (#415): what stands in those is of wonders.json.
                 continue
-            found = _builder.trees_of(name, pool)
+            found = grown(_builder, name, pool)
             if found is None:
                 say(f"{name} is not in this world")
                 continue
-            trees, land, (kind, lying), named = found
-            with_name += [{"forest": name, **one} for one in named]
-            numbers = numbers_of(trees, land, forest["seed"])
-            numbers[:, -1] = _builder.colours_of(name, trees, land)
-            counts = np.bincount(trees.kind, minlength=len(names))
-            say(f"{name}: {len(trees)} trees" + (", in the part that \"only\" gives" if forest["only"] is not None else ""))
-            print("          " + ", ".join(f"{count} {kind}" for kind, count in zip(names, counts) if count))
-            sets.append((name, forest["palette"], trees.kind, numbers))
-            say(f"{name}: {len(kind)} pieces of dead wood and boulders")
-            pieces = list(_builder.fallen["kinds"])
-            print("          " + ", ".join(f"{count} {piece}" for piece, count in zip(pieces, np.bincount(kind, minlength=len(pieces))) if count))
-            lies.append((kind, lying, np.full(len(kind), len(sets) - 1)))
+            of_forest, (kind, lying), named, trees = found
+            say_what(say, name, trees, kind)
+            with_name += named
+            lies.append((kind, lying, np.full(len(kind), len(sets))))
+            sets.append(of_forest)
     places = [glade for glade in _builder.glades_now.list if forsaken.is_one(glade)]
     if places:
         say(f"{len(places)} forsaken places")
@@ -602,42 +830,29 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False, what_fel
     if _builder.lakes.lakes:
         planted, laid = _builder.shores(sets, lies)
         say(f"{len(_builder.lakes.lakes)} small lakes: {planted} trees on their shores, and {laid} trunks in them")
-    nothing = (np.zeros(0, np.int64), np.zeros((0, NUMBERS)), np.zeros(0, np.int64))
-    numbers, table = squares_of(*(np.concatenate(some) for some in zip(nothing, *((kind, some, np.full(len(some), i)) for i, (*_, kind, some) in enumerate(sets)))))
-    nothing = (np.zeros(0, np.int64), np.zeros((0, fallen.NUMBERS)), np.zeros(0, np.int64))
-    lying, lying_table = squares_of(*(np.concatenate(some) for some in zip(nothing, *lies)))
-    with open(os.path.join(out, "fallen.bin"), "wb") as f:
-        f.write(lying_table.astype("<i4").tobytes() + lying.astype("<f4").tobytes())
-    shutil.copy(os.path.join(out, "fallen.bin"), raw)
-    with open(os.path.join(raw, "trees.raw"), "wb") as f:
-        f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
-    facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names,
-             "families": [kind["family"] or name.split("_")[0] for name, kind in _builder.settings["kinds"].items()],
+    trees, lying = in_files(sets, lies)
+    trees.write(os.path.join(raw, "trees.raw"))
+    lying.write(os.path.join(raw, "fallen.bin"))
+    facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(trees), "squares": len(trees.table), "kinds": names,
+             "families": families_of(_builder.settings["kinds"]),
              "forests": [{"id": name, "palette": palette} for name, palette, *_ in sets],
-             "fallen": {"count": len(lying), "squares": len(lying_table), "kinds": list(_builder.fallen["kinds"])},
+             "fallen": {"count": len(lying), "squares": len(lying.table), "kinds": list(_builder.fallen["kinds"])},
              "parts": [{"forest": forest, "id": part, **_palette_of(_builder.settings["forests"][forest]["parts"][part])} for forest, part in _builder.parts.names],
              "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
              "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades_now.list],
              "named": with_name,
              "part_maps": [{"x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for grid, _ in _builder.parts.maps.values()]}
-    with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
-        json.dump(facts, f, indent=1)
-        f.write("\n")
+    write_facts(raw, facts)
+    with open(os.path.join(raw, choices.FILE), "w", encoding="utf-8") as f:
+        json.dump(_builder.choices.new, f)
     with open(os.path.join(out, "parts.bin"), "wb") as f:
         f.write(b"".join(numbers.tobytes() for _, numbers in _builder.parts_now.maps.values()))
     _builder.edges.write(world)
     with open(os.path.join(out, "glades.bin"), "wb") as f:
         for forest, (grid, _) in _builder.parts.maps.items():
-            outside, kind = _builder.glades_now.over(grid, forest)
-            grows_by = np.where(outside < 0.0, kind + len(_builder.parts.names), 0)
-            grows_by = np.where((grows_by == 0) & _builder.edges.is_open(grid, forest), borders.OPEN, grows_by)
-            f.write(grows_by.astype(np.uint8).tobytes())
-    done = subprocess.run([godot, "--headless", "--path", REPO, "-s", "res://tools/worldgen/finish_trees.gd", "--", raw, out],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    if done.returncode or "FINISHED" not in done.stdout or not os.path.exists(os.path.join(out, "trees.json")):
-        print(f"{done.stdout}\n{PROG}: Godot could not finish the trees, and exited with {done.returncode}", file=sys.stderr)
-        return 1
-    say(f"written to {out}: {len(numbers)} trees in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB, and {len(lying)} pieces of dead wood and boulders")
+            f.write(grows_by(_builder, forest, grid).tobytes())
+    finished.finish(out, facts, trees, lying, godot)
+    say(f"written to {out}: {len(trees)} trees in {len(np.unique(trees.table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'trees.bin')) / 1e6:.1f} MB, and {len(lying)} pieces of dead wood and boulders")
     return 0
 
 
@@ -649,6 +864,7 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="what grows where")
     parser.add_argument("--fallen", default=fallen.SETTINGS, help="the dead wood and the boulders that there are")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of a forest at once (default 8)")
+    some_tiles.add_to(parser)
     parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them; the forsaken places, which go by the trees, are not among them then")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
@@ -658,7 +874,10 @@ def main():
         print(f"{PROG}: `{args.godot}` is not on PATH", file=sys.stderr)
         return 2
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.godot, args.only_parts, args.fallen)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.godot, args.only_parts, args.fallen, args.only)
+    except finished.NotFinished as error:
+        print(f"{PROG}: {error}", file=sys.stderr)
+        return 1
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

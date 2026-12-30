@@ -62,15 +62,14 @@ def without(forest):
 
 
 def make(forest, kinds, land, trees, kind, numbers, pieces, may_stand, by_water, there=()):
-    """The [trees] of a [forest] with the magical ones among them, and (the kinds, the numbers) of what lies there, as fallen.lay() has them, with their stones; and those with a name, as rarities.make()
+    """The [trees] of a [forest] with the magical ones among them, and (the kinds, the numbers) of their stones, as fallen.lay() has them; and those with a name, as rarities.make()
     has them, whose arguments these are. Those with a name that are [there] already stay what they are."""
     named = [one for one in forest["named"] if one["kind"] in kinds_of(forest)]
     making = _Making({**forest, "rare": forest["magical"], "named": named}, kinds, land, trees, kind, numbers, pieces, may_stand, by_water)
     for one in there:
         making.taken[np.hypot(trees.x - one["x"], trees.z - one["z"]) < 0.1] = True
     trees, named = making.all()
-    of_stones, stones = making.stones()
-    return trees, (np.concatenate([kind, of_stones]), np.concatenate([numbers, stones])), named
+    return trees, making.stones(), named
 
 
 class _Making(rarities._Making):

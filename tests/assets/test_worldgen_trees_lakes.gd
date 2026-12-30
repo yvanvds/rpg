@@ -129,6 +129,34 @@ func test_the_wood_opens_round_the_lakes_and_stays_as_it_was_elsewhere() -> void
 	assert_gt(off.min(), -5.01, "but only round the lakes")
 	_check_trunks_lie_in_the_water(field)
 
+	# A lake on the border of two tiles is the same when one of them is built alone (#483).
+	var files := ["trees.bin", "fallen.bin", "canopy.bin"].map(func(file: String) -> String: return _scratch("world/trees/" + file))
+	var whole := files.map(FileAccess.get_md5)
+	built = _build(_with_alders(), 2, with_only(["x0z1"]))
+	assert_eq(built[0], 0, built[1])
+	assert_eq(files.map(FileAccess.get_md5), whole)
+
+
+func test_lakes_where_no_forest_is_get_their_trees_too() -> void:
+	if not _has_world():
+		return
+	_write("small_lakes.json", LAKES)
+	if not FileAccess.file_exists(_scratch("world/ground/small_lakes.npy")):
+		_python_says(PRESS, "small_lakes.json")
+	var forests := _with_alders()
+	forests.forests.wood = {"palette": "elderwood", "seed": 7, "layers": []}
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	if built[0] == 0:
+		assert_eq(_kinds_of(_trees()), ["alder"])
+
+
+func _kinds_of(field: TreeField) -> Array:
+	var found := {}
+	for tree in field.count():
+		found[field.kind_of(tree)] = true
+	return found.keys()
+
 
 func _check_trunks_lie_in_the_water(field: TreeField) -> void:
 	var ends := []

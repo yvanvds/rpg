@@ -1,0 +1,55 @@
+extends GutTest
+## scenes/debug/asset_look.tscn (#483; docs/design/trees-and-foliage.md, "To look at one by day and at night"): it shows trees, rocks, plants and what glows beside the player, without a built world,
+## and says what it doesn't know.
+
+const LOOK := "res://scenes/debug/asset_look.tscn"
+
+var _hour := 0.0
+
+
+func before_each() -> void:
+	_hour = get_node(^"/root/GameClock").hour
+
+
+func after_each() -> void:
+	get_node(^"/root/GameClock").paused = false
+	get_node(^"/root/GameClock").hour = _hour
+
+
+func _open(arguments: String) -> Node3D:
+	var look: Node3D = load(LOOK).instantiate()
+	look.arguments = arguments.split(" ")
+	add_child_autofree(look)
+	return look
+
+
+func test_things_stand_beside_each_other_before_the_player_by_day_and_at_night() -> void:
+	var look := _open("--show dewlight --show glowcap_a --show boulder_a --show fern --palette elderwood --hour 23 --hour 13")
+	assert_eq(look.problem, "")
+	assert_eq(look.shown.keys(), ["dewlight", "glowcap_a", "boulder_a", "fern"])
+	var up_to := -INF
+	for id: String in look.shown:
+		var thing: Node3D = look.shown[id]
+		var box: AABB = thing.transform * look._box_of(thing)
+		assert_gt(box.position.x, up_to, id + " stands clear of the one before")
+		assert_lt(box.end.z, -1.0, "and before the player")
+		up_to = box.end.x
+	assert_eq(look.shown.dewlight.leaf_palette, &"elderwood")
+	await wait_process_frames(2)
+	var lights: Array = look.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.get_parent() in look.shown.values())
+	assert_eq(lights.map(func(light: OmniLight3D) -> Node: return light.get_parent()), [look.shown.dewlight, look.shown.glowcap_a], "what glows lights the ground")
+	assert_true(lights.all(func(light: OmniLight3D) -> bool: return light.light_energy > 0.5), "at night")
+	var next := InputEventKey.new()
+	next.keycode = KEY_H
+	next.pressed = true
+	look._unhandled_key_input(next)
+	await wait_process_frames(2)
+	assert_eq(get_node(^"/root/GameClock").hour, 13.0)
+	assert_true(lights.all(func(light: OmniLight3D) -> bool: return light.light_energy < 0.01), "and not by day")
+
+
+func test_what_it_does_not_know_is_said() -> void:
+	for wrong: Array in [["--show oak_of_glass", "there is no oak_of_glass"], ["--show fern --ground lava", "there is no ground lava"], ["--hour 12", "nothing to --show"],
+			["--show fern --wind jam", "there is no wind jam"], ["--show", "it does not know --show"], ["--show fern --hour noon", "it does not know --hour noon"]]:
+		var look := _open(wrong[0])
+		assert_string_contains(look.problem, wrong[1])

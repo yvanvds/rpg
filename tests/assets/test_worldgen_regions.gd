@@ -110,9 +110,50 @@ func _island() -> bool:
 	return _built[0] == 0
 
 
+## "A few tiles at a time" (#483): in another ground a tile gets its regions anew, and in the same again it has the same.
+func test_a_tile_is_as_in_a_build_of_all_and_the_others_stay() -> void:
+	if not _island():
+		return
+	_run("cp", ["-r", _scratch("island"), _scratch("again")])
+	var maps := func(world: String) -> Dictionary[Vector2i, String]:
+		var data := _terrain(world).data
+		var found: Dictionary[Vector2i, String] = {}
+		for region in data.get_regions_active():
+			var all := PackedByteArray()
+			for map: Image in [region.height_map, region.control_map, region.color_map]:
+				all.append_array(map.get_data())
+			found[region.location] = Marshalls.raw_to_base64(all).md5_text()
+		return found
+	var whole: Dictionary[Vector2i, String] = maps.call("island")
+	var path := _scratch("again/ground/height_x1z0.npy")
+	var ground := FileAccess.get_file_as_bytes(path)
+	var raised := ground.duplicate()
+	for i in range(raised.size() - 4 * VERTICES * VERTICES / 2, raised.size() - 4 * VERTICES * VERTICES / 4, 4):
+		raised.encode_float(i, raised.decode_float(i) + 3.0)
+	for heights: PackedByteArray in [raised, ground]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_buffer(heights)
+		file.close()
+		var built := _build("again", ["--only", "x1z0"])
+		assert_eq(built[0], 0, built[1])
+		var now: Dictionary[Vector2i, String] = maps.call("again")
+		if heights == ground:
+			assert_eq(now, whole, "as it was, also where it meets the others")
+			continue
+		assert_eq(now.keys().filter(func(at: Vector2i) -> bool: return now[at] != whole.get(at) and (at.x < 0 or at.y >= 0)), [], "the other tiles stay as they are")
+		assert_ne(now, whole)
+	var wrong := _build("again", ["--only", "x5z0"])
+	assert_eq(wrong[0], 2)
+	assert_string_contains(wrong[1], "there is no such tile")
+	_run("rm", ["-r", _scratch("again/terrain")])
+	wrong = _build("again", ["--only", "x1z0"])
+	assert_eq(wrong[0], 2)
+	assert_string_contains(wrong[1], "run build_regions.py without it first")
+
+
 ## The island's terrain, as the game would load it.
-func _terrain() -> Terrain3D:
-	var terrain := BuiltRegions.open(_scratch("island"))
+func _terrain(world := "island") -> Terrain3D:
+	var terrain := BuiltRegions.open(_scratch(world))
 	add_child_autofree(terrain)
 	terrain.set_clipmap_target(terrain)
 	return terrain

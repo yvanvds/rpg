@@ -248,7 +248,7 @@ class Withering:
         free = np.array([self.kinds[name]["free"] for name in self.names])[trees.kind[near]] * trees.size[near]
         standing = list(zip(trees.x[near], trees.z[near], free))
         middle = next(((one["x"], one["z"]) for one in named if one["id"] == place["forsaken"]), (place["x"], place["z"]))
-        found = []
+        found, (starts, ends, wide) = [], lying
         for name in wanted:
             size = chance.uniform(*self.kinds[name]["size"])
             needs = self.kinds[name]["free"] * size
@@ -259,8 +259,9 @@ class Withering:
                 good &= np.hypot(x - there_x, z - there_z) > needs + room
             for there_x, there_z, room in found:
                 good &= np.hypot(x - there_x, z - there_z) > (1.0 + STEP) * (needs + room)
-            if len(lying[0]):
-                good &= (hollows._to_lines(np.column_stack([x, z]), lying[0], lying[1]) > lying[2] + needs).all(axis=1)
+            close = np.hypot(*((starts + ends) / 2.0 - middle).T) - np.hypot(*(ends - starts).T) / 2.0 - wide <= away.max() + needs
+            if close.any():
+                good &= (hollows._to_lines(np.column_stack([x, z]), starts[close], ends[close]) > wide[close] + needs).all(axis=1)
             if not good.any():
                 continue
             i = int(np.argmax(good))

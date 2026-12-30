@@ -175,11 +175,13 @@ class Roots:
         return away
 
 
-def places(settings, land_at, may_stand):
-    """What is put down by hand, as rocks.landmarks() gives it. What is only "round" something stands there when it can."""
+def places(settings, land_at, may_stand, near=lambda x, z: True):
+    """What is put down by hand, as rocks.landmarks() gives it, of what is [near]. What is only "round" something stands there when it can."""
     found = []
     for number, place in enumerate(settings["places"]):
         x, z = place["pieces"][0]["at"]
+        if not near(x, z):
+            continue
         land = land_at(x, z)
         chance = np.random.default_rng([settings["seed"], 2000, place["seed"] or number])
         some, lying = [], fallen.Lying()

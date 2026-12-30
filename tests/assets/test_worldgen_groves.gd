@@ -73,8 +73,8 @@ func _run(tool: String, groves: Dictionary, more: Array[String] = [], forests :=
 	return [code, "".join(output)]
 
 
-func _plant(groves: Dictionary, jobs := 2) -> Array:
-	return _run(GROVES, groves, ["--jobs", str(jobs), "--godot", OS.get_executable_path()])
+func _plant(groves: Dictionary, jobs := 2, only: Array[String] = [], forests := _forests()) -> Array:
+	return _run(GROVES, groves, (["--jobs", str(jobs), "--godot", OS.get_executable_path()] as Array[String]) + with_only(only), forests)
 
 
 ## Makes that world with its forest, once for all tests.
@@ -162,6 +162,52 @@ func test_woods_rows_orchards_and_groups_stand_in_the_open_land() -> void:
 	var checked := _run(CHECK, groves)
 	assert_string_contains(checked[1], "trees and bushes outside the forests")
 	assert_eq(checked[0], 0, checked[1])
+
+
+## "A few tiles at a time" (#483).
+func test_a_tile_is_as_in_a_build_of_all_and_the_others_stay() -> void:
+	if not _has_land():
+		return
+	assert_eq(_build(_forests(), 2, ["--world", _scratch("land")] as Array[String])[0], 0)
+	var built := _plant(_groves(), 2, ["x1z0"])
+	assert_eq(built[0], 2)
+	assert_string_contains(built[1], "without")
+	assert_eq(_plant(_groves())[0], 0)
+	assert_string_contains(_plant(_groves(), 2, ["x1z7"])[1], "there is no such tile")
+	var files := func() -> Array:
+		var places: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("land/groves/groves.json"))).places
+		# What came back in a tile is last in the list.
+		var said := places.map(func(one: Dictionary) -> String: return str(one))
+		said.sort()
+		return ["trees.bin", "fallen.bin", "canopy.bin"].map(func(file: String) -> String: return FileAccess.get_md5(_scratch("land/trees/" + file))) + [said]
+	var all_of := func() -> Array[Dictionary]:
+		var field: TreeField = autofree(TreeField.open(_scratch("land")))
+		return in_tile_or_not(field, field.fallen)
+	var whole: Array = files.call()
+	var before: Array[Dictionary] = all_of.call()
+	var fewer := _groves()
+	fewer.regions.mead.everywhere.groups.each = 5
+	fewer.regions.mead.everywhere.water.share = 0.2
+	# And of a kind that is new, for which the forests need not grow again.
+	fewer.groups.rowans.kinds = {"moonberry": 1.0}
+	var with_new := _forests()
+	with_new.kinds["moonberry"] = with_new.kinds["rowan"]
+	built = _plant(fewer, 2, ["x1z0"], with_new)
+	assert_eq(built[0], 0, built[1])
+	var after: Array[Dictionary] = all_of.call()
+	assert_true(after[1] == before[1], "the other tiles stay as they are")
+	assert_lt(after[0].size(), before[0].size() - 5)
+	assert_gt(after[0].keys().filter(func(one: String) -> bool: return one.begins_with("moonberry")).size(), 0)
+	built = _plant(_groves(), 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	assert_eq(files.call(), whole, "as it was, also where it meets the others")
+	# Trees of the forest that are built again in a tile are without those of the open land, until those are built there too.
+	built = _build(_forests(), 2, ["--world", _scratch("land"), "--only", "x0z1"] as Array[String])
+	assert_eq(built[0], 0, built[1])
+	assert_string_contains(built[1], "build_groves.py --only x0z1")
+	assert_ne(files.call()[0], whole[0])
+	assert_eq(_plant(_groves(), 2, ["x0z1"])[0], 0)
+	assert_eq(files.call(), whole)
 
 
 ## What is added later must not plant the whole continent anew.

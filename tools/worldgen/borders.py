@@ -90,7 +90,7 @@ class Thinning:
 
 
 def value_at(grid, values, x, z, order=1):
-    return ndimage.map_coordinates(values, [(z - grid.z0) / grid.pixel, (x - grid.x0) / grid.pixel], output=np.float64, order=order, mode="nearest")
+    return ndimage.map_coordinates(values, [*grid.rows_columns(x, z)], output=np.float64, order=order, mode="nearest")
 
 
 def _chances(x, z, seed, which):

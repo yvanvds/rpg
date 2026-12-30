@@ -38,6 +38,7 @@ SET = {"by": "land", "at": [0.0, 0.0], "moves": 3.0, "likes": {}, "patches": Non
 PIECE = {"kinds": None, "kin": False, "count": [1, 1], "at": [0.0, 0.0], "points": "any", "size": [0.9, 1.1]}
 BY, LIES, POINTS = ("land", "old_trees"), ("any", "storm", "across"), ("any", "out")
 NUMBERS = 12  # of each piece in the file: x, y, z, size; how it is turned, a quaternion; how high it is, light, moss, damp
+ROUND_TILE = 128.0  # metres round a tile in which one looks for what lies there with it, when only that is built (#483)
 ROOM = 0.55  # metres that a solid piece leaves free all round it, of the way past it: the trees do the same
 OLD = 5.0  # how wide the crown of an old tree is at least, metres from its middle
 TRIES = 10
@@ -130,6 +131,9 @@ def lay(forest, kinds_of_trees, settings, land, trees, may_stand, lying, last=Fa
             continue
         seed = [forest["seed"], 400, number]
         middles = _middles(forest, parts, name, how, land, trees, tree_names, old, seed)
+        if land.only is not None and middles:
+            near = land.only.have(*(np.array([middle[i] for middle in middles]) for i in (0, 1)), ROUND_TILE)
+            middles = [middle for middle, is_near in zip(middles, near) if is_near]
         for attempt in range(TRIES):
             if not len(middles):
                 break

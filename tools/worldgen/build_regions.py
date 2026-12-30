@@ -5,6 +5,7 @@ docs/design/world-building.md, "The ground's regions").
     tools/worldgen/build_ground.py       # first: the detailed ground
     tools/worldgen/build_regions.py      # then this: world_build/terrain/
     godot --headless -s tools/worldgen/check_regions.gd
+    tools/worldgen/build_regions.py --only x3z3   # only those of a tile of the ground (repeatable): "A few tiles at a time" there
     tools/worldgen/build_regions.py --world DIR --jobs 4
 
 It reads world_build/ (or --world), and makes a region of 256 x 256 vertices, 2 m
@@ -32,6 +33,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 import ground_env
@@ -43,6 +45,8 @@ if __name__ == "__main__":
 import numpy as np  # noqa: E402
 
 import paint  # noqa: E402
+import some_tiles  # noqa: E402
+import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -79,13 +83,19 @@ def make_region(place):
     return True
 
 
-def build(world, jobs, godot):
+def file_of(place):
+    """The file of a region, as Terrain3D calls it."""
+    return "terrain3d" + "".join(f"{'-' if v < 0 else '_'}{abs(v):02d}" for v in place) + ".res"
+
+
+def build(world, jobs, godot, only=None):
     global _painter, _tiles, _raw
     start = time.perf_counter()
 
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
+    some, _ = some_tiles.of(only, world, "terrain/terrain.json", "regions", PROG)
     _tiles, ground = tile_files.Tiles.built(os.path.join(world, "ground"))
     missing = [name for name in _tiles.names() if not os.path.exists(_tiles.height_path(name))]
     if missing:
@@ -99,38 +109,54 @@ def build(world, jobs, godot):
         raise ValueError(f"a world of {_tiles.size:g} m is not an even number of regions of {SIZE * _tiles.pixel:g} m, at most {MOST}")
 
     out = os.path.join(world, "terrain")
-    shutil.rmtree(out, ignore_errors=True)
-    _raw = os.path.join(out, "raw")
-    os.makedirs(_raw)
     half = int(across) // 2
     places = [(x, z) for z in range(-half, half) for x in range(-half, half)]
-    # They inherit the painter and the tiles.
-    with multiprocessing.get_context("fork").Pool(jobs) as pool:
-        kept = sum(pool.imap_unordered(make_region, places, chunksize=4))
-    say(f"{kept} of {len(places)} regions are painted; the others are deep sea")
+    if some is not None:
+        places = [(column - half, row - half) for column, row in some.corners(SIZE * _tiles.pixel)]
+    else:
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+    # Beside those that are there, so that nothing is lost when it goes wrong.
+    with tempfile.TemporaryDirectory(dir=out, prefix="raw_") as _raw:
+        # They inherit the painter and the tiles.
+        with multiprocessing.get_context("fork").Pool(jobs) as pool:
+            kept = sum(pool.imap_unordered(make_region, places, chunksize=4))
+        say(f"{kept} of {len(places)} regions are painted; the others are deep sea")
 
-    facts = {"spacing": _tiles.pixel, "region_size": SIZE, "regions": kept, "grounds": paint.GROUNDS,
-             "sea_level": _painter.sea_level, "deep": DEEP, "ground": ground["input"]}
-    with open(os.path.join(_raw, "terrain.json"), "w", encoding="utf-8") as f:
-        json.dump(facts, f, indent=1)
-        f.write("\n")
-    done = subprocess.run([godot, "--headless", "--path", REPO, "-s", "res://tools/worldgen/import_regions.gd", "--", _raw, out],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    written = [name for name in os.listdir(out) if name.endswith(".res")]
-    # Godot exits 0 after many an error, too.
-    if done.returncode or "IMPORTED" not in done.stdout or len(written) != kept:
-        print(f"{done.stdout}\n{PROG}: Godot wrote {len(written)} of {kept} regions, and exited with {done.returncode}", file=sys.stderr)
-        return 1
-    os.replace(os.path.join(_raw, "terrain.json"), os.path.join(out, "terrain.json"))
-    shutil.rmtree(_raw)
+        facts = {"spacing": _tiles.pixel, "region_size": SIZE, "regions": kept, "grounds": paint.GROUNDS,
+                 "sea_level": _painter.sea_level, "deep": DEEP, "ground": ground["input"]}
+        with open(os.path.join(_raw, "terrain.json"), "w", encoding="utf-8") as f:
+            json.dump(facts, f, indent=1)
+            f.write("\n")
+        made = os.path.join(_raw, "made")
+        os.makedirs(made)
+        done = subprocess.run([godot, "--headless", "--path", REPO, "-s", "res://tools/worldgen/import_regions.gd", "--", _raw, made],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        written = [name for name in os.listdir(made) if name.endswith(".res")]
+        # Godot exits 0 after many an error, too.
+        if done.returncode or "IMPORTED" not in done.stdout or len(written) != kept:
+            print(f"{done.stdout}\n{PROG}: Godot wrote {len(written)} of {kept} regions, and exited with {done.returncode}", file=sys.stderr)
+            return 1
+        for name in {file_of(place) for place in places} - set(written):
+            if os.path.exists(os.path.join(out, name)):
+                os.remove(os.path.join(out, name))
+        for name in written:
+            os.replace(os.path.join(made, name), os.path.join(out, name))
+        if some is not None:
+            facts["regions"] = sum(name.endswith(".res") for name in os.listdir(out))
+        with open(os.path.join(_raw, "terrain.json"), "w", encoding="utf-8") as f:
+            json.dump(facts, f, indent=1)
+            f.write("\n")
+        os.replace(os.path.join(_raw, "terrain.json"), os.path.join(out, "terrain.json"))
     size = sum(os.path.getsize(os.path.join(out, name)) for name in written) / 1e6
-    say(f"written to {out}: {kept} regions, {size:.0f} MB")
+    say(f"written to {out}: {kept} regions{f', those of {some}' if some else ''}, {size:.0f} MB")
     return 0
 
 
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Turns the detailed ground into Terrain3D's painted regions.")
     parser.add_argument("--world", default=os.path.join(REPO, "world_build"), help="where the ground is built; the regions go in its terrain/")
+    some_tiles.add_to(parser)
     parser.add_argument("--jobs", type=int, default=min(12, os.cpu_count()), help="how many regions to paint at once (default 12)")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
@@ -140,7 +166,10 @@ def main():
         print(f"{PROG}: `{args.godot}` is not on PATH", file=sys.stderr)
         return 2
     try:
-        return build(os.path.abspath(args.world), args.jobs, args.godot)
+        return build(os.path.abspath(args.world), args.jobs, args.godot, args.only)
+    except stands.SettingsError as error:
+        print(f"{PROG}: {error}", file=sys.stderr)
+        return 2
     except (OSError, KeyError, ValueError) as error:
         what = f"map.json has no {error}: build the ground again" if isinstance(error, KeyError) else error
         print(f"{PROG}: no whole ground in {args.world} (run build_ground.py first): {what}", file=sys.stderr)

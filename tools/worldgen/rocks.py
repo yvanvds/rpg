@@ -422,10 +422,12 @@ def _packed(cover, east, south):
     return float(np.array([some[0] | some[1] << 8 | some[2] << 16 | 0x3F << 24], "<u4").view("<f4")[0])
 
 
-def landmarks(settings, height_at, may_stand):
-    """The rocks that are put down by hand, as lay() gives those of a set. [height_at] is a land there."""
+def landmarks(settings, height_at, may_stand, near=lambda x, z: True):
+    """The rocks that are put down by hand, as lay() gives those of a set. [height_at] is a land there, and only those that are [near] count."""
     found = []
     for number, one in enumerate(settings["landmarks"]):
+        if not near(*one["at"]):
+            continue
         about = settings["kinds"][one["kind"]]
         x, z = one["at"]
         land = height_at(x, z)

@@ -130,11 +130,12 @@ class Parts:
         return found
 
     def write(self, folder, opened, forests):
-        """Writes the maps of those [forests] in the world in [folder] once more, as they are now, and draws them with the glades [opened]."""
+        """Writes the maps of those [forests] in the world in [folder] once more, as they are now, and draws them with the glades [opened], if build() did."""
         for forest in forests:
             grid, numbers = self.maps[forest]
             tiles.save(os.path.join(folder, "parts", f"{forest}.npy"), numbers)
-            self.draw[forest](numbers, opened)
+            if forest in self.draw:
+                self.draw[forest](numbers, opened)
 
     def with_borders(self, seed):
         """The same, whose borders are wide and ragged, by borders.py, but for those of the parts that are [sharp]."""
@@ -291,33 +292,39 @@ def _without_crumbs(lies, by_hand, pixel):
     return lies
 
 
-def build(folder, forests, layout, painter, ground, woods):
+def build(folder, forests, layout, painter, ground, woods, draws=True):
     """Lays the parts of all [forests] of the settings out in the world in [folder], and the glades in them, writes them there and returns the Parts,
-    forest -> part -> its share, and the Glades."""
+    forest -> part -> its share, and the Glades. With [draws] it makes pictures of them too."""
     names, grounds, maps, shares, draw = [], [], {}, {}, {}
     kinds = [(forest, kind) for forest, settings in forests.items() if settings["glades"] for kind in settings["glades"]["kinds"]]
     opened = glades.Glades(kinds, [{**forests[forest]["ground"], **forests[forest]["glades"]["kinds"][kind]["ground"]} for forest, kind in kinds], [])
     out = os.path.join(folder, "parts")
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
+    first, laid = 0, []
     for forest, settings in forests.items():
         found = woods.land_of(forest, CELL) if settings["parts"] else None
-        if found is None:
-            continue
-        mine, grid = found
-        first = len(names)
-        names += [(forest, part) for part in settings["parts"]]
-        grounds += [{**settings["ground"], **part["ground"]} for part in settings["parts"].values()]
+        if found is not None:
+            laid.append((forest, settings, *found, first))
+            first += len(settings["parts"])
+
+    def lay_one(forest, settings, mine, grid, first):
         seen_from = grids.Grid(grid.x0, grid.z0, WIDE, (grid.count - 1) // round(WIDE / CELL) + 1)
         there, height = land_seen(painter, ground, folder, seen_from)
         land, wood = woods.on(mine, grid), woods.on(mine if forest in woods.areas else mine & woods.wood, grid)
-        lies = lay_out(settings["parts"], settings["seed"], grid, lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), land, wood)
-        shares[forest] = dict(zip(settings["parts"], np.bincount(lies[wood], minlength=len(names) - first + 1)[1:] / max(wood.sum(), 1)))
+        lies, in_it = lay_out(settings["parts"], settings["seed"], grid, lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), land, wood), []
         if settings["glades"]:
             slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, SLOPE_OVER / WIDE), WIDE))))
             closed = wood & _is_free(grid, grids.Layer(seen_from, height).at(grid, 1), painter, layout)
-            opened.list += glades.lay(forest, settings["glades"], settings["parts"], settings["seed"], grid, lies, ndimage.distance_transform_edt(closed) * grid.pixel,
-                                      grids.Layer(seen_from, slope).at(grid, 1), lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), [line[:, :2] for line in painter.brooks])
+            in_it = glades.lay(forest, settings["glades"], settings["parts"], settings["seed"], grid, lies, ndimage.distance_transform_edt(closed) * grid.pixel,
+                               grids.Layer(seen_from, slope).at(grid, 1), lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), [line[:, :2] for line in painter.brooks])
+        return wood, height, seen_from, lies, in_it
+
+    for (forest, settings, mine, grid, first), (wood, height, seen_from, lies, in_it) in zip(laid, grids.at_once(lambda job: lay_one(*job), laid)):
+        names += [(forest, part) for part in settings["parts"]]
+        grounds += [{**settings["ground"], **part["ground"]} for part in settings["parts"].values()]
+        shares[forest] = dict(zip(settings["parts"], np.bincount(lies[wood], minlength=len(settings["parts"]) + 1)[1:] / max(wood.sum(), 1)))
+        opened.list += in_it
         lies = np.where(lies > 0, lies + first, 0).astype(np.uint8)
         maps[forest] = (grid, lies)
         tiles.save(os.path.join(out, f"{forest}.npy"), lies)
@@ -327,8 +334,9 @@ def build(folder, forests, layout, painter, ground, woods):
             picture(os.path.join(out, f"{forest}.jpg"), grid, lies, first, names, share, height, painter, folder, layout,
                     opened.over(grid, forest)[0] < 0.0, sum(glade["forest"] == forest for glade in opened.list))
 
-        draw[forest] = drawn
-        drawn(lies, opened)
+        if draws:
+            draw[forest] = drawn
+            drawn(lies, opened)
     if len(names) + len(kinds) >= MOST:
         raise ValueError(f"forests.json has {len(names)} parts in this world and {len(kinds)} kinds of glades, and there can be {MOST - 1} together")
     apart = [forest for forest in maps if forest in woods.areas]
