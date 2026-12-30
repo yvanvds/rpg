@@ -328,6 +328,7 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | `build_regions.py` | 7.4 GB | 8G |
   | `build_rocks.py`, `build_wonders.py` | 3.8 GB | 5G |
   | `build_meadows.py` | 5.3 GB | 6G |
+  | `build_fields.py` | 0.5 GB | 1G |
   | `build_water.py` | 1.9 GB | 3G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
   | The same with `--jobs 3` | 10.2 GB | 13G |
@@ -482,7 +483,7 @@ status (`draft` or `approved`), in
   [`data/world/small_lakes.json`](data/world/small_lakes.json), so after a change to them build the ground and everything below again, in the order of
   this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
   [The small lakes](docs/design/world-building.md#the-small-lakes).
-- **A few tiles of the world** (#483): `build_ground.py`, `build_trees.py`, `build_groves.py`, `build_regions.py`, `build_rocks.py`, `build_wonders.py` and
+- **A few tiles of the world** (#483): `build_ground.py`, `build_trees.py`, `build_groves.py`, `build_regions.py`, `build_rocks.py`, `build_wonders.py`, `build_fields.py` and
   `build_meadows.py` take `--only x3z3` (repeatable). They build those tiles in the world that is there, the same as a build of all would, and leave the others. The densest tile takes 50 s for
   the trees, 33 s for the trees of the open land and 5 to 18 s for each of the others, against 4 minutes and 20 to 100 s for the whole continent (2026-12-30, with other work on 4 to 8 cores; so are the
   times below that have no date). Only the builder whose settings changed has to run for a try. A lane without a world copies one first: `cp -a --reflink=auto <main checkout>/world_build .`
@@ -505,8 +506,11 @@ status (`draft` or `approved`), in
 - **The mushrooms, the crystals and the ice** (#419): `tools/worldgen/build_wonders.py` places them between those, by
   [`data/world/wonders.json`](data/world/wonders.json), in about a minute and up to 3.5 GB of memory; check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
   changes: brackets grow on the trunks. See [Mushrooms, crystals and ice](docs/design/world-building.md#mushrooms-crystals-and-ice).
+- **The fields round the towns** (#496): `tools/worldgen/build_fields.py` lays them out between all that is there, with their hedges, footpaths, stiles and barns, by [`data/world/farmland.json`](data/world/farmland.json), in about 30 s and 0.5 GB of memory. Run it after the ground, the trees,
+  the groves, the rocks and the wonders, and again when one of those changes; and after it always `build_regions.py` and `build_meadows.py`, which take the fields along. `tools/worldgen/walk_fields.gd` sends the real player along every footpath. Only a town with an entry there has fields. See
+  [The farmland](docs/design/world-building.md#the-farmland).
 - **The meadows** (#416): `tools/worldgen/build_meadows.py` lays out the parts of the open land, with their flowers, and puts its bushes and hedges there, by
-  [`data/world/meadows.json`](data/world/meadows.json), in about 20 s and up to 5.5 GB of memory. Run it last of all, after the trees, the rocks and the wonders: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
+  [`data/world/meadows.json`](data/world/meadows.json), in about 20 s and up to 5.5 GB of memory. Run it last of all, after the trees, the rocks, the wonders and the fields: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
   much or how high its grass is, nothing needs to be built: the game reads that itself. See [The meadows](docs/design/world-building.md#the-meadows).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in about 40 s and up to 7.5 GB of memory; check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies

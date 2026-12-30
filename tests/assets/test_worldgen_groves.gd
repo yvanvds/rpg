@@ -48,7 +48,9 @@ func _meadows() -> Dictionary:
 	return {
 		"seed": 5, "palette": "elderwood", "flowers": {"poppy": {}}, "grounds": {"grassland": 1.0}, "bushes": {"gorse": {"free": 0.9, "size": [0.8, 1.2]}},
 		"hedge": {"along": ["earth"], "kinds": {"gorse": 1.0}, "larger": 0.7, "off": 3.0, "step": 1.7, "long": 260, "gaps": 0.1},
-		"regions": {"mead": {"area": {"line": [[0, -600], [0, 600]], "within": 700}, "seed": 9, "parts": {"all": {"share": 1.0, "flowers": {"poppy": {}}}}}},
+		"regions": {"mead": {"area": {"line": [[0, -600], [0, 600]], "within": 700}, "seed": 9, "parts": {"all": {"share": 1.0, "flowers": {"poppy": {}}}}},
+			# The fields round the towns (#496) have no land of their own, and nothing in groves.json.
+			"farmland": {"fields": true, "seed": 3, "parts": {"clover": {"flowers": {"poppy": {}}}}}},
 	}
 
 

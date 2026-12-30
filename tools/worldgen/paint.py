@@ -32,6 +32,7 @@ import borders
 import causes
 import clearings
 import courses
+import farmland
 import forest_parts
 import glades
 import grids
@@ -93,6 +94,10 @@ EDGE_SHOWS, UNDER_WATER = 5.9, -0.85
 # How much of the ring of a guard tree (#460) is bare earth, and what lies there: no turf grows where it is as dry and as swept as this.
 BEATEN, BEATEN_LOOK = 0.97, {"loose": -1.0, "stones": 0.35, "damp": -1.0}
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
+# What a field round a town is painted as (#496; farmland.GROUNDS), and how much of that: earth where a plough went, in fallow land in patches, and grass where it is manured and cut or grazed.
+# And what lies there: how damp and stony it looks.
+FIELDS = {"ploughed": ("earth", 0.96), "fallow": ("earth", 0.62), "green": ("grassland", 0.9), "damp": ("grassland", 0.95)}
+FIELDS_LOOK = {"ploughed": {"loose": -0.5, "stones": -0.2, "damp": 0.05}, "fallow": {"loose": -0.5, "stones": 0.1, "damp": 0.0}, "green": {"loose": -0.8, "stones": -0.2, "damp": 0.15}, "damp": {"loose": -0.8, "stones": -0.25, "damp": 0.45}}
 # What each surface of roads.py is painted as.
 ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path", "mountain_path": "mountain_path"}
 # And what those are where the land is desert (#397): on how much of the ground, and by how much noise of 9 m moves that.
@@ -122,7 +127,7 @@ class Painter:
         self.biomes = facts["biomes"]
         self.sea = biome == self.biomes.index("sea") if "sea" in self.biomes else np.zeros(biome.shape, bool)
         self.settings = causes.read_settings(GROUNDS)
-        self.parts, self.glades, self.edges = None, None, None
+        self.parts, self.glades, self.edges, self.fields = None, None, None, None
         if with_parts:
             self.go_by(forest_parts.read(folder, self.seed), glades.read(folder), borders.read(folder, self.seed))
         # The share of each biome in the land round a place, as if the sea and the lakes were land too.
@@ -172,6 +177,11 @@ class Painter:
         self.small_lakes = small_lakes.Built(os.path.join(folder, "ground"), water)
         self.small_kinds = [lake["ground"] for lake in self.small_lakes.lakes]
         self.settings["causes"].update(self.small_lakes.as_causes())
+
+    def with_fields(self, fields):
+        """Has the [fields] round the towns, a farmland.Built, be ploughed, and their footpaths trodden."""
+        self.fields = fields
+        self.roads += [(line, NUMBER[ROADS["trail"]]) for line in fields.paths()]
 
     def go_by(self, parts, opened=None, edges=None):
         """Has the [parts] of the forests decide too on what lies there, the glades [opened] in them, and their [edges]; None for none."""
@@ -277,6 +287,15 @@ class Painter:
         """How much of the ground there a guard tree has beaten bare, 0 to 1."""
         return guards.beaten(self.rings, x, z, lambda channel, wavelength, octaves: fractal(x, z, self.seed, channel, wavelength, octaves))
 
+    def _farmed(self, grid):
+        """What the fields round the towns are at each place of [grid]: of each of farmland.GROUNDS that is there its name, and how much of it, 0 to 1."""
+        lies = self.fields.on(grid, "lies") if self.fields is not None else np.zeros(1, np.uint8)
+        if not lies.any():
+            return []
+        patchy = smoothstep(0.62 + 1.3 * fractal(*grid.places(), self.seed, "fallow", 11.0, 3))
+        return [(name, (lies == number) * FIELDS[name][1] * (1.0 if name == "ploughed" else patchy if name == "fallow" else 0.65 + 0.35 * patchy))
+                for number, name in enumerate(farmland.GROUNDS, 1) if (lies == number).any()]
+
     def _rills(self, grid):
         """How much each place is a rill, 0 to 1."""
         # With what lies round it, for a rill is wider than the one line of pixels in which it runs.
@@ -354,6 +373,8 @@ class Painter:
         lay("rock", _between(slope + rough - causes.sum_of(there, self.settings, "steep"), STEEP))
         lay("snow", smoothstep((ragged + causes.sum_of(there, self.settings, "snow") - self.snow_above) / LINE_EDGE[1] + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
         lay("earth", BEATEN * self._beaten(x, z))
+        for name, share in self._farmed(grid):
+            lay(FIELDS[name][0], share)
         # The brooks and the rills. Snow lies over the smallest.
         edge, by_river, width, level, bend, spring, fits, by_brook = self._water_at(grid, height)
         across = np.where(np.abs(by_river) < np.abs(across), by_river, across)
@@ -483,9 +504,9 @@ class Painter:
         base = order[0].astype(np.uint32)
         overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
         look = self.look(grid, there, wets)
-        beaten = self._beaten(x, z)
-        for name, much in BEATEN_LOOK.items():
-            look[name] = (look[name] + beaten * (much - look[name])).astype(look[name].dtype)
+        for share, lies_there in [(self._beaten(x, z), BEATEN_LOOK), *((share, FIELDS_LOOK[name]) for name, share in self._farmed(grid))]:
+            for name, much in lies_there.items():
+                look[name] = (look[name] + share * (much - look[name])).astype(look[name].dtype)
         # On a path in the mountains the loose stuff is the snow that lies there: it covers the path as much.
         look["loose"] = np.where(on & (road == NUMBER["mountain_path"]), snow, look["loose"]).astype(look["loose"].dtype)
         # In the bits in which Terrain3D has the turn and the size of a texture, which our shader

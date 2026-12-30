@@ -5,12 +5,12 @@ extends SceneTree
 ## It needs the built world, with its trees, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--fallen 0] [--rocks 0] [--wonders 0] [--meadows 0] [--world FOLDER]
+##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--fallen 0] [--rocks 0] [--wonders 0] [--meadows 0] [--fields 0] [--world FOLDER]
 ##
 ## It writes one picture for each view and hour, <out>/<view>_<hour>.jpg, and with --seconds instead a film of so many, as frames,
 ## 30 a second, in <out>/<view>_<hour>/, of the player who walks its way. A view is one of [constant VIEWS], or x,z,degrees: a place, and the way
-## that one looks and walks from there, from north over east; and after it perhaps how far down one looks, in radians. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400), --rocks 0 the rocks outside the forests, --wonders 0 the mushrooms, the crystals and the ice (#419), --meadows 0 the flowers and the bushes of the open land (#416). --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
-## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders, and with --rocks 0 with and without the rocks, with --wonders 0 with and without the mushrooms, the crystals and the ice, and with --meadows 0 with and without the flowers and the bushes of the open land.
+## that one looks and walks from there, from north over east; and after it perhaps how far down one looks, in radians. --from is where on that way it begins, --trees 0 hides them, and --fallen 0 the dead wood and the boulders between them (#400), --rocks 0 the rocks outside the forests, --wonders 0 the mushrooms, the crystals and the ice (#419), --meadows 0 the flowers and the bushes of the open land (#416), --fields 0 the crops and what stands on the fields (#496). --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
+## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns; with --fallen 0 that is with and without the dead wood and the boulders, and with --rocks 0 with and without the rocks, with --wonders 0 with and without the mushrooms, the crystals and the ice, and with --meadows 0 with and without the flowers and the bushes of the open land, and with --fields 0 with and without the crops and what stands on the fields.
 
 const GpuTime := preload("res://tools/gpu_time.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
@@ -37,7 +37,7 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(1)
-	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--fallen": "1", "--rocks": "1", "--wonders": "1", "--meadows": "1", "--world": ""}
+	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--fallen": "1", "--rocks": "1", "--wonders": "1", "--meadows": "1", "--fields": "1", "--world": ""}
 	var picked := {"--hour": [], "--view": []}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size(), 2):
@@ -77,6 +77,10 @@ func _run() -> void:
 		_walk.wonders.visible = given["--wonders"] == "1"
 	if _walk.bushes != null:
 		_show(_walk.bushes, given["--meadows"] == "1")
+	if _walk.farm_things != null:
+		_show(_walk.farm_things, given["--fields"] == "1")
+	elif given["--fields"] == "0":
+		return _fail("there are no fields: run tools/worldgen/build_fields.py")
 	if _walk.rocks == null and given["--rocks"] == "0":
 		return _fail("there are no rocks: run tools/worldgen/build_rocks.py")
 	_walk.get_node(^"Ui").hide()
@@ -105,7 +109,7 @@ func _run() -> void:
 				await process_frame
 			var named := "%s_%s" % [view, hour.replace(".", "-")]
 			if given["--time"] == "1":
-				await _measure("%s, %s, %s" % [named, given["--settings"], root.size], _walk.bushes if given["--meadows"] == "0" else _walk.wonders if given["--wonders"] == "0" else _walk.rocks if given["--rocks"] == "0" else _walk.trees if given["--fallen"] == "1" else _walk.trees.fallen)
+				await _measure("%s, %s, %s" % [named, given["--settings"], root.size], _walk.farm_things if given["--fields"] == "0" else _walk.bushes if given["--meadows"] == "0" else _walk.wonders if given["--wonders"] == "0" else _walk.rocks if given["--rocks"] == "0" else _walk.trees if given["--fallen"] == "1" else _walk.trees.fallen)
 				continue
 			var frames := int(given["--seconds"].to_float() * 30.0)
 			if frames > 0:
@@ -165,11 +169,13 @@ func _steer(way: Array[Vector2]) -> void:
 	player.camera_yaw = rotate_toward(player.camera_yaw, yaw, TURN / 30.0)
 
 
-## Shows [param what] or not; with the bushes of the open land its flowers.
+## Shows [param what] or not; with the bushes of the open land its flowers, and with what stands on the fields the crops.
 func _show(what: Node3D, on: bool) -> void:
 	what.visible = on
 	if what == _walk.bushes and _walk.grass != null:
 		_walk.grass.meadows.shown = on
+	if what == _walk.farm_things and _walk.grass != null:
+		_walk.grass.crops.shown = on
 
 
 ## Times it with and without [param what].
@@ -188,7 +194,7 @@ func _measure(named: String, what: Node3D) -> void:
 		if turn % 2 == 1:
 			times[2].append(spent.cpu)
 	print("%s: gpu %s without the %s, %s with them; cpu %s; %s drawn" % [named, GpuTime.told(times[0]),
-			"trees" if what == _walk.trees else "flowers and the bushes" if what == _walk.bushes else "rocks" if what == _walk.rocks else "mushrooms, the crystals and the ice" if what == _walk.wonders else "dead wood and the boulders", GpuTime.told(times[1]), GpuTime.told(times[2]), what.drawn()])
+			"trees" if what == _walk.trees else "flowers and the bushes" if what == _walk.bushes else "rocks" if what == _walk.rocks else "mushrooms, the crystals and the ice" if what == _walk.wonders else "crops and what stands on the fields" if what == _walk.farm_things else "dead wood and the boulders", GpuTime.told(times[1]), GpuTime.told(times[2]), what.drawn()])
 
 
 func _picture(file: String) -> void:

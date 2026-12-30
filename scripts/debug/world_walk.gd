@@ -16,6 +16,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --no-rocks                  # without the rocks
 ##     godot scenes/debug/world_walk.tscn -- --no-wonders                # without the mushrooms, the crystals and the ice
 ##     godot scenes/debug/world_walk.tscn -- --no-meadows                # without the flowers and the bushes of the open land
+##     godot scenes/debug/world_walk.tscn -- --no-fields                 # without what grows and stands on the fields
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##     godot scenes/debug/world_walk.tscn -- --hour 23                   # by the sun and the moons at that hour, and it stays that hour
 ##
@@ -27,7 +28,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--wind LEVEL|0..1] [--hour HOUR]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--no-fields] [--wind LEVEL|0..1] [--hour HOUR]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -36,7 +37,7 @@ const WIND := &"world_walk_wind"
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const CONVERSATION := "res://scenes/ui/conversation.tscn"
 const BUILD_REGIONS := "tools/worldgen/build_regions.py"
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\n" + BUILD_REGIONS \
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_groves.py\ntools/worldgen/build_rocks.py\ntools/worldgen/build_wonders.py\ntools/worldgen/build_fields.py\n" + BUILD_REGIONS \
 		+ "\ntools/worldgen/build_water.py\ntools/worldgen/build_meadows.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -83,6 +84,8 @@ const CLEAR_OF_TRUNKS := 2.0
 @export var with_wonders := true
 ## With the flowers and the bushes of the open land (#416).
 @export var with_meadows := true
+## False for a walk without what grows and stands on the fields.
+@export var with_fields := true
 ## How strong the wind is, 0 to 1; it goes by the clock if not a number.
 @export var wind_strength := NAN
 ## The hour that it stays, 0 to 24; the light of a clear day if not a number.
@@ -118,6 +121,10 @@ var talking_bush: TalkingBush
 var conversation: Conversation
 ## The bushes of the open land, or null.
 var bushes: TreeField
+## The fields round the towns, or null.
+var farmland: Farmland
+## And what stands on them, or null.
+var farm_things: FarmThings
 ## The tracks in snow and sand.
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
@@ -187,6 +194,8 @@ func _ready() -> void:
 		_open_wonders(facts)
 	if with_meadows:
 		_open_meadows(facts)
+	if with_fields:
+		_open_fields(facts)
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
@@ -455,7 +464,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 	with_rocks = not "--no-rocks" in args
 	with_wonders = not "--no-wonders" in args
 	with_meadows = not "--no-meadows" in args
-	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows"]))
+	with_fields = not "--no-fields" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows", "--no-fields"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -594,6 +604,23 @@ func _open_meadows(facts: Dictionary) -> void:
 		add_child(bushes)
 		bushes.terrain = terrain
 		bushes.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
+
+
+func _open_fields(facts: Dictionary) -> void:
+	farmland = Farmland.open(world)
+	if farmland == null or farmland.ground != facts.ground:
+		player.show_message("Fields", "Not built" if farmland == null else "Of an earlier ground", "Run tools/worldgen/build_fields.py.", BvToasts.KIND_WARNING)
+	if farmland == null:
+		return
+	farm_things = FarmThings.on_fields(farmland)
+	if farm_things != null:
+		add_child(farm_things)
+		farm_things.terrain = terrain
+		farm_things.begin_for(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
+		farm_things.bridge(terrain)
+	if grass != null:
+		grass.map.farm = farm_things
+		grass.sow(farmland)
 
 
 func _read_places() -> void:

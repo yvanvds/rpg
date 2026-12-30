@@ -4,12 +4,13 @@
     tools/worldgen/build_trees.py        # first: the forests, on the detailed ground
     tools/worldgen/build_rocks.py        # the rocks
     tools/worldgen/build_wonders.py      # and the mushrooms, the crystals and the ice
+    tools/worldgen/build_fields.py       # and the fields round the towns
     tools/worldgen/build_meadows.py      # then this: world_build/meadows/
     tools/worldgen/build_meadows.py --only x3z3    # all parts, and only the bushes of a tile of the ground (repeatable), to try something: "A few tiles at a time" there
     tools/worldgen/build_meadows.py --only-parts   # only the parts and the map of them, without the bushes
 
 data/world/meadows.json says what grows where. It moves nothing that the others placed, and all of it goes by the land and by what stands on it: the
-water, the roads, the settlements, the trees and the rocks. So run it again after any of them. It writes in world_build/meadows/:
+water, the roads, the settlements, the trees and the rocks. So run it again after any of them. In the fields round the towns (#496) their own parts lie, with their hedges. It writes in world_build/meadows/:
 
 - parts.bin: which part lies where (meadows.py), a byte for each 4 m: a number from 1 on, or 0;
 - meadows.json: what those numbers are, and which ground it was made for. It is written last;
@@ -43,6 +44,7 @@ import build_rocks  # noqa: E402
 import build_trees  # noqa: E402
 import build_wonders  # noqa: E402
 import fallen  # noqa: E402
+import farmland  # noqa: E402
 import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
@@ -65,6 +67,7 @@ NEAR = 8  # of the trees and stones round a bush so many are looked at
 STEP = 0.35  # how much of its step along the road a bush of a hedge can stand out of line
 ROUND = 64.0  # metres round a tile in which the bushes, and all else, can be in the way of those in it
 GAPS = 17.0  # metres along which the noise goes that makes the gaps in a hedge
+BY_FIELD = 9.0  # metres round the fields of a town in which there are only the bushes of their own hedges
 
 _builder = None  # What the workers get from this process.
 
@@ -90,6 +93,15 @@ class Builder:
 
     def lay_out(self, world):
         self.meadows, self.shares, self.height = meadows.lay_out(self.settings, self.painter, self.tiles, world, self.layout, self.parts, self.off_coast)
+
+    def plough(self, world):
+        """Puts the fields round the towns on it, with their own trees and bushes among those of the settings, and the ground as it is dug there."""
+        self.fields = farmland.Built(world, self.ground["input"])
+        if self.fields.farms:
+            self.settings["bushes"] = {**self.settings["bushes"], **{name: {**meadows.BUSH, **tree} for name, tree in farmland.read_settings()["trees"].items()}}
+            self.fields.stamp(self.meadows)
+        self.painter.with_fields(self.fields)
+        self.tiles = farmland.Dug(self.tiles, self.fields)
 
     def is_open(self, x, z):
         """How open the land is at each place, 0 to 1: at the edge of a forest as much as the wood is gone there, and else wholly."""
@@ -219,6 +231,19 @@ def hedges_of(world, builder):
     return np.concatenate(found)
 
 
+def of_fields(builder):
+    """The bushes of the hedges round the fields, and the trees there, as _bushes() gives them: each stands where build_fields.py found room for it."""
+    found = builder.fields.hedges(builder.settings["bushes"])
+    rows = [np.zeros((0, 8))]
+    side = PIECE * builder.tiles.pixel
+    corners = np.floor(found[:, :2] / side).astype(int)
+    for corner in np.unique(corners, axis=0):
+        some = found[np.all(corners == corner, axis=1)]
+        land = Land(builder.tiles, corner * side)
+        rows.append(np.column_stack([some, land.at(land.height, some[:, 0], some[:, 1]), land.at(land.slope, some[:, 0], some[:, 1])]))
+    return np.concatenate(rows)
+
+
 def between(world, ground, found, trees, near=None):
     """Which of the bushes [found] are not in a tree, a rock or a large mushroom that stands there; [trees] is the file that says how much room a tree needs. Only what is [near](x, z) is looked at, if that is given."""
     at, wide = [np.zeros((0, 2))], [np.zeros(0)]
@@ -295,6 +320,7 @@ def build(world, layout, caves, trees, what, jobs, godot, only_parts=False, only
         raise stands.SettingsError(f"meadows.json: the hedges go along roads of {', '.join(sorted(unknown))}, which there are none of")
     _builder = builder = Builder(world, layout, caves, settings)
     builder.lay_out(world)
+    builder.plough(world)
     for region, shares in builder.shares.items():
         say(f"{region}: " + ", ".join(f"{100 * share:.0f} % {part}" for part, share in shares.items()))
     out = os.path.join(world, "meadows")
@@ -314,6 +340,7 @@ def build(world, layout, caves, trees, what, jobs, godot, only_parts=False, only
         corners = [(column * side - half, row * side - half) for column, row in squares]
         with multiprocessing.get_context("fork").Pool(jobs) as pool:
             found = np.concatenate([np.zeros((0, 8)), *pool.imap(_bushes, corners, chunksize=4)])
+        found = np.concatenate([found[~builder.fields.beside(found[:, 0], found[:, 1], BY_FIELD)], of_fields(builder)])
         say(f"{len(found)} places for bushes")
         if some is not None:
             found = found[some.have(found[:, 0], found[:, 1], ROUND)]

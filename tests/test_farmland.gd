@@ -1,0 +1,256 @@
+extends GutTest
+## The fields round a town in the game (#496; docs/design/world-building.md, "The farmland"): Farmland reads what is where, CropField draws what was sown and FarmThings what stands there. On one field and a
+## few things that this test makes, on flat ground: the real player gets over a stile, a plank and a bridge without jumping, and not through a hurdle or a gate that is shut.
+## tools/worldgen/walk_fields.gd goes along the footpaths of the built world, and tests/assets/test_worldgen_fields.gd lays fields out.
+##
+## Where each stalk stands is worked out on the GPU (scenes/world/crops.glsl): that test needs a display (xvfb-run, and not --headless). They have settings of their own but for one, which looks at those of the game.
+
+const PLAYER := preload("res://scenes/player/player.tscn")
+const COMPUTE := preload("res://scenes/world/crops.glsl")
+const SPACING := 2.0
+const SIDE := 128
+## The one field, wheat, from its first corner to its last, with a footpath through it along x.
+const FIELD := Rect2(80, 80, 60, 50)
+const PATH_Z := 105.0
+const WAY := 0.4
+const HIGH := 3.0
+const ROWS := Vector2(0.6, 0.5)
+
+var _player: Player
+
+
+## Settings with three crops, of which the wheat stands far enough apart to see its rows.
+static func _data() -> Dictionary:
+	return {"grows": {
+		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [ROWS.x, ROWS.y], "edge": 1.0, "wavers": 0.0, "size": [1.0, 1.0], "missing": 0.0},
+		"clover": {"ground": "green", "part": "clover"},
+		"beans": {"ground": "ploughed", "part": "in_crop"}}}
+
+
+static func _farmland(things: Array = []) -> Farmland:
+	var fields := Image.create_empty(200, 200, false, Image.FORMAT_RG8)
+	for z in 200:
+		for x in 200:
+			var at := Vector2(x, z) + Vector2(20, 20)
+			if FIELD.has_point(at):
+				var room := minf(minf(at.x - FIELD.position.x, FIELD.end.x - at.x), minf(at.y - FIELD.position.y, FIELD.end.y - at.y))
+				fields.set_pixel(x, z, Color8(2, clampi(roundi(minf(room, absf(at.y - PATH_Z) - 1.0) * 10.0), 0, 255), 0))
+	var heights := Image.create_empty(101, 101, false, Image.FORMAT_RF)
+	heights.fill(Color(HIGH, 0, 0))
+	var farmland := Farmland.new()
+	farmland.data = _data()
+	farmland.ground = "g"
+	farmland.farms = [{"id": "made_up", "at": [110.0, 105.0], "map": {"x": 20.0, "z": 20.0, "cell": 1.0, "count": 200}, "cell_of_ground": 2.0, "fields_map": fields, "ground_map": heights,
+			"fields": [{"grows": "clover", "at": [0, 0], "size": 0, "way": 0.0}, {"grows": "wheat", "at": [110, 105], "size": 3000, "way": WAY}], "things": things, "paths": {}, "edges": [], "bushes": []}]
+	return farmland
+
+
+func before_each() -> void:
+	get_node(^"/root/GameSettings").reset()
+
+
+func after_each() -> void:
+	Input.action_release(&"move_forward")
+	get_node(^"/root/GameSettings").reset()
+
+
+# -- What is where -------------------------------------------------------------
+
+func test_the_settings_of_the_game_fit() -> void:
+	var data := Farmland.read()
+	var crops := Farmland.crops(data)
+	assert_between(crops.size(), 1, CropField.MAX_CROPS)
+	var parts: Dictionary = Meadows.read().regions.farmland.parts
+	for id: String in data.grows:
+		assert_true(parts.has(data.grows[id].part), "%s: the open land has no part %s" % [id, data.grows[id].part])
+	for id: String in crops:
+		var crop: Dictionary = CropField.CROP.merged(data.grows[id], true)
+		assert_gt(minf(crop.rows[0], crop.rows[1]), CropField.PITCH[0] * sqrt(2.0), "%s: a cell has more than one" % id)
+		for detail in CropField.DETAILS:
+			assert_true(ResourceLoader.exists(CropField.MESH % [id, detail]), id + detail)
+	for level in 2:
+		assert_gt(CropField.PIECES[level], CropField.PITCH[level + 1] * sqrt(2.0))
+	for kind: String in FarmThings.MODELS:
+		for model: String in FarmThings.MODELS[kind]:
+			assert_true(ResourceLoader.exists(FarmThings.THINGS % model), model)
+
+
+func test_the_shader_takes_them_as_they_are_given() -> void:
+	assert_eq(COMPUTE.get_spirv().compile_error_compute, "")
+	var code := FileAccess.get_file_as_string("res://scenes/world/crops.glsl")
+	assert_string_contains(code, "const int CROPS = %d;" % CropField.MAX_CROPS)
+	assert_string_contains(code, "const int DETAILS = %d;" % CropField.DETAILS.size())
+	assert_string_contains(code, "const int FIELDS = %d;" % CropField.MAX_FIELDS)
+	assert_string_contains(code, "LIST(%d, %d)" % [CropField.MAX_CROPS * CropField.DETAILS.size() - 1, 2 * CropField.MAX_CROPS * CropField.DETAILS.size() - 1])
+	var farmland := _farmland()
+	var numbers := CropField.numbers(farmland.farms[0], farmland.data)
+	assert_eq(numbers.size(), 16 * (4 + 4 * CropField.MAX_CROPS + CropField.MAX_CROPS * CropField.DETAILS.size() + CropField.MAX_FIELDS))
+	assert_lte(numbers.size(), 65536)
+	var of_field := numbers.slice(numbers.size() - 16 * CropField.MAX_FIELDS).to_vector4_array()
+	assert_eq([of_field[0].x, of_field[1].x, of_field[2].x], [-1.0, -1.0, 0.0], "none, clover, which is no crop, and wheat")
+	assert_almost_eq(of_field[2].y, cos(WAY), 1e-5)
+
+
+func test_one_knows_what_is_sown_where() -> void:
+	var farmland := _farmland()
+	assert_eq(farmland.crop_at(100, 95), "wheat")
+	assert_eq(farmland.crop_at(100, PATH_Z), "", "not on the path")
+	assert_eq(farmland.crop_at(FIELD.position.x + 0.3, 95), "", "nor on the rim")
+	assert_eq(farmland.crop_at(60, 95), "")
+	assert_eq(farmland.crop_at(-600, 95), "", "off the map")
+	assert_eq([farmland.nearest(Vector3(110, 0, 300), 500.0), farmland.nearest(Vector3(110, 0, 3000), 500.0)], [0, -1])
+	assert_null(Farmland.open("res://no_such_world"))
+
+
+# -- What stands there -----------------------------------------------------------
+
+## Puts [param things] on a flat floor, with the player [param from], who looks along +x.
+func _stand(things: Array, from: Vector3) -> FarmThings:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	body.add_child(shape)
+	body.position.y = HIGH
+	add_child_autofree(body)
+	_player = PLAYER.instantiate()
+	_player.capture_mouse = false
+	add_child_autofree(_player)
+	_player.global_position = from
+	var field := FarmThings.on_fields(_farmland(things))
+	add_child_autofree(field)
+	field.begin_for(_player.get_node(^"%Camera3D"), null, _player)
+	return field
+
+
+## Walks along +x, or [param back], for so many steps of the physics. Returns the highest place on the way.
+func _walk(ticks: int, back := false) -> float:
+	_player.camera_yaw = PI / 2.0 if back else -PI / 2.0
+	Input.action_press(&"move_forward")
+	var highest := -INF
+	for tick in ticks:
+		await wait_physics_frames(1)
+		highest = maxf(highest, _player.global_position.y)
+	Input.action_release(&"move_forward")
+	return highest - HIGH
+
+
+func test_one_gets_over_a_stile_without_jumping() -> void:
+	_stand([{"kind": "stile", "at": [100.0, HIGH, 100.0], "turn": 0.0}], Vector3(96.5, HIGH + 0.05, 100.05))
+	var highest := await _walk(200)
+	assert_gt(_player.global_position.x, 102.0, "over it")
+	assert_between(highest, 0.45, 0.75, "and not round it")
+	highest = await _walk(200, true)
+	assert_lt(_player.global_position.x, 98.0, "and back")
+	assert_gt(highest, 0.45)
+
+
+func test_a_hurdle_and_a_shut_gate_are_in_the_way_and_an_open_one_is_not() -> void:
+	_stand([{"kind": "hurdle", "at": [100.0, HIGH, 100.0], "turn": PI / 2.0, "long": 2.4}, {"kind": "gate", "at": [100.0, HIGH, 110.0], "turn": PI / 2.0, "open": false},
+			{"kind": "gate", "at": [100.0, HIGH, 120.0], "turn": PI / 2.0, "open": true}], Vector3(97.5, HIGH + 0.05, 100.0))
+	await _walk(120)
+	assert_lt(_player.global_position.x, 100.0, "not through a hurdle")
+	_player.global_position = Vector3(97.5, HIGH + 0.05, 110.0)
+	await _walk(120)
+	assert_lt(_player.global_position.x, 100.0, "nor through a gate")
+	_player.global_position = Vector3(97.5, HIGH + 0.05, 120.3)
+	await _walk(120)
+	assert_gt(_player.global_position.x, 101.0, "but through one that is open")
+
+
+func test_a_bridge_carries_one_from_bank_to_bank() -> void:
+	var things := _stand([{"kind": "bridge", "at": [110.0, HIGH - 1.0, 100.0], "turn": 0.0, "long": 9.6, "banks": [HIGH + 0.15, HIGH + 0.2]}, {"kind": "plank", "at": [110.0, HIGH, 110.0], "turn": 0.0}],
+			Vector3(104.0, HIGH + 0.05, 100.0))
+	assert_eq(things.count(), 5, "four pieces and a plank")
+	var highest := await _walk(330)
+	assert_gt(_player.global_position.x, 115.0)
+	assert_gt(highest, 0.35, "over it")
+	_player.global_position = Vector3(107.0, HIGH + 0.05, 110.0)
+	highest = await _walk(110)
+	assert_between(highest, 0.08, 0.2, "on the plank")
+
+
+func test_they_stand_on_the_slope_and_the_same_way_each_time() -> void:
+	var farmland := _farmland([{"kind": "hurdle", "at": [100.0, HIGH, 100.0], "turn": 0.7, "long": 1.9}, {"kind": "haycock", "at": [120.0, HIGH, 100.0], "turn": 0.7, "size": 1.2}])
+	var heights: Image = farmland.farms[0].ground_map
+	for z in heights.get_height():
+		for x in heights.get_width():
+			heights.set_pixel(x, z, Color(HIGH + 0.1 * 2.0 * x, 0, 0))
+	assert_almost_eq(FarmThings.height_at(farmland.farms[0], 101.0, 77.0), HIGH + 8.1, 0.001)
+	var once: FarmThings = autofree(FarmThings.on_fields(farmland))
+	var again: FarmThings = autofree(FarmThings.on_fields(farmland))
+	var hurdle := once.near(Vector3(100, 0, 100), 1.0)
+	assert_eq(hurdle.size(), 1)
+	var stands := once.transform_of(hurdle[0])
+	assert_eq(stands, again.transform_of(hurdle[0]))
+	var ahead := stands.basis.x.normalized()
+	assert_almost_eq(ahead.y / Vector2(ahead.x, ahead.z).length(), 0.1 * cos(0.7) * signf(ahead.x), 0.01, "along the slope")
+	assert_almost_eq(stands.basis.x.length() * FarmThings.LONG.hurdle, 1.9 / cos(atan(0.1 * cos(0.7))), 0.01, "as long as the gap")
+	assert_null(FarmThings.on_fields(_farmland()), "none where there are none")
+
+
+# -- What grows there -------------------------------------------------------------
+
+func _grass(terrain: Terrain3D, over: Vector2) -> GrassField:
+	var water := WaterLevel.new()
+	water.terrain = terrain
+	water.sea_level = -10.0
+	autofree(water)
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	add_child_autofree(camera)
+	camera.look_at_from_position(Vector3(over.x, HIGH + 9.0, over.y), Vector3(over.x, HIGH, over.y), Vector3.FORWARD)
+	camera.make_current()
+	var field := GrassField.new()
+	add_child_autofree(field)
+	field.begin(terrain, water, camera)
+	field.sow(_farmland())
+	field.snap()
+	return field
+
+
+## Worked out on the GPU, so only with a display.
+func test_the_wheat_stands_in_its_rows_and_not_on_the_path() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the crops are listed only with a display")
+		return
+	var terrain := Terrain3D.new()
+	terrain.vertex_spacing = SPACING
+	terrain.free_editor_textures = false
+	GroundMix.lay_on(terrain, 0.0)
+	add_child_autofree(terrain)
+	terrain.set_clipmap_target(terrain)
+	terrain.change_region_size(SIDE)
+	var region := Terrain3DRegion.new()
+	region.location = Vector2i.ZERO
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	region.height_map.fill(Color(HIGH, 0, 0))
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	var grass := _grass(terrain, Vector2(100, 100))
+	await wait_process_frames(4)
+	var counts := grass.crops.count()
+	assert_eq(counts.size(), CropField.MAX_CROPS * CropField.DETAILS.size())
+	var places: Array = grass.crops.drawn()[0] + grass.crops.drawn()[1]
+	assert_gt(places.size(), 300)
+	var strays := []
+	var rows := {}
+	for stands: Transform3D in places:
+		var at := Vector2(stands.origin.x, stands.origin.z)
+		if not FIELD.grow(-0.4).has_point(at) or absf(at.y - PATH_Z) < 1.4 or absf(stands.origin.y - HIGH) > 0.1:
+			strays.append(at)
+		# Across the rows, which lie the way of the field.
+		var across := at.rotated(-WAY).x / ROWS.x
+		rows[roundi(across)] = true
+		if absf(across - roundf(across)) > 0.05:
+			strays.append(at)
+	assert_eq(strays.slice(0, 4), [])
+	assert_gt(rows.size(), 10)
+	assert_eq(places.size(), places.map(func(stands: Transform3D) -> Vector3: return stands.origin.snappedf(0.01)).reduce(func(seen: Dictionary, at: Vector3) -> Dictionary: seen[at] = true; return seen, {}).size(), "none stands there twice")
+	grass.crops.shown = false
+	await wait_process_frames(3)
+	assert_eq(Array(grass.crops.count()).max(), 0)
+	grass.sow(null)
+	await wait_process_frames(2)
+	assert_eq(grass.crops.count().size(), 0, "none without fields")
