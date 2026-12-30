@@ -210,7 +210,7 @@ TOOLS = {
                   "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_trees_tiles.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
-                  "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json",
+                  "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json", "data/world/root_bridges.json",
                   # What finished.py and finish_trees.gd write for, and by.
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json",
                   "scripts/world/wonder_field.gd", "scripts/world/guard_tree.gd", "data/world/wonders.json", "data/world/guard_trees.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json"],
@@ -235,7 +235,7 @@ TOOLS = {
                   "scripts/world/underwater_view.gd", "scenes/world/underwater_view.tscn", "scenes/world/underwater.gdshader",
                   "scenes/world/motes.gdshader", "scenes/world/mote.tres",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
-                  "scripts/world/caves.gd", "scripts/world/cave.gd", "scripts/world/cave_shape.gd",
+                  "scripts/world/caves.gd", "scripts/world/cave.gd", "scripts/world/cave_shape.gd", "scripts/world/root_bridges.gd", "data/world/root_bridges.json",
                   "scripts/debug/ground_places.gd", "scenes/world/ground.gdshader", "tools/ground_flicker.gd",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
                   "assets/ground/ground_material.tres", "assets/ground/ground_textures.tres",
@@ -279,6 +279,8 @@ WITHOUT_TESTS = [
     "tools/generate_rocks.gd",
     "tools/generate_rock_scans.py",
     "tools/generate_rock_shapes.py",
+    "tools/generate_root_bridges.gd",
+    "tools/root_bridge_shape.gd",
     "tools/generate_grounds.py",
     "tools/generate_machine_textures.py",
     "tools/generate_plant_textures.py",
@@ -371,6 +373,7 @@ SECONDS = {
     "tests/test_player_controller.gd": 22,
     "tests/test_player_swimming.gd": 44,
     "tests/test_quests_village.gd": 15,
+    "tests/test_root_bridges.gd": 13,
     "tests/test_run_tests_py.gd": 18,
     "tests/test_save_game.gd": 13,
     "tests/test_settings_village.gd": 3,
@@ -433,7 +436,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rocks.gd": 45,
     "tests/assets/test_worldgen_wonders.gd": 70,
     "tests/assets/test_worldgen_meadows.gd": 40,
-    "tests/assets/test_worldgen_groves.gd": 60,
+    "tests/assets/test_worldgen_groves.gd": 120,
     "tests/assets/test_world_walk.gd": 240,
 }
 

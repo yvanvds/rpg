@@ -12,7 +12,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const USAGE := "-- --show ID [--show ID]... [--palette ID] [--ground NAME] [--wind LEVEL] [--hour HOUR]... [--out DIR]"
 ## Where the things are, each a scene or, of the plants, a mesh.
-const FOLDERS: Array[String] = ["res://assets/trees/%s.scn", "res://assets/rocks/%s.scn", "res://assets/wonders/%s.scn", "res://assets/fallen/%s.scn", "res://assets/plants/%s.res"]
+const FOLDERS: Array[String] = ["res://assets/trees/%s.scn", "res://assets/rocks/%s.scn", "res://assets/wonders/%s.scn", "res://assets/fallen/%s.scn", "res://assets/bridges/%s.scn", "res://assets/plants/%s.res"]
 const GROUND := "res://assets/ground/%s_%s.webp"
 const HOURS: Array[float] = [14.0, 19.5, 23.0]
 const NEXT_HOUR := KEY_H

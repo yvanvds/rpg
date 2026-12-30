@@ -296,6 +296,69 @@ func test_magical_trees_stand_alone_where_one_sees_them_from_a_road() -> void:
 	assert_string_contains(_plant(groves)[1], "has an unknown moon")
 
 
+## The trees of the bridges of living roots (#464) come at the very end, one bridge in the forest and one in the open land: each leans over the middle of its bridge, and only what is in the way goes.
+func test_the_trees_of_a_bridge_lean_over_it_and_what_is_in_its_way_goes() -> void:
+	if not _has_land():
+		return
+	var forests := _forests()
+	forests.kinds["bridge_willow"] = {"crown": 5.0, "free": 1.0, "size": [0.9, 1.0]}
+	assert_eq(_build(forests, 2, ["--world", _scratch("land")] as Array[String])[0], 0)
+	assert_eq(_plant(_groves(), 2, [], forests)[0], 0)
+	var before := _standing(false) + _standing(true)
+	var middles: Array[Vector2] = [Vector2(-350, BROOK_Z), Vector2(100, BROOK_Z)]
+	var bridge := func(id: String, at: Vector2, heading: float) -> Dictionary:
+		return {"id": id, "at": [at.x, at.y], "heading": heading, "from": 4.8, "to": 4.8,
+			"trees": [{"kind": "bridge_willow", "along": -4.6, "aside": -2.2, "size": 1.0}, {"kind": "bridge_willow", "along": 4.6, "aside": 2.2, "size": 0.9}]}
+	var bridges := {"leans": {"bridge_willow": 90.0}, "bridges": [bridge.call("in_the_wood", middles[0], 0.0), bridge.call("in_the_open", middles[1], 30.0), bridge.call("elsewhere", Vector2(5000, 0), 0.0)]}
+	bridges.bridges[0]["forest"] = "wood"
+	_write("bridges.json", bridges)
+	var with_bridges: Array[String] = ["--jobs", "2", "--godot", OS.get_executable_path(), "--bridges", _scratch("bridges.json")]
+	var built := _run(GROVES, _groves(), with_bridges, forests)
+	assert_eq(built[0], 0, built[1])
+	assert_string_contains(built[1], "make way for the bridges of roots")
+	var field: TreeField = autofree(TreeField.open(_scratch("land")))
+	var held := 0
+	for tree in field.count():
+		if field.kind_of(tree) != "bridge_willow":
+			continue
+		held += 1
+		var stands := field.transform_of(tree)
+		var middle := middles[0] if stands.origin.x < 0.0 else middles[1]
+		var to := middle - _flat(stands.origin)
+		assert_almost_eq(to.length(), Vector2(4.6, 2.2).length(), 0.05)
+		assert_lt(absf(_flat(stands.basis.z).angle_to(to)), 0.01, "it leans over the middle")
+	assert_eq(held, 4, "none of one that is outside this world")
+	var now := {}
+	for tree in _standing(false) + _standing(true):
+		now[tree] = true
+	var gone := Array(before).filter(func(tree: String) -> bool: return not now.has(tree))
+	assert_between(gone.size(), 1, 12)
+	for tree: String in gone:
+		var at := tree.get_slice("@", 1).split_floats(",")
+		assert_lt(middles.map(func(middle: Vector2) -> float: return middle.distance_to(Vector2(at[0], at[1]))).min() as float, 12.0, tree + " was in the way")
+	for tree: String in now:
+		var at := tree.get_slice("@", 1).split_floats(",")
+		if not tree.begins_with("bridge_willow"):
+			assert_gt(middles.map(func(middle: Vector2) -> float: return middle.distance_to(Vector2(at[0], at[1]))).min() as float, 1.5, tree + " is not on it")
+	# A tile again, and the check knows of them.
+	assert_eq(_run(GROVES, _groves(), with_bridges + with_only(["x0z0"]), forests)[0], 0)
+	var again := {}
+	for tree in _standing(false) + _standing(true):
+		again[tree] = true
+	assert_true(again == now, "the same again")
+	var checked := _run(CHECK, _groves(), ["--bridges", _scratch("bridges.json")], forests)
+	assert_string_contains(checked[1], "2 bridges of living roots")
+	assert_eq(checked[0], 0, checked[1])
+
+	# One with a name is not felled for it.
+	bridges.bridges[1].at = [HARPS[1].x, HARPS[1].y]
+	_write("bridges.json", bridges)
+	built = _run(GROVES, _groves(), with_bridges, forests)
+	assert_ne(built[0], 0)
+	assert_string_contains(built[1], "old_harp stands in the way of a bridge")
+	assert_eq(_build(_forests(), 2, ["--world", _scratch("land")] as Array[String])[0], 0)
+
+
 ## The lamp trees (#458) come last of all, for which nothing moves: before the gates, where roads meet, at a bridge, and at even distances between those that grow until there are none. The road
 ## of these tests goes to the town in two parts here, with a gate at x = 0, a fork at x = -150 and a bridge at x = 100.
 func test_lamp_trees_stand_along_the_road_to_a_town() -> void:

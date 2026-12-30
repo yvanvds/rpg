@@ -738,7 +738,7 @@ over 35° to 548 m. Since #441 paths go over the ranges and up to two summits, p
 - **The way of a path is sought as [that of a road](#the-roads)**, between the points that the settings name, but each turn costs something, so that it climbs in
   long legs. It is never steeper than 35 %, nearly level round a sharp turn, and level across, with banks of rock. It begins at a road, which gets a fork there.
 - **It wades through the brooks.** Up here those are torrents that fall 0.5 to 1 m in a metre, so a path crosses each on a step of it, up to 22 m from where it would have come by; it goes
-  down between high banks, and it fills the holes in the bed right under it, which can be 2 m deep. Only the Icicle Beck near Tarnhold is wide enough for a bridge, which is not built yet: there one wades too.
+  down between high banks, and it fills the holes in the bed right under it, which can be 2 m deep. Seven of these fords have a [bridge of living roots](#the-bridge-willows) over them (#464), among them the one through the Icicle Beck near Tarnhold, the widest.
 - **It is a road for all that comes later**: in `roads.json`, with its `id`, its `name` and the surface `mountain_path`, so trees, rocks, dead wood, crystals and
   grass keep off it. It is painted as grit with rubble beside it, and where snow lies, that lies over it too (`loose`), trodden thin in its middle.
 - **The forests grow on the ground as it was before.** For their rare trees chance is drawn for one candidate after another, so a few trees fewer at the foot of a path would
@@ -1610,7 +1610,7 @@ outline there says which land is its own.
   else and moves no tree; those with a name stay as they are. In the Gloamwood no giant stands on the crags in the west, from about 125 to 185 m on: at 55 to 78 m they made mountains of 350 m look like hills.
 - **`grows_in`**: settlements that are no obstacle to it, for a grove (#411): the Winter Mothers in the Northfirs, the Rainmother in the Gloamwood (#412) and the Lantern Oaks in the Southwood (#413).
 
-**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455, 154 since #456, 157 since #457 and 162 since #458), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
+**There can be 192 kinds** in all forests together (`MOST_KINDS`, 128 before #439; 134 are taken since #414, 147 since #455, 154 since #456, 157 since #457, 162 since #458 and 166 since #464), as many as `tree_far.gdshader` has room for, and the map of the roof reaches over the whole continent (#411).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement (but for a few on [the common](#the-land-round-a-settlement) of one in a forest, #442), within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -2848,6 +2848,35 @@ Places to look at them from, at night (`--hour 23`), at dusk (`--hour 20.3`) and
 | the road along the shore to Stillmere (`1145,-1258,147`) | 6.1 → 6.5 ms | 20.8 → 21.4 ms |
 
 A second run with them gave the same, but for one of 7.2 ms on Medium where the roads meet. By day the lights are out, and what is left is the few small trees.
+
+#### The bridge willows
+
+Over nine brooks, where a path or a track had a ford that was deep, steep or awkward, two trees hold a [bridge of living roots](nature.md#trees-that-mages-made) (#464), 10 to 13 m long. [`root_bridges.json`](../../data/world/root_bridges.json) says where each is, how far it reaches and
+where its trees stand. How they are made is in [Trees and foliage](trees-and-foliage.md#the-bridges-of-roots).
+
+- **The ground, the brook and the path stay as they are.** The ford is still there, under the bridge.
+- **[`RootBridges`](../../scripts/world/root_bridges.gd) puts the bridges in the world**, in the game and in the walk. The ground is a map of heights, so who asks what is under somebody gets the floor of the bridge from `GroundHeight.floor_under()`: a game saved on a bridge goes on there.
+- **[`root_bridges.py`](../../tools/worldgen/root_bridges.py) places their trees** for `build_groves.py`, the very last of all. What stands or lies in the way of a bridge or in the trunk of one of its trees goes, and the build says what: two coppice stools in the Gloamwood. It stops when that would be a tree with a name.
+  Rocks, wonders and bushes are placed after them and keep off paths, water and trees by themselves. `check_groves.py` fails when a bridge is without a tree.
+- **After a change** to where one is: `tools/generate_root_bridges.gd` for that one, then `build_groves.py` and what comes after it.
+
+| Name | Where | What | From | `--look` |
+| - | - | - | - | - |
+| The Long Handshake | over the Icicle Beck below Tarnhold | willows, 13 m | `-2390.4,-3589.8` | 119 |
+| The Salt Birches | on the path to Hoarhaven | birches, 13 m | `-2438.4,-6165.7` | 89 |
+| Elder and Younger | at the foot of the Long Shoulder | willows, 12 m | `2331.8,-3792` | 164 |
+| The Postman's Birches | near the north beach | birches, 10 m | `1615.6,-6167.2` | 54 |
+| The Goat's Bridge | on the way up to the Snow Cup Pass, over a steep gully | birches, 10 m | `-1179.8,-4050.3` | 143 |
+| The Unpaid Bill | on the path from Stonybridge into the Ironback | willows, 10 m | `3578.2,-1045.9` | 4 |
+| The Held Breath | below the Iron Saddle, over a deep gully | birches, 10 m | `3994,-668.6` | 17 |
+| The Dry Feet | in the Gloamwood, on the way to the grove of the Rainmother | willows, 10 m | `-5506.9,-1432.5` | 132 |
+| The Difference of Opinion | on the goblins' track to Lid Rock: the one with the kink | willows, 12 m | `-5756.6,-76.4` | 353 |
+
+In the walk each is a place too: `--at tarnhold_roots`.
+
+[`walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd) sends the real player over all of them in both directions, in the middle and pressed against either rail, and at each from eight sides, in about 70 s for three at a time. On 2026-12-30 none stuck, fell through or had to climb a step.
+
+**What they cost**: a bridge near by makes no difference that can be measured. GPU time of a frame without → with it, at `2331.8,-3792` (`--look 164`), on the owner's laptop on 2026-12-30: 8.5 → 8.5 ms on Medium at 1920 × 1080, 25.0 → 24.8 ms with the owner's effects at 2560 × 1440. All trees in sight there, of which its two are the only ones near by: 7.9 → 8.5 ms and 22.3 → 24.7 ms.
 
 #### Places to look at the trees of the open land
 

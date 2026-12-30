@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the trees outside the forests that build_groves.py placed (#414; docs/design/world-building.md, "The trees of the open land"), on the whole continent.
+"""Checks the trees outside the forests that build_groves.py placed (#414; docs/design/world-building.md, "The trees of the open land"), on the whole continent, and those of the bridges of living roots (#464).
 
     tools/worldgen/check_groves.py [--world DIR]
 
@@ -31,6 +31,7 @@ import fallen  # noqa: E402
 import groves  # noqa: E402
 import meadows  # noqa: E402
 import roads  # noqa: E402
+import root_bridges  # noqa: E402
 import rocks  # noqa: E402
 import stands  # noqa: E402
 
@@ -53,9 +54,9 @@ def read(folder):
     return facts, np.repeat(table[:, 2], table[:, 5]), np.repeat(table[:, 3], table[:, 5]), numbers[:, [0, 1, 2, 4]]
 
 
-def check(world, layout, caves, forests, what, which_meadows):
+def check(world, layout, caves, forests, what, which_meadows, bridges=root_bridges.SETTINGS):
     facts, kind, of, numbers = read(os.path.join(world, "trees"))
-    before = build_groves.read_forests(os.path.join(world, "trees", "raw"))[0]
+    before, stood, _ = build_groves.read_forests(os.path.join(world, "trees", "raw"))
     with open(os.path.join(world, "groves", "groves.json"), encoding="utf-8") as f:
         places = json.load(f)
     with open(forests, encoding="utf-8") as f:
@@ -67,8 +68,17 @@ def check(world, layout, caves, forests, what, which_meadows):
         return ["the trees are of an earlier ground: run build_trees.py and build_groves.py"]
     mine = of >= len(before["forests"])
     problems = []
-    if int((~mine).sum()) != before["count"]:
-        problems.append(f"{int((~mine).sum())} trees in the forests, and not the {before['count']} of build_trees.py")
+    # Where a bridge of living roots (#464) is in a forest, its two trees are there, and what was in its way isn't.
+    held = root_bridges.Bridges(root_bridges.read(bridges), builder, kinds)
+    crowns, frees = (np.array([one[key] for one in kinds.values()])[stood[0]] * stood[1][:, 4] for key in ("crown", "free"))
+    gone = int(held.in_the_way(stood[1][:, 0], stood[1][:, 2], crowns, frees).sum())
+    grown = int((held.forests([one["id"] for one in before["forests"]]) >= 0).sum())
+    if int((~mine).sum()) != before["count"] - gone + grown:
+        problems.append(f"{int((~mine).sum())} trees in the forests, and not the {before['count']} of build_trees.py" + (f" without the {gone} and with the {grown} of the bridges of roots" if gone or grown else ""))
+    if held.all:
+        off = cKDTree(numbers[np.isin(kind, held.kind)][:, [0, 2]]).query(held.numbers[:, [0, 2]])[0] > 0.1 if np.isin(kind, held.kind).any() else np.ones(len(held.kind), bool)
+        problems += [f"{id} is without a tree of its own" for id in sorted({bridge["id"] for bridge, is_off in zip(held.of, off) if is_off})]
+        print(f"{len(held.all)} bridges of living roots, for which {gone} trees of the forests made way")
     if int(mine.sum()) != places["count"]:
         problems.append(f"{int(mine.sum())} trees outside them, and not the {places['count']} of build_groves.py")
     names = list(kinds)
@@ -84,8 +94,10 @@ def check(world, layout, caves, forests, what, which_meadows):
     ground = check_rocks.Heights(builder.tiles).at(x, z)
     none(y - ground > FLOATS, "float")
     none(ground - y > SUNK, "are buried")
-    none(builder.roads.beside(x, z, 8.0) < room, "stand on a road")
-    none(builder.water.beside(x, z, 8.0) < room, "stand in a river or a brook")
+    # The trees of a bridge stand at the edge of the path and of the brook, between which it goes; the walk over it (walk_bridges.gd) shows that they leave room.
+    holds = np.isin(own, held.kind)
+    none(~holds & (builder.roads.beside(x, z, 8.0) < room), "stand on a road")
+    none(~holds & (builder.water.beside(x, z, 8.0) < room), "stand in a river or a brook")
     none(ground < np.maximum(builder.painter.lake_level_at(x, z), builder.painter.sea_level), "stand in a lake or the sea")
     grown = {name for one in settings["by_hand"] for name in one.get("in", ())}
     for place in builder.layout.get("settlements", []):
@@ -96,7 +108,7 @@ def check(world, layout, caves, forests, what, which_meadows):
     for cave in builder.caves:
         none(np.hypot(x - cave["mouth"][0], z - cave["mouth"][1]) < build_trees.BY_CAVE, "stand at the mouth of a cave")
     lamps = np.isin(own, [names.index(name) for name in settings["lamps"].get("kinds", ())])
-    none(~lamps & ~builder.is_free(x, z), "stand in a forest that is not open there, or where people cleared it")
+    none(~lamps & ~holds & ~builder.is_free(x, z), "stand in a forest that is not open there, or where people cleared it")
     away = cKDTree(numbers[:, [0, 2]]).query(np.column_stack([x, z]), k=2)[0][:, 1]
     none(away < 0.35, "stand in the trunk of another")
 
@@ -137,11 +149,12 @@ def main():
     parser.add_argument("--layout", default=os.path.join(build_trees.WORLD_DATA, "layout.json"))
     parser.add_argument("--caves", default=os.path.join(build_trees.WORLD_DATA, "caves.json"))
     parser.add_argument("--forests", default=stands.SETTINGS)
+    parser.add_argument("--bridges", default=root_bridges.SETTINGS)
     parser.add_argument("--groves", default=groves.SETTINGS)
     parser.add_argument("--meadows", default=meadows.SETTINGS)
     args = parser.parse_args()
     try:
-        problems = check(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.groves, args.meadows)
+        problems = check(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.groves, args.meadows, args.bridges)
     except (OSError, KeyError, ValueError) as error:
         print(f"{PROG}: no whole groves in {args.world} (run build_groves.py first): {error!r}", file=sys.stderr)
         return 2

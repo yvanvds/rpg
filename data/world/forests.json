@@ -164,7 +164,11 @@
 		"lamptree_tall": {"crown": 0.6, "free": 0.35, "size": [0.94, 1.03], "family": "lamptree"},
 		"lamptree_leaning": {"crown": 1.4, "free": 0.35, "size": [0.95, 1.06], "family": "lamptree"},
 		"lamptree_wild": {"crown": 1.2, "free": 0.4, "size": [0.94, 1.08], "family": "lamptree"},
-		"lamptree_dead": {"crown": 0.6, "free": 0.35, "size": [0.92, 1.05], "family": "lamptree"}
+		"lamptree_dead": {"crown": 0.6, "free": 0.35, "size": [0.92, 1.05], "family": "lamptree"},
+		"bridge_willow": {"crown": 5.0, "free": 1.0, "size": [0.9, 1.0], "family": "willow"},
+		"bridge_willow_split": {"crown": 4.8, "free": 1.0, "size": [0.9, 1.0], "family": "willow"},
+		"bridge_birch": {"crown": 3.6, "free": 0.8, "size": [0.9, 1.0], "family": "birch"},
+		"bridge_birch_low": {"crown": 3.4, "free": 0.8, "size": [0.9, 1.0], "family": "birch"}
 	},
 	"forests": {
 		"elderwood": {

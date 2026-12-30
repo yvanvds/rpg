@@ -268,6 +268,25 @@ Made in #460 (draft). They [keep people away from something](nature.md#trees-tha
 
 [The small scene](#to-look-at-one-by-day-and-at-night) shows it awake too: `--show guard_tree_a`, and walk up to it. [`tests/test_guard_trees.gd`](../../tests/test_guard_trees.gd) has the player do that with each of the three, stay under the blows, stay just outside, leave, and run into the trunk from all sides.
 
+### The bridges of roots
+
+A [bridge willow](nature.md#trees-that-mages-made) (#464) is three things: two trees and the bridge between them.
+
+**The trees** are of the generator, as all others, and placed as those are: `bridge_willow` (13.9 m) and `bridge_willow_split` (13.5 m, older and wider), and `bridge_birch` (13.2 m) and `bridge_birch_low` (11 m, crooked). Their trunks lean, and they are turned so that they lean over the water (`leans` in
+[`root_bridges.json`](../../data/world/root_bridges.json) says which way each leans by itself: measure it again when the shape of one changes; a test fails when it is off). Their lowest twigs end above the head of who walks there, and above most of what the camera needs.
+
+**The bridge** is made for its place by [`tools/generate_root_bridges.gd`](../../tools/generate_root_bridges.gd), with the shape in [`root_bridge_shape.gd`](../../tools/root_bridge_shape.gd), and is a scene of its own in `assets/bridges/`, so no two are the same. The tool needs the built ground, which it reads to let the floor begin and end in the path.
+
+- **The floor** is of flattened roots side by side, some 1.7 m wide and arched over the water; some cross over. **The rails** are thinner roots with stays between them, 0.95 m high. Thick roots of the trees come round the ends of the bridge and go down the bank.
+- **Worn and mossy**: [`living_roots.gdshader`](../../scenes/world/living_roots.gdshader) lays pale smooth wood where people walk and hold on, moss where they don't, and bark on the rest. The model says where, in the colours of its corners.
+- **Its twigs** are the leaves of its kind of tree, with the wind of all foliage and the colours of the trees at that place (`palette`).
+- **What is solid** is simpler than what one sees: convex blocks for the floor, and one straight block for each rail. One mesh of faces, or a rail of several blocks, holds up a player who walks pressed against it wherever two pieces meet. Only the bridge with the kink has rails of several blocks.
+- **A kink** (`kink`, metres) brings the two halves out beside each other, with a bend and a dip in the middle.
+- It has three levels of detail, at most 45 000 triangles near by, and is drawn up to 320 m.
+
+After a change to the shape: `godot --headless -s tools/generate_root_bridges.gd -- --only tarnhold_roots`, look at it with `scenes/debug/asset_look.tscn` and in the world, and walk over all of them with
+[`tools/worldgen/walk_bridges.gd`](../../tools/worldgen/walk_bridges.gd).
+
 ## The trees of the Elderwood
 
 Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
