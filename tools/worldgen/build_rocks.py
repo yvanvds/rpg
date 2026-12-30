@@ -4,6 +4,7 @@
     tools/worldgen/build_ground.py       # first: the detailed ground, with its water and roads
     tools/worldgen/build_trees.py        # and the forests: no rock of these lies in one that has trees
     tools/worldgen/build_rocks.py        # then this: world_build/rocks/
+    tools/worldgen/build_rocks.py --only x3z3   # only those of a tile of the ground (repeatable), to try something: "A few tiles at a time" there
     tools/worldgen/build_rocks.py --world DIR --jobs 4 --rocks FILE
     tools/worldgen/check_rocks.py        # and check them
 
@@ -43,6 +44,7 @@ import fallen  # noqa: E402
 import grids  # noqa: E402
 import paint  # noqa: E402
 import rocks  # noqa: E402
+import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
@@ -186,18 +188,20 @@ def _lay(corner):
     return sets
 
 
-def everything(builder, jobs, say):
-    """All that lies on the continent of a [builder], which has its "landmarks": the number of the kind of each, and its numbers."""
+def everything(builder, jobs, say, some=None):
+    """All that lies on the continent of a [builder], which has its "landmarks": the number of the kind of each, and its numbers. With the some_tiles.Tiles [some] only what lies in those, and in
+    the pieces round them, whose sets can be in the way of theirs."""
     global _builder
     _builder = builder
     side = PIECE * builder.tiles.pixel
     half = builder.tiles.size / 2
-    corners = [(column * side - half, row * side - half) for row in range(round(2 * half / side)) for column in range(round(2 * half / side))]
+    squares = [(column, row) for row in range(round(2 * half / side)) for column in range(round(2 * half / side))] if some is None else some.corners(side, 1)
+    corners = [(column * side - half, row * side - half) for column, row in squares]
     names, over = list(builder.settings["kinds"]), [one["over"] for one in builder.settings["sets"].values()]
     kinds, numbers, dropped, later = [], [], 0, []
     lying = fallen.Lying()
-    for _, _, some in builder.landmarks:
-        for rock in some:
+    for _, _, landmark in builder.landmarks:
+        for rock in landmark:
             kinds.append(names.index(rock["kind"]))
             numbers.append(rock["numbers"])
 
@@ -229,12 +233,13 @@ def everything(builder, jobs, say):
     return kinds, numbers
 
 
-def build(world, layout, caves, forests, jobs, what):
+def build(world, layout, caves, forests, jobs, what, only=None):
     start = time.perf_counter()
 
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
+    some, before = some_tiles.of(only, world, "rocks/rocks.json", "rocks", PROG)
     settings = rocks.read_settings(what)
     builder = Builder(world, layout, caves, forests, settings)
     pixel = builder.tiles.pixel
@@ -246,28 +251,33 @@ def build(world, layout, caves, forests, jobs, what):
         # In a part of the world there are only those that are on it.
         here = [one for one in settings["landmarks"] if not np.isnan(builder.tiles.read(grids.Grid(round(one["at"][0] / pixel) * pixel, round(one["at"][1] / pixel) * pixel, pixel, 1))).any()]
         settings["landmarks"] = here
-    builder.landmarks = rocks.landmarks(settings, land_at, builder.can_lie)
     out = os.path.join(world, "rocks")
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out)
+    builder.landmarks = rocks.landmarks(settings, land_at, builder.can_lie, near=lambda x, z: some is None or some.have(x, z, 2 * PIECE * pixel))
     names = list(settings["kinds"])
-    kinds, numbers = everything(builder, jobs, say)
-    numbers, table = build_trees.squares_of(kinds, numbers, np.zeros(len(kinds), np.int64), CELL)
-    with open(os.path.join(out, "rocks.bin"), "wb") as f:
-        f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
+    kinds, numbers = everything(builder, jobs, say, some)
+    squares = some_tiles.Squares(*some_tiles.in_order(kinds, numbers, np.zeros(len(kinds), np.int64), CELL))
+    if some is not None:
+        squares = some_tiles.put_in(some, squares, os.path.join(out, "rocks.bin"), before, names, CELL, "rocks", PROG)
+    else:
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
     grid = grids.over_world(builder.tiles.size, TONE_CELL)
     region = builder.regions.at(*(some.ravel() for some in grid.places())).reshape(grid.shape)
     tones = np.array([[1.0, 1.0, 1.0], *(one["tone"] for one in settings["regions"].values())])[region + 1]
     tones = ndimage.gaussian_filter(tones, (TONE_BLENDS / TONE_CELL, TONE_BLENDS / TONE_CELL, 0), mode="nearest")
-    with open(os.path.join(out, "tones.bin"), "wb") as f:
-        f.write(np.clip(np.rint(127.5 * tones), 0, 255).astype(np.uint8).tobytes())
+    tones = np.clip(np.rint(127.5 * tones), 0, 255).astype(np.uint8)
     seen = [{"id": one["id"], "name": one["name"], "kind": one["kind"], "at": one["at"], "from": one["from"],
              "look": round(float(np.degrees(np.arctan2(one["at"][0] - one["from"][0], one["from"][1] - one["at"][1]))) % 360.0, 1)} for one in settings["landmarks"]]
+    if some is not None:
+        seen = some_tiles.listed_in(some, seen, before["landmarks"])
+        tones = np.where(some.have(*grid.places())[..., None], tones, np.fromfile(os.path.join(out, "tones.bin"), np.uint8).reshape(tones.shape))
+    squares.write(os.path.join(out, "rocks.bin"))
+    tones.tofile(os.path.join(out, "tones.bin"))
     with open(os.path.join(out, "rocks.json"), "w", encoding="utf-8") as f:
-        json.dump({"ground": builder.ground["input"], "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names, "landmarks": seen,
+        json.dump({"ground": builder.ground["input"], "cell": CELL, "count": len(squares), "squares": len(squares.table), "kinds": names, "landmarks": seen,
                    "tones": {"x": grid.x0 - TONE_CELL / 2, "z": grid.z0 - TONE_CELL / 2, "cell": TONE_CELL, "count": grid.count}}, f, indent=1)
         f.write("\n")
-    say(f"written to {out}: {len(numbers)} rocks in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'rocks.bin')) / 1e6:.1f} MB")
+    say(f"written to {out}{f', those of {some} anew' if some else ''}: {len(squares)} rocks in {len(np.unique(squares.table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'rocks.bin')) / 1e6:.1f} MB")
     return 0
 
 
@@ -278,12 +288,13 @@ def main():
     parser.add_argument("--caves", default=os.path.join(WORLD_DATA, "caves.json"))
     parser.add_argument("--forests", default=stands.SETTINGS, help="which forests have trees")
     parser.add_argument("--rocks", default=rocks.SETTINGS, help="which rocks there are, where")
+    some_tiles.add_to(parser)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of the continent at once (default 8)")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.rocks)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.rocks, args.only)
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

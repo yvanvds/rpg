@@ -821,10 +821,67 @@ from half of each kind of land at most:
 
 Their tests: [`test_worldgen_lakes.gd`](../../tests/assets/test_worldgen_lakes.gd) presses three into the small island, and [`test_worldgen_trees_lakes.gd`](../../tests/assets/test_worldgen_trees_lakes.gd) two into a wood.
 
+### A few tiles at a time
+
+Nobody has to wait for the continent to see one tree (#483). What is new goes through three steps, and only the last one needs all of it:
+
+1. **How it looks** is designed and judged in a small scene, by day and at night, without a built world: [To look at one by day and at night](trees-and-foliage.md#to-look-at-one-by-day-and-at-night).
+2. **Where it stands** is tried in the running game, on the one to three tiles that show it. The tools below take `--only` with the name of a [tile of the ground](#the-detailed-ground), as often as there are tiles. They build those in the world that is there and leave the others as they are.
+3. **The whole continent** is built once per batch, when its issues are together. There the `check_*` tools run, and what holds for all of it is looked at, such as "every pass has one". An issue that is worked alone does this itself, at its end.
+
+So for a new kind of tree, which goes last in the `kinds` of `forests.json`, whether it grows in a forest or in the open land:
+
+```sh
+xvfb-run -a godot --path . -s tools/render_tree_pictures.gd -- --only ID   # its pictures from afar
+godot --headless --import                                                  # after every tool that made something for it: Godot has to know its new textures
+tools/worldgen/build_trees.py --only x3z3                                  # in a forest: forests.json says where
+tools/worldgen/build_groves.py --only x3z3                                 # in the open land and by the roads: groves.json says where. And after build_trees.py, for the same tiles
+godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and look: P has the places, F flies
+```
+
+- **It needs a world that is built.** A new worktree has none, and copies that of another checkout in a second or two: `cp -a --reflink=auto <checkout>/world_build .`
+- **The tile** at x and z is `x<column>z<row>`, with column = (x + 8192) / 2048 and row = (z + 8192) / 2048, rounded down: `-1163,-858` is in `x3z3`.
+- **In the desert** all that grows, the trees too, is of [`wonders.json`](#the-ochre-waste): there it is `tools/worldgen/build_wonders.py --only x6z5` alone, and no pictures from afar.
+- **Only the tool whose settings changed has to run** for a try; for a tree in the open land that is `build_groves.py` alone. What another tool put there stays where it was, so a new tree can stand in a rock, and the walk can say that the mushrooms are of other trees. When that is in the way
+  of judging it, run those tools for the same tiles too, in the order of the table.
+- **To begin again**, put the settings back as they were and run it for the same tiles: what stands there is as before.
+
+| Tool | Whole continent | `x3z3` | `x3z3`, `x4z3` and `x3z4` | What a tile has, against a build of all from the same data |
+| - | - | - | - | - |
+| `build_ground.py` | 13 to 14 minutes | [not measured again](#the-detailed-ground) | | the same erosion; the rest goes over all of the ground |
+| `build_trees.py` | 243 s | 50 s | 87 s | the same, but for what is chosen in the whole of a forest: see below |
+| `build_groves.py` | 43 s | 33 s | 38 s | the same. It plans all of the open land each time, and grows only what is in the tiles. The lone magical trees there come last, by what stands in the other tiles now |
+| `build_regions.py` | 39 s | 5 s | 10 s | the same |
+| `build_rocks.py` | 97 s | 8 s | 13 s | the same |
+| `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
+| `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
+
+Measured once, on 2026-12-30, on the owner's machine with other work on 4 to 8 of its 24 cores. `x3z3` has the most trees of all, 100,000 of the Elderwood. In #483 the build of all became faster too: the trees took 676 s before it and the seven tools after the ground 30 minutes, with more other work going on,
+and those now take 10 minutes, or 17 beside a run of the gates.
+
+**What is chosen in the whole of a forest** a tile can't know: which old trees are [hollow](#hollow-trees), where [the rare](#rare-trees) and [the magical ones](#the-magical-trees) stand, those with a name, and [the forsaken places](#the-forsaken-places). So a build of all writes down
+what it chose, in `trees/raw/choices.json`, and a tile uses that:
+
+- **As long as the settings of such a step are the same**, the tile has the same ones, whatever else changed. Where the tree that was to become one is gone, because a layer changed, there is none.
+- **When they changed**, the tile chooses for itself, among what it has: as many groups as fall to it by how much of the forest it has, and at least one. The tool says so. So judge there how they stand, and not how many there are nor in which places: the build of all chooses anew.
+- **The parts, the glades and the forsaken places** can't change in a tile, because all trees and the painted ground go by them: the tool stops and says that this needs a build without `--only`. `build_trees.py --only-parts` draws only the map of them, in 10 s.
+- **A forest that is new** needs a build of all once, and so does a kind that is taken off the list while it stands in other tiles.
+
+**Without `--only`, and why**:
+
+- `build_world.py`: the coarse map is one piece, in which every river depends on all the land above it, and takes 12 s.
+- `build_water.py`: it changes only when the ground does. A river or a lake lies in many tiles with one surface, and the tool checks that the water of the whole continent fits the ground, in 1 to 2 minutes.
+- The `check_*` tools look at all of it, in seconds.
+
+**How it stays the same**: whatever stands somewhere goes by its place and a seed, so a tool works out the tile with as much land round it as decides on it, and keeps what is in the tile: a thing belongs to the tile in which its square of the file lies. For the forests that is
+512 m of land (`ROUND_TILE`), of which trees grow in the inner 256 m and dead wood lies in the inner 128 m; for the others less. [`some_tiles.py`](../../tools/worldgen/some_tiles.py) has what the tools share, [`choices.py`](../../tools/worldgen/choices.py) the choices of the forests.
+A tool that gets a longer reach needs a wider margin. In #483 all 64 tiles of the trees were built like that, each by itself, and gave the very bytes of the build of all; the tests of each tool do so on a kilometre with four tiles
+([`test_worldgen_trees_tiles.gd`](../../tests/assets/test_worldgen_trees_tiles.gd), and `test_a_tile_is_as_in_a_build_of_all_and_the_others_stay` in those of the others). `--only` needs a world that was built whole, for the same ground; without one, or with a tile that isn't there, the tool stops and says so.
+
 ### The ground's regions
 
 ```sh
-tools/worldgen/build_regions.py                       # after build_ground.py and build_trees.py: about 100 s, with other work on 6 to 9 cores
+tools/worldgen/build_regions.py                       # after build_ground.py and build_trees.py: about 40 s
 godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 
@@ -1511,8 +1568,8 @@ Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense eno
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: 6.5 to 7 minutes for all forests, and up to 11 GB (2026-12-29, with other work going on)
-tools/worldgen/build_groves.py   # always after it: the trees of the open land, 2 minutes
+tools/worldgen/build_trees.py    # after build_ground.py: 4 to 6 minutes for all forests, and up to 11.5 GB
+tools/worldgen/build_groves.py   # always after it: the trees of the open land, 45 s
 tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
@@ -1560,8 +1617,8 @@ outline there says which land is its own.
 **A new forest at the end of the file, with new kinds at the end of the list, moves nothing** in the forests before it (#411, #412): not even at a border that they share. To check it, compare `trees.bin` before and after.
 
 Everything follows from the place and the seed, for the whole forest at once: the same data gives the same trees, and a piece has the trees that the whole forest has there. `build_trees.py`
-places them ([`stands.py`](../../tools/worldgen/stands.py)), and [`finish_trees.gd`](../../tools/worldgen/finish_trees.gd), which it runs in Godot, sinks each trunk into its slope, works out the colours,
-and makes the map of [the roof](trees-and-foliage.md#under-the-trees).
+places them ([`stands.py`](../../tools/worldgen/stands.py)), and [`finish_trees.gd`](../../tools/worldgen/finish_trees.gd), which it runs in Godot, sinks each trunk into its slope and works out the colours. Then
+[`canopy.py`](../../tools/worldgen/canopy.py) makes the map of [the roof](trees-and-foliage.md#under-the-trees). Godot has to have the models and their textures imported: after new ones, run `godot --headless --import` first, or it stops there and says so. Some tiles alone: [A few tiles at a time](#a-few-tiles-at-a-time).
 
 #### Shapes of the same kind
 
@@ -2037,7 +2094,7 @@ So it is nothing that can be told from what two turns differ (see [the trees](#w
 Rocks lie outside the forests that have trees (#417), some 810,000 of them, from stones of a hand to blocks as large as a house, so that one can tell by them where one is. What they look like is in [Trees and foliage](trees-and-foliage.md#rocks).
 
 ```sh
-tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 4 minutes (2026-12-28, 8 at a time, with other work going on)
+tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: about 100 s
 tools/worldgen/check_rocks.py    # looks at every one of them, and counts them by region
 ```
 
@@ -2116,7 +2173,7 @@ What one comes upon now and then (#419): small mushrooms in troops and in rings,
 [Trees and foliage](trees-and-foliage.md#mushrooms-crystals-and-ice).
 
 ```sh
-tools/worldgen/build_wonders.py    # after build_trees.py and build_rocks.py: about 4 minutes (2026-12-28, 7 at a time, with other work going on)
+tools/worldgen/build_wonders.py    # after build_trees.py and build_rocks.py: about a minute
 tools/worldgen/check_wonders.py    # looks at every one of them, and counts them by region
 ```
 
@@ -2649,13 +2706,13 @@ but for the last block it begins.
 Small woods, rows, orchards, loose groups and single trees outside the forests (#414). Which kinds stand in which region is in [Nature](nature.md#the-trees-of-the-open-land).
 
 ```sh
-tools/worldgen/build_groves.py    # right after build_trees.py: about 2 minutes, and up to 5.5 GB of memory (2026-12-29, with other work going on)
+tools/worldgen/build_groves.py    # right after build_trees.py: about 45 s, and up to 6 GB of memory
 tools/worldgen/check_groves.py    # goes over every tree: 5 seconds
 ```
 
 [`tools/worldgen/build_groves.py`](../../tools/worldgen/build_groves.py) puts them, by [`groves.json`](../../data/world/groves.json), **in the same files as the trees of the forests**, `world_build/trees/`, so whatever reads those has them: the game, the rocks, the
 wonders and the meadows, which keep clear of them. Run it after each `build_trees.py`, and again as often as you like: it begins with the forests alone, which `build_trees.py` leaves in `trees/raw/`, and never moves one of their trees. What comes after
-the trees has to be built again then. `world_build/groves/` has a map to look at, `groves.jpg`, and a list of every wood, row, orchard and group with its place, `groves.json`. `--only x3z3` places those of one tile of the ground, and `--only-parts` draws only the map.
+the trees has to be built again then. `world_build/groves/` has a map to look at, `groves.jpg`, and a list of every wood, row, orchard and group with its place, `groves.json`. `--only x3z3` places those of [some tiles](#a-few-tiles-at-a-time) of the ground, and `--only-parts` draws only the map.
 
 - **The land decides**: the regions are those of [the meadows](#the-meadows), but each has parts of its own for its trees, laid out in the same way by another seed. So a poppy field can have poplars in one place and none in another.
 - **A small wood** is an island of 7 to 80 trees with an irregular edge, some of them long, some with a glade. Its trees, the young ones and bushes under them and the dead wood and stones there are placed [as those of a forest](#the-trees), in layers, so

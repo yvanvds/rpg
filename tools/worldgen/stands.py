@@ -78,6 +78,7 @@ MOST_KINDS = 192  # as many as scenes/world/tree_far.gdshader has room for
 OUT_OF_ROW = 0.22  # how much of a step what is planted in rows can stand out of them
 BESIDE = (8, 32.0)  # so many of its neighbours a tree looks at, up to so many metres away, to have another shape than they have
 UNLIKE = 6.0  # and how much one right beside it counts against its shape, where 1 makes a shape 2.7 times less common; one twice as far as the nearest a fourth of that
+ROUND_TILE = 256.0  # metres round a tile in which trees grow with it, when only that is built (#483): what stands farther off moves none in it
 ROUNDS = 24  # in so many it is settled which of the trees that are too near each other stay
 
 
@@ -239,6 +240,8 @@ class Land:
         near = ndimage.gaussian_filter(bears.astype(np.float64), EDGE_OVER / grid.pixel, mode="nearest")
         self.causes = {**there, "edge": causes.between(near, EDGE)}
         self.soft = None
+        # When only a tile of the forest is wanted, the some_tiles.Tiles that has it (#483): what stands far from it isn't looked for.
+        self.only = None
 
     def _open(self, grid, opened, forest, ways_in):
         self.glades, self._ways_in = [], None
@@ -266,8 +269,7 @@ class Land:
         return land
 
     def at(self, layer, x, z):
-        rows, columns = (z - self.grid.z0) / self.grid.pixel, (x - self.grid.x0) / self.grid.pixel
-        return ndimage.map_coordinates(layer, [rows, columns], output=np.float64, order=1, mode="nearest")
+        return ndimage.map_coordinates(layer, [*self.grid.rows_columns(x, z)], output=np.float64, order=1, mode="nearest")
 
     def _nearest(self, x, z):
         return tuple(np.clip(np.rint((v - start) / self.grid.pixel).astype(int), 0, self.grid.count - 1) for v, start in ((z, self.grid.z0), (x, self.grid.x0)))
@@ -304,7 +306,12 @@ class Trees:
 
 def chances(columns, rows, seed, which):
     """For each square a chance from 0 to 1, another for each [which]."""
-    return hashed(columns.astype(np.int64).astype(np.uint32), rows.astype(np.int64).astype(np.uint32), (seed * 7919 + which * 104729) & 0xFFFFFFFF) / 4294967296.0
+    return hashed(columns.astype(np.int64).astype(np.uint32), rows.astype(np.int64).astype(np.uint32), seed_of(seed, which)) / 4294967296.0
+
+
+def seed_of(seed, which):
+    """What the chances of that [seed] and that [which] are hashed with."""
+    return np.uint32((seed * 7919 + which * 104729) & 0xFFFFFFFF)
 
 
 def _part_near(land, x, z, seed):
@@ -373,6 +380,8 @@ def grow(forest, kinds, land, may_stand):
             x, z = (columns + chances(columns, rows, seed, 1)) * pitch, (rows + chances(columns, rows, seed, 2)) * pitch
         bears = land.at(land.bears, x, z)
         here = bears > 0.0
+        if land.only is not None:
+            here &= land.only.have(x, z, ROUND_TILE)
         columns, rows, x, z, bears = (values[here] for values in (columns, rows, x, z, bears))
         if not len(x):
             continue

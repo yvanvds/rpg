@@ -85,12 +85,12 @@ func _has_world() -> bool:
 	return _is_made
 
 
-## Lays them by [param rocks]: [exit code, what it printed].
-func _build(rocks: Dictionary, jobs := 2) -> Array:
+## Lays them by [param rocks], or only those of some tiles: [exit code, what it printed].
+func _build(rocks: Dictionary, jobs := 2, only: Array[String] = []) -> Array:
 	_write("rocks.json", rocks)
 	var output := []
 	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(BUILD), "--world", _scratch("world"), "--layout", _scratch("layout.json"),
-			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json"), "--rocks", _scratch("rocks.json"), "--jobs", str(jobs)]), output, true)
+			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json"), "--rocks", _scratch("rocks.json"), "--jobs", str(jobs)] + World.with_only(only)), output, true)
 	return [code, "".join(output)]
 
 
@@ -145,6 +145,32 @@ func test_the_same_seed_lays_the_same_and_none_lies_in_the_way() -> void:
 	other.regions.grey.seed = 4
 	assert_eq(_build(other)[0], 0)
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/rocks/rocks.bin")) != once, "another seed lays others")
+
+
+## "A few tiles at a time" (#483).
+func test_a_tile_is_as_in_a_build_of_all_and_the_others_stay() -> void:
+	if not _has_world():
+		return
+	DirAccess.remove_absolute(_scratch("world/rocks/rocks.json"))
+	var built := _build(_rocks(), 2, ["x1z0"])
+	assert_eq(built[0], 2)
+	assert_string_contains(built[1], "run build_rocks.py without it first")
+	assert_eq(_build(_rocks())[0], 0)
+	assert_string_contains(_build(_rocks(), 2, ["x2z0"])[1], "there is no such tile")
+	var files := func() -> Array: return ["rocks.bin", "tones.bin", "rocks.json"].map(func(file: String) -> String: return FileAccess.get_md5(_scratch("world/rocks/" + file)))
+	var whole: Array = files.call()
+	var before := World.in_tile_or_not(autofree(RockField.open(_scratch("world"))))
+	var fewer := _rocks()
+	fewer.regions.red.parts.all.sets.blocks = 5
+	fewer.regions.grey.parts.all.sets.houses = 2
+	built = _build(fewer, 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	var after := World.in_tile_or_not(autofree(RockField.open(_scratch("world"))))
+	assert_true(after[1] == before[1], "the other tiles stay as they are")
+	assert_lt(after[0].size(), 0.7 * before[0].size())
+	built = _build(_rocks(), 1, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	assert_eq(files.call(), whole, "as it was, also where it meets the others")
 
 
 func test_no_large_one_hides_a_tree_that_stands_in_the_open() -> void:

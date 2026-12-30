@@ -5,6 +5,7 @@
     tools/worldgen/build_rocks.py        # the rocks
     tools/worldgen/build_wonders.py      # and the mushrooms, the crystals and the ice
     tools/worldgen/build_meadows.py      # then this: world_build/meadows/
+    tools/worldgen/build_meadows.py --only x3z3    # all parts, and only the bushes of a tile of the ground (repeatable), to try something: "A few tiles at a time" there
     tools/worldgen/build_meadows.py --only-parts   # only the parts and the map of them, without the bushes
 
 data/world/meadows.json says what grows where. It moves nothing that the others placed, and all of it goes by the land and by what stands on it: the
@@ -25,7 +26,6 @@ import json
 import multiprocessing
 import os
 import shutil
-import subprocess
 import sys
 import time
 import zlib
@@ -42,11 +42,14 @@ from scipy.spatial import cKDTree  # noqa: E402
 import build_rocks  # noqa: E402
 import build_trees  # noqa: E402
 import build_wonders  # noqa: E402
+import fallen  # noqa: E402
+import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import grids  # noqa: E402
 import meadows  # noqa: E402
 import paint  # noqa: E402
 import roads  # noqa: E402
+import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
 import wonders  # noqa: E402
@@ -57,6 +60,7 @@ GROUND = 8.0  # metres from place to place where it is looked at which ground is
 DENSER = 1.7  # times as many places for a bush as there are to be: some are too near another
 NEAR = 8  # of the trees and stones round a bush so many are looked at
 STEP = 0.35  # how much of its step along the road a bush of a hedge can stand out of line
+ROUND = 64.0  # metres round a tile in which the bushes, and all else, can be in the way of those in it
 GAPS = 17.0  # metres along which the noise goes that makes the gaps in a hedge
 
 _builder = None  # What the workers get from this process.
@@ -212,17 +216,17 @@ def hedges_of(world, builder):
     return np.concatenate(found)
 
 
-def between(world, ground, found, trees):
-    """Which of the bushes [found] are not in a tree, a rock or a large mushroom that stands there; [trees] is the file that says how much room a tree needs."""
+def between(world, ground, found, trees, near=None):
+    """Which of the bushes [found] are not in a tree, a rock or a large mushroom that stands there; [trees] is the file that says how much room a tree needs. Only what is [near](x, z) is looked at, if that is given."""
     at, wide = [np.zeros((0, 2))], [np.zeros(0)]
     if build_rocks.trees_of(world, ground) is not None:
         with open(trees, encoding="utf-8") as f:
             free = {name: kind["free"] for name, kind in json.load(f)["kinds"].items()}
-        names, kind, numbers = build_wonders.read_wood(world, ground)[0]
+        names, kind, numbers, _ = build_wonders.read_wood(world, ground, near)[0]
         at.append(numbers[:, [0, 2]])
         wide.append(np.array([free.get(name, 1.0) for name in names])[kind] * numbers[:, 4])
     for what, settings in (("rocks", None), ("wonders", wonders.read_settings())):
-        for circles, much in build_wonders.circles_of_rocks(world, what, settings):
+        for circles, much in build_wonders.circles_of_rocks(world, what, settings, near):
             at.append(circles)
             wide.append(much)
     at, wide = np.concatenate(at), np.concatenate(wide)
@@ -246,41 +250,31 @@ def numbers_of(found, bushes, seed):
     return np.column_stack([columns / 100.0, found[:, 6], rows / 100.0, 2.0 * np.pi * turn, found[:, 3], found[:, 3] * (1.0 + varies * (2.0 * high - 1.0)), np.tan(np.radians(found[:, 7])), chance, np.zeros(len(found))])
 
 
-def write_bushes(out, builder, found, godot):
-    """Writes the bushes [found] in the folder [out], as build_trees.py writes trees; returns whether Godot could finish them."""
+def write_bushes(out, builder, found, godot, some):
+    """Writes the bushes [found] in the folder [out], as build_trees.py writes trees; those in the some_tiles.Tiles [some] in the place of what stood there, if that is given."""
     names = list(builder.settings["bushes"])
-    numbers, table = build_trees.squares_of(found[:, 2].astype(np.int64), numbers_of(found, builder.settings["bushes"], builder.settings["seed"]), np.zeros(len(found), np.int64))
-    raw = os.path.join(out, "raw")
-    os.makedirs(raw)
-    for empty in ("parts.bin", "glades.bin", "fallen.bin"):
+    squares = some_tiles.Squares(*some_tiles.in_order(found[:, 2].astype(np.int64), numbers_of(found, builder.settings["bushes"], builder.settings["seed"]), np.zeros(len(found), np.int64), build_trees.CELL))
+    if some is None:
+        shutil.rmtree(out, ignore_errors=True)
+    if not len(squares) and not os.path.exists(os.path.join(out, "trees.json")):
+        return
+    os.makedirs(out, exist_ok=True)
+    for empty in ("parts.bin", "glades.bin"):
         with open(os.path.join(out, empty), "wb"):
             pass
-    with open(os.path.join(raw, "trees.raw"), "wb") as f:
-        f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
-    facts = {"ground": builder.ground["input"], "cell": build_trees.CELL, "count": len(numbers), "squares": len(table), "kinds": names, "families": [name.split("_")[0] for name in names],
-             "forests": [{"id": "open_land", "palette": builder.settings["palette"]}], "fallen": {"count": 0, "squares": 0, "kinds": []}, "parts": [], "glade_kinds": [], "glades": [],
-             "named": [], "part_maps": []}
-    with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
-        json.dump(facts, f, indent=1)
-    done = subprocess.run([godot, "--headless", "--path", build_trees.REPO, "-s", "res://tools/worldgen/finish_trees.gd", "--", raw, out], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, errors="replace")
-    shutil.rmtree(raw)
-    # The map of the crowns, which only the trees have (TreeField.covers_sky).
-    if os.path.exists(os.path.join(out, "canopy.bin")):
-        os.remove(os.path.join(out, "canopy.bin"))
-    if done.returncode or "FINISHED" not in done.stdout:
-        print(f"{done.stdout}\n{PROG}: Godot could not finish the bushes, and exited with {done.returncode}", file=sys.stderr)
-        return False
-    return True
+    facts = {"ground": builder.ground["input"], "cell": build_trees.CELL, "kinds": names, "families": [name.split("_")[0] for name in names],
+             "forests": [{"id": "open_land", "palette": builder.settings["palette"]}], "fallen": {"kinds": []}, "parts": [], "glade_kinds": [], "glades": [], "named": [], "part_maps": []}
+    finished.finish(out, facts, squares, some_tiles.Squares(np.zeros((0, fallen.NUMBERS)), []), godot, some, has_roof=False)
 
 
-def build(world, layout, caves, trees, what, jobs, godot, only_parts=False):
+def build(world, layout, caves, trees, what, jobs, godot, only_parts=False, only=None):
     global _builder
     start = time.perf_counter()
 
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
+    some, _ = some_tiles.of(only, world, "meadows/meadows.json", "meadows", PROG)
     settings = meadows.read_settings(what)
     unknown = set(settings["grounds"]) - set(paint.GROUNDS)
     if unknown:
@@ -304,19 +298,22 @@ def build(world, layout, caves, trees, what, jobs, godot, only_parts=False):
         builder.hedges = hedges_of(world, builder)
         side = PIECE * builder.tiles.pixel
         half = builder.tiles.size / 2
-        corners = [(column * side - half, row * side - half) for row in range(round(2 * half / side)) for column in range(round(2 * half / side))]
+        across = round(2 * half / side)
+        squares = [(column, row) for row in range(across) for column in range(across)] if some is None else some.corners(side, 1)
+        corners = [(column * side - half, row * side - half) for column, row in squares]
         with multiprocessing.get_context("fork").Pool(jobs) as pool:
             found = np.concatenate([np.zeros((0, 8)), *pool.imap(_bushes, corners, chunksize=4)])
         say(f"{len(found)} places for bushes")
-        found = found[between(world, builder.ground["input"], found, trees)]
-        some = stands.Trees(found[:, 0], found[:, 1], found[:, 2].astype(np.int64), found[:, 3])
-        found = found[stands._apart(some, found[:, 4], found[:, 4], found[:, 5])]
+        if some is not None:
+            found = found[some.have(found[:, 0], found[:, 1], ROUND)]
+        found = found[between(world, builder.ground["input"], found, trees, None if some is None else lambda x, z: some.have(x, z, 2.0 * ROUND))]
+        bushes = stands.Trees(found[:, 0], found[:, 1], found[:, 2].astype(np.int64), found[:, 3])
+        found = found[stands._apart(bushes, found[:, 4], found[:, 4], found[:, 5])]
+        if some is not None:
+            found = found[some.have(found[:, 0], found[:, 1])]
         counts = np.bincount(found[:, 2].astype(int), minlength=len(settings["bushes"]))
         say(f"{len(found)} bushes: " + ", ".join(f"{count} {name}" for name, count in zip(settings["bushes"], counts) if count))
-        bushes = os.path.join(out, "trees")
-        shutil.rmtree(bushes, ignore_errors=True)
-        if len(found) and not write_bushes(bushes, builder, found, godot):
-            return 1
+        write_bushes(os.path.join(out, "trees"), builder, found, godot, some)
     grid = builder.meadows.grid
     with open(facts, "w", encoding="utf-8") as f:
         json.dump({"ground": builder.ground["input"], "parts": [{"region": region, "id": part} for region, part in builder.meadows.names],
@@ -334,6 +331,7 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="how much room each kind of tree needs")
     parser.add_argument("--meadows", default=meadows.SETTINGS, help="what grows where")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of the continent at once (default 8)")
+    some_tiles.add_to(parser)
     parser.add_argument("--only-parts", action="store_true", help="only lay out the parts and draw them; the bushes stay as they are")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
@@ -343,7 +341,10 @@ def main():
         print(f"{PROG}: `{args.godot}` is not on PATH", file=sys.stderr)
         return 2
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.meadows, args.jobs, args.godot, args.only_parts)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.meadows, args.jobs, args.godot, args.only_parts, args.only)
+    except finished.NotFinished as error:
+        print(f"{PROG}: {error}", file=sys.stderr)
+        return 1
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

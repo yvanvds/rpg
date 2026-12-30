@@ -6,8 +6,17 @@ and not on the grid it is asked for: so two tiles agree on their common edge.
 That holds for grids whose places are whole eighths of a metre.
 """
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 from scipy import ndimage
+
+
+def at_once(work, jobs):
+    """What [work] gives for each of the [jobs], in their order, a few at the same time: numpy and scipy, which do most of it, let them."""
+    with ThreadPoolExecutor(min(8, os.cpu_count())) as pool:
+        return list(pool.map(work, jobs))
 
 
 class Grid:
@@ -17,14 +26,32 @@ class Grid:
     def __init__(self, x0, z0, pixel, count):
         self.x0, self.z0, self.pixel, self.count = x0, z0, pixel, count
         self.shape = (count, count)
+        self._starts = x0, z0, 0, 0
 
     def axes(self):
         steps = np.arange(self.count) * self.pixel
         return self.x0 + steps, self.z0 + steps
 
+    def has(self, x, z):
+        """Whether that place is on it."""
+        size = (self.count - 1) * self.pixel
+        return self.x0 <= x <= self.x0 + size and self.z0 <= z <= self.z0 + size
+
     def places(self):
         """(x of every place, z of every place)."""
         return np.meshgrid(*self.axes())
+
+    def rows_columns(self, x, z):
+        """The row and the column of each place, with what it is past them. In a part() they are those of the whole to the last bit, but for the whole rows and columns before it."""
+        x0, z0, columns, rows = self._starts
+        return (z - z0) / self.pixel - rows, (x - x0) / self.pixel - columns
+
+    def part(self, column, row, count):
+        """So many places of it, from that column and row on."""
+        found = Grid(self.x0 + column * self.pixel, self.z0 + row * self.pixel, self.pixel, count)
+        x0, z0, columns, rows = self._starts
+        found._starts = x0, z0, columns + column, rows + row
+        return found
 
     def grown(self, margin):
         """The same grid with [margin] metres more on every side."""

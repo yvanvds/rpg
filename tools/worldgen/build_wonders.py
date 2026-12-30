@@ -4,6 +4,7 @@
     tools/worldgen/build_trees.py        # first: the forests, on the detailed ground
     tools/worldgen/build_rocks.py        # and the rocks
     tools/worldgen/build_wonders.py      # then this: world_build/wonders/
+    tools/worldgen/build_wonders.py --only x3z3   # only those of a tile of the ground (repeatable), to try something: "A few tiles at a time" there
     tools/worldgen/check_wonders.py      # and check them
 
 data/world/wonders.json says which there are, where and how many; wonders.py places them, between the trees, the dead wood and the rocks that are there, none of which it moves. So
@@ -17,7 +18,6 @@ It is an output, and not committed. It needs what build_ground.py needs.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import shutil
@@ -38,10 +38,12 @@ from scipy.spatial import cKDTree  # noqa: E402
 import build_rocks  # noqa: E402
 import build_trees  # noqa: E402
 import fallen  # noqa: E402
+import finished  # noqa: E402
 import forest_parts  # noqa: E402
 import glades  # noqa: E402
 import grids  # noqa: E402
 import rocks  # noqa: E402
+import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import wonders  # noqa: E402
 
@@ -53,6 +55,8 @@ NEXT = 10  # how many of the trees and stones round a place are looked at
 PAST_ROOTS = 0.8  # metres that what is large leaves free between it and the roots of a tree
 BEFORE_ROOTS = 7.0  # metres that what is large stays away from a hollow tree with such roots, beside its own room: one goes in between them
 LONG = 20.0  # metres: a kind of trunk that lies there and is longer is a wall, never quite straight, with roots as high as a house
+ROUND = 128.0  # metres round the pieces that are worked out from where on nothing that stands or lies there is in the way
+BY_TILE = 128.0  # metres from a tile up to which a trunk can have a bracket in it, however long it is
 STANDS = -0.3  # the "stones" of a glade in which black water stands (scenes/world/ground.gdshader)
 
 
@@ -61,7 +65,8 @@ class Builder(build_rocks.Builder):
 
     what = "mushrooms, crystals and pieces of ice"
 
-    def __init__(self, world, layout, caves, forests, settings, what_fell, trees, godot="godot"):
+    def __init__(self, world, layout, caves, forests, settings, what_fell, trees, godot="godot", some=None):
+        """With the some_tiles.Tiles [some] it knows only what stands and lies in and round those."""
         super().__init__(world, layout, caves, forests, settings)
         self.parts, self.glades = forest_parts.read(world) or forest_parts.Parts([], {}, []), glades.read(world) or glades.Glades([], [], [])
         self.regions = wonders.Regions(settings, self.layout, self.off_coast, self.parts, self.glades)
@@ -74,7 +79,8 @@ class Builder(build_rocks.Builder):
         self.fallen_settings = fallen.read_settings(what_fell)
         with open(trees, encoding="utf-8") as f:
             free = {name: kind["free"] for name, kind in json.load(f)["kinds"].items()}
-        self.wood = read_wood(world, self.ground["input"])
+        far = build_rocks.PIECE * self.tiles.pixel + ROUND
+        self.wood = read_wood(world, self.ground["input"], None if some is None else lambda x, z: some.have(x, z, far))
         at, small, large = [np.zeros((0, 2))], [np.zeros(0)], [np.zeros(0)]
 
         def there(places, nearly, wholly):
@@ -83,14 +89,14 @@ class Builder(build_rocks.Builder):
             large.append(np.broadcast_to(wholly, len(places)))
 
         if self.wood is not None:
-            (names, kind, numbers), (fallen_names, fallen_kind, lying) = self.wood[:2]
+            (names, kind, numbers, _), (fallen_names, fallen_kind, lying, _) = self.wood[:2]
             feet = sorted({name for region in settings["regions"].values() if region["forest"] in self.parts.maps for name in region["feet"]})
             unknown = set(feet) - set(free)
             if unknown:
                 raise stands.SettingsError(f"wonders.json: there is no tree {', '.join(sorted(unknown))}, for \"feet\"")
             rooted = np.isin(np.array(names)[kind], feet)
             if rooted.any():
-                here = [name for name in feet if name in names]
+                here = [name for name in feet if name in names and (kind == names.index(name)).any()]
                 number = np.array([here.index(name) if name in here else -1 for name in names])[kind[rooted]]
                 self.regions.roots = wonders.Roots(roots_of(here, godot), number, *numbers[rooted][:, [0, 2, 3, 4]].T)
             wide = np.array([free[name] for name in names])[kind] * numbers[:, 4]
@@ -110,7 +116,7 @@ class Builder(build_rocks.Builder):
             there(starts[long], foot, foot + 0.5)
             hollow = np.array([[one["x"], one["z"], one["wide"], BEFORE_ROOTS if one["kind"] in feet else BEFORE_HOLLOW] for one in self.wood[2]], np.float64).reshape(-1, 4)
             there(hollow[:, :2], hollow[:, 2] + BEFORE_HOLLOW, hollow[:, 2] + hollow[:, 3])
-        for circles, wide in circles_of_rocks(world):
+        for circles, wide in circles_of_rocks(world, near=None if some is None else lambda x, z: some.have(x, z, far)):
             there(circles, wide + 0.05, wide + 1.0)
         self.taken = cKDTree(np.concatenate(at)) if sum(len(some) for some in at) else None
         self.nearly, self.wholly = np.concatenate(small), np.concatenate(large)
@@ -170,35 +176,31 @@ def _place_on_wood(godot, args, what):
         raise RuntimeError(f"{done.stdout}\nGodot could not find {what}, and exited with {done.returncode}")
 
 
-def read_wood(world, ground):
-    """The trees that stand on that [ground] and what fell there, each as its kinds, the number of the kind of each and its numbers; and the hollow ones. None without trees."""
+def read_wood(world, ground, near=None):
+    """The trees that stand on that [ground] and what fell there, each as its kinds, the number of the kind of each, its numbers and which one in the file each is; and the hollow ones. Of all only
+    those that are [near](x, z), if that is given. None without trees."""
     folder = os.path.join(world, "trees")
-    if build_rocks.trees_of(world, ground) is None:
+    facts = some_tiles.read_json(os.path.join(folder, "trees.json"))
+    if facts is None or facts["ground"] != ground or not facts["count"]:
         return None
-    with open(os.path.join(folder, "trees.json"), encoding="utf-8") as f:
-        facts = json.load(f)
     found = []
     for name, about, many in (("trees.bin", facts, build_rocks.TREE_NUMBERS), ("fallen.bin", facts.get("fallen") or {"squares": 0, "kinds": []}, fallen.NUMBERS)):
-        with open(os.path.join(folder, name), "rb") as f:
-            table = np.frombuffer(f.read(4 * 6 * int(about["squares"])), "<i4").reshape(-1, 6)
-            numbers = np.frombuffer(f.read(), "<f4").reshape(-1, many).astype(np.float64)
-        kind = np.zeros(len(numbers), np.int64)
-        for _, _, one, _, first, count in table:
-            kind[first:first + count] = one
-        found.append((about["kinds"], kind, numbers))
-    return (*found, facts.get("hollows", []))
+        squares = some_tiles.Squares.read(os.path.join(folder, name), about["squares"], many)
+        which = np.flatnonzero(near(squares.numbers[:, 0], squares.numbers[:, 2])) if near else np.arange(len(squares))
+        found.append((about["kinds"], squares.kinds()[which], squares.numbers[which].astype(np.float64), which))
+    return (*found, [one for one in facts.get("hollows", []) if near is None or near(np.array([one["x"]]), np.array([one["z"]]))[0]])
 
 
-def circles_of_rocks(world, what="rocks", settings=None):
-    """What the rocks of build_rocks.py cover, or [what] else was written as they are, of the [settings] given: circles, and how wide each is."""
-    path = os.path.join(world, what, f"{what}.json")
-    if not os.path.exists(path):
+def circles_of_rocks(world, what="rocks", settings=None, near=None):
+    """What the rocks of build_rocks.py cover, or [what] else was written as they are, of the [settings] given: circles, and how wide each is. Of only those in the squares that are [near](x, z), if
+    that is given."""
+    facts = some_tiles.read_json(os.path.join(world, what, f"{what}.json"))
+    if facts is None:
         return
-    with open(path, encoding="utf-8") as f:
-        facts = json.load(f)
-    with open(os.path.join(world, what, f"{what}.bin"), "rb") as f:
-        table = np.frombuffer(f.read(4 * 6 * facts["squares"]), "<i4").reshape(-1, 6)
-        numbers = np.frombuffer(f.read(), "<f4").reshape(-1, rocks.NUMBERS).astype(np.float64)
+    squares = some_tiles.Squares.read(os.path.join(world, what, f"{what}.bin"), facts["squares"], rocks.NUMBERS)
+    if near:
+        squares = squares.only(near(*((squares.table[:, i] + 0.5) * facts["cell"] for i in (0, 1))))
+    table, numbers = squares.table, squares.numbers.astype(np.float64)
     about = (settings or rocks.read_settings())["kinds"]
     y, z, w = numbers[:, 5], numbers[:, 6], numbers[:, 7]
     ways = np.arctan2(2.0 * (numbers[:, 4] * z - y * w), 1.0 - 2.0 * (y * y + z * z))
@@ -212,39 +214,57 @@ def circles_of_rocks(world, what="rocks", settings=None):
 
 
 def signature(world):
-    """Which trees these stand between, and grow on: as WonderField works it out too."""
-    path = os.path.join(world, "trees", "trees.json")
-    if not os.path.exists(path):
-        return ""
-    with open(path, "rb") as f:
-        return hashlib.md5(f.read()).hexdigest()
+    """Which trees these stand between, and grow on."""
+    return finished.signature(os.path.join(world, "trees", "trees.json"))
 
 
-def _brackets(builder, world, out, godot):
-    """The brackets on the trunks: the names of their kinds, and their numbers."""
+def _check_trees(world, some, before):
+    """Says so when the trees are others than those that the wonders were put between [before], also in other tiles than [some]."""
+    now = signature(world)
+    if before["trees"] == now:
+        return
+    since = (some_tiles.read_json(os.path.join(world, "trees", "trees.json")) or {}).get("since", [])
+    after = next((i for i, one in enumerate(since) if one["trees"] == before["trees"]), None)
+    if after is None:
+        raise stands.SettingsError(f"all of the trees were built again since the wonders: run {PROG} without --only")
+    more = sorted({tile for one in since[after:] for tile in one["tiles"]} - set(some.names))
+    if more:
+        raise stands.SettingsError(f"the trees of {', '.join(more)} were built again since the wonders too: add {' '.join(f'--only {tile}' for tile in more)}")
+
+
+def _brackets(builder, world, godot, some=None):
+    """The brackets on the trunks: the names of their kinds, and their numbers; with the some_tiles.Tiles [some] those of what stands and lies in them and right round them."""
     settings = {**builder.settings, "wood": builder.fallen_settings["kinds"], "courses": builder.fallen_settings.get("courses", {})}
-    kinds, sizes, looks = wonders.tries(settings, builder.regions, builder.wood[:2]) if builder.wood is not None else ([], np.zeros(0), np.zeros((0, wonders.OF_WOOD)))
+    wood = []
+    for names, kind, numbers, which in builder.wood[:2] if builder.wood is not None else ():
+        here = some.have(numbers[:, 0], numbers[:, 2], BY_TILE) if some is not None else np.ones(len(kind), bool)
+        wood.append((names, kind[here], numbers[here], which[here]))
+    kinds, sizes, looks = wonders.tries(settings, builder.regions, [one[:3] for one in wood]) if wood else ([], np.zeros(0), np.zeros((0, wonders.OF_WOOD)))
     if not kinds:
         return [], np.zeros((0, rocks.NUMBERS))
-    raw = os.path.join(out, "raw")
-    os.makedirs(raw)
-    with open(os.path.join(raw, "tries.raw"), "wb") as f:
-        f.write(looks.astype("<f4").tobytes())
-    _place_on_wood(godot, [world, raw], "the bark")
-    found = np.fromfile(os.path.join(raw, "found.raw"), "<f4").reshape(-1, 6).astype(np.float64)
-    shutil.rmtree(raw)
+    # Godot knows each by its number in the file.
+    of = looks[:, :2].astype(int)
+    looks[:, 1] = [wood[is_fallen][3][number] for is_fallen, number in of]
+    with tempfile.TemporaryDirectory() as raw:
+        with open(os.path.join(raw, "tries.raw"), "wb") as f:
+            f.write(looks.astype("<f4").tobytes())
+        _place_on_wood(godot, [world, raw], "the bark")
+        found = np.fromfile(os.path.join(raw, "found.raw"), "<f4").reshape(-1, 6).astype(np.float64)
     good = np.abs(found).sum(axis=1) > 0.0
     return [kind for kind, is_good in zip(kinds, good) if is_good], wonders.on_wood(kinds, sizes[good], found[good], settings, looks[good, -1])
 
 
-def build(world, layout, caves, forests, jobs, what, what_fell, godot):
+def build(world, layout, caves, forests, jobs, what, what_fell, godot, only=None):
     start = time.perf_counter()
 
     def say(text):
         print(f"{time.perf_counter() - start:6.0f} s  {text}", flush=True)
 
+    some, before = some_tiles.of(only, world, "wonders/wonders.json", "wonders", PROG)
+    if some is not None:
+        _check_trees(world, some, before)
     settings = wonders.read_settings(what)
-    builder = Builder(world, layout, caves, forests, settings, what_fell, forests, godot)
+    builder = Builder(world, layout, caves, forests, settings, what_fell, forests, godot, some)
     pixel = builder.tiles.pixel
 
     def land_at(x, z):
@@ -256,27 +276,32 @@ def build(world, layout, caves, forests, jobs, what, what_fell, godot):
             x, z = (round(some / pixel) * pixel - 64.0 for some in place["pieces"][0]["at"])
             return not np.isnan(builder.tiles.read(grids.Grid(x, z, pixel, round(128.0 / pixel) + 1))).any()
         settings["places"] = [place for place in settings["places"] if is_there(place)]
-    builder.landmarks = wonders.places(settings, land_at, builder.can_lie)
+    # Those that are so far off that they are in no one's way are not looked at.
+    builder.landmarks = wonders.places(settings, land_at, builder.can_lie, near=lambda x, z: some is None or some.have(x, z, build_rocks.PIECE * pixel))
     out = os.path.join(world, "wonders")
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out)
     names = list(settings["kinds"])
-    kinds, numbers = build_rocks.everything(builder, jobs, say)
-    of_wood, brackets = _brackets(builder, world, out, godot)
+    kinds, numbers = build_rocks.everything(builder, jobs, say, some)
+    of_wood, brackets = _brackets(builder, world, godot, some)
     say(f"{len(of_wood)} brackets on trunks")
     kinds, numbers = np.concatenate([kinds, np.array([names.index(kind) for kind in of_wood], np.int64)]), np.concatenate([numbers, brackets])
-    numbers, table = build_trees.squares_of(kinds, numbers, np.zeros(len(kinds), np.int64), CELL)
-    with open(os.path.join(out, "wonders.bin"), "wb") as f:
-        f.write(table.astype("<i4").tobytes() + numbers.astype("<f4").tobytes())
+    squares = some_tiles.Squares(*some_tiles.in_order(kinds, numbers, np.zeros(len(kinds), np.int64), CELL))
+    if some is not None:
+        squares = some_tiles.put_in(some, squares, os.path.join(out, "wonders.bin"), before, names, CELL, "wonders", PROG)
+    else:
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
     seen = []
     for place in settings["places"]:
         at = place["pieces"][0]["at"]
         seen.append({"id": place["id"], "name": place["name"], "kind": place["pieces"][0]["kind"], "at": at, "from": place["from"],
                      "look": round(float(np.degrees(np.arctan2(at[0] - place["from"][0], place["from"][1] - at[1]))) % 360.0, 1)})
+    if some is not None:
+        seen = some_tiles.listed_in(some, seen, before["landmarks"])
+    squares.write(os.path.join(out, "wonders.bin"))
     with open(os.path.join(out, "wonders.json"), "w", encoding="utf-8") as f:
-        json.dump({"ground": builder.ground["input"], "trees": signature(world), "cell": CELL, "count": len(numbers), "squares": len(table), "kinds": names, "landmarks": seen}, f, indent=1)
+        json.dump({"ground": builder.ground["input"], "trees": signature(world), "cell": CELL, "count": len(squares), "squares": len(squares.table), "kinds": names, "landmarks": seen}, f, indent=1)
         f.write("\n")
-    say(f"written to {out}: {len(numbers)} in {len(np.unique(table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'wonders.bin')) / 1e6:.1f} MB")
+    say(f"written to {out}{f', those of {some} anew' if some else ''}: {len(squares)} in {len(np.unique(squares.table[:, :2], axis=0))} squares, {os.path.getsize(os.path.join(out, 'wonders.bin')) / 1e6:.1f} MB")
     return 0
 
 
@@ -288,13 +313,14 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="which forests have trees")
     parser.add_argument("--fallen", default=fallen.SETTINGS, help="which dead wood there is")
     parser.add_argument("--wonders", default=wonders.SETTINGS, help="what there is, where")
+    some_tiles.add_to(parser)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of the continent at once (default 8)")
     parser.add_argument("--godot", default="godot")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.wonders, args.fallen, args.godot)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.jobs, args.wonders, args.fallen, args.godot, args.only)
     except (stands.SettingsError, RuntimeError) as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

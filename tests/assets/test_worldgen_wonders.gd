@@ -75,9 +75,9 @@ func _run(tool: String, more: Array[String]) -> Array:
 	return [code, "".join(output)]
 
 
-func _build(wonders: Dictionary, jobs := 2) -> Array:
+func _build(wonders: Dictionary, jobs := 2, only: Array[String] = []) -> Array:
 	_write("wonders.json", wonders)
-	return _run(BUILD, ["--wonders", _scratch("wonders.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()])
+	return _run(BUILD, (["--wonders", _scratch("wonders.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()] as Array[String]) + World.with_only(only))
 
 
 ## Makes such ground in the folder [param name], with wood up to [param wood_x].
@@ -157,10 +157,38 @@ func test_without_trees_a_forest_has_none_and_with_them_they_stand_between() -> 
 	var once := FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin"))
 	assert_eq(_build(_wonders(), 1)[0], 0)
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin")) == once, "the same again, however many parts at once")
+	_check_a_tile_is_as_in_a_build_of_all()
 	var other := _wonders()
 	other.seed = 6
 	assert_eq(_build(other)[0], 0)
 	assert_true(FileAccess.get_file_as_bytes(_scratch("world/wonders/wonders.bin")) != once, "another seed puts others there")
+
+
+## "A few tiles at a time" (#483), in what was just built. In the tile x1z0 are rings and troops of the wood and brackets on its trunks.
+func _check_a_tile_is_as_in_a_build_of_all() -> void:
+	var files := func() -> Array: return ["wonders.bin", "wonders.json"].map(func(file: String) -> String: return FileAccess.get_md5(_scratch("world/wonders/" + file)))
+	var whole: Array = files.call()
+	var before := World.in_tile_or_not(autofree(WonderField.open(_scratch("world"))))
+	var fewer := _wonders()
+	fewer.regions.wood.parts.dark.sets.troops = 5
+	fewer.brackets.wood.count = [1, 1]
+	var built := _build(fewer, 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	var after := World.in_tile_or_not(autofree(WonderField.open(_scratch("world"))))
+	assert_true(after[1] == before[1], "the other tiles stay as they are")
+	assert_lt(after[0].size(), 0.9 * before[0].size())
+	built = _build(_wonders(), 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	assert_eq(files.call(), whole, "as it was, also where it meets the others")
+	assert_string_contains(_build(_wonders(), 2, ["x0z9"])[1], "there is no such tile")
+	# The brackets go by the trees: of a tile that has new ones since, too.
+	assert_eq(_run(TREES, ["--only", "x1z1", "--godot", OS.get_executable_path()])[0], 0)
+	built = _build(_wonders(), 2, ["x1z0"])
+	assert_eq(built[0], 2)
+	assert_string_contains(built[1], "add --only x1z1")
+	assert_eq(_build(_wonders(), 2, ["x1z0", "x1z1"])[0], 0)
+	assert_eq(files.call()[0], whole[0])
+	assert_eq((autofree(WonderField.open(_scratch("world"))) as WonderField).trees, WonderField.trees_of(_scratch("world")), "the game sees that they are of these trees")
 
 
 static func _flat(field: WonderField, one: int) -> Vector2:

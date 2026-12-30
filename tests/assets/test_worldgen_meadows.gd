@@ -26,12 +26,12 @@ func _meadows() -> Dictionary:
 	}
 
 
-func _lay(meadows: Dictionary, world := "open", jobs := 2) -> Array:
+func _lay(meadows: Dictionary, world := "open", jobs := 2, only: Array[String] = []) -> Array:
 	_write("meadows.json", meadows)
 	_write("forests.json", _with_parts())
 	var output := []
 	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(MEADOWS), "--world", _scratch(world), "--layout", _scratch("layout.json"), "--caves", _scratch("caves.json"),
-			"--forests", _scratch("forests.json"), "--meadows", _scratch("meadows.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()]), output, true)
+			"--forests", _scratch("forests.json"), "--meadows", _scratch("meadows.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()] + with_only(only)), output, true)
 	return [code, "".join(output)]
 
 
@@ -84,10 +84,30 @@ func test_bushes_and_hedges_stand_in_their_parts_and_not_in_the_way() -> void:
 	var once := [_bytes("open/meadows/parts.bin"), _bytes("open/meadows/trees/trees.bin")]
 	assert_eq(_lay(_meadows(), "open", 1)[0], 0)
 	assert_true([_bytes("open/meadows/parts.bin"), _bytes("open/meadows/trees/trees.bin")] == once, "the same again, however many pieces at once")
+	_check_a_tile_is_as_in_a_build_of_all()
 	var other := _meadows()
 	other.regions.mead.seed = 10
 	assert_eq(_lay(other)[0], 0)
 	assert_true(_bytes("open/meadows/parts.bin") != once[0], "another seed lays them out in another way")
+
+
+## "A few tiles at a time" (#483), in what was just built.
+func _check_a_tile_is_as_in_a_build_of_all() -> void:
+	var files := func() -> Array: return ["parts.bin", "meadows.json", "trees/trees.bin", "trees/fallen.bin", "trees/canopy.bin"].map(func(file: String) -> String: return FileAccess.get_md5(_scratch("open/meadows/" + file)))
+	var whole: Array = files.call()
+	var before := in_tile_or_not(_bushes())
+	var fewer := _meadows()
+	fewer.regions.mead.parts.gorsy.bushes.gorse.each = 60
+	var built := _lay(fewer, "open", 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	var after := in_tile_or_not(_bushes())
+	assert_true(after[1] == before[1], "the other tiles stay as they are")
+	assert_lt(after[0].size(), before[0].size() - 5)
+	built = _lay(_meadows(), "open", 2, ["x1z0"])
+	assert_eq(built[0], 0, built[1])
+	assert_eq(files.call(), whole, "as it was, also where it meets the others")
+	assert_string_contains(_lay(_meadows(), "open", 2, ["x9z1"])[1], "there is no such tile")
+	assert_string_contains(_lay(_meadows(), "world", 2, ["x1z0"])[1], "run build_meadows.py without it first")
 
 
 ## A road of a surface that no road has would be without hedges, and nobody would see why.

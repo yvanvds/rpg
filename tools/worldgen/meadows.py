@@ -99,9 +99,12 @@ class Regions(rocks.Regions):
     def at(self, x, z):
         depth, over = np.full(np.shape(x), -np.inf), np.full(np.shape(x), -1)
         found = np.zeros(np.shape(x), int)
-        for number, region in enumerate(self.regions.values()):
+
+        def inside_of(region):
             ragged = SHORE_RAGGED if region["over"] else RAGGED
-            inside = self._depth(region["area"], x, z) + ragged[0] * fractal(x, z, region["seed"], "meadows_edge", *ragged[1:])
+            return self._depth(region["area"], x, z) + ragged[0] * fractal(x, z, region["seed"], "meadows_edge", *ragged[1:])
+
+        for number, (region, inside) in enumerate(zip(self.regions.values(), grids.at_once(inside_of, self.regions.values()))):
             if region["over"]:
                 over = np.where((inside > 0.0) & (over < 0), number, over)
             else:
@@ -136,14 +139,13 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast, seen=Non
     region = Regions(settings, layout, off_coast).at(x, z)
     numbers, names, shares = np.zeros(grid.shape, np.uint8), [], {}
     fine = grids.Grid(grid.x0, grid.z0, CELL, grid.count * round(WIDE / CELL))
-    by_hand = []
-    for number, (name, about) in enumerate(settings["regions"].items()):
-        first = len(names)
-        names += [(name, part) for part in about["parts"]]
-        by_hand += [(first + i, part) for i, part in enumerate(about["parts"].values(), 1) if part["at"]]
+
+    def parts_of(region_of_settings):
+        """Where in the grid the land of one of the regions is, which part lies where there, and the share of each; None if there is none of it."""
+        number, about = region_of_settings
         mine = land & (region == number)
         if not mine.any():
-            continue
+            return None
         rows, columns = (np.flatnonzero(mine.any(axis=axis))[[0, -1]] for axis in (1, 0))
         across = max(rows[1] - rows[0], columns[1] - columns[0]) + 1
         row, column = (min(some[0], grid.count - across) for some in (rows, columns))
@@ -151,8 +153,17 @@ def lay_out(settings, painter, tiles, folder, layout, parts, off_coast, seen=Non
         piece = grids.Grid(grid.x0 + column * WIDE, grid.z0 + row * WIDE, WIDE, int(across))
         shared = {part: {**one, "at": []} for part, one in about["parts"].items()}
         lies = forest_parts.lay_out(shared, about.get("parts_seed", about["seed"]), piece, lambda cause: there[cause][here], mine[here], mine[here])
-        shares[name] = dict(zip(about["parts"], np.bincount(lies[mine[here]], minlength=len(shared) + 1)[1:] / mine.sum()))
-        numbers[here] = np.where(lies > 0, lies + first, numbers[here])
+        return here, lies, np.bincount(lies[mine[here]], minlength=len(shared) + 1)[1:] / mine.sum()
+
+    by_hand = []
+    for (name, about), laid in zip(settings["regions"].items(), grids.at_once(parts_of, enumerate(settings["regions"].values()))):
+        first = len(names)
+        names += [(name, part) for part in about["parts"]]
+        by_hand += [(first + i, part) for i, part in enumerate(about["parts"].values(), 1) if part["at"]]
+        if laid is not None:
+            here, lies, share = laid
+            shares[name] = dict(zip(about["parts"], share))
+            numbers[here] = np.where(lies > 0, lies + first, numbers[here])
     # A place of the coarse grid is the middle of what is up to half of it away.
     index = np.minimum((np.arange(fine.count) + 1) // round(WIDE / CELL), grid.count - 1)
     numbers = numbers[np.ix_(index, index)]

@@ -17,6 +17,7 @@ import json
 import os
 
 import numpy as np
+from numba import njit
 
 import borders
 import fallen
@@ -25,7 +26,7 @@ import glades
 import roads
 import settlements
 import stands
-from noise import fractal, smoothstep
+from noise import fractal, hash_of_one, smoothstep
 
 NAME, PATHS = "clearings.json", "paths.json"  # the settings, beside the layout, and the file in world_build/parts/ with the paths
 # How a settlement uses the land round it: "opens" is from how many to how many metres past its footprint its open land goes on, and "by_road" and "by_brook" how many more along those; "cuts" is over
@@ -119,17 +120,25 @@ def outside_of(place, how, x, z, by_road, by_brook, slope, seed):
 def cells_of(x, z, piece, seed):
     """Shares the land out over pieces some [piece] metres wide, as people divide a wood to fell it: (two numbers of the piece of each place, its middle)."""
     x, z = (v + WARP[2] * fractal(x, z, seed, f"piece_{way}", *WARP[:2]) for v, way in ((x, "east"), (z, "south")))
-    best = np.full(np.shape(x), np.inf)
-    found = np.zeros((4, *np.shape(x)))
-    for east in (-1, 0, 1):
-        for south in (-1, 0, 1):
-            column, row = np.floor(x / piece) + east, np.floor(z / piece) + south
-            at_x, at_z = ((v + 0.12 + 0.76 * stands.chances(column, row, seed, which)) * piece for v, which in ((column, 90), (row, 91)))
-            away = np.hypot(x - at_x, z - at_z)
-            nearer = away < best
-            best = np.where(nearer, away, best)
-            found = np.where(nearer, np.stack([column, row, at_x, at_z]), found)
-    return found
+    found = np.empty((4, x.size))
+    _find_cells(found, x.ravel(), z.ravel(), float(piece), *(stands.seed_of(seed, which) for which in (90, 91)))
+    return found.reshape(4, *x.shape)
+
+
+@njit(nogil=True, cache=True)
+def _find_cells(found, xs, zs, piece, seed_x, seed_z):
+    for i in range(len(xs)):
+        x, z, best = xs[i], zs[i], np.inf
+        for east in (-1, 0, 1):
+            for south in (-1, 0, 1):
+                column, row = np.floor(x / piece) + east, np.floor(z / piece) + south
+                of = np.uint32(np.int64(column)), np.uint32(np.int64(row))
+                at_x = (column + 0.12 + 0.76 * (hash_of_one(*of, seed_x) / 4294967296.0)) * piece
+                at_z = (row + 0.12 + 0.76 * (hash_of_one(*of, seed_z) / 4294967296.0)) * piece
+                away = np.hypot(x - at_x, z - at_z)
+                if away < best:
+                    best = away
+                    found[0, i], found[1, i], found[2, i], found[3, i] = column, row, at_x, at_z
 
 
 class Felling:
@@ -154,6 +163,15 @@ class Round:
         self.grid, self.numbers, self.made = grid, numbers.copy(), np.zeros(grid.shape, bool)
         self.changed, self.taken = np.zeros(grid.shape, bool), np.zeros(grid.shape, np.float32)
         self.stumps, self.stacks = np.zeros(grid.shape, np.float32), np.zeros(grid.shape, np.float32)
+
+    def on(self, grid):
+        """The same on [grid], which is a piece of its own."""
+        row, column = (round((start - own) / grid.pixel) for start, own in ((grid.z0, self.grid.z0), (grid.x0, self.grid.x0)))
+        found = copy.copy(self)
+        found.grid = grid
+        for name in ("numbers", "made", "changed", "taken", "stumps", "stacks"):
+            setattr(found, name, getattr(self, name)[row:row + grid.count, column:column + grid.count])
+        return found
 
     def is_made(self, x, z):
         return borders.value_at(self.grid, self.made.astype(np.float32), x, z, 0) > 0.5

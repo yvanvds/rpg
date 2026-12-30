@@ -59,8 +59,20 @@ measurable criteria pass (#280).
   once before the change and once at the end; if that shows a new fault that a
   player would see, and a round is left, fix it and render the full set again.
   No check is dropped, only repeats (#344).
-- **Try things on one tile** (`build_ground.py --only x3z3`, or the tile that shows
-  it). Build the whole continent once, at the end, when the change needs it.
+- **Nobody waits for the continent to see one thing** (#483;
+  [A few tiles at a time](docs/design/world-building.md#a-few-tiles-at-a-time)):
+  1. **A new tree, rock or plant** is designed and judged in a small scene, by
+     day and at night, without a built world:
+     `godot scenes/debug/asset_look.tscn -- --show ID`
+     ([how](docs/design/trees-and-foliage.md#to-look-at-one-by-day-and-at-night)).
+  2. **Where it stands** is tried in the running game, on the one to three
+     tiles that show it: `build_trees.py --only x3z3`, and so for each builder
+     that has `--only`.
+  3. **The whole continent is built once per batch**, when its issues are
+     together. The `check_*` tools run there, and what holds for all of it
+     ("every pass has one") is checked there. A worker in a batch leaves
+     that build to the orchestrator, and says in its report which builders have to run and what to
+     check. An issue that is worked alone does it itself, at its end.
 - **Measure the cost once, at the end**, on Medium at 1920 x 1080 and with the
   owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and
   FXAA) at 2560 x 1440, while `heavy-run --status` shows no other render. Measure
@@ -294,7 +306,7 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   (#184; now only the tests of a tool that changed), each lane took about
   385 s, the load average peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
-- Memory: 8G for gate 2, or both gates; 13G when the tests of `worldgen`
+- Memory: 8G for gate 2, or both gates; 15G when the tests of `worldgen`
   and `world_walk` run too. Reserve what the job needs with
   `heavy-run --mem`, not more: a worker waits for all it reserves. Peaks are
   from `~/.cache/heavy-run/log.tsv` (2026-12-23 to 26, #344, #359); update a figure
@@ -303,15 +315,20 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | Job | Peak | Reserve |
   |---|---|---|
   | Gate 2, or both gates in one command | 7.9 GB | 8G |
-  | The same, with the tests of `worldgen` and `world_walk` | 12.7 GB | 13G |
+  | The same, with the tests of `worldgen` and `world_walk` | 14.1 GB | 15G |
   | Gate 1 alone | 6.5 GB | 7G |
   | One render, film or timing in Godot | 3.4 GB (97 %) | 3G |
   | One or a few GUT scripts | 2.3 GB (97 %) | 2G; 5G for the worldgen tools |
   | `godot --headless --import` | 3.0 GB | 3G |
   | `build_detailed_props.py` | 6.5 GB | 7G |
   | Other Blender builds | mostly under 3 GB | 3G, or as measured |
-  | `build_trees.py`, all forests | 11.1 GB | 12G |
-  | `build_groves.py` | 5.3 GB | 6G |
+  | `build_trees.py`, all forests | 11.3 GB | 12G |
+  | `build_trees.py --only`, one to three tiles | 9.1 GB | 10G |
+  | `build_groves.py`, with or without `--only` | 5.8 GB | 7G |
+  | `build_regions.py` | 7.4 GB | 8G |
+  | `build_rocks.py`, `build_wonders.py` | 3.8 GB | 5G |
+  | `build_meadows.py` | 5.3 GB | 6G |
+  | `build_water.py` | 1.9 GB | 3G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
   | The same with `--jobs 3` | 10.2 GB | 13G |
 
@@ -465,32 +482,34 @@ status (`draft` or `approved`), in
   [`data/world/small_lakes.json`](data/world/small_lakes.json), so after a change to them build the ground and everything below again, in the order of
   this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
   [The small lakes](docs/design/world-building.md#the-small-lakes).
+- **A few tiles of the world** (#483): `build_ground.py`, `build_trees.py`, `build_groves.py`, `build_regions.py`, `build_rocks.py`, `build_wonders.py` and
+  `build_meadows.py` take `--only x3z3` (repeatable). They build those tiles in the world that is there, the same as a build of all would, and leave the others. The densest tile takes 50 s for
+  the trees, 33 s for the trees of the open land and 5 to 18 s for each of the others, against 4 minutes and 20 to 100 s for the whole continent (2026-12-30, with other work on 4 to 8 cores; so are the
+  times below that have no date). Only the builder whose settings changed has to run for a try. A lane without a world copies one first: `cp -a --reflink=auto <main checkout>/world_build .`
+  What a tile can't know, such as which trees of a forest are the rare ones, and why `build_world.py` and `build_water.py` have no `--only`, is in
+  [A few tiles at a time](docs/design/world-building.md#a-few-tiles-at-a-time). The whole continent is built once per batch, in the order of this list.
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
-  [`data/world/forests.json`](data/world/forests.json), in 6.5 to 7 minutes and up to 11 GB for all forests (2026-12-29, with other
-  work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
+  [`data/world/forests.json`](data/world/forests.json), in 4 to 6 minutes and up to 11.5 GB for all forests. After new models or textures
+  run `godot --headless --import` first, or it stops at its last step and says so. Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
   by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. The same goes for the land round the settlements in the forests (#442), which it lays out by
   [`data/world/clearings.json`](data/world/clearings.json). A new kind also needs its pictures from afar
   (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
 - **The trees of the open land** (#414): `tools/worldgen/build_groves.py` adds small woods, rows, orchards and groups to those of the forests, by
-  [`data/world/groves.json`](data/world/groves.json), in about 2 minutes and up to 5.5 GB of memory (2026-12-29, 8 at a time, with other work going on); check them with
+  [`data/world/groves.json`](data/world/groves.json), in about 45 s and up to 6 GB of memory; check them with
   `tools/worldgen/check_groves.py`. Run it after every `build_trees.py`, before all that comes after the trees.
   See [The trees of the open land](docs/design/world-building.md#the-trees-of-the-open-land).
 - **The rocks** outside the forests (#417): `tools/worldgen/build_rocks.py` lays them on that ground, by
-  [`data/world/rocks.json`](data/world/rocks.json), in about 4 minutes and up to 8 GB of memory (2026-12-28, 8 at a time, with other
-  work going on); check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`
+  [`data/world/rocks.json`](data/world/rocks.json), in about 100 s and up to 4 GB of memory; check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`
   and `build_trees.py`: they keep clear of the roads, the water, the settlements and the forests that have trees, so run it again when one of
   those changes. See [The rocks](docs/design/world-building.md#the-rocks).
 - **The mushrooms, the crystals and the ice** (#419): `tools/worldgen/build_wonders.py` places them between those, by
-  [`data/world/wonders.json`](data/world/wonders.json), in 3 to 4 minutes and up to 3 GB of memory (2026-12-28, 7 at a time, with other
-  work going on); check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
+  [`data/world/wonders.json`](data/world/wonders.json), in about a minute and up to 3.5 GB of memory; check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
   changes: brackets grow on the trunks. See [Mushrooms, crystals and ice](docs/design/world-building.md#mushrooms-crystals-and-ice).
 - **The meadows** (#416): `tools/worldgen/build_meadows.py` lays out the parts of the open land, with their flowers, and puts its bushes and hedges there, by
-  [`data/world/meadows.json`](data/world/meadows.json), in 1.5 to 3 minutes and up to 3.5 GB of memory (2026-12-28, 8 at a time, with other
-  work going on). Run it last of all, after the trees, the rocks and the wonders: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
+  [`data/world/meadows.json`](data/world/meadows.json), in about 20 s and up to 5.5 GB of memory. Run it last of all, after the trees, the rocks and the wonders: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
   much or how high its grass is, nothing needs to be built: the game reads that itself. See [The meadows](docs/design/world-building.md#the-meadows).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
-  that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
-  125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
+  that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in about 40 s and up to 7.5 GB of memory; check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
   where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
   `tools/worldgen/preview_causes.py` draws the causes (#306). The
   textures are generated assets, which **the owner approves**; see

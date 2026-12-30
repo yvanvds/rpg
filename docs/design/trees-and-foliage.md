@@ -505,6 +505,24 @@ tools/generate_water_plant_textures.py && godot --headless --import
 godot --headless -s tools/generate_water_plants.gd -- --only reed
 ```
 
+## To look at one by day and at night
+
+A new tree, rock, mushroom, plant or piece of dead wood is designed and judged in a small scene of its own (#483): the real player beside it on a bare piece of ground, with the game's light, sky and wind. It works on a fresh checkout, without `world_build/`; only `godot --headless --import` has to have run.
+
+```sh
+godot scenes/debug/asset_look.tscn -- --show striderwood                                     # an id of assets/trees, rocks, wonders, fallen or plants
+godot scenes/debug/asset_look.tscn -- --show dewlight --show glowcap_a --hour 23             # some beside each other, at night
+godot scenes/debug/asset_look.tscn -- --show oak_broad --palette elderwood --ground leaves_large --wind strong
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . scenes/debug/asset_look.tscn -- --show dewlight --hour 14 --hour 23 --out DIR   # pictures: DIR/14.jpg and DIR/23.jpg, in some 20 s
+```
+
+- **Walk round it** as in the game. **H** goes on to the next hour (14, 19.5 and 23, or those given), **V** to the next wind.
+- **`--palette`** gives the leaves the colours of [a forest](#leaf-colours); **`--ground`** is a texture of `assets/ground/`, such as `moss`, `leaves_large`, `desert_gravel` or `snow_soft` (`soil_turf` if not given).
+- **What glows does so as in the game**, with the light that it throws on the ground and on the player.
+- **What it does not show**: other trees round it and the shade of a forest, a slope, how it looks from far away, and how often one meets it. For that, [try it on a few tiles of the world](world-building.md#a-few-tiles-at-a-time).
+
+It is for one's own eyes while designing. The sheets that compare levels of detail, a group or a row are those of `tools/render_tree_review.gd`, [below](#the-spike).
+
 ## From afar
 
 Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.

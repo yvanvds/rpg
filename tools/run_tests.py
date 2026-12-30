@@ -207,17 +207,22 @@ TOOLS = {
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
                   "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_climbs.gd", "test_worldgen_lakes.gd", "test_worldgen_trees.gd",
-                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd"],
+                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_trees_tiles.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json",
-                  # What finish_trees.gd writes for, and by.
+                  # What finished.py and finish_trees.gd write for, and by.
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json",
                   "scripts/world/wonder_field.gd", "data/world/wonders.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
         "paths": ["tools/gpu_time.gd"],
+    },
+    "asset_look": {
+        "tests": ["test_asset_look.gd"],
+        "paths": ["scenes/debug/asset_look.tscn", "scripts/debug/asset_look.gd", "scripts/world/sun_cycle.gd", "scripts/world/ember_lights.gd", "scripts/world/wonder_field.gd",
+                  "scripts/world/procedural_tree.gd", "tools/worldgen/built_regions.gd"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -419,11 +424,12 @@ SECONDS = {
     "tests/assets/test_worldgen_trees_settings.gd": 30,
     "tests/assets/test_worldgen_trees_shapes.gd": 40,
     "tests/assets/test_worldgen_trees_ways.gd": 30,
-    "tests/assets/test_worldgen_trees_lakes.gd": 30,
-    "tests/assets/test_worldgen_rocks.gd": 30,
+    "tests/assets/test_worldgen_trees_lakes.gd": 40,
+    "tests/assets/test_worldgen_trees_tiles.gd": 40,
+    "tests/assets/test_worldgen_rocks.gd": 45,
     "tests/assets/test_worldgen_wonders.gd": 70,
     "tests/assets/test_worldgen_meadows.gd": 40,
-    "tests/assets/test_worldgen_groves.gd": 40,
+    "tests/assets/test_worldgen_groves.gd": 60,
     "tests/assets/test_world_walk.gd": 240,
 }
 
