@@ -121,9 +121,10 @@ def check(world, layout, caves, forests, what, which_meadows, bridges=root_bridg
         # Not where a bridge ends at the gate: there is only water beside the road.
         at_gates = [(id, line[end, :2]) for road, line in ways for id, end in ((road.get("from"), 0), (road.get("to"), -1)) if id in towns
                     and not any(cross["kind"] == "bridge" and np.hypot(*(line[end, :2] - cross["at"])) < cross["span"] / 2 + AT_GATE for cross in road.get("crossings", ()))]
-        dark = [id for id, end in at_gates if not (np.hypot(x[lamps] - end[0], z[lamps] - end[1]) < AT_GATE).any()]
-        print(f"{int(lamps.sum())} lamp trees; {len(at_gates) - len(dark)} of the {len(at_gates)} gates with a road that has them are lit" + (f"; the dark ones are of {', '.join(sorted(set(dark)))}" if dark else ""))
-        for id in sorted(set(dark) - {id for id, _ in at_gates if id not in dark}):
+        is_lit = [(np.hypot(x[lamps] - end[0], z[lamps] - end[1]) < AT_GATE).any() for _, end in at_gates]
+        lit, dark = ([id for (id, _), has in zip(at_gates, is_lit) if has == which] for which in (True, False))
+        print(f"{int(lamps.sum())} lamp trees; {len(lit)} of the {len(at_gates)} gates with a road that has them are lit" + (f"; the dark ones are of {', '.join(sorted(set(dark)))}" if dark else ""))
+        for id in sorted(set(dark) - set(lit)):
             problems.append(f"no gate of {id} has a lamp tree")
     print(f"{int(mine.sum())} trees and bushes outside the forests")
     for number in range(len(before["forests"]), len(facts["forests"])):

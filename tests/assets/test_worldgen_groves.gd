@@ -417,6 +417,19 @@ func test_lamp_trees_stand_along_the_road_to_a_town() -> void:
 	var checked := _run(CHECK, groves, [], forests)
 	assert_eq(checked[0], 0, checked[1])
 	assert_string_contains(checked[1], "2 of the 2 gates with a road that has them are lit")
+	# A town may have a dark gate, where there is no room, as long as another is lit. The road also ends at the town at x = 540 and x = -540 here, where no lamps are.
+	var with_gates := func(west: Variant, middle: Variant, east: Variant, crossings := []) -> Array:
+		_write("land/ground/roads.json", {"roads": [road.call(0, 196, west, null, "main", crossings), road.call(195, 76, null, middle), road.call(270, 271, middle, east, "main", crossings), road.call(150, 46, null, null, "lesser")]})
+		return _run(CHECK, groves, [], forests)
+	checked = with_gates.call(null, "town", "town")
+	assert_eq(checked[0], 0, checked[1])
+	assert_string_contains(checked[1], "2 of the 3 gates with a road that has them are lit; the dark ones are of town")
+	checked = with_gates.call("town", null, "town")
+	assert_eq(checked[0], 1, "no gate is lit")
+	assert_string_contains(checked[1], "no gate of town has a lamp tree")
+	checked = with_gates.call("town", null, "town", [{"kind": "bridge", "over": "river", "span": 6.0, "at": [540, ROAD_Z]}, {"kind": "bridge", "over": "river", "span": 6.0, "at": [-540, ROAD_Z]}])
+	assert_eq(checked[0], 0, checked[1])
+	assert_string_contains(checked[1], "0 of the 0 gates")
 
 	groves.lamps["sound"] = []
 	assert_string_contains(_plant(groves, 2, [], forests)[1], "kinds that are sound")
