@@ -71,6 +71,10 @@ const PANEL_GUESS := -0.5
 const LEAST_ABOVE := 0.5
 ## Nor when one is so much taller, in metres, that above the panel both would be small.
 const TALLER := 0.4
+## How far a head sways to either side as its body stands and breathes, in metres. The face beside the panel stays so far
+## clear of it, and a place is chosen only when it can: or the panel would cover it a moment later, and the camera
+## would go off again as soon as it had come (#511). A tall panel leaves no room for that between two large faces.
+const SWAY := 0.03
 ## The room it needs round itself, and how close before it nothing may be, in metres.
 const ROOM := 0.2
 const BEFORE_LENS := 0.7
@@ -499,12 +503,13 @@ func _choose(before: TalkFraming.Shot, faces_only := false) -> Stand:
 	if not faces_only:
 		_was_tall = _is_panel_tall()
 	var side := 1.0 if _side_of(before.position) >= 0.0 else -1.0
+	var sway := 0.0 if _was_tall else SWAY
 	var flawed: Stand
 	for one in _stands(side, faces_only):
 		var shot := _shot_from(one)
 		if shot == null or not _is_free(one, shot):
 			continue
-		if not _has_flaw(one, shot):
+		if not _has_flaw(one, shot, sway):
 			return one
 		if flawed == null:
 			flawed = one
@@ -550,8 +555,14 @@ func _shot_from(from: Stand) -> TalkFraming.Shot:
 	if from.kind == Kind.FACES:
 		var way := (-to_them).rotated(Vector3.UP, deg_to_rad(from.angle) * from.side)
 		way = way.rotated(way.cross(Vector3.UP).normalized(), deg_to_rad(from.lift))
-		return TalkFraming.fit(_heads(), way, TalkFraming.Lens.new(from.lens, aspect), free,
+		var lens := TalkFraming.Lens.new(from.lens, aspect)
+		var heads := _heads()
+		var shot := TalkFraming.fit(heads, way, lens, free,
 				PackedFloat32Array([BESIDE_HEAD_SIZE, BESIDE_HEAD_SIZE] if from.beside and is_tall else [HEAD_SIZE, PLAYER_HEAD_SIZE]))
+		if shot == null or not from.beside or _was_tall:
+			return shot
+		# By a little more than it has to be ([method _choose]).
+		return TalkFraming.clear_of(_panel_part, 0 if heads[0].at.y < heads[1].at.y else 1, heads, shot, lens, free, SWAY + 0.01)
 	var them := _heads()
 	them.pop_back()
 	var at := me.at
@@ -596,13 +607,14 @@ func _is_free(from: Stand, shot: TalkFraming.Shot) -> bool:
 
 
 ## Whether something is wrong with [param shot], from [param from], that a wall is not to blame for:
-## the panel covers a part of a face, or at a hearing the player's head is between theirs.
-func _has_flaw(from: Stand, shot: TalkFraming.Shot) -> bool:
+## the panel covers a part of a face, or would when it sways by [param sway] metres, or at a hearing the player's
+## head is between theirs.
+func _has_flaw(from: Stand, shot: TalkFraming.Shot, sway := 0.0) -> bool:
 	var lens := TalkFraming.Lens.new(shot.fov, _aspect())
 	var heads := _heads()
-	var mine := TalkFraming.on_screen(heads.pop_back(), shot, lens)
+	var mine := TalkFraming.on_screen(heads.pop_back(), shot, lens, sway)
 	for head: TalkFraming.Head in heads:
-		var theirs := TalkFraming.on_screen(head, shot, lens)
+		var theirs := TalkFraming.on_screen(head, shot, lens, sway)
 		if theirs.intersects(_panel_part):
 			return true
 		if from.kind != Kind.FACES and mine.is_finite() \
@@ -622,7 +634,8 @@ func _is_one_much_taller() -> bool:
 
 func _look_for_better(delta: float) -> void:
 	if _was_tall != _is_panel_tall():
-		_go_to(_choose(_view_now(_rig)))
+		# It shows the faces elsewhere then, also from the same place.
+		_go_to(_choose(_view_now(_rig)), true)
 		return
 	_check_in -= delta
 	if _check_in > 0.0:
@@ -651,10 +664,10 @@ func _look_for_better(delta: float) -> void:
 	_better_for = 0.0
 
 
-func _go_to(place: Stand) -> void:
+func _go_to(place: Stand, always := false) -> void:
 	_blocked_for = 0.0
 	_better = null
-	if place.is_like(stand):
+	if place.is_like(stand) and not always:
 		return
 	stand = place
 	_move(_view_now(_rig), MOVE_SEC)

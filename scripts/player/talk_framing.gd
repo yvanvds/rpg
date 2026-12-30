@@ -113,13 +113,31 @@ static func aim(heads: Array[Head], at: Vector3, lens: Lens, free: Rect2) -> Sho
 	return shot
 
 
-## The room [param head] takes on the screen; infinite when it is behind the camera.
-static func on_screen(head: Head, shot: Shot, lens: Lens) -> Rect2:
+## [param shot], turned aside until the head [param which] of [param heads], which is beside [param panel], is
+## [param room] metres clear of it, or as far as all of them stay in [param free].
+static func clear_of(panel: Rect2, which: int, heads: Array[Head], shot: Shot, lens: Lens, free: Rect2, room: float) -> Shot:
+	for turn in 3:  # A head grows a little as it comes nearer to the edge.
+		var seen := on_screen(heads[which], shot, lens, room)
+		var all := bounds(heads, shot, lens)
+		if not all.is_finite():
+			break
+		var by := clampf(panel.end.x - seen.position.x, 0.0, maxf(free.end.x - all.end.x, 0.0))
+		if seen.get_center().x < panel.get_center().x:
+			by = -clampf(seen.end.x - panel.position.x, 0.0, maxf(all.position.x - free.position.x, 0.0))
+		if absf(by) < 0.0005:
+			break
+		shot = aim(heads, shot.position, lens, Rect2(all.get_center() + Vector2(by, 0.0), Vector2.ZERO))
+	return shot
+
+
+## The room [param head] takes on the screen, with [param sway] metres more to its sides; infinite when it is behind
+## the camera.
+static func on_screen(head: Head, shot: Shot, lens: Lens, sway := 0.0) -> Rect2:
 	var to_head := shot.get_basis().inverse() * (head.at - shot.position)
 	var ahead := -to_head.z
 	if ahead < 0.05:
 		return Rect2(-INF, -INF, INF, INF)
-	var width := head.radius * ROOM_SIDE / (ahead * lens.side)
+	var width := (head.radius * ROOM_SIDE + sway) / (ahead * lens.side)
 	var bottom := (to_head.y - head.radius * ROOM_BELOW) / (ahead * lens.up)
 	var top := (to_head.y + head.radius * ROOM_ABOVE) / (ahead * lens.up)
 	return Rect2(to_head.x / (ahead * lens.side) - width, bottom, width * 2.0, top - bottom)

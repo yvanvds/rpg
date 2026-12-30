@@ -68,3 +68,29 @@ func test_a_head_before_another_overlaps_it() -> void:
 	assert_true(TalkFraming.overlap(heads, behind, _lens))
 	var between := TalkFraming.aim([heads[0]], Vector3(0.0, 1.6, 0.0), _lens, FREE)
 	assert_false(TalkFraming.overlap(heads, between, _lens), "the other is behind the camera")
+
+
+func test_it_turns_aside_to_keep_a_head_clear_of_the_panel() -> void:
+	var panel := Rect2(-0.5, -1.0, 1.0, 0.45)
+	var free := Rect2(-0.93, -0.94, 1.86, 1.88)
+	for lower: int in [0, 1]:
+		for apart: float in [1.2, 1.4, 2.4]:
+			var heads := _heads(apart, 1.0 if lower == 0 else 1.7, 1.7 if lower == 0 else 1.0)
+			var shot := TalkFraming.fit(heads, SIDE, _lens, free, [0.25, 0.3])
+			var turned := TalkFraming.clear_of(panel, lower, heads, shot, _lens, free, 0.05)
+			var name := "head %d, %.1f m apart" % [lower, apart]
+			assert_eq(turned.position, shot.position, name)
+			assert_true(free.grow(0.005).encloses(TalkFraming.bounds(heads, turned, _lens)), "%s: both in the picture" % name)
+			assert_false(TalkFraming.on_screen(heads[lower], turned, _lens, 0.045).intersects(panel), "%s: clear of the panel" % name)
+			if not TalkFraming.on_screen(heads[lower], shot, _lens, 0.05).intersects(panel):
+				assert_almost_eq(turned.yaw, shot.yaw, 0.0001, "%s: no further than it must" % name)
+
+
+func test_it_turns_aside_only_as_far_as_the_other_head_stays_in_the_picture() -> void:
+	var heads := _heads(1.4, 1.0, 1.7)
+	var free := Rect2(-0.93, -0.94, 1.86, 1.88)
+	var shot := TalkFraming.fit(heads, SIDE, _lens, free, [0.25, 0.3])
+	var turned := TalkFraming.clear_of(Rect2(-0.9, -1.0, 1.8, 0.45), 0, heads, shot, _lens, free, 0.05)
+	var seen := TalkFraming.bounds(heads, turned, _lens)
+	assert_true(free.grow(0.005).encloses(seen))
+	assert_true(seen.end.x > free.end.x - 0.01 or seen.position.x < free.position.x + 0.01, "as far as it can")
