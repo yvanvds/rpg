@@ -94,6 +94,9 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	if not gap.is_empty():
 		return [null, gap]
 	var shape := HouseShape.new(plan, number)
+	var across := shape.across_openings()
+	if not across.is_empty():
+		return [null, across]
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	var root := _scene_of(shape, light, house, data)
 	if data.has("scale"):

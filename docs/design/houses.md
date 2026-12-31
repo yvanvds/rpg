@@ -120,6 +120,9 @@ Nothing in the plan looks at it: the same history gives the same rooms in stone 
 
 **A part that stands out past the older one** (deeper than that, or farther to the front) has a corner of its own there, with a wall round it and the roof a little over that. The generator refuses a house whose walls are open anywhere (`gap_in()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 
+**No timber crosses a door or a window** (#539), inside or outside: it ends at the posts of the opening, and goes on behind them (`cut_timber()`). In a low wall the plate under the roof is lower than the head of the door, and in Reedby it hung there at the height of a hip.
+The generator refuses a house where one does, and says at which opening and how high (`across_openings()`); it leaves out what is thinner than 6 cm, such as the sticks that hold a shutter up. A timber in the walls has nothing solid, so a walk through every door doesn't find such a fault.
+
 ### On the lake
 
 Reedby (#500) builds with what the lake gives, and from far away one should see that it isn't Honeywell: grey clay without timbers in it, roofs of reed as thick as an arm is long, black tar on what

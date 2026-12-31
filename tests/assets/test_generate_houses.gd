@@ -727,6 +727,63 @@ func test_no_post_is_cut_off_where_the_wall_comes_out_over_it() -> void:
 	assert_eq(out_sides, 1, "it lies aside of the old walls, so on one side it comes out")
 
 
+# -- Timbers and openings (#539) ----------------------------------------------------
+
+func test_no_timber_goes_across_a_door_or_a_window() -> void:
+	# Low walls under a hull, as at the Wadlows': the plates on them, outside and inside, are at the height of a hip, in the way of the doors through them.
+	const SHED := {"kind": "shed", "years_ago": 20, "side": "right", "against": "room", "rooms": [{"id": "shed", "name": "the shed", "floor": 0, "use": "store"}]}
+	const BUILT := {"room": {"ridge": "z", "deep": 8.2, "long": 5.4, "walls": 1.3, "pitch": 1.15, "windows_at": ["front", "back"], "hearth_at": "back"}, "shed": {"deep": 3.4, "long": 4.2, "walls": 2.5, "pitch": 0.8, "from": 2.0}}
+	var first := SMALL[0].merged({"built_of": {"roof": "the hull of a barge, tarred", "frame": "its ribs"}})
+	var low := HouseShape.new(HousePlan.of([first, SHED], SEED, BUILT), SEED)
+	assert_eq(low.plan.problem, "")
+	assert_gt(low.skin.timbers.filter(func(one: Dictionary) -> bool: return not one.gaps.is_empty()).size(), 1, "the plates end at the doors")
+	assert_eq(low.across_openings(), "")
+	# And one sees none: what is of oak in the front door, at the height of a hip and of a chest, is only at its edges.
+	var door: HousePlan.Opening = low.plan.front_door
+	for name: String in ["outside/timber", "inside/timber"]:
+		var surface: HouseSkin.Surface = low.skin.surfaces[name]
+		var faces := PackedVector3Array()
+		for i in surface.indices:
+			faces.append(surface.vertices[i])
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		for share: float in [0.2, 0.5, 0.8]:
+			for i in 14:
+				var place := door.place(door.middle + door.wide * (share - 0.5))
+				var at := Vector3(place.x, door.y + 0.3 + i * 0.1, place.y)
+				assert_true(mesh.intersect_segment(low.skin.bend(at - Vector3.BACK * 0.4), low.skin.bend(at + Vector3.BACK * 0.4)).is_empty(), "%s at %.1f of the front door, %.1f m up" % [name, share, at.y - door.y])
+	for history: Array in [SMALL, LARGE, ODD, TALL, STONE]:
+		assert_eq(_shape(history).across_openings(), "", history[-1].kind)
+
+
+func test_a_timber_across_a_door_is_found() -> void:
+	var shape := HouseShape.new(HousePlan.of(SMALL, SEED), SEED)
+	var door: HousePlan.Opening = shape.plan.front_door
+	var beam := func(y: float) -> PackedVector3Array: return PackedVector3Array([Vector3(door.middle - 1.5, door.y + y, door.at + 0.18), Vector3(door.middle + 1.5, door.y + y, door.at + 0.18)])
+	shape.skin.timber("outside/timber", beam.call(door.high + 0.1), 0.17, 0.12, Vector3.BACK)
+	assert_eq(shape.across_openings(), "", "over it one may lie")
+	shape.cut_timber("outside/timber", beam.call(1.0), 0.17, 0.12, Vector3.BACK)
+	assert_eq(shape.across_openings(), "", "one that ends at its posts")
+	shape.skin.timber("outside/timber", beam.call(1.0), 0.17, 0.12, Vector3.BACK)
+	assert_string_contains(shape.across_openings(), "a timber crosses the door from room to outside, 1.00 m")
+
+
+func test_what_is_left_of_a_timber_with_a_gap_is_as_it_was() -> void:
+	var corners := []
+	var dice := []
+	for gaps: Array[Vector2] in [[] as Array[Vector2], [Vector2(1.0, 2.1)] as Array[Vector2]]:
+		var skin := HouseSkin.new(SEED)
+		skin.timber("inside/timber", PackedVector3Array([Vector3.ZERO, Vector3(4.0, 0.0, 0.0)]), 0.2, 0.15, Vector3.BACK, 0.0, HouseSkin.SEEN, 1.0, gaps)
+		corners.append(skin.surfaces["inside/timber"].vertices)
+		dice.append(skin.rng.state)
+	assert_eq(dice[0], dice[1], "the rest of the house is the same with it")
+	var whole := Array(corners[0])
+	for at: Vector3 in corners[1]:
+		assert_false(at.x > 1.05 and at.x < 2.05, "nothing is in the gap: %s" % at)
+		if at.x < 0.8 or at.x > 2.3:
+			assert_true(whole.any(func(one: Vector3) -> bool: return one.distance_to(at) < 0.002), "%s was there before" % at)
+
+
 # -- A cellar (#512) --------------------------------------------------------------
 
 func test_no_stone_of_the_floor_lies_over_the_stair_to_the_cellar() -> void:

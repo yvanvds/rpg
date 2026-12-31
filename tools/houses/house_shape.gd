@@ -394,7 +394,7 @@ func _put_up(frame: Frame, name: String, origin: Vector3, along: Vector3, out: V
 		for at: Vector2 in one.path:
 			path.append(origin + along * at.x + UP * at.y + out * (proud + one.off - one.deep / 2.0))
 		var dice := skin.rng.state
-		skin.timber(name, path, one.wide, one.deep, out, 0.0, HouseSkin.SEEN, one.bow)
+		cut_timber(name, path, one.wide, one.deep, out, HouseSkin.SEEN, one.bow)
 		if one.get("is_extra", false):
 			# The dice fall for the rest of the house as if it were not there.
 			skin.rng.state = dice
@@ -506,7 +506,7 @@ func _add_rafters(room: HousePlan.Room, hole: Rect2) -> void:
 			var ends := PackedVector3Array()
 			for s: float in [from, from + long]:
 				ends.append(Vector3(a_in, heights[0] - 0.06, s) if is_z else Vector3(s, heights[0] - 0.06, a_in))
-			skin.timber("inside/timber", ends, 0.18, 0.12, (Vector3.RIGHT if is_z else Vector3.BACK) * (1.0 if a == low else -1.0))
+			cut_timber("inside/timber", ends, 0.18, 0.12, (Vector3.RIGHT if is_z else Vector3.BACK) * (1.0 if a == low else -1.0))
 
 
 ## A post in each corner, and a sill along the floor.
@@ -825,6 +825,82 @@ static func gap_in(plan: HousePlan) -> String:
 					if not there.any(func(one: Array) -> bool: return absf(one[0] - at) < 0.06 and s > one[1].x - 0.01 and s < one[1].y + 0.01):
 						return "the %s wall of %s is open at %.2f on floor %d" % [side, block.id, s, floor_number]
 	return ""
+
+
+## The timbers that cross a door or a window of this house, in words, "" if none does: each ends at the posts of the opening (#539). It goes by the plan, as all of the house bends in the same way.
+func across_openings() -> String:
+	# So thin is a rope, or a stick that holds up a shutter or a railing: not a timber of a wall.
+	const STICK := 0.06
+	var found := PackedStringArray()
+	for opening in plan.openings:
+		if opening.look == "cupboard":
+			# Behind its door is the floor that was put in, with the posts of the rooms on that.
+			continue
+		for one in skin.timbers:
+			if one.wide < STICK:
+				continue
+			var at := _crosses(opening, one.path, one.wide, one.deep, one.out, one.gaps)
+			if at.is_finite():
+				var rooms := opening.rooms.map(func(room: HousePlan.Room) -> String: return room.id if room != null else "outside")
+				found.append("a timber crosses the %s from %s to %s, %.2f m over its foot" % [opening.kind, rooms[0], rooms[1], at.y - opening.y])
+	return "; ".join(found)
+
+
+## A place where a timber along [param path] is in the way in [param opening], or right before it; Vector3.INF if it is nowhere but in its [param gaps]. The posts and beams round an opening come a little
+## over its edge, so only the middle of a timber counts along the wall; up it counts how wide the timber is.
+static func _crosses(opening: HousePlan.Opening, path: PackedVector3Array, wide: float, deep: float, out: Vector3, gaps: Array[Vector2] = []) -> Vector3:
+	const EDGE := 0.08
+	const BEFORE := 0.16
+	const EVERY := 0.05
+	var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
+	var gone := 0.0
+	for i in path.size() - 1:
+		var way := path[i + 1] - path[i]
+		var half := _half_of(way, wide, deep, out)
+		var count := maxi(1, ceili(way.length() / EVERY))
+		for j in count + 1:
+			var at := path[i] + way * j / count
+			if absf(at.dot(along) - opening.middle) < opening.wide / 2.0 - EDGE and at.y + half.y > opening.y + EDGE and at.y - half.y < opening.y + opening.high - EDGE \
+					and absf((at - along * at.dot(along)).dot(Vector3.ONE - along - UP) - opening.at) < opening.thick / 2.0 + BEFORE + half.dot(Vector3.ONE - along - UP) \
+					and not HouseSkin._is_in_gap(gaps, gone + way.length() * j / count):
+				return at
+		gone += way.length()
+	return Vector3.INF
+
+
+## How far a timber along [param way] comes from its middle on each axis, by how wide and deep it is.
+static func _half_of(way: Vector3, wide: float, deep: float, out: Vector3) -> Vector3:
+	var side := way.cross(out).normalized()
+	return (side.abs() * wide + side.cross(way).normalized().abs() * deep) / 2.0
+
+
+## A timber that ends at the posts of each door and window that it would cross, and goes on behind them.
+func cut_timber(name: String, path: PackedVector3Array, wide: float, deep: float, out: Vector3, is_what := HouseSkin.SEEN, bow := 1.0) -> void:
+	# So far it goes into those posts; and what would be left of it that is shorter than LEAST isn't there.
+	const INTO := 0.03
+	const LEAST := 0.2
+	const EVERY := 0.01
+	var gaps: Array[Vector2] = []
+	var long := 0.0
+	for i in path.size() - 1:
+		long += path[i].distance_to(path[i + 1])
+	for opening in plan.openings:
+		if not _crosses(opening, path, wide, deep, out).is_finite():
+			continue
+		var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
+		var gap := Vector2(INF, -INF)
+		var gone := 0.0
+		for i in path.size() - 1:
+			var way := path[i + 1] - path[i]
+			var high := _half_of(way, wide, deep, out).y if absf(way.y) < absf(way.dot(along)) else 0.0
+			var count := maxi(1, ceili(way.length() / EVERY))
+			for j in count + 1:
+				var at := path[i] + way * j / count
+				if absf(at.dot(along) - opening.middle) < opening.wide / 2.0 + INTO and at.y > opening.y - INTO - high and at.y < opening.y + opening.high + INTO + high:
+					gap = Vector2(minf(gap.x, gone + way.length() * j / count), maxf(gap.y, gone + way.length() * j / count))
+			gone += way.length()
+		gaps.append(Vector2(gap.x if gap.x > LEAST else -1.0, gap.y if gap.y < long - LEAST else long + 1.0))
+	skin.timber(name, path, wide, deep, out, 0.0, is_what, bow, gaps)
 
 
 static func _edge_gap(block: HousePlan.Block, other: HousePlan.Block, side: String) -> float:
@@ -1564,7 +1640,7 @@ func _build_porch(porch: HousePlan.Porch) -> void:
 			skin.timber("outside/timber", path, 0.13, 0.1, turn.cross(UP), 0.0, HouseSkin.SEEN, 0.4)
 		skin.timber("outside/timber", PackedVector3Array([Vector3(post.x, plate, ground.position.y - 0.02), Vector3(post.x, plate, ground.end.y + 0.14)]), 0.19, 0.18, Vector3.UP)
 		# A half post against the wall, and a low rail at the side with a board on it to lean on.
-		skin.timber("outside/timber", PackedVector3Array([Vector3(post.x, y, ground.position.y + 0.07), Vector3(post.x, plate - 0.05, ground.position.y + 0.07)]), 0.18, 0.15, Vector3.BACK)
+		cut_timber("outside/timber", PackedVector3Array([Vector3(post.x, y, ground.position.y + 0.07), Vector3(post.x, plate - 0.05, ground.position.y + 0.07)]), 0.18, 0.15, Vector3.BACK)
 		var rail := (ground.position.y + ground.end.y) / 2.0
 		var long := ground.size.y - 0.35
 		for one: Array in [[0.85, 0.15, 0.06], [0.2, 0.09, 0.08]]:
@@ -1582,7 +1658,7 @@ func _build_porch(porch: HousePlan.Porch) -> void:
 	for z: float in [ground.end.y - 0.14, (ground.position.y + ground.end.y) / 2.0 + 0.1, ground.position.y + 0.07 + jetty]:
 		var peak := roof.under(Vector2(middle.x, z)) - 0.05
 		for way: float in [-1.0, 1.0]:
-			skin.timber("outside/timber", PackedVector3Array([Vector3(middle.x + way * (ground.size.x / 2.0 + 0.1), roof.under(Vector2(middle.x + way * (ground.size.x / 2.0 + 0.1), z)) - 0.06, z), Vector3(middle.x, peak, z)]), 0.13, 0.13, Vector3.BACK)
+			cut_timber("outside/timber", PackedVector3Array([Vector3(middle.x + way * (ground.size.x / 2.0 + 0.1), roof.under(Vector2(middle.x + way * (ground.size.x / 2.0 + 0.1), z)) - 0.06, z), Vector3(middle.x, peak, z)]), 0.13, 0.13, Vector3.BACK)
 		if z == ground.end.y - 0.14:
 			skin.timber("outside/timber", PackedVector3Array([Vector3(middle.x, plate, z), Vector3(middle.x, peak, z)]), 0.15, 0.13, Vector3.BACK)
 	skin.bender.goes_out = true
