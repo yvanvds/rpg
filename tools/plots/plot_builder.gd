@@ -48,6 +48,8 @@ var _groups := {}
 var _solids: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
 var _lamps := PackedVector3Array()
+## What moves by itself, as PlotStuff has it, with the "forms" of each part.
+var _moves: Array[Dictionary] = []
 var _plants: Dictionary[String, PackedFloat32Array] = {}
 var _gates: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
@@ -840,6 +842,16 @@ func _take(stuff: PlotStuff, there: Transform3D, is_big: bool, paint: Color, by_
 		_words.append(word)
 	for at in stuff.lamps:
 		_lamps.append(there * at)
+	for one in stuff.moves:
+		var parts := []
+		for part: Dictionary in one.parts:
+			var made := part.duplicate()
+			if part.has("stuff"):
+				var groups := {}
+				_gather(groups, part.stuff, Transform3D.IDENTITY, "big", paint)
+				made["forms"] = _forms_of(groups)
+			parts.append(made)
+		_moves.append({"script": one.script, "at": there * (one.at as Transform3D), "set": one.set, "parts": parts})
 	return box
 
 
@@ -927,6 +939,15 @@ func _meshes_of(forms: Array[Dictionary]) -> Array[MeshInstance3D]:
 	return all
 
 
+static func _moving(one: Dictionary) -> Node3D:
+	var node: Node3D = (load(one.script) as GDScript).new()
+	node.name = String(one.script).get_file().get_basename().to_pascal_case()
+	node.transform = one.at
+	for key: String in one.get("set", {}):
+		node.set(key, one.set[key])
+	return node
+
+
 static func _add(root: Node, parent: Node, node: Node) -> Node:
 	parent.add_child(node, true)
 	node.owner = root
@@ -970,13 +991,28 @@ func finish() -> Plot:
 			shape.shape = box
 		shape.transform = (one.at as Transform3D).orthonormalized()
 		_add(root, body, shape)
+	for one in _moves:
+		var node := _moving(one)
+		_add(root, root, node)
+		var on := {"": node}
+		for part: Dictionary in one.parts:
+			var piece := _moving(part) if part.has("script") else Node3D.new()
+			piece.name = part.name
+			piece.transform = part.at
+			_add(root, on[part.get("of", "")], piece)
+			on[part.name] = piece
+			for mesh in _meshes_of(part.forms) if part.has("forms") else []:
+				_add(root, piece, mesh)
 	for word in _words:
-		var label := Label3D.new()
+		var label: Label3D = CutWords.new() if word.get("bold", false) else Label3D.new()
 		label.text = word.text
-		label.font = load(SignTree.FONT)
-		label.font_size = 64
-		label.outline_size = 0
-		label.pixel_size = float(word.high) / 45.0
+		if not label is CutWords:
+			label.font = load(SignTree.FONT)
+			label.font_size = 64
+			label.outline_size = 0
+			label.pixel_size = float(word.high) / 45.0
+		else:
+			label.high = word.high
 		label.modulate = word.color
 		label.transform = word.at
 		label.double_sided = false

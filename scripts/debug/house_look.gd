@@ -15,12 +15,13 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle --at gate      # or yard, garden, back: what the plot has
 ##     godot scenes/debug/house_look.tscn -- --house brindle --slope 6      # on land that falls so many degrees towards the front and the right
 ##     godot scenes/debug/house_look.tscn -- --house brindle --plot none    # without it
+##     godot scenes/debug/house_look.tscn -- --house beehive_museum --at 9 --look 90   # a plot that has no house (#498), from one of its places, looking east: 0 is north
 ##
 ## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
-const USAGE := "-- [--house ID|all] [--at ROOM|PLACE|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL] [--slope DEGREES] [--plot ID|none]"
+const USAGE := "-- [--house ID|all] [--at ROOM|PLACE|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL] [--slope DEGREES] [--plot ID|none] [--look DEGREES]"
 const HOUSE := "res://assets/houses/%s.scn"
 const ALL := "all"
 ## Of all houses along a lane: how far their fronts are from its middle, and metres between two of them.
@@ -72,7 +73,7 @@ var _stands_on := Rect2()
 
 
 func _ready() -> void:
-	var asked := {"--house": ["hobday"], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""]}
+	var asked := {"--house": ["hobday"], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""], "--look": [""]}
 	for i in range(0, arguments.size(), 2):
 		if i + 1 >= arguments.size() or not asked.has(arguments[i]) or arguments[i] == "--hour" and not arguments[i + 1].is_valid_float():
 			problem = "it does not know %s" % " ".join(arguments.slice(i, i + 2))
@@ -85,7 +86,7 @@ func _ready() -> void:
 	_slope = tan(deg_to_rad(clampf(asked["--slope"][0].to_float(), 0.0, 20.0))) if not is_all else 0.0
 	if is_all:
 		_build_lane(asked["--plot"][0] != "none")
-	elif problem.is_empty() and not ResourceLoader.exists(HOUSE % id):
+	elif problem.is_empty() and not ResourceLoader.exists(HOUSE % id) and PlotBuilder.read(id).get("house", "") != "none":
 		problem = "there is no house %s" % id
 	if not BODIES.has(asked["--body"][0]):
 		problem = "there is no body %s" % asked["--body"][0]
@@ -93,7 +94,7 @@ func _ready() -> void:
 		problem = "there is no wind %s" % asked["--wind"][0]
 	if problem.is_empty():
 		if not is_all:
-			houses = [(load(HOUSE % id) as PackedScene).instantiate()]
+			houses = [(load(HOUSE % id) as PackedScene).instantiate() if ResourceLoader.exists(HOUSE % id) else _no_house()]
 			var all := _all_of(houses[0])
 			_stands_on = Rect2(all.position.x, all.position.z, all.size.x, all.size.z)
 			_lay_plot(houses[0], asked["--plot"][0] if not asked["--plot"][0].is_empty() else id)
@@ -105,7 +106,7 @@ func _ready() -> void:
 			problem = "there is no room or place %s: %s" % [asked["--at"][0], ", ".join(house.rooms.map(func(room: Dictionary) -> String: return room.id) + (plots[house].stands.keys() if plots.has(house) else []))]
 		else:
 			_player.position = place[0]
-			_player.look_toward(place[1])
+			_player.look_toward(place[1] if asked["--look"][0].is_empty() else Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(asked["--look"][0].to_float())))
 	if not problem.is_empty():
 		for one in houses:
 			if plots.has(one):
@@ -151,6 +152,15 @@ func be(body: String) -> void:
 	_player.set_appearance(look)
 
 
+## In the middle of a plot that has no house.
+static func _no_house() -> House:
+	var none := House.new()
+	var doors := Node3D.new()
+	doors.name = "Doors"
+	none.add_child(doors)
+	return none
+
+
 ## Puts all houses on both sides of a lane along X, their fronts to it, each with room for how wide it is, or its plot.
 func _build_lane(with_plots: bool) -> void:
 	var ids: Array[String] = []
@@ -186,7 +196,7 @@ func _lay_plot(one: House, id: String) -> void:
 			problem = "there is no plot %s" % id
 		return
 	var builder := PlotBuilder.new()
-	var plot := builder.build(how, one, ground_at)
+	var plot := builder.build(how, one if not one.rooms.is_empty() else null, ground_at)
 	if plot == null:
 		problem = "the plot %s is wrong: %s" % [id, "; ".join(builder.problems)]
 		return
@@ -217,6 +227,8 @@ func ground_at(at: Vector2) -> float:
 	if _slope == 0.0:
 		return 0.0
 	var box := _stands_on
+	if not box.has_area():
+		return -SLOPES.dot(at) * _slope + 0.25 * sin(at.x * 0.31 + 1.0) * sin(at.y * 0.27)
 	var highest := maxf(-SLOPES.dot(box.position), maxf(-SLOPES.dot(box.end), maxf(-SLOPES.dot(Vector2(box.position.x, box.end.y)), -SLOPES.dot(Vector2(box.end.x, box.position.y))))) * _slope
 	var land := -SLOPES.dot(at) * _slope - highest + 0.25 * sin(at.x * 0.31 + 1.0) * sin(at.y * 0.27)
 	var away := at.distance_to(at.clamp(box.position, box.end))
@@ -225,7 +237,7 @@ func ground_at(at: Vector2) -> float:
 
 ## The box round all rooms of [param one].
 static func _all_of(one: House) -> AABB:
-	return one.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box))
+	return one.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box)) if not one.rooms.is_empty() else AABB()
 
 
 ## Leaves only the house that the player is in or nearest to the probes of its rooms, which are for who stands in them: Godot has room for 64, and stops with a crash past that ([member House.lights_who_is_in]).

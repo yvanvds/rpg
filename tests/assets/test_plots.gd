@@ -120,6 +120,22 @@ func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file(
 	assert_eq(kept.find_children("*", "HouseDoor", true, false).size(), 1)
 
 
+## A plot may have no house, and something on it may move by itself (#498): that is there again when it comes out of a file, with its parts and what was said of them.
+func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
+	var made: Plot = PlotBuilder.new().build({"household": "nobody", "town": "nowhere", "house": "none", "things": [{"thing": "museum_clockwork", "at": [1, 2], "faces": 30, "how": {"size": 1.2}}],
+		"stands": {"gate": [0, 6]}}, null, _slope)
+	assert_not_null(made)
+	add_child_autofree(made)
+	var file := PackedScene.new()
+	assert_eq(file.pack(made), OK)
+	var kept: Plot = autofree(file.instantiate())
+	var hive: SunHive = kept.find_children("*", "SunHive", true, false)[0]
+	assert_not_null(hive.get_node_or_null(^"Body/Wheel0"))
+	assert_gt(hive.get_node(^"Body").find_children("*", "MeshInstance3D", true, false).size(), 0)
+	var bees: Bees = hive.get_node(^"Body/Bees")
+	assert_ne(bees.home, Vector3.ZERO, "they come home to the back")
+
+
 ## Whoever writes a plot can't draw a line with a ruler (docs/design/art-direction.md, "Made by hand, not with a ruler").
 func test_a_straight_line_comes_out_bent_and_what_stands_together_is_not_neat() -> void:
 	var made := _build(DYER)

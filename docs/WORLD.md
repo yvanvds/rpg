@@ -115,6 +115,15 @@ game yet; of their towns Honeywell is built, and stands empty. Each town has a p
   a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
   that was to walk three years ago, with the gnomes who are still building it.
 
+### The Complete Museum of the Beehive
+
+In a field at the edge of Honeywell stand sixteen hives, and one place that is kept for the seventeenth. Euphemia Thrupp worked at the
+patent office in Gearhaven, where she refused inventors. She was right each time, and it began to weigh on her. So when she went home she took
+the refused hives along, and built them, for somebody should at least have tried. They stand in the order of how sure the inventor
+was. The first four are real, and older than any patent. Then come one with stairs, one with a stove, one with a door for each bee,
+one that flew, and one that nobody has seen. Visitors pay an egg or an opinion. Number 14 is for bees three times as large, which don't exist; something lives in it. All of the labels are in
+[Honeywell](towns/honeywell.md#the-museum) (#498).
+
 ## Factions
 
 | Faction | In short | Wants |

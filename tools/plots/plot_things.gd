@@ -24,6 +24,9 @@ const THINGS := {
 	"ladder": "up", "spade": "lies", "fork": "lies", "rake": "lies", "broom": "lies", "watering_can": "lies", "wheelbarrow": "lies", "adze": "lies", "swing": "up", "label": "up", "scarecrow_hat": "up",
 	# On a line, and on a wall.
 	"washing": "up", "pan_board": "wall", "wall_shelf": "wall",
+	# The museum of Honeywell (plot_museum.gd).
+	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
+	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {

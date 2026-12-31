@@ -43,18 +43,21 @@ func _init() -> void:
 static func measure(plot: Dictionary, slope: float) -> Array:
 	var falls := tan(deg_to_rad(slope))
 	var ground := func(at: Vector2) -> float: return -(0.35 * at.x + 0.94 * at.y) * falls
-	var house: House = (load(HOUSE % plot.get("house", plot.get("household", ""))) as PackedScene).instantiate()
+	var of: String = plot.get("house", plot.get("household", ""))
+	# A plot may have none (#498).
+	var house: House = (load(HOUSE % of) as PackedScene).instantiate() if of != "none" else null
 	var builder := PlotBuilder.new()
 	var made := builder.build(plot, house, ground)
 	if made == null:
-		house.free()
+		if house != null:
+			house.free()
 		return ["", Array(builder.problems)]
 	var problems := Array(builder.problems)
 	var things := builder.placed.filter(func(one: Dictionary) -> bool: return one.has("foot"))
 	for one in things:
 		if not one.borne:
 			problems.append_array(_how_it_stands(one, ground))
-	for door in house.doors():
+	for door in house.doors() if house != null else []:
 		if "" in door.leads and door.position.y < 1.5:
 			var out := door.way * (1.0 if door.leads[1] == "" else -1.0)
 			var at := door.position + door.basis * Vector3(door.size.x / 2.0, 0, 0) + out * BEFORE_DOOR / 2.0
@@ -63,7 +66,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
 	for one in things:
-		if not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
+		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
 			problems.append("%s at %s is in the house" % [one.thing, _where(one)])
 	for i in things.size():
 		for k in i:
@@ -82,7 +85,8 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	var plants := made.plants.reduce(func(sum: int, kind: Dictionary) -> int: return sum + kind.places.size() / 5, 0) as int
 	var costs := "%d triangles, %d plants, %d things, %.0f x %.0f m" % [count, plants, things.size(), made.reaches.size.x, made.reaches.size.y]
 	made.free()
-	house.free()
+	if house != null:
+		house.free()
 	return [costs, problems]
 
 

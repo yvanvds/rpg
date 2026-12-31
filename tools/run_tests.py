@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -389,6 +389,8 @@ SECONDS = {
     "tests/test_house.gd": 20,
     "tests/test_house_gnome.gd": 32,
     "tests/test_house_walk.gd": 17,
+    "tests/test_museum.gd": 1,
+    "tests/test_museum_walk.gd": 19,
     "tests/test_plot.gd": 4,
     "tests/test_plot_walk.gd": 20,
     "tests/test_hud_village.gd": 3,
