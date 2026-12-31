@@ -1,6 +1,7 @@
 {
 	"_comment": "The fields round the towns (#496). What each setting means: docs/design/world-building.md, \"The farmland\". tools/worldgen/build_fields.py lays them out. A town gets fields by an entry in \"towns\".",
 	"seed": 496,
+	"tones": 0.55,
 	"fields": {"long": [58, 96], "wide": [38, 60], "merged": 0.2, "bends": [9.0, 85.0], "wavers": [2.4, 19.0], "smallest": 620, "narrowest": 11, "steepest": 12.5},
 	"off": {"road": 2.6, "water": 3.2, "tree": 1.9, "rock": 0.9, "wood": 5.0, "path": 0.55},
 	"grows": {

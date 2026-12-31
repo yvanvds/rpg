@@ -9,6 +9,8 @@ extends GutTest
 
 const SPACING := 2.0
 const SIDE := 128
+## How much the leaves differ in tone here.
+const TONES := 0.8
 const WOOD_X := 90.0
 const ROAD_X := 171.0
 const SEA_Z := 40.0
@@ -85,7 +87,7 @@ func _data() -> Dictionary:
 		plants[id] = {"each": 0.96 / PlantField.read().plants.size(), "cover": 0.5, "strays": 0.4, "slope": 35}
 	plants.fern["over"] = [0.7, 1.0]
 	plants.primrose["over"] = [0.0, 0.3]
-	return {"plants": plants, "grounds": {"leaf_wood": 1.0}}
+	return {"tones": TONES, "plants": plants, "grounds": {"leaf_wood": 1.0}}
 
 
 ## A forest of two parts on this ground: ferns north of [constant PART_Z], and south of it primroses, large ones.
@@ -178,7 +180,7 @@ func test_the_shader_takes_the_plants_as_they_are_given() -> void:
 	assert_gte(PlantField.MAX_GROUNDS, GroundMix.read().painted.size())
 	var sizes := PackedFloat32Array()
 	sizes.resize(2 * PlantField.MAX_PLANTS)
-	assert_eq(PlantField.numbers("medium", sizes, Vector4.ZERO).size(), 16 * (3 + 2 * PlantField.MAX_PLANTS + PlantField.MAX_GROUNDS
+	assert_eq(PlantField.numbers("medium", sizes, Vector4.ZERO).size(), 16 * (4 + 2 * PlantField.MAX_PLANTS + PlantField.MAX_GROUNDS
 			+ (each + each_part * PlantField.MAX_PARTS) * PlantField.MAX_PLANTS))
 
 
@@ -368,3 +370,32 @@ func test_the_same_plants_stand_there_whenever_one_comes_back() -> void:
 	assert_gt(found[0].size(), 200)
 	assert_eq(found[0], found[1], "the same seed gives the same places")
 	assert_ne(found[0], found[2], "and another seed others")
+
+## Each has a tone of its leaves by its place, so it is the same from afar and near by, where it has another mesh.
+func test_the_leaves_differ_in_tone_and_a_plant_keeps_its_own() -> void:
+	if _has_no_gpu():
+		return
+	var found: Array[Dictionary] = []
+	var near_by := 0
+	for high: float in [0.0, -11.0]:
+		var field := _field(Vector2(140, 90))
+		get_viewport().get_camera_3d().position.y += high
+		field.snap()
+		await wait_process_frames(4)
+		var tones := {}
+		var lists: Array[PackedFloat32Array] = field.plants._lists.drawn()
+		for mesh in lists.size():
+			for i in range(0, lists[mesh].size(), GpuLists.NUMBERS):
+				tones[Vector2(lists[mesh][i + 3], lists[mesh][i + 11]).snappedf(0.01)] = lists[mesh][i + 19]
+				near_by += int(mesh % 2 == 0)
+		found.append(tones)
+		field.free()
+	var tones: Array = found[0].values()
+	assert_gt(tones.size(), 200)
+	assert_gt(near_by, 5, "some have the mesh for near by")
+	assert_between(tones.min(), -TONES - 0.001, -0.3 * TONES)
+	assert_between(tones.max(), 1.0, 1.0 + TONES, "one is drying up")
+	assert_lt(tones.filter(func(tone: float) -> bool: return tone > TONES).size(), tones.size() / 10, "but only a few")
+	var both := found[1].keys().filter(func(at: Vector2) -> bool: return found[0].has(at))
+	assert_gt(both.size(), 20)
+	assert_eq(both.filter(func(at: Vector2) -> bool: return absf(found[0][at] - found[1][at]) > 0.001), [])

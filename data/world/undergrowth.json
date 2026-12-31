@@ -1,5 +1,6 @@
 {
 	"_comment": "The small plants of the woods (#409). What each setting means: docs/design/world-building.md, \"The undergrowth\". The first that finds a cell for itself has it. In the parts of a forest only those grow that the part names, in forests.json (#424).",
+	"tones": 0.7,
 	"plants": {
 		"fern": {"each": 0.45, "cover": 0.3, "strays": 0.04, "field": 1, "patch": 0.4, "size": [0.75, 1.35], "damp": 0.8, "slope": 38, "wood": [0.3, 1.0], "shadow": true,
 			"colours": [[0.98, 0.9, 0.72], [1.22, 1.0, 0.62]]},

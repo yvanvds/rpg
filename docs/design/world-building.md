@@ -1996,6 +1996,22 @@ What grows where is [`undergrowth.json`](../../data/world/undergrowth.json). `gr
 | `size`, `colours` | the smallest and largest, against its mesh, and what its colours are times |
 | `varies`, `seen`, `shadow` | how much its flowers differ, how many times farther than others it is seen, and whether it throws shadows |
 
+**No two plants are quite the same green** (#513, asked for by the owner on 2026-12-31): a kind has its own colour, and each plant is a little lighter and yellower or darker and bluer than that, with now and
+then one that is drying up. Most of it goes by the soil, so by patches of some metres and tens of metres, and by how damp it is, because neighbours share those; the rest is the plant's own. It hangs on its place alone, so a plant keeps its
+colour from near to far. The compute shader works it out (`tone_of()`), and [`plant.gdshader`](../../scenes/world/plant.gdshader) colours the leaves by it, never the flowers, as [in the gardens](plots.md#what-grows). **`tones` says how much**, one number for each of the
+three, beside `plants` or `flowers` or `grows`: `undergrowth.json` for the woods, `meadows.json` for the meadows, and `farmland.json` for [the crops](#the-farmland), which have the least, so that a field stays one crop. At 0 all of a kind are alike; the game reads it, so
+nothing has to be built.
+
+**What the tones cost** is within what two runs differ: no textures, draws or triangles, and in ms of the GPU before → after (the owner's laptop, 2026-12-31, two runs each before and one or two after, by turns; other work kept some of the cores busy, but no other render ran):
+
+| At | Medium, 1920 × 1080 | The owner's settings, 2560 × 1440 |
+| - | - | - |
+| in the wheat (`-3035,1519`, `90`) | 6.8 and 6.6 → 7.0 and 6.9 | 15.5 and 15.2 → 15.2 |
+| the lupin field (`1276,-3064`, `180`) | 6.7 and 6.7 → 6.8 and 6.7 | 17.8 and 17.5 → 17.4 |
+| ferns up to the waist (`-2868,-3072`, `60`) | not measured in this form | 19.5 and 21.6 → 21.6 |
+
+A first form, with random numbers and noises of its own that the shader had to keep, took up to 0.8 ms more on Medium in two runs out of four. So the tone is made from numbers that are needed there anyway.
+
 `each` decides in which grid a kind goes, and all kinds of a grid together have to fit in it; the test says when they don't.
 
 How far they can go, a closed carpet or ferns up to the waist, was tried in #409; [the parts of a forest](#the-parts-of-a-forest) use it. Waist-high ferns need the room of the young ferns, so not
@@ -3052,6 +3068,7 @@ The player walks through the flowers, which bend aside, and through the low bush
 | - | - |
 | `flowers` | the settings of [the undergrowth](#the-undergrowth), and `road`: from how many metres beside a road up to how many it grows |
 | `grounds` | how much grows on each painted ground |
+| `tones` | how much the leaves [differ in tone](#the-undergrowth) from plant to plant, 0 to 1 |
 | `bushes` | of each kind how much room it needs (`free`), its `size`, and how `steep` it can stand |
 | `hedge` | along roads of which surface, of which bushes, how far off the road, how close, and how long its stretches are |
 | `regions` | each with its `area`, what grows in all its parts (`everywhere`) and its `parts` |
@@ -3143,6 +3160,7 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 | of those that are ploughed: `rows` | metres from plant to plant in a row, and from row to row; at least 0.18 |
 | `edge`, `wavers` | metres of thinner growth along the rim, and how far a row wavers |
 | `size`, `missing`, `colours` | from and to how large they are; how much is missing where the ground is poor; and the two tints between which it varies |
+| `tones` | how much the leaves of what grows in rows [differ in tone](#the-undergrowth), 0 to 1. A piece of a row, farther away, has the tone of the soil |
 | `edges` | for each neighbour (`road`, `town`, `water`, `wild`, or a `beside`) how likely each kind of border is |
 | `kinds` | each border: how much it is `raised` (or dug, below 0) and how `wide`, whether it has `bushes`, its `part`, and how a path gets over it (`cross`: `stile`, `plank` or `gap`) |
 | `hedge` | of which bushes, how much `larger` than elsewhere, metres from one to the next (`step`), how many are missing (`gaps`), and the `trees` in it, one `every` so many metres |

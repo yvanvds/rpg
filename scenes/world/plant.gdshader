@@ -4,7 +4,7 @@
 //
 // COLOR: the vertex's, times that of the plant. INSTANCE_CUSTOM: how much paler or deeper its flowers are than their kind's, -1 to 1;
 // how many of its fronds and stalks it has, 0 to 1; its chance; and the tone of its leaves: 0 as its kind's, up to 1 lighter and yellower,
-// down to -1 darker and bluer, and from 1 to 2 drying up. Only the gardens (scripts/world/plot.gd) say one so far.
+// down to -1 darker and bluer, and from 1 to 2 drying up. grass_tufts.glsl, crops.glsl and scripts/world/plot.gd say it.
 shader_type spatial;
 render_mode cull_disabled;
 
