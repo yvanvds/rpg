@@ -98,6 +98,11 @@ and what may be said in `how` is written above the function of that thing.
 - **Washing** is a list of what hangs there, `"hangs": ["sheet", "shirt:0.6", "stocking"]`, with the size after it: that of
   the people who live there.
 - **On each other**: `bears` is what stands on or in a thing, or under its roof; `grows` is a plant in a tub.
+- **What leans has something behind it** (#545): a wheel, a ladder or a broom stands against a wall, and `check_plots.gd` says when there is nothing within 0.2 m. A `broom` or a `rake` can also lie in the grass (`"leans": false`).
+- **Soot is a stain** (#545): `PlotStuff.stain()` colours the corners of what is there, so that it fades out. Nothing black is laid on top.
+- **A pond's water ends under its mud** (#545), which goes round all of it; one that is much longer than wide bends, as the groove of the Wadlows' keel.
+- **What is open has an inside** (#544): the staves or the weave down to its floor, or to what is in it, and what lies loose in it lies on more of the same. Between two staves or rods it is dark, by a skin (`plot/dark`) that stays within them.
+  The shader of that skin is one for plants, which moves a place in the wind by its second UV: `PlotBuilder` sets that to 0 for whatever is dark.
 - **Not twice the same**: each is made anew, with its own warp, wear and boards. So the same bench in two
   gardens is not the same bench.
 
@@ -157,6 +162,13 @@ A town on a lake (#500, Reedby) has yards of planks. What is new for that is in 
 - **What floats** (a `boat`, a `raft`, a `mooring_post`) lies at the height of the water. The world says how high that is;
   for the scene in which one looks at a plot, its `lake` does: `level`, `bed`, and for one at the shore `from` and `to`,
   the places between which the ground falls to that bed.
+- **A `lantern_post` in the water** (#545) stands on the bed, and its `high` counts from the deck beside it.
+- **A boat is closed and dry** (#543). Its planks end in a post before and behind, or in a transom (`stern`: `flat`). Its floor lies lower than the lake round it, whose surface would be drawn right through it, so from rail to
+  rail there is a skin that nobody sees (`plot/dry`, `scenes/world/boat_dry.gdshader`): it only says how near it is, and then the water behind it is not drawn. That goes by the order in which materials are drawn
+  (`render_priority`): what one sees through in the boat, such as a net, has 0, the skin 1, the lakes and rivers 2, the brooks 3 and flames 4. The sea has 0 too, so a boat on the sea needs another order.
+  No boat has a puddle: it mirrors the same sky as the lake, and looked like a hole in the bottom.
+- **A boat on land** lies on its keel and on its side (`lies`: `side`), as far over as its form lets it, and with the slope; or it stands on blocks and props (`keel`, `ribs`) or on trestles (`over`) that go on into the ground where
+  that falls. `check_plots.gd` measures it as all else that stands. One that would stand over the water belongs in it.
 - **Whoever falls in gets out** over `landing_steps`: they begin at the edge of a deck and go down so far that a swimmer's
   feet find them. Every deck has some, or a shore.
 - **The yards**: `boat` (on the water, on its keel, on its side, upside down or as ribs), `slip`, `net_rack`,

@@ -31,7 +31,7 @@
 		{"thing": "splitting_block", "at": [10.8, 6.0], "faces": 10},
 		{"thing": "barrel", "groups": [{"at": [4.9, 5.2], "count": 2, "faces": 20}, {"at": [-8.8, 3.4], "count": 2, "faces": 80}], "apart": 0.82, "how": {"open": true, "holds": "water"}},
 		{"thing": "bench", "at": [-7.2, 4.3], "faces": 4, "how": {"of": "log", "long": 1.6}},
-		{"thing": "boat", "at": [-1.6, -14.4], "faces": 186, "how": {"lies": "keel", "long": 4.6, "wide": 1.5}},
+		{"thing": "boat", "at": [-1.4, -15.3], "faces": 193, "how": {"lies": "floats", "long": 4.6, "wide": 1.5}},
 		{"thing": "net_rack", "at": [8.6, -13.2], "faces": -20, "how": {"long": 4.4}}
 	],
 	"beds": [

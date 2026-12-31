@@ -14,7 +14,7 @@
 		{"thing": "pond", "at": [0.3, 9.8], "faces": 4, "how": {"wide": 0.75, "deep": 4.6}},
 		{"thing": "eel_trap", "groups": [{"at": [5.0, 5.8], "count": 2, "faces": 80}, {"at": [6.4, 7.6], "count": 1, "faces": 20}, {"at": [8.8, 3.4], "count": 2, "faces": -20}, {"at": [-4.5, 3.4], "count": 1, "faces": 100}, {"at": [-6.0, 2.2], "count": 1, "faces": 60}], "apart": 0.95},
 		{"thing": "rods", "at": [8.8, 6.6], "faces": 50, "how": {"count": 2}},
-		{"thing": "wheel", "at": [3.9, 8.2], "faces": -12, "how": {"wide": 0.8}},
+		{"thing": "wheel", "at": [2.1, 4.58], "faces": 4, "how": {"wide": 0.8}},
 		{"thing": "crate", "groups": [{"at": [-4.6, -1.6], "count": 2, "faces": 86}, {"at": [-5.2, 0.3], "count": 1, "faces": 40}, {"at": [-6.1, -2.4], "count": 1, "faces": 12}], "apart": 0.95},
 		{"thing": "barrel", "at": [-4.5, 1.6]},
 		{"thing": "covered", "at": [-5.8, -4.6], "faces": 70, "how": {"size": 0.8}},

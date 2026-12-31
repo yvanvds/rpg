@@ -31,7 +31,7 @@ const FAR_SMALL := 62.0
 const FAR_THIN := 34.0
 const FADES := 6.0
 ## A picket is so many metres of a pixel at that distance; the leaves and what is drawn as cards has no coarser meshes.
-const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plot/leaves_rose", "plot/cloth", "plot/water"]
+const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plot/leaves_rose", "plot/cloth", "plot/water", "plot/dry"]
 ## No thing stands closer to a wall of the house than this, unless it is one that hangs on it.
 const FROM_WALL := 0.05
 const STAMP := 0.12
@@ -558,6 +558,9 @@ func _put_groups(thing: Dictionary) -> void:
 
 func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := Transform3D.IDENTITY, is_borne := false) -> void:
 	var stuff := _new_stuff()
+	if thing.thing == "lantern_post" and not is_borne and _water > float(_ground.call(at)):
+		# It stands in the bed beside a deck, and is so high over that, or over the water (#545).
+		how = how.merged({"high": float(how.get("high", 2.1)) + _over_water(at) - float(_ground.call(at))}, true)
 	stuff.make(thing.thing, how)
 	# How far it reaches over the ground, by what is solid of it.
 	var foot := Rect2(-0.12, -0.12, 0.24, 0.24)
@@ -568,26 +571,35 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	var turned := Basis(Vector3.UP, faces)
 	var there: Transform3D
 	var up: float = thing.get("up", 0.0)
+	var stands: String = PlotEdges.THINGS[thing.thing]
+	if stands == "floats" and how.get("lies", "floats") != "floats":
+		# A boat on land: on its side it lies there, and else it stands on something (#543).
+		stands = "lies" if how.lies == "side" else "up"
 	if is_borne:
 		there = on * Transform3D(turned, Vector3(at.x, up, at.y))
-	elif PlotEdges.THINGS[thing.thing] == "wall":
+	elif stands == "wall":
 		there = Transform3D(turned, Vector3(at.x, up, at.y))
-	elif PlotEdges.THINGS[thing.thing] == "floats" and _water > float(_ground.call(at)) and how.get("lies", "floats") == "floats":
+	elif stands == "floats" and _water > float(_ground.call(at)):
 		there = Transform3D(turned, Vector3(at.x, _water + up, at.y))
 	else:
-		there = _stand(at, turned, foot, 0.0 if PlotEdges.THINGS[thing.thing] == "lies" else _how_deep(stuff))
+		# A pond lies as the land does, over all of that: or the ground comes up through the water at one end of it (#545).
+		there = _stand(at, turned, foot, 0.0 if stands == "lies" else _how_deep(stuff)) if not stuff.covers.has_area() else _stand(at, turned, stuff.covers, 0.001)
 		there.origin.y += up
-	if not is_borne and PlotEdges.THINGS[thing.thing] != "wall":
+	if not is_borne and stands != "wall":
 		# One foot has sunk since, or stood on a stone from the first.
 		var sinks := minf(deg_to_rad(2.2), 0.028 / maxf(foot.size.length() / 2.0, 0.1)) * lerpf(1.0, 0.5, _tidy)
 		there.basis = there.basis * Basis.from_euler(Vector3(_rng.randf_range(-sinks, sinks), 0.0, _rng.randf_range(-sinks, sinks)))
 	var paint := _paint.lerp(_paint.darkened(0.3), (_rng.randi() % 4) * 0.27)
 	paint = _color(thing.get("paint", ""), paint)
 	var seen := _take(stuff, there, false, paint, true)
-	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "borne": is_borne or up > 0.0 or PlotEdges.THINGS[thing.thing] in ["wall", "floats"]})
-	if not is_borne and PlotEdges.THINGS[thing.thing] != "wall":
+	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "leaning": stuff.leaning, "borne": is_borne or up > 0.0 or stands in ["wall", "floats"]})
+	if not is_borne and stands != "wall":
 		_mow({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * STAMP, "turn": -faces, "grass": 0.25, "soft": 0.2})
 		_keep_free({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * 0.1, "turn": -faces})
+	if stuff.covers.has_area():
+		var covers := {"at": at + _flat(turned * Vector3(stuff.covers.get_center().x, 0, stuff.covers.get_center().y)), "half": stuff.covers.size / 2.0 + Vector2.ONE * 0.2, "turn": -faces, "round": true}
+		_mow(covers.merged({"grass": 0.0, "soft": 0.2}))
+		_keep_free(covers)
 	if thing.has("grows"):
 		# In a tub, or in a bucket.
 		var grows: Dictionary = thing.grows
@@ -602,6 +614,16 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 			if i > 0:
 				step += _uneven(_at(one.row.step))
 			_put(one, _how(one, i, count), _at(one.at) + step, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there, true)
+
+
+## How high one stands over the bed by [param at]: on the deck next to it, or else the water.
+func _over_water(at: Vector2) -> float:
+	var high := _water
+	for deck in _decks:
+		var s := deck.track.nearest(at)
+		if at.distance_to(deck.track.at(s)) < deck.half(s) + 1.5:
+			high = maxf(high, deck.top(s))
+	return high
 
 
 ## How far what [param stuff] made goes into the ground.
@@ -909,7 +931,7 @@ func _gather(groups: Dictionary, stuff: PlotStuff, there: Transform3D, group: St
 		var on: HouseSkin.Surface = stuff.skin.surfaces[name]
 		if on.indices.is_empty():
 			continue
-		var in_group := "thin" if name.ends_with("_thin") else group
+		var in_group := "thin" if name.ends_with("_thin") else "dry" if name == PlotStuff.DRY else group
 		var key := name.trim_suffix("_thin")
 		if key.ends_with("paint"):
 			key += "#" + paint.to_html(false)
@@ -931,11 +953,12 @@ func _gather(groups: Dictionary, stuff: PlotStuff, there: Transform3D, group: St
 				# It is dim close to the ground, and under what hangs over it.
 				color.r *= lerpf(0.78, 1.0, smoothstep(-0.02, 0.22, on.vertices[i].y)) * lerpf(1.0, 0.72, smoothstep(0.3, 0.95, -normal.y))
 			to.colors.append(color)
+			# Dirt is there where a plant says how far the wind moves it, and what is dark stands still (#544).
+			to.others.append(Vector2(0.0, on.others[i].y) if key == PlotStuff.DARK else on.others[i])
 			var along := there.basis * Vector3(on.tangents[i * 4], on.tangents[i * 4 + 1], on.tangents[i * 4 + 2])
 			to.tangents.append_array([along.x, along.y, along.z, on.tangents[i * 4 + 3]])
 		to.vertices.append_array(there * on.vertices)
 		to.uvs.append_array(on.uvs)
-		to.others.append_array(on.others)
 		for i in on.indices:
 			to.indices.append(first + i)
 
@@ -975,6 +998,8 @@ func _meshes_of(forms: Array[Dictionary]) -> Array[MeshInstance3D]:
 		if not paint.is_empty():
 			node.set_instance_shader_parameter(&"paint", Color(paint))
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED if group != "big" else GeometryInstance3D.GI_MODE_STATIC
+		if group == "dry":
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if group == "small":
 			node.visibility_range_end = FAR_SMALL
 			node.visibility_range_end_margin = FADES

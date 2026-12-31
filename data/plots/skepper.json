@@ -36,7 +36,7 @@
 		{"thing": "skep", "at": [-1.9, 13.9], "faces": 52, "how": {"good": 1.00, "size": 1.08}},
 		{"thing": "slate", "at": [-10.5, 15.5], "faces": 9, "how": {"text": "WREN", "wide": 0.36, "high": 0.2, "low": 0.5, "letters": 0.07}},
 		{"thing": "barrel", "at": [-4.2, 5.2], "how": {"open": true, "holds": "water"}},
-		{"thing": "broom", "at": [2.7, 4.6], "faces": 0},
+		{"thing": "broom", "at": [2.7, 3.96], "faces": 0},
 		{"thing": "firewood", "at": [4.6, -5.2], "faces": 187, "how": {"long": 3.2, "high": 1.15}},
 		{"thing": "washing", "at": [-6.4, -9.2], "faces": -12, "how": {"hangs": ["shirt", "trousers", "stocking", "stocking:0.75", "shift:0.7", "cloth", "apron", "towel"], "long": 4.8}}
 	],

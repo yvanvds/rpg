@@ -120,6 +120,9 @@ Nothing in the plan looks at it: the same history gives the same rooms in stone 
 
 **A part that stands out past the older one** (deeper than that, or farther to the front) has a corner of its own there, with a wall round it and the roof a little over that. The generator refuses a house whose walls are open anywhere (`gap_in()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 
+**No timber crosses a door or a window** (#539), inside or outside: it ends at the posts of the opening, and goes on behind them (`cut_timber()`). In a low wall the plate under the roof is lower than the head of the door, and in Reedby it hung there at the height of a hip.
+The generator refuses a house where one does, and says at which opening and how high (`across_openings()`); it leaves out what is thinner than 6 cm, such as the sticks that hold a shutter up. A timber in the walls has nothing solid, so a walk through every door doesn't find such a fault.
+
 ### On the lake
 
 Reedby (#500) builds with what the lake gives, and from far away one should see that it isn't Honeywell: grey clay without timbers in it, roofs of reed as thick as an arm is long, black tar on what
@@ -180,6 +183,10 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 | `skep` | A round hood with ridges, as a skep has. |
 | `cobbles` | Small round stones, with an arch of longer ones. |
 
+**Its chimney goes up through every room over it as a breast** (#541), of what the hearth is built of and against the same wall: also in a loft whose low wall stands right before that of the room below, on a second floor, and in the
+upper room of a wing, where the window goes beside it. The plan keeps its place free (`_take_flues()` in [`house_plan.gd`](../../tools/houses/house_plan.gd)), and the generator refuses a house where a chimney still hangs through a
+ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+
 **A stair** ([`house_stairs.gd`](../../tools/houses/house_stairs.gd)) is put together of three things, each apart from the others:
 
 | | |
@@ -189,6 +196,8 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 | `stair_steps` | `boards`, `solid` (baulks of oak), `stone`, `painted` (in the colour of the front door, but where one walks) |
 
 A stair to a room in the roof, to a turret and to a cellar can each have their own: they are named by the room that they lead to. The stairs on the outside are all of oak.
+
+In a house of which the walls bow, the boards under the stair are bent with them, so that they meet its high end (#540).
 
 #### Where a stair goes
 
@@ -312,7 +321,8 @@ There is no picture of a wall on a flat box. What people laid, hewed and sawed i
 - **Stones** ([`house_stones.gd`](../../tools/houses/house_stones.gd)) of a footing, a hearth, a chimney and a floor: each its own outline and
   height, with mortar between them.
 - **Timbers** are nowhere quite as wide, their edges are where the round of the trunk left them, and they bend as they grew.
-- **Boards** have their own width, end where the wood did, and lie a little hollow or round.
+- **Boards** have their own width, end where the wood did, and lie a little hollow or round. On a wall they lie over each other, and those of two walls end behind the post in their corner, which stands 7 cm out of the wall when it is
+  of thin wood (#541). Every other board lay over such a post before, so that it looked like loose blocks.
 - **Each piece is lighter or darker** than the next, and dirty where it meets another. Damp rises from the ground, soot lies over the fire, and the plaster is dirty beside the wood
   and has come off in places. The colours of the mesh say where; [`house_surface.gdshaderinc`](../../scenes/world/house_surface.gdshaderinc) paints it.
 
@@ -324,6 +334,9 @@ valley. It is also never lower than the ceilings under it need, so no thatch com
 
 It sags in the middle, that of the oldest part most, and that part has also given way at an end. It is lifted over the windows under it, and has a cap of straw on the ridge, with points that
 wear off. Where a newer roof meets an older one, the straw changes colour along the valley.
+
+A part with a roof of its own that is higher than the older one it stands against, as the Reeks' smokehouse and the Rushworths' reed barn, has a wall over the roof of that, of what its other walls are clad with (#541). Without
+it one saw the sky through its roof (`_close_over_older()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 
 ### What they are made of
 
@@ -390,6 +403,13 @@ corner or through a door. Only for something narrow, such as a post or a tree, d
 
 - **The usual key** opens and closes a door, from both sides. None is locked, as [decided](towns.md#inside).
 - **It opens into the room**, or into the house, and lies against the nearest wall.
+- **Or to the other side, when a hearth or a stair stands right before it in the room** (#542): nearer than its leaf is wide. Hung at its other end it would still leave too little room to pass between the two.
+  So the back doors of the Hobdays, the Pellows and the Gudgeons open outwards, and that of the Tunstalls' kitchen onto the landing of its stair, away from the steps. [`house_plan.gd`](../../tools/houses/house_plan.gd) sees to that itself (`_turn_doors()`).
+- **An open door goes through nothing** (#542): not through a hearth, a stair or a wall. The generator tries each leaf in the finished house, turns it back a few degrees where a wall leans over or bulges, as at the Strakes', and refuses a
+  house where a door can't open at least 70 degrees (`free_doors()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)). It doesn't look over 2 m: under a low thatch the corner of a leaf may touch the slope. The places for the
+  furniture are kept clear of the doors by the plan.
+- **In a wall that bows it is bent as the wall is** (#540): the Strakes built theirs as they did the hull. So it closes its opening at every height, and what is solid of it is bent too. It turns round the middle of how far it bows,
+  so that open it stands no farther into the doorway than it goes behind the post. Only a house with a `bulge` has such doors (`parts()` in [`house_bend.gd`](../../tools/houses/house_bend.gd)); in all others the boards are straight.
 - **It pushes nobody.** While it turns one can walk through it, and it is only solid again when nobody stands in its way.
 - **Only what is on one's own floor is offered**: since houses have two, the player isn't offered what is more than 2.2 m higher or
   lower ([`Interactable`](../../scripts/interaction/interactable.gd)).

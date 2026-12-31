@@ -27,7 +27,7 @@
 		{"thing": "covered", "at": [-7.0, 6.0], "faces": -30, "how": {"size": 0.55}},
 		{"thing": "boat", "at": [7.4, -11.4], "faces": 50, "how": {"lies": "keel", "long": 3.4, "wide": 1.2, "oars": false}},
 		{"thing": "bench", "at": [2.4, 4.7], "faces": 5, "how": {"of": "plank", "long": 1.8}},
-		{"thing": "broom", "at": [1.2, 5.0], "faces": 20},
+		{"thing": "broom", "at": [0.6, 3.75], "faces": 20},
 		{"thing": "bucket", "groups": [{"at": [6.4, 4.2], "count": 2, "faces": 0}], "apart": 0.6},
 		{"thing": "firewood", "at": [-7.6, -4.7], "faces": 184, "how": {"long": 2.4, "high": 1.0}},
 		{"thing": "washing", "at": [-12.6, 3.8], "faces": -70, "how": {"hangs": ["pillow", "pillow", "pillow", "sheet", "blanket", "shirt", "trousers"], "long": 5.2}}

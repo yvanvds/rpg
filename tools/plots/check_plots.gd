@@ -11,6 +11,8 @@ const HOUSE := "res://assets/houses/%s.scn"
 ## Metres that something may be over the ground at a corner of its foot, more than its feet reach into that; and how far it may be in it.
 const FLOATS := 0.06
 const SINKS := 0.2
+## How near to where something leans there has to be what it leans on, before it or behind.
+const LEANS := 0.2
 ## Room before a door, and how much two things may be in each other.
 const BEFORE_DOOR := 0.95
 const IN_OTHER := 0.06
@@ -65,6 +67,14 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			for one in builder.placed:
 				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
+			if door.leads[1] != "":
+				continue
+			# One that opens to the outside (#542) needs its room there.
+			var swings := AABB(door.position + (door.get_node(^"Use") as Node3D).position, Vector3(0, 1.9, 0)).grow(door.size.x / 2.0)
+			swings.position += out * (door.size.x / 2.0 + 0.1)
+			for one in builder.placed:
+				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(swings))):
+					problems.append("%s is in the way of the door of %s, that opens outwards" % [one.thing, door.leads[0]])
 	for one in things:
 		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
 			problems.append("%s at %s is in the house" % [one.thing, _where(one)])
@@ -77,6 +87,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, _box(one, solid))):
 				problems.append("%s at %s stands in the %s" % [one.thing, _where(one), edge.kind])
 				break
+	problems.append_array(_leans_on_nothing(builder.placed, house))
 	problems.append_array(_too_neat(plot, builder.placed))
 	var count := 0
 	for node: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, true):
@@ -88,6 +99,36 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	if house != null:
 		house.free()
 	return [costs, problems]
+
+
+## What leans, and has nothing behind it there (#545).
+static func _leans_on_nothing(placed: Array, house: House) -> Array:
+	var problems := []
+	var walls := PackedVector3Array()
+	for node: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false) if house != null else []:
+		var there := node.transform
+		var over := node.get_parent()
+		while over != house:
+			there = (over as Node3D).transform * there if over is Node3D else there
+			over = over.get_parent()
+		walls.append_array(there * node.mesh.get_faces())
+	var wall := TriangleMesh.new()
+	if not walls.is_empty():
+		wall.create_from_faces(walls)
+	for one: Dictionary in placed:
+		for part: PackedVector3Array in one.get("leaning", []):
+			var way: Vector3 = -(one.at.basis.z * Vector3(1, 0, 1)).normalized() * LEANS
+			var is_held := false
+			for i in 9:
+				var at: Vector3 = one.at * part[0].lerp(part[1], i / 8.0)
+				is_held = is_held or not walls.is_empty() and not wall.intersect_segment(at - way, at + way).is_empty()
+				for other: Dictionary in placed:
+					is_held = is_held or not is_same(other, one) and other.solids.any(func(solid: Dictionary) -> bool: return _box(other, solid).intersects_segment(at - way, at + way) != null)
+					# The boughs of a tree.
+					is_held = is_held or other.thing == "tree" and Vector2(at.x - other.at.origin.x, at.z - other.at.origin.z).length() < 1.0
+			if not is_held:
+				problems.append("%s at %s leans on nothing" % [one.thing, _where(one)])
+	return problems
 
 
 ## What nobody would have made so who had no ruler (docs/design/art-direction.md, "Made by hand, not with a ruler").

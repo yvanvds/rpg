@@ -10,6 +10,7 @@ extends SceneTree
 ##     godot --headless -s tools/generate_houses.gd -- --only hobday
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const HouseBend := preload("res://tools/houses/house_bend.gd")
 const HouseHand := preload("res://tools/houses/house_hand.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
@@ -94,6 +95,15 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	if not gap.is_empty():
 		return [null, gap]
 	var shape := HouseShape.new(plan, number)
+	var across := shape.across_openings()
+	if not across.is_empty():
+		return [null, across]
+	var stuck := shape.free_doors()
+	if not stuck.is_empty():
+		return [null, stuck]
+	var loose := shape.loose_flues()
+	if not loose.is_empty():
+		return [null, loose]
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	var root := _scene_of(shape, light, house, data)
 	if data.has("scale"):
@@ -121,6 +131,9 @@ static func _shrink(root: House, by: float) -> void:
 			node.shape.set_faces(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (node.shape.get_faces() as PackedVector3Array))
 		elif node is CollisionShape3D and node.shape is BoxShape3D:
 			node.shape.size *= by
+		elif node is CollisionShape3D and node.shape is ConvexPolygonShape3D:
+			node.shape.points = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (node.shape.points as PackedVector3Array)
+			node.get_parent().set_meta(HouseBend.LEAF_BOWS, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (node.get_parent().get_meta(HouseBend.LEAF_BOWS) as PackedVector3Array))
 		elif node is HouseDoor:
 			node.size *= by
 		elif node is Label3D:
@@ -376,7 +389,7 @@ static func _add_door(root: Node, parent: Node, shape: HouseShape, door: Diction
 	node.size = door.size
 	node.way = door.into
 	var into := opening.into
-	node.leads = PackedStringArray([opening.rooms[1 - into].id if opening.rooms[1 - into] != null else "", opening.rooms[into].id])
+	node.leads = PackedStringArray([opening.rooms[1 - into].id if opening.rooms[1 - into] != null else "", opening.rooms[into].id if opening.rooms[into] != null else ""])
 	node.called = "Door"
 	if door.is_outside:
 		node.called = "Front door" if opening == shape.plan.front_door else "Back door" if opening.y < 1.0 else "Door"
@@ -402,6 +415,21 @@ static func _add_leaf(root: Node, parent: Node, called: String, leaf: Dictionary
 	solid.shape = box
 	var middle: Vector3 = leaf.foot + Vector3.UP * box.size.y / 2.0 + leaf.into * (opening.thick / 2.0 - HouseShape.LEAF / 2.0)
 	solid.transform = Transform3D(Basis(leaf.along, Vector3.UP, (leaf.along as Vector3).cross(Vector3.UP)), middle - leaf.at.origin)
+	var bows: Array[PackedVector3Array] = leaf.bows
+	if not bows.is_empty():
+		# As far as its boards bow, for whoever comes by it when it is open.
+		var hull := PackedVector3Array()
+		var half: Vector3 = (leaf.along as Vector3) * signf((leaf.along as Vector3).dot(leaf.edge - leaf.foot)) * leaf.wide / 2.0
+		var off := PackedVector3Array()
+		for i in bows[0].size():
+			for way: float in [1.0, -1.0]:
+				for side: float in [-0.5, 0.5]:
+					hull.append((half * way + leaf.into * side * HouseShape.LEAF + bows[0 if way > 0.0 else 1][i]) * solid.basis + Vector3.UP * box.size.y * (float(i) / (bows[0].size() - 1) - 0.5))
+			off.append((bows[0][i] + bows[1][i]) / 2.0)
+		var bowed := ConvexPolygonShape3D.new()
+		bowed.points = hull
+		solid.shape = bowed
+		body.set_meta(HouseBend.LEAF_BOWS, off)
 	return body
 
 

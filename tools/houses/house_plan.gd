@@ -232,6 +232,8 @@ class Room:
 	var hearth: Hearth
 	## What is in the way in it: the stair, its well, the chimney.
 	var taken: Array[Rect2] = []
+	## Those of them that a chimney goes up behind which comes from a room under it, where _go_on_up() has none (#541).
+	var breasts: Array[Rect2] = []
 	## What has to stay free: before the doors, the stair and the hearth.
 	var free: Array[Rect2] = []
 	## [{"for", "rect"}], where the furniture has its place.
@@ -252,7 +254,7 @@ class Opening:
 	var thick := WALL
 	## The room on the side of the lower x or z, and on the other; null outside.
 	var rooms: Array[Room] = [null, null]
-	## Of a door: into which of them it opens, and whether its hinge is at the higher end.
+	## Of a door: to the side of which of them it opens, the outside too when a hearth stands right before it in the room, and whether its hinge is at the higher end.
 	var into := 0
 	var hinge_high := false
 	var turns := 90.0
@@ -629,6 +631,7 @@ func _make() -> void:
 		return
 	_settle_roofs()
 	_raise_roofs()
+	_take_flues()
 	_add_stairs()
 	_dress_stairs()
 	if not problem.is_empty():
@@ -641,9 +644,39 @@ func _make() -> void:
 	_add_windows()
 	_place_furniture()
 	_put_in_place()
+	_turn_doors()
 	var lost := unreachable()
 	if not lost.is_empty():
 		problem = "there is no way to %s" % ", ".join(lost)
+
+
+## A door with a hearth or a stair right before it on the side that it opens to opens to the other side (#542): hung at either end it would be in the way there, or go through that.
+func _turn_doors() -> void:
+	for door in openings:
+		if door.kind != "door" or not _is_before(door, door.into) or door.rooms[1 - door.into] != null and _is_before(door, 1 - door.into):
+			continue
+		door.into = 1 - door.into
+		door.turns = 105.0
+		var is_x := door.along == "x"
+		var flight := outside_stairs.filter(func(stair: Outside) -> bool: return stair.door == door)
+		if not flight.is_empty():
+			# At the end of the landing, not across the way from the steps.
+			door.hinge_high = (flight[0].way.x if is_x else flight[0].way.y) > 0.0
+			continue
+		# Before the longer part of the wall.
+		var room: Room = door.rooms[door.into] if door.rooms[door.into] != null else door.rooms[1 - door.into]
+		var wall := Vector2(room.rect.position.x, room.rect.end.x) if is_x else Vector2(room.rect.position.y, room.rect.end.y)
+		door.hinge_high = wall.y - door.middle > door.middle - wall.x
+
+
+## Whether something that is always there stands in the way of the leaf of [param door], straight before it, in the room on its [param side].
+func _is_before(door: Opening, side: int) -> bool:
+	if door.rooms[side] == null:
+		return false
+	var way := -1.0 if side == 0 else 1.0
+	var from := door.place(door.middle - door.wide / 2.0, way * door.thick / 2.0)
+	var before := Rect2(from, door.place(door.middle + door.wide / 2.0, way * (door.thick / 2.0 + door.wide + 0.1)) - from).abs()
+	return door.rooms[side].taken.any(func(rect: Rect2) -> bool: return rect.intersects(before.grow(-0.02)))
 
 
 ## The ids of the rooms that one can't get to from outside, by the doors and the stairs.
@@ -772,6 +805,31 @@ func _go_on_up(hearth: Hearth) -> void:
 		strip = strip.intersection(one.rect)
 		if strip.has_area():
 			one.taken.append(strip)
+
+
+## A chimney has a breast in every other room that it goes through too, or it would hang there out of the roof (#541): where the low wall under the roof stands right before that of the room below, on the
+## second floor over its hearth, and in the upper room of a wing. There it is as wide as below, and so deep that the chimney, which goes to the ridge, is in it (HouseShape.loose_flues looks whether it is).
+func _take_flues() -> void:
+	const BEFORE_LOW := 0.26
+	const EACH_FLOOR := 0.14
+	const LEAST := 0.25
+	for hearth in hearths:
+		for one in rooms if hearth.has_stack else []:
+			var up := one.floor_number - hearth.room.floor_number
+			if up < 1 or one.block != hearth.room.block or one.is_bare or one.taken.any(func(taken: Rect2) -> bool: return hearth.rect.grow(0.05).encloses(taken)):
+				continue
+			var is_low := absf(_edge(hearth.rect, hearth.side) - _edge(one.rect, hearth.side)) > 0.05
+			var more := (BEFORE_LOW if is_low else 0.0) + EACH_FLOOR * (up - 1)
+			var into: Side = {"left": SIDE_RIGHT, "right": SIDE_LEFT, "back": SIDE_BOTTOM, "front": SIDE_TOP}[hearth.side]
+			var breast := hearth.rect.grow_side(into, more)
+			if is_low:
+				# A chimney leans over as it goes up: before a low wall that is before the hearth too, a breast is at least so deep.
+				var deep := absf(_edge(breast, {"left": "right", "right": "left", "back": "front", "front": "back"}[hearth.side]) - _edge(one.rect, hearth.side))
+				breast = breast.grow_side(into, maxf(LEAST - deep, 0.0))
+			breast = breast.intersection(one.rect)
+			if minf(breast.size.x, breast.size.y) > 0.05:
+				one.breasts.append(breast)
+				one.taken.append(breast)
 
 
 func _new_block(id: String, kind: String) -> Block:
@@ -1956,6 +2014,7 @@ func _put_in_place() -> void:
 	for one in rooms:
 		one.rect = move.call(one.rect)
 		one.taken.assign(one.taken.map(move))
+		one.breasts.assign(one.breasts.map(move))
 		one.free.assign(one.free.map(move))
 		for thing in one.furniture:
 			thing.rect = move.call(thing.rect)

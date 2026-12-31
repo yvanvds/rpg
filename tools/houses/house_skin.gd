@@ -69,6 +69,8 @@ var solid := PackedVector3Array()
 var shade := PackedVector3Array()
 ## Of each triangle of [member shade] the surface it is of.
 var shade_of := PackedStringArray()
+## Of each timber, on the plan: [{"path": PackedVector3Array, "wide", "deep", "out": the way that it is deep, "gaps": where it isn't}].
+var timbers: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 ## How worn the edges of a box are, against those in a house.
 var wear := 1.0
@@ -306,7 +308,9 @@ func _slope(name: String, points: PackedVector3Array, normals: PackedVector3Arra
 
 ## A timber along [param path], the middle of it, [param wide] across and [param deep] along [param out], the way its face looks. Somebody hewed it out of a tree: it is nowhere quite as wide, its edges
 ## are where the round of the trunk left them, and with [param bow] it bends as it grew.
-func timber(name: String, path: PackedVector3Array, wide: float, deep: float, out: Vector3, soot := 0.0, is_what := SEEN, bow := 1.0) -> void:
+func timber(name: String, path: PackedVector3Array, wide: float, deep: float, out: Vector3, soot := 0.0, is_what := SEEN, bow := 1.0, gaps: Array[Vector2] = []) -> void:
+	if name.ends_with("/timber"):
+		timbers.append({"path": path, "wide": wide, "deep": deep, "out": out, "gaps": gaps})
 	var length := 0.0
 	for i in range(1, path.size()):
 		length += path[i].distance_to(path[i - 1])
@@ -318,6 +322,7 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 	var steps: Dictionary[int, Vector3] = {}
 	if name.begins_with("outside/"):
 		steps = _steps_of(points, out)
+	var cuts := _cuts_of(points, gaps, steps)
 	if hand != null:
 		bow *= hand.bow
 	var tile: float = TILES[name.get_file()]
@@ -350,6 +355,9 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 	var before := PackedInt32Array()
 	var ring := PackedVector3Array()
 	for i in points.size():
+		# Whether it is there before this place and after it.
+		var is_before := i > 0 and not _is_in_gap(gaps, (shares[i - 1] + shares[i]) / 2.0 * length)
+		var is_after := i < points.size() - 1 and not _is_in_gap(gaps, (shares[i] + shares[i + 1]) / 2.0 * length)
 		var dice := rng.state
 		var way := (middles[mini(i + 1, points.size() - 1)] - middles[maxi(i - 1, 0)]).normalized()
 		var side := way.cross(outs[i]).normalized()
@@ -371,18 +379,18 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 		var here := PackedInt32Array()
 		var around := 0.0
 		# Dirty where it goes into another.
-		var dirt := 0.55 if i in [0, points.size() - 1] else 0.0
-		for corner in 9:
+		var dirt := 0.55 if is_before != is_after else 0.0
+		for corner in 9 if is_before or is_after else 0:
 			var k := corner % 8
 			here.append(on.add(ring[k], ways[k], way.cross(ways[k]).normalized(), starts + Vector2(around, shares[i] * length) / tile, soot, own, dirt))
 			around += ring[k].distance_to(ring[(k + 1) % 8])
-		for corner in 8 if i > 0 else 0:
+		for corner in 8 if is_before else 0:
 			_two(on, [before[corner], before[corner + 1], here[corner + 1], here[corner]], ways[corner] + ways[(corner + 1) % 8])
-		if steps.has(i):
+		if steps.has(i) or cuts.has(i):
 			# The dice fall for the rest of the house as if it were not there.
 			rng.state = dice
-		if i in [0, points.size() - 1]:
-			var end := way * (-1.0 if i == 0 else 1.0)
+		if is_before != is_after:
+			var end := way * (-1.0 if is_after else 1.0)
 			var corners := PackedInt32Array()
 			for k in 8:
 				var at := ring[k] - middles[i]
@@ -426,6 +434,33 @@ func _steps_of(points: PackedVector3Array, out: Vector3) -> Dictionary[int, Vect
 	return steps
 
 
+## Puts a point into [param points] where each of [param gaps] begins and ends, and says which those are; [param steps] goes on being of the same points as before.
+static func _cuts_of(points: PackedVector3Array, gaps: Array[Vector2], steps: Dictionary[int, Vector3]) -> Dictionary[int, bool]:
+	var cuts: Dictionary[int, bool] = {}
+	for gap in gaps:
+		for end: float in [gap.x, gap.y]:
+			var gone := 0.0
+			for i in range(1, points.size()):
+				var long := points[i].distance_to(points[i - 1])
+				if end > gone + 0.001 and end < gone + long - 0.001:
+					points.insert(i, points[i - 1].lerp(points[i], (end - gone) / long))
+					for of: Dictionary in [steps, cuts]:
+						var later := of.keys().filter(func(k: int) -> bool: return k >= i)
+						later.reverse()
+						for k: int in later:
+							of[k + 1] = of[k]
+							of.erase(k)
+					cuts[i] = true
+					break
+				gone += long
+	return cuts
+
+
+## Whether [param at], in metres along a timber, is in one of its [param gaps].
+static func _is_in_gap(gaps: Array[Vector2], at: float) -> bool:
+	return gaps.any(func(gap: Vector2) -> bool: return at > gap.x and at < gap.y)
+
+
 func _two(on: Surface, four: Array, normal: Vector3) -> void:
 	_three(on, four[0], four[1], four[2], normal)
 	_three(on, four[0], four[2], four[3], normal)
@@ -450,8 +485,8 @@ func _block(middle: Vector3, basis: Basis, size: Vector3, name: String, is_what:
 
 
 ## A sawed or a cut piece round [param middle], its [param size] along the ways of [param basis]: a board, a slab, a bar. Its corners are not quite where they should be and its edges are worn. Its texture
-## goes along the longest side, or with [param grain] along that way of the basis.
-func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := ALL, soot := 0.0, grain := -1, own := Vector2.INF) -> void:
+## goes along the longest side, or with [param grain] along that way of the basis. Along the y of its basis it is in [param parts], so that it bends with a wall that bows (HouseBend.parts).
+func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := ALL, soot := 0.0, grain := -1, own := Vector2.INF, parts := 1) -> void:
 	if is_what & ~SEEN:
 		_block(middle, basis, size, name, is_what & ~SEEN)
 	if not is_what & SEEN:
@@ -472,44 +507,52 @@ func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := 
 	for i in 8:
 		offs.append(Vector3(rng.randf_range(-1.0, 1.0) * minf(half.x * 0.05, 0.012), rng.randf_range(-1.0, 1.0) * minf(half.y * 0.05, 0.012), rng.randf_range(-1.0, 1.0) * minf(half.z * 0.05, 0.012)))
 	var found: Dictionary[Vector4i, int] = {}
-	# The corner of the box at (x, y, z), each -1 or 1, as the face across [axis] has it.
+	# The corner of the box at (x, y, z), each -1 or 1 but y, which goes from -parts to parts, as the face across [axis] has it.
 	var corner := func(axis: int, sides: Vector3i) -> int:
 		var key := Vector4i(axis, sides.x, sides.y, sides.z)
 		if not found.has(key):
-			var place := offs[(sides.x + 1) / 2 + (sides.y + 1) + (sides.z + 1) * 2]
+			var below := (sides.x + 1) / 2 + (sides.z + 1) * 2
+			var up := float(sides.y) / parts
+			var place := offs[below].lerp(offs[below + 2], (up + 1.0) / 2.0)
+			var ways := Vector3(sides.x, up, sides.z)
 			for k in 3:
-				place[k] += sides[k] * (half[k] - (worn if k != axis else 0.0))
+				place[k] += ways[k] * (half[k] - (worn if k != axis else 0.0))
 			var u := along if along != axis else (axis + 1) % 3
 			var v := 3 - axis - u
 			var uv := Vector2(place[u], place[v]) / tile + starts
 			if is_board:
 				uv.y = (FIRST_BOARD + board + 0.05 + 0.9 * (place[v] / size[v] + 0.5)) / BOARDS_ACROSS
-			found[key] = on.add(bend(middle + basis * place), basis[axis] * sides[axis], basis[u], uv, soot, own, 0.0)
+			var looks := basis[axis] * signf(sides[axis])
+			found[key] = on.add(bend(middle + basis * place), looks if parts == 1 else _bent_way(middle + basis * place, looks), basis[u], uv, soot, own, 0.0)
 		return found[key]
 	for axis in 3:
 		var u := (axis + 1) % 3
 		var v := (axis + 2) % 3
 		for way: int in [-1, 1]:
-			var four := []
-			for one: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
-				var sides := Vector3i()
-				sides[axis] = way
-				sides[u] = one[0]
-				sides[v] = one[1]
-				four.append(corner.call(axis, sides))
-			_two(on, four, basis[axis] * way)
+			for part in parts if axis != 1 else 1:
+				var four := []
+				for one: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+					var sides := Vector3i()
+					sides[axis] = way
+					sides[u] = one[0]
+					sides[v] = one[1]
+					sides.y = sides.y * parts if axis == 1 else 2 * part - parts + 1 + sides.y
+					four.append(corner.call(axis, sides))
+				_two(on, four, basis[axis] * way)
 			# The edge between this face and the next, and the corner of three.
 			for other: int in [-1, 1]:
-				var a := Vector3i()
-				a[axis] = way
-				a[u] = other
-				var b := a
-				a[v] = -1
-				b[v] = 1
-				_two(on, [corner.call(axis, a), corner.call(axis, b), corner.call(u, b), corner.call(u, a)], basis[axis] * way + basis[u] * other)
-				if axis == 0:
-					for one: Vector3i in [a, b]:
-						_three(on, corner.call(0, one), corner.call(1, one), corner.call(2, one), basis * Vector3(one))
+				for part in parts if v == 1 else 1:
+					var a := Vector3i()
+					a[axis] = way
+					a[u] = other
+					a.y *= parts
+					var b := a
+					a[v] = -1 if v != 1 else 2 * part - parts
+					b[v] = 1 if v != 1 else 2 * part - parts + 2
+					_two(on, [corner.call(axis, a), corner.call(axis, b), corner.call(u, b), corner.call(u, a)], basis[axis] * way + basis[u] * other)
+					if axis == 0:
+						for one: Vector3i in [a, b]:
+							_three(on, corner.call(0, one), corner.call(1, one), corner.call(2, one), basis * Vector3(one.x, signi(one.y), one.z))
 
 
 ## A stone, or anything that was never flat, round [param middle]: its edges are as [param round] as that many metres, and it is [param rough] by so many.

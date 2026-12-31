@@ -327,7 +327,7 @@ func _build_underside(block: HousePlan.Block) -> void:
 				var t := i / 5.0
 				path.append(Vector3(side - way * (0.06 + 0.95 * t - 0.16 * sin(PI * t)), y - 1.15 + 1.05 * t + 0.16 * sin(PI * t), z))
 			skin.timber("outside/timber", path, 0.17, 0.16, Vector3.BACK, 0.0, HouseSkin.SEEN, 0.3)
-			_beam(Vector3(side - way * 0.03, 0.1, z), Vector3(side - way * 0.03, y, z), 0.22, 0.2, Vector3.BACK, true)
+			shape.cut_timber("outside/timber", PackedVector3Array([Vector3(side - way * 0.03, 0.1, z), Vector3(side - way * 0.03, y, z)]), 0.22, 0.2, Vector3.BACK, HouseSkin.SEEN | HouseSkin.SOLID, 0.6)
 
 
 ## What isn't finished: posts and beams on their stones, one wall woven, and a cradle that somebody couldn't wait to hang there.

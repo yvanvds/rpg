@@ -23,7 +23,7 @@
 		{"thing": "shelter", "at": [8.8, -6.0], "faces": 5, "how": {"wide": 4.6, "deep": 3.0, "roof": "boards", "high": 2.55, "hewn": true, "walls": ["back"]}},
 		{"thing": "workbench", "at": [8.6, -6.7], "faces": 5, "how": {"drawing": true}},
 		{"thing": "hive_half_done", "at": [10.5, -5.4], "faces": -16},
-		{"thing": "wheel", "at": [6.3, -6.7], "faces": 26, "how": {"wide": 1.25}},
+		{"thing": "wheel", "at": [6.9, -6.93], "faces": 8, "how": {"wide": 1.25}},
 		{"thing": "crate", "at": [7.0, -1.0], "faces": -7, "how": {"long": 1.2, "high": 0.8, "wide": 0.8, "text": "REFUSED"}},
 		{"thing": "crate", "at": [7.3, -2.3], "faces": 11, "how": {"long": 1.2, "high": 0.6, "wide": 0.8}},
 		{"thing": "stave_pile", "at": [10.6, -1.2], "faces": 98, "how": {"long": 1.6}},

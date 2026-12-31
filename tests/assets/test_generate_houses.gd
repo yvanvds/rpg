@@ -8,6 +8,8 @@ extends GutTest
 ##   back of anything, and no thatch is in a room.
 ## - A wall has a thickness, and a window is at the same place on both sides of it.
 ## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
+## - A chimney has a breast in each room that it goes through, a part that is higher than the older one has a wall over the roof of that, and two walls of boards end behind the post in their corner.
+## - Where the walls bow, as in a house that was built as a boat, the doors and the boards under the stair are bent with them, and nothing gapes.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
 
 const GenerateHouses := preload("res://tools/generate_houses.gd")
@@ -193,11 +195,14 @@ static func _wrong(plan: HousePlan) -> PackedStringArray:
 			var aside := Vector2(way.y, way.x).abs() * 0.3
 			if inside != null and [-1.0, 1.0].any(func(off: float) -> bool: return plan.ceiling(inside, door.place(door.middle) + way * (door.thick / 2.0 + 0.4) + aside * off) < inside.y + 2.5):
 				wrong.append("one hits one's head at %s in %s" % [called, inside.id])
-		# Where its leaf turns nothing stands: the chimney, a stair or a bed.
+		# Where its leaf turns nothing stands: the chimney, a stair or a bed. It only opens to the outside when that can't be in the room (#542).
 		var into := door.rooms[door.into]
 		if into == null:
-			wrong.append("%s opens to the outside" % called)
+			if not plan._is_before(door, 1 - door.into):
+				wrong.append("%s opens to the outside" % called)
 			continue
+		if plan._is_before(door, door.into):
+			wrong.append("%s opens against a hearth or a stair" % called)
 		var before := (Vector2.DOWN if door.along == "x" else Vector2.RIGHT) * (1.0 if door.into == 1 else -1.0)
 		var free := Rect2(door.place(door.middle) + before * (door.thick / 2.0 + 0.45) - Vector2.ONE * 0.4, Vector2.ONE * 0.8)
 		if (into.taken + into.furniture.map(func(one: Dictionary) -> Rect2: return one.rect)).any(func(rect: Rect2) -> bool: return rect.grow(-0.03).intersects(free)):
@@ -727,7 +732,270 @@ func test_no_post_is_cut_off_where_the_wall_comes_out_over_it() -> void:
 	assert_eq(out_sides, 1, "it lies aside of the old walls, so on one side it comes out")
 
 
+# -- Timbers and openings (#539) ----------------------------------------------------
+
+func test_no_timber_goes_across_a_door_or_a_window() -> void:
+	# Low walls under a hull, as at the Wadlows': the plates on them, outside and inside, are at the height of a hip, in the way of the doors through them.
+	const SHED := {"kind": "shed", "years_ago": 20, "side": "right", "against": "room", "rooms": [{"id": "shed", "name": "the shed", "floor": 0, "use": "store"}]}
+	const BUILT := {"room": {"ridge": "z", "deep": 8.2, "long": 5.4, "walls": 1.3, "pitch": 1.15, "windows_at": ["front", "back"], "hearth_at": "back"}, "shed": {"deep": 3.4, "long": 4.2, "walls": 2.5, "pitch": 0.8, "from": 2.0}}
+	var first := SMALL[0].merged({"built_of": {"roof": "the hull of a barge, tarred", "frame": "its ribs"}})
+	var low := HouseShape.new(HousePlan.of([first, SHED], SEED, BUILT), SEED)
+	assert_eq(low.plan.problem, "")
+	assert_gt(low.skin.timbers.filter(func(one: Dictionary) -> bool: return not one.gaps.is_empty()).size(), 1, "the plates end at the doors")
+	assert_eq(low.across_openings(), "")
+	# And one sees none: what is of oak in the front door, at the height of a hip and of a chest, is only at its edges.
+	var door: HousePlan.Opening = low.plan.front_door
+	for name: String in ["outside/timber", "inside/timber"]:
+		var surface: HouseSkin.Surface = low.skin.surfaces[name]
+		var faces := PackedVector3Array()
+		for i in surface.indices:
+			faces.append(surface.vertices[i])
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		for share: float in [0.2, 0.5, 0.8]:
+			for i in 14:
+				var place := door.place(door.middle + door.wide * (share - 0.5))
+				var at := Vector3(place.x, door.y + 0.3 + i * 0.1, place.y)
+				assert_true(mesh.intersect_segment(low.skin.bend(at - Vector3.BACK * 0.4), low.skin.bend(at + Vector3.BACK * 0.4)).is_empty(), "%s at %.1f of the front door, %.1f m up" % [name, share, at.y - door.y])
+	for history: Array in [SMALL, LARGE, ODD, TALL, STONE]:
+		assert_eq(_shape(history).across_openings(), "", history[-1].kind)
+
+
+func test_a_timber_across_a_door_is_found() -> void:
+	var shape := HouseShape.new(HousePlan.of(SMALL, SEED), SEED)
+	var door: HousePlan.Opening = shape.plan.front_door
+	var beam := func(y: float) -> PackedVector3Array: return PackedVector3Array([Vector3(door.middle - 1.5, door.y + y, door.at + 0.18), Vector3(door.middle + 1.5, door.y + y, door.at + 0.18)])
+	shape.skin.timber("outside/timber", beam.call(door.high + 0.1), 0.17, 0.12, Vector3.BACK)
+	assert_eq(shape.across_openings(), "", "over it one may lie")
+	shape.cut_timber("outside/timber", beam.call(1.0), 0.17, 0.12, Vector3.BACK)
+	assert_eq(shape.across_openings(), "", "one that ends at its posts")
+	shape.skin.timber("outside/timber", beam.call(1.0), 0.17, 0.12, Vector3.BACK)
+	assert_string_contains(shape.across_openings(), "a timber crosses the door from room to outside, 1.00 m")
+
+
+func test_what_is_left_of_a_timber_with_a_gap_is_as_it_was() -> void:
+	var corners := []
+	var dice := []
+	for gaps: Array[Vector2] in [[] as Array[Vector2], [Vector2(1.0, 2.1)] as Array[Vector2]]:
+		var skin := HouseSkin.new(SEED)
+		skin.timber("inside/timber", PackedVector3Array([Vector3.ZERO, Vector3(4.0, 0.0, 0.0)]), 0.2, 0.15, Vector3.BACK, 0.0, HouseSkin.SEEN, 1.0, gaps)
+		corners.append(skin.surfaces["inside/timber"].vertices)
+		dice.append(skin.rng.state)
+	assert_eq(dice[0], dice[1], "the rest of the house is the same with it")
+	var whole := Array(corners[0])
+	for at: Vector3 in corners[1]:
+		assert_false(at.x > 1.05 and at.x < 2.05, "nothing is in the gap: %s" % at)
+		if at.x < 0.8 or at.x > 2.3:
+			assert_true(whole.any(func(one: Vector3) -> bool: return one.distance_to(at) < 0.002), "%s was there before" % at)
+
+
+# -- Open doors (#542) ---------------------------------------------------------------
+
+func test_a_door_with_a_hearth_right_before_it_opens_to_the_outside() -> void:
+	var plan := HousePlan.of(SMALL, SEED)
+	var door: HousePlan.Opening = plan.front_door
+	var room := door.rooms[door.into]
+	assert_not_null(room, "a door opens into the house")
+	# As in a narrow lean-to: beside the middle of the doorway, and nearer than the leaf is wide.
+	var foot := door.place(door.middle, -door.thick / 2.0 - 1.05)
+	room.taken.append(Rect2(foot - Vector2(0.0, 0.9), Vector2(2.1, 0.9)))
+	assert_true(plan._is_before(door, door.into))
+	plan._turn_doors()
+	assert_null(door.rooms[door.into])
+	assert_eq(door.hinge_high, room.rect.end.x - door.middle > door.middle - room.rect.position.x, "against the longer part of the wall")
+	plan._turn_doors()
+	assert_null(door.rooms[door.into], "and it stays so")
+	var shape := HouseShape.new(plan, SEED)
+	assert_eq(shape.free_doors(), "")
+	var root := GenerateHouses._scene_of(shape, null, {}, {})
+	autofree(root)
+	var front: HouseDoor = root.doors().filter(func(one: HouseDoor) -> bool: return one.called == "Front door")[0]
+	assert_eq(front.leads, PackedStringArray([room.id, ""]))
+	assert_gt(front.way.z, 0.9, "out of the front")
+	var leaf: Vector3 = front.transform * Transform3D(Basis(Vector3.UP, front.turns)) * (front.get_node(^"Leaf/Shape") as Node3D).position
+	assert_gt(leaf.z, front.position.z + 0.3, "open, it stands before the house")
+
+
+func test_an_open_door_goes_through_nothing() -> void:
+	for history: Array in [SMALL, LARGE, ODD, TALL, STONE]:
+		assert_eq(_shape(history).free_doors(), "", history[-1].kind)
+	# A post where its far end comes: it opens less far, and one that it can't stay clear of is refused.
+	for is_stuck: bool in [false, true]:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED), SEED)
+		var door: Dictionary = shape.doors.filter(func(found: Dictionary) -> bool: return found.opening == shape.plan.front_door)[0]
+		var most: float = absf(rad_to_deg(door.turns))
+		assert_eq(shape.free_doors(), "")
+		assert_almost_eq(absf(rad_to_deg(door.turns)), most, 0.01, "a door that is free stays as it was")
+		if not is_stuck:
+			_add_post(shape, door, deg_to_rad(most), 0.05)
+			assert_eq(shape.free_doors(), "")
+			assert_between(absf(rad_to_deg(door.turns)), 70.0, most - 1.0)
+		else:
+			_add_post(shape, door, deg_to_rad(80.0), 1.0)
+			assert_string_contains(shape.free_doors(), "the door from room to outside goes through something")
+
+
+## Puts something [param wide] before [param door] of [param shape], where the end of its leaf is when it is open as far as [param turns].
+func _add_post(shape: HouseShape, door: Dictionary, turns: float, wide: float) -> void:
+	var hinge: Vector3 = door.at.origin
+	var shut: Vector3 = door.along * signf((door.along as Vector3).dot(door.foot - hinge))
+	var at: Vector3 = hinge + (shut * cos(turns) + door.into * sin(turns)) * door.wide * 0.8 + Vector3.UP
+	shape.skin.box("inside/timber", shape.skin.bender.back(at), Basis.IDENTITY, Vector3(wide, 2.4, wide), HouseSkin.SEEN)
+
+
+# -- Walls that bow (#540) -------------------------------------------------------------
+
+## The house of SMALL and one with a stair, each with walls that go out and in again as those of a boat.
+func _bowed() -> Array[HouseShape]:
+	if not _shapes.has("bowed"):
+		var made: Array[HouseShape] = []
+		for history: Array in [SMALL, LARGE.slice(0, 3)]:
+			made.append(HouseShape.new(HousePlan.of(history, SEED, {"house": {"bulge": 0.42}}), SEED))
+		_shapes.bowed = made
+	return _shapes.bowed
+
+
+static func _seen(skin: HouseSkin, name: String) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for index in skin.surfaces[name].indices:
+		faces.append(skin.surfaces[name].vertices[index])
+	var mesh := TriangleMesh.new()
+	mesh.create_from_faces(faces)
+	return mesh
+
+
+func test_a_shut_door_closes_its_opening_in_a_wall_that_bows() -> void:
+	for shape in _bowed():
+		assert_eq(shape.plan.problem, "")
+		var bender := shape.skin.bender
+		var most := 0.0
+		for door in shape.doors:
+			var opening: HousePlan.Opening = door.opening
+			var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
+			var into := (Vector3.BACK if opening.along == "x" else Vector3.RIGHT) * (-1.0 if opening.into == 0 else 1.0)
+			var foot := (Vector3(0.0, 0.0, opening.at) if opening.along == "x" else Vector3(opening.at, 0.0, 0.0)) + along * opening.middle + Vector3.UP * opening.y + into * (opening.thick / 2.0 - HouseShape.LEAF / 2.0)
+			var leaf := _seen(door.skin, "inside/paint" if opening.is_outside() else "inside/boards")
+			var open := 0
+			for i in 12:
+				for side: float in [-1.0, 1.0]:
+					var at := foot + along * side * (opening.wide / 2.0 - 0.03) + Vector3.UP * opening.high * (i + 0.5) / 12.0
+					most = maxf(most, absf((bender.at(at) - bender.at(foot + along * side * (opening.wide / 2.0 - 0.03))).dot(into)))
+					if leaf.intersect_segment(bender.at(at - into * 0.06), bender.at(at + into * 0.06)).is_empty():
+						open += 1
+			assert_eq(open, 0, "the %s from %s" % [opening.kind, opening.rooms.map(func(room: HousePlan.Room) -> String: return room.id if room != null else "outside")])
+		assert_gt(most, 0.15, "its walls do bow at a door")
+		assert_eq(shape.free_doors(), "", "and each can be opened")
+
+
+func test_what_is_solid_of_a_bent_door_is_where_its_boards_are() -> void:
+	var house: House = autofree(GenerateHouses.make({"seed": SEED, "history": SMALL, "built": {"house": {"bulge": 0.42}}, "hearths": "never"}, 0)[0])
+	for door in house.doors():
+		var shape := door.get_node(^"Leaf/Shape") as CollisionShape3D
+		var solid := AABB(shape.transform * (shape.shape as ConvexPolygonShape3D).points[0], Vector3.ZERO)
+		for point in (shape.shape as ConvexPolygonShape3D).points:
+			solid = solid.expand(shape.transform * point)
+		var seen := (door.get_node(^"Leaf/Mesh") as MeshInstance3D).mesh.get_aabb()
+		assert_true(solid.grow(0.12).encloses(seen) and seen.grow(0.12).encloses(solid), "%s against %s" % [solid, seen])
+
+
+func test_nothing_is_open_under_a_stair_in_a_house_that_bows() -> void:
+	var shape := _bowed()[1]
+	var bender := shape.skin.bender
+	var stair: HousePlan.Stair = shape.plan.stairs[0]
+	var boards := _seen(shape.skin, "inside/boards")
+	var solid := TriangleMesh.new()
+	solid.create_from_faces(shape.solid())
+	var way := Vector3(stair.way.x, 0.0, stair.way.y)
+	var out := Vector3(stair.open.x, 0.0, stair.open.y)
+	var middle := Vector3(stair.rect.get_center().x, stair.from.y, stair.rect.get_center().y)
+	# The corner of its side and its high end.
+	var last := (stair.steps() - 1) * stair.tread() - absf(Vector3(stair.rect.size.x, 0.0, stair.rect.size.y).dot(way)) / 2.0
+	var corner := middle + way * last + out * absf(Vector3(stair.rect.size.x, 0.0, stair.rect.size.y).dot(out)) / 2.0
+	for i in 12:
+		var at := corner + Vector3.UP * lerpf(0.1, HousePlan.STOREY - HousePlan.BOARDS - 0.3, i / 11.0)
+		for mesh: TriangleMesh in [boards, solid]:
+			var called := "%.2f m up, %s" % [at.y - middle.y, "seen" if mesh == boards else "solid"]
+			assert_false(mesh.intersect_segment(bender.at(at - way * 0.05 + out * 0.07), bender.at(at - way * 0.05 - out * 0.07)).is_empty(), "its side, " + called)
+			assert_false(mesh.intersect_segment(bender.at(at - out * 0.05 + way * 0.07), bender.at(at - out * 0.05 - way * 0.07)).is_empty(), "its end, " + called)
+
+
 # -- A cellar (#512) --------------------------------------------------------------
+
+## A room with a hearth and a loft over it, whose low wall stands right before the wall of the room below.
+func _with_loft() -> HouseShape:
+	var history: Array[Dictionary] = [ODD[0], ODD[1]]
+	return HouseShape.new(HousePlan.of(history, SEED, {"hall": {"deep": 5.2, "pitch": 1.28, "chimney": "clay"}, "roof": {"stair_at": "left"}}), SEED)
+
+
+func test_a_chimney_has_a_breast_in_each_room_that_it_goes_through() -> void:
+	var loft := _with_loft()
+	assert_eq(loft.plan.problem, "")
+	assert_eq(loft.plan.room("roof").breasts.size(), 1, "in a loft whose low wall is before the hearth")
+	assert_eq(loft.loose_flues(), "")
+	# The upper room of a wing, and a second floor.
+	var history := LARGE.duplicate(true)
+	history[3].rooms[0].hearth = true
+	history.append({"kind": "roof_room", "years_ago": 4, "against": "old", "stair": {"kind": "ladder", "from": "old"}, "rooms": [{"id": "loft", "name": "the loft", "floor": 2, "use": "store"}]})
+	var plan: HousePlan = HousePlan.of(history, SEED, {"loft": {"over_all": true}})
+	assert_eq(plan.problem, "")
+	assert_eq(HouseShape.new(plan, SEED).loose_flues(), "")
+	for id: String in ["above", "loft"]:
+		assert_eq(plan.room(id).breasts.size(), 1, id)
+		for opening in plan.openings_of(plan.room(id)):
+			assert_false(opening.rect().grow(0.1).intersects(plan.room(id).breasts[0]), "a window of %s is behind the chimney" % id)
+
+
+func test_a_chimney_that_hangs_in_a_room_is_found() -> void:
+	var shape := _with_loft()
+	var loft := shape.plan.room("roof")
+	loft.taken.erase(loft.breasts[0])
+	assert_string_contains(shape.loose_flues(), "the chimney of hall hangs")
+	assert_string_contains(shape.loose_flues(), "of roof")
+
+
+func test_a_part_that_is_higher_than_the_older_one_is_closed_over_its_roof() -> void:
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "shed", "years_ago": 50, "side": "right", "against": "room", "rooms": [{"id": "smoke", "name": "the smokehouse", "floor": 0, "use": "work"}]}]
+	var shape := HouseShape.new(HousePlan.of(history, SEED, {"smoke": {"walls": 4.6, "pitch": 1.5, "deep": 5.2}}), SEED)
+	assert_eq(shape.plan.problem, "")
+	var newer := shape.plan.room("smoke").block
+	var side := signf(newer.rect.get_center().x)
+	var mesh := _wall_mesh(shape)
+	var older: RefCounted = shape._roof_of[shape.plan.blocks[0]]
+	var own: RefCounted = shape._roof_of[newer]
+	var count := 0
+	for i in 30:
+		var at := Vector2(newer.rect.position.x if side > 0.0 else newer.rect.end.x, lerpf(newer.rect.position.y, newer.rect.end.y, (i + 0.5) / 30.0))
+		for share: float in [0.2, 0.5, 0.8]:
+			var low: float = older.top(at - Vector2(side * 0.2, 0.0))
+			var high: float = own.under(at + Vector2(side * 0.2, 0.0))
+			if not is_finite(low) or high - low < 0.4:
+				continue
+			count += 1
+			var place := shape.skin.bend(Vector3(at.x, lerpf(low, high, share), at.y))
+			var hit := mesh.intersect_ray(place - Vector3(side * 0.9, 0.0, 0.0), Vector3(side, 0.0, 0.0))
+			assert_false(hit.is_empty(), "one sees the sky at %s" % place)
+			if not hit.is_empty():
+				assert_string_starts_with(shape.skin.shade_of[hit.face_index], "outside/")
+				assert_lt(absf(hit.position.x - place.x), 0.6, "its wall stands at the end of its roof, at %s" % place)
+	assert_gt(count, 20, "it is higher than the older part")
+
+
+func test_the_boards_of_two_walls_end_behind_the_post_in_their_corner() -> void:
+	# A new part is of thin wood.
+	var history := SMALL.duplicate(true)
+	history[1].years_ago = 5
+	var shape := HouseShape.new(HousePlan.of(history, SEED), SEED)
+	var outer := shape.plan.room("shed").block.outer()
+	for corner: Vector2 in [outer.position, Vector2(outer.end.x, outer.position.y)]:
+		var posts := shape.skin.timbers.filter(func(one: Dictionary) -> bool:
+			var path: PackedVector3Array = one.path
+			return absf(path[0].x - path[-1].x) < 0.01 and path[-1].y - path[0].y > 1.0 and Vector2(path[0].x, path[0].z).distance_to(corner) < 0.2)
+		assert_eq(posts.size(), 1, "a post at %s" % corner)
+		for post: Dictionary in posts:
+			var away := (Vector2(post.path[0].x, post.path[0].z) - corner) * (corner - outer.get_center()).sign()
+			assert_gt(minf(away.x, away.y) + post.wide / 2.0, HouseShape.LAPS, "it stands out of the boards on both sides")
+			assert_lt(maxf(away.x, away.y) - post.wide / 2.0, -0.05, "and their ends are behind it")
+
 
 func test_no_stone_of_the_floor_lies_over_the_stair_to_the_cellar() -> void:
 	var shape := _shape(TALL)
