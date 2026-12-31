@@ -8,6 +8,7 @@ extends SceneTree
 ## a stone is in the way they go round it, as a player does. Exit code 1 if a lake can't be crossed.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
+const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const STEPS := 60.0  # Physics steps in a second.
 const BEFORE := 7.0  # Metres of dry land before the water and behind it.
@@ -41,6 +42,7 @@ func _run() -> void:
 	for id: String in only:
 		if id not in ids:
 			return _fail("there is no small lake %s; there are %s" % [id, ", ".join(ids)])
+	var errors := EngineErrors.listen()
 	root.get_node(^"GameSettings").reset()
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -56,7 +58,10 @@ func _run() -> void:
 			for way in ways:
 				failed += int(not await _cross(lake, Vector2.UP.rotated(TAU * way / ways)))
 	print("%d of the ways over the lakes can't be gone" % failed if failed > 0 else "All of them can be crossed.")
-	quit(1 if failed > 0 else 0)
+	var problem: String = errors.problem()
+	if not problem.is_empty():
+		printerr(problem)
+	quit(1 if failed > 0 or not problem.is_empty() else 0)
 
 
 ## Where the shore is from [param middle] on, going [param way]: some metres on dry land behind it.

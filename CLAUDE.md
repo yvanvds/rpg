@@ -339,6 +339,11 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   - Jobs side by side in one command: add them up.
   - Don't put a render in the gates' reservation: it would wait for 8G.
   - This changes only what is reserved: every test and check still runs.
+- The graphics card: only one world is rendered at a time, over all lanes, and
+  none while the owner plays (#530). The card has 8 GB, one world takes about 4,
+  and `heavy-run` doesn't count that memory. So everything that draws, under
+  `xvfb-run` or in a window, runs as
+  `flock ~/.cache/work-issues/rpg/gpu.lock heavy-run --mem … -- …`.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
   `RPG_SKIP_LLM_TESTS=1` and
