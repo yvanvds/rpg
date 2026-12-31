@@ -527,6 +527,7 @@ func _let_there_be_light() -> void:
 	cycle.name = "SunCycle"
 	cycle.world_environment = light
 	add_child(cycle)
+	caves.sun_cycle = cycle
 
 
 func _open_world(facts: Dictionary) -> void:
