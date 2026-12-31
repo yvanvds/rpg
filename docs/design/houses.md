@@ -393,6 +393,11 @@ corner or through a door. Only for something narrow, such as a post or a tree, d
 
 - **The usual key** opens and closes a door, from both sides. None is locked, as [decided](towns.md#inside).
 - **It opens into the room**, or into the house, and lies against the nearest wall.
+- **Or to the other side, when a hearth or a stair stands right before it in the room** (#542): nearer than its leaf is wide. Hung at its other end it would still leave too little room to pass between the two.
+  So the back doors of the Hobdays, the Pellows and the Gudgeons open outwards, and that of the Tunstalls' kitchen onto the landing of its stair, away from the steps. [`house_plan.gd`](../../tools/houses/house_plan.gd) sees to that itself (`_turn_doors()`).
+- **An open door goes through nothing** (#542): not through a hearth, a stair or a wall. The generator tries each leaf in the finished house, turns it back a few degrees where a wall leans over or bulges, as at the Strakes', and refuses a
+  house where a door can't open at least 70 degrees (`free_doors()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)). It doesn't look over 2 m: under a low thatch the corner of a leaf may touch the slope. The places for the
+  furniture are kept clear of the doors by the plan.
 - **It pushes nobody.** While it turns one can walk through it, and it is only solid again when nobody stands in its way.
 - **Only what is on one's own floor is offered**: since houses have two, the player isn't offered what is more than 2.2 m higher or
   lower ([`Interactable`](../../scripts/interaction/interactable.gd)).

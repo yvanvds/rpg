@@ -874,6 +874,61 @@ static func _half_of(way: Vector3, wide: float, deep: float, out: Vector3) -> Ve
 	return (side.abs() * wide + side.cross(way).normalized().abs() * deep) / 2.0
 
 
+## Turns each door that would go through a wall, a hearth or a stair when it is open (#542) back until it is free, and says in words which can't be: "" if all can. It looks at all that is built, so it
+## comes last. What is over TALL is not looked at: under a low roof a corner of the leaf may touch the slope. A door that only comes by something on its way is fine too.
+func free_doors() -> String:
+	const LEAST := 70
+	const TALL := 2.0
+	if doors.is_empty():
+		return ""
+	var faces := PackedVector3Array()
+	for name in skin.surfaces:
+		if not name.begins_with("glass/"):
+			var surface: HouseSkin.Surface = skin.surfaces[name]
+			for i in surface.indices:
+				faces.append(surface.vertices[i])
+	var all := TriangleMesh.new()
+	all.create_from_faces(faces)
+	var stuck := PackedStringArray()
+	for door in doors:
+		var opening: HousePlan.Opening = door.opening
+		var turns := roundi(absf(rad_to_deg(door.turns)))
+		var most := turns
+		while turns >= LEAST and [door, door.get("other", door)].any(func(leaf: Dictionary) -> bool: return _goes_through(all, leaf, deg_to_rad(turns), minf(opening.high - 0.1, TALL))):
+			turns -= 1
+		if turns < LEAST:
+			var rooms := opening.rooms.map(func(room: HousePlan.Room) -> String: return room.id if room != null else "outside")
+			stuck.append("the door from %s to %s goes through something when it is open" % rooms)
+		elif turns < most:
+			for leaf: Dictionary in [door] + ([door.other] if door.has("other") else []):
+				leaf.turns = deg_to_rad(turns) * signf(leaf.turns)
+	return "; ".join(stuck)
+
+
+## Whether [param leaf], opened as far as [param turns], goes through what is in [param all], up to [param high]: with its ledges, but not right at its hinge, which is in the frame.
+static func _goes_through(all: TriangleMesh, leaf: Dictionary, turns: float, high: float) -> bool:
+	const AT_HINGE := 0.3
+	const ROWS := 24
+	# Over the uneven stones of a floor.
+	const LOW := 0.12
+	# So many of the ROWS times four lines may touch something: the plaster of a wall isn't flat.
+	const MAY := 8
+	var hinge: Vector3 = leaf.at.origin
+	var to_middle: Vector3 = leaf.foot - hinge
+	var shut := (leaf.along as Vector3) * signf((leaf.along as Vector3).dot(to_middle))
+	var way := shut * cos(turns) + (leaf.into as Vector3) * sin(turns)
+	# To the side where its opening is.
+	var aside := shut * sin(turns) - (leaf.into as Vector3) * cos(turns)
+	var count := 0
+	for i in ROWS:
+		var y := lerpf(LOW, high, (i + 0.5) / ROWS)
+		for off: float in [-0.03, 0.0, 0.03, 0.06]:
+			var from := hinge + UP * y + aside * off
+			if not all.intersect_segment(from + way * AT_HINGE, from + way * (leaf.wide - 0.02)).is_empty():
+				count += 1
+	return count > MAY
+
+
 ## A timber that ends at the posts of each door and window that it would cross, and goes on behind them.
 func cut_timber(name: String, path: PackedVector3Array, wide: float, deep: float, out: Vector3, is_what := HouseSkin.SEEN, bow := 1.0) -> void:
 	# So far it goes into those posts; and what would be left of it that is shorter than LEAST isn't there.
@@ -1474,7 +1529,7 @@ func _build_shutters(foot: Vector3, along: Vector3, outward: Vector3, half: floa
 			skin.box("outside/paint", middle + hangs * Vector3(0.0, high * y + _astray(0.02), 0.027 * side), hangs * Basis(Vector3.BACK, _astray(0.03)), Vector3(wide - 0.05, 0.1, 0.026), HouseSkin.SEEN)
 
 
-## Its leaf, shut, which turns round its hinge into the room; or both leaves of a wide one.
+## Its leaf, shut, which turns round its hinge into the room, or out of it; or both leaves of a wide one.
 func _build_door(opening: HousePlan.Opening, foot: Vector3, along: Vector3, out: Vector3) -> void:
 	var into := out * (-1.0 if opening.into == 0 else 1.0)
 	var half := opening.wide / 2.0
@@ -1512,18 +1567,20 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 		leaf.box(name, middle + along * (gone + own / 2.0) + UP * (opening.high / 2.0 + 0.004), basis, Vector3(own - 0.007, opening.high - 0.03, LEAF - 0.012 + leaf.rng.randf_range(-0.005, 0.005)), HouseSkin.SEEN, 0.0, 1)
 		gone += own
 	leaf.box(name, middle + UP * opening.high / 2.0, basis, Vector3(wide, opening.high - 0.012, LEAF * 0.5), HouseSkin.ALL, 0.5, 1)
+	# On the side of the room, also when it opens out of that.
+	var inner := into if opening.rooms[opening.into] != null else -into
 	# Ledges on the side of the room, straps of iron on the hinges, and a ring to pull it by.
 	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3]:
-		leaf.box(name, middle + into * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), basis * Basis(Vector3.BACK, leaf.rng.randf_range(-0.012, 0.012)), Vector3(wide - 0.08, 0.16, 0.034), HouseSkin.SEEN)
+		leaf.box(name, middle + inner * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), basis * Basis(Vector3.BACK, leaf.rng.randf_range(-0.012, 0.012)), Vector3(wide - 0.08, 0.16, 0.034), HouseSkin.SEEN)
 	for y: float in [0.45, opening.high - 0.45]:
-		leaf.box("inside/iron", middle - into * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, basis, Vector3(wide * 0.72, 0.055, 0.014), HouseSkin.SEEN)
+		leaf.box("inside/iron", middle - inner * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, basis, Vector3(wide * 0.72, 0.055, 0.014), HouseSkin.SEEN)
 	for side: float in [-1.0, 1.0]:
-		var at := middle + into * side * (LEAF / 2.0 + (0.035 if side > 0.0 else 0.012)) - along * hinge_way * (half - 0.13) + UP * HANDLE
+		var at := middle + inner * side * (LEAF / 2.0 + (0.035 if side > 0.0 else 0.012)) - along * hinge_way * (half - 0.13) + UP * HANDLE
 		leaf.box("inside/iron", at, basis, Vector3(0.09, 0.2, 0.012), HouseSkin.SEEN)
 		var ring := PackedVector3Array()
 		for i in 9:
 			var turn := TAU * i / 8.0
-			ring.append(at + into * side * 0.022 + along * sin(turn) * 0.055 + UP * (cos(turn) * 0.055 - 0.04))
+			ring.append(at + inner * side * 0.022 + along * sin(turn) * 0.055 + UP * (cos(turn) * 0.055 - 0.04))
 		for i in 8:
 			leaf.box("inside/iron", (ring[i] + ring[i + 1]) / 2.0, Basis((ring[i + 1] - ring[i]).normalized(), out, (ring[i + 1] - ring[i]).normalized().cross(out)), Vector3(0.048, 0.014, 0.014), HouseSkin.SEEN)
 	var hinge := middle + into * LEAF / 2.0 + along * hinge_way * half

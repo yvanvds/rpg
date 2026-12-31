@@ -97,6 +97,9 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var across := shape.across_openings()
 	if not across.is_empty():
 		return [null, across]
+	var stuck := shape.free_doors()
+	if not stuck.is_empty():
+		return [null, stuck]
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	var root := _scene_of(shape, light, house, data)
 	if data.has("scale"):
@@ -379,7 +382,7 @@ static func _add_door(root: Node, parent: Node, shape: HouseShape, door: Diction
 	node.size = door.size
 	node.way = door.into
 	var into := opening.into
-	node.leads = PackedStringArray([opening.rooms[1 - into].id if opening.rooms[1 - into] != null else "", opening.rooms[into].id])
+	node.leads = PackedStringArray([opening.rooms[1 - into].id if opening.rooms[1 - into] != null else "", opening.rooms[into].id if opening.rooms[into] != null else ""])
 	node.called = "Door"
 	if door.is_outside:
 		node.called = "Front door" if opening == shape.plan.front_door else "Back door" if opening.y < 1.0 else "Door"

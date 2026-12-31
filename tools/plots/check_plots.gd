@@ -65,6 +65,14 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			for one in builder.placed:
 				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
+			if door.leads[1] != "":
+				continue
+			# One that opens to the outside (#542) needs its room there.
+			var swings := AABB(door.position + (door.get_node(^"Use") as Node3D).position, Vector3(0, 1.9, 0)).grow(door.size.x / 2.0)
+			swings.position += out * (door.size.x / 2.0 + 0.1)
+			for one in builder.placed:
+				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(swings))):
+					problems.append("%s is in the way of the door of %s, that opens outwards" % [one.thing, door.leads[0]])
 	for one in things:
 		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
 			problems.append("%s at %s is in the house" % [one.thing, _where(one)])

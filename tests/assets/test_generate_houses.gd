@@ -193,11 +193,14 @@ static func _wrong(plan: HousePlan) -> PackedStringArray:
 			var aside := Vector2(way.y, way.x).abs() * 0.3
 			if inside != null and [-1.0, 1.0].any(func(off: float) -> bool: return plan.ceiling(inside, door.place(door.middle) + way * (door.thick / 2.0 + 0.4) + aside * off) < inside.y + 2.5):
 				wrong.append("one hits one's head at %s in %s" % [called, inside.id])
-		# Where its leaf turns nothing stands: the chimney, a stair or a bed.
+		# Where its leaf turns nothing stands: the chimney, a stair or a bed. It only opens to the outside when that can't be in the room (#542).
 		var into := door.rooms[door.into]
 		if into == null:
-			wrong.append("%s opens to the outside" % called)
+			if not plan._is_before(door, 1 - door.into):
+				wrong.append("%s opens to the outside" % called)
 			continue
+		if plan._is_before(door, door.into):
+			wrong.append("%s opens against a hearth or a stair" % called)
 		var before := (Vector2.DOWN if door.along == "x" else Vector2.RIGHT) * (1.0 if door.into == 1 else -1.0)
 		var free := Rect2(door.place(door.middle) + before * (door.thick / 2.0 + 0.45) - Vector2.ONE * 0.4, Vector2.ONE * 0.8)
 		if (into.taken + into.furniture.map(func(one: Dictionary) -> Rect2: return one.rect)).any(func(rect: Rect2) -> bool: return rect.grow(-0.03).intersects(free)):
@@ -782,6 +785,60 @@ func test_what_is_left_of_a_timber_with_a_gap_is_as_it_was() -> void:
 		assert_false(at.x > 1.05 and at.x < 2.05, "nothing is in the gap: %s" % at)
 		if at.x < 0.8 or at.x > 2.3:
 			assert_true(whole.any(func(one: Vector3) -> bool: return one.distance_to(at) < 0.002), "%s was there before" % at)
+
+
+# -- Open doors (#542) ---------------------------------------------------------------
+
+func test_a_door_with_a_hearth_right_before_it_opens_to_the_outside() -> void:
+	var plan := HousePlan.of(SMALL, SEED)
+	var door: HousePlan.Opening = plan.front_door
+	var room := door.rooms[door.into]
+	assert_not_null(room, "a door opens into the house")
+	# As in a narrow lean-to: beside the middle of the doorway, and nearer than the leaf is wide.
+	var foot := door.place(door.middle, -door.thick / 2.0 - 1.05)
+	room.taken.append(Rect2(foot - Vector2(0.0, 0.9), Vector2(2.1, 0.9)))
+	assert_true(plan._is_before(door, door.into))
+	plan._turn_doors()
+	assert_null(door.rooms[door.into])
+	assert_eq(door.hinge_high, room.rect.end.x - door.middle > door.middle - room.rect.position.x, "against the longer part of the wall")
+	plan._turn_doors()
+	assert_null(door.rooms[door.into], "and it stays so")
+	var shape := HouseShape.new(plan, SEED)
+	assert_eq(shape.free_doors(), "")
+	var root := GenerateHouses._scene_of(shape, null, {}, {})
+	autofree(root)
+	var front: HouseDoor = root.doors().filter(func(one: HouseDoor) -> bool: return one.called == "Front door")[0]
+	assert_eq(front.leads, PackedStringArray([room.id, ""]))
+	assert_gt(front.way.z, 0.9, "out of the front")
+	var leaf: Vector3 = front.transform * Transform3D(Basis(Vector3.UP, front.turns)) * (front.get_node(^"Leaf/Shape") as Node3D).position
+	assert_gt(leaf.z, front.position.z + 0.3, "open, it stands before the house")
+
+
+func test_an_open_door_goes_through_nothing() -> void:
+	for history: Array in [SMALL, LARGE, ODD, TALL, STONE]:
+		assert_eq(_shape(history).free_doors(), "", history[-1].kind)
+	# A post where its far end comes: it opens less far, and one that it can't stay clear of is refused.
+	for is_stuck: bool in [false, true]:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED), SEED)
+		var door: Dictionary = shape.doors.filter(func(found: Dictionary) -> bool: return found.opening == shape.plan.front_door)[0]
+		var most: float = absf(rad_to_deg(door.turns))
+		assert_eq(shape.free_doors(), "")
+		assert_almost_eq(absf(rad_to_deg(door.turns)), most, 0.01, "a door that is free stays as it was")
+		if not is_stuck:
+			_add_post(shape, door, deg_to_rad(most), 0.05)
+			assert_eq(shape.free_doors(), "")
+			assert_between(absf(rad_to_deg(door.turns)), 70.0, most - 1.0)
+		else:
+			_add_post(shape, door, deg_to_rad(80.0), 1.0)
+			assert_string_contains(shape.free_doors(), "the door from room to outside goes through something")
+
+
+## Puts something [param wide] before [param door] of [param shape], where the end of its leaf is when it is open as far as [param turns].
+func _add_post(shape: HouseShape, door: Dictionary, turns: float, wide: float) -> void:
+	var hinge: Vector3 = door.at.origin
+	var shut: Vector3 = door.along * signf((door.along as Vector3).dot(door.foot - hinge))
+	var at: Vector3 = hinge + (shut * cos(turns) + door.into * sin(turns)) * door.wide * 0.8 + Vector3.UP
+	shape.skin.box("inside/timber", shape.skin.bender.back(at), Basis.IDENTITY, Vector3(wide, 2.4, wide), HouseSkin.SEEN)
 
 
 # -- A cellar (#512) --------------------------------------------------------------

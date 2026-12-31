@@ -252,7 +252,7 @@ class Opening:
 	var thick := WALL
 	## The room on the side of the lower x or z, and on the other; null outside.
 	var rooms: Array[Room] = [null, null]
-	## Of a door: into which of them it opens, and whether its hinge is at the higher end.
+	## Of a door: to the side of which of them it opens, the outside too when a hearth stands right before it in the room, and whether its hinge is at the higher end.
 	var into := 0
 	var hinge_high := false
 	var turns := 90.0
@@ -641,9 +641,39 @@ func _make() -> void:
 	_add_windows()
 	_place_furniture()
 	_put_in_place()
+	_turn_doors()
 	var lost := unreachable()
 	if not lost.is_empty():
 		problem = "there is no way to %s" % ", ".join(lost)
+
+
+## A door with a hearth or a stair right before it on the side that it opens to opens to the other side (#542): hung at either end it would be in the way there, or go through that.
+func _turn_doors() -> void:
+	for door in openings:
+		if door.kind != "door" or not _is_before(door, door.into) or door.rooms[1 - door.into] != null and _is_before(door, 1 - door.into):
+			continue
+		door.into = 1 - door.into
+		door.turns = 105.0
+		var is_x := door.along == "x"
+		var flight := outside_stairs.filter(func(stair: Outside) -> bool: return stair.door == door)
+		if not flight.is_empty():
+			# At the end of the landing, not across the way from the steps.
+			door.hinge_high = (flight[0].way.x if is_x else flight[0].way.y) > 0.0
+			continue
+		# Before the longer part of the wall.
+		var room: Room = door.rooms[door.into] if door.rooms[door.into] != null else door.rooms[1 - door.into]
+		var wall := Vector2(room.rect.position.x, room.rect.end.x) if is_x else Vector2(room.rect.position.y, room.rect.end.y)
+		door.hinge_high = wall.y - door.middle > door.middle - wall.x
+
+
+## Whether something that is always there stands in the way of the leaf of [param door], straight before it, in the room on its [param side].
+func _is_before(door: Opening, side: int) -> bool:
+	if door.rooms[side] == null:
+		return false
+	var way := -1.0 if side == 0 else 1.0
+	var from := door.place(door.middle - door.wide / 2.0, way * door.thick / 2.0)
+	var before := Rect2(from, door.place(door.middle + door.wide / 2.0, way * (door.thick / 2.0 + door.wide + 0.1)) - from).abs()
+	return door.rooms[side].taken.any(func(rect: Rect2) -> bool: return rect.intersects(before.grow(-0.02)))
 
 
 ## The ids of the rooms that one can't get to from outside, by the doors and the stairs.
