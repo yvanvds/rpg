@@ -128,7 +128,7 @@ func set_camera(camera: Camera3D) -> void:
 
 func _process(_delta: float) -> void:
 	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
-		fill(TreeField.seen_by(_camera, _sun, quality, terrain))
+		fill(TreeField.seen_by(_camera, _sun, quality, terrain), _camera.global_position, TreeField.shadows_end(_sun))
 
 
 func _physics_process(_delta: float) -> void:
@@ -150,6 +150,8 @@ func _load() -> void:
 	super()
 	for kind in _kinds.size():
 		var reach := _middles[kind].length() + _reaches[kind]
+		if reach * _largest[kind] <= FAR_REACHING:
+			continue
 		for piece in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
 			var far := reach * _pieces[piece * NUMBERS + 3]
 			if far > FAR_REACHING:

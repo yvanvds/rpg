@@ -30,7 +30,6 @@ const SMALL := 0.62
 const FAR_SMALL := 62.0
 const FAR_THIN := 34.0
 const FADES := 6.0
-const FAR_WORDS := 22.0
 ## A picket is so many metres of a pixel at that distance; the leaves and what is drawn as cards has no coarser meshes.
 const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plot/leaves_rose", "plot/cloth", "plot/water"]
 ## No thing stands closer to a wall of the house than this, unless it is one that hangs on it.
@@ -1053,26 +1052,6 @@ func finish() -> Plot:
 			on[part.name] = piece
 			for mesh in _meshes_of(part.forms) if part.has("forms") else []:
 				_add(root, piece, mesh)
-	for word in _words:
-		var label: Label3D = CutWords.new() if word.get("bold", false) else Label3D.new()
-		label.text = word.text
-		if not label is CutWords:
-			label.font = load(SignTree.FONT)
-			label.font_size = 64
-			label.outline_size = 0
-			label.pixel_size = float(word.high) / 45.0
-		else:
-			label.high = word.high
-		label.modulate = word.color
-		label.transform = word.at
-		label.double_sided = false
-		label.shaded = true
-		label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		label.visibility_range_end = FAR_WORDS
-		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		label.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		_add(root, root, label)
 	for tree: Dictionary in _plot.get("trees", []):
 		var node := (load(TREE % tree.tree) as PackedScene).instantiate() as Node3D
 		var at := _at(tree.at)
@@ -1084,6 +1063,7 @@ func finish() -> Plot:
 		plants.append({"plant": plant, "places": _plants[plant]})
 	root.plants = plants
 	root.lamps = _lamps
+	root.words = _words
 	for place: String in _plot.get("stands", {}):
 		var at := _at(_plot.stands[place])
 		root.stands[place] = Vector3(at.x, _ground.call(at), at.y)

@@ -70,6 +70,22 @@ func test_what_grows_is_drawn_near_or_far_by_squares() -> void:
 	assert_eq(all[0].visibility_range_end, all[1].visibility_range_begin)
 
 
+func test_words_are_written_as_large_as_they_were_meant() -> void:
+	var plot := Plot.new()
+	for bold: bool in [false, true]:
+		plot.words.append({"text": "Thrupp", "at": Transform3D(Basis.IDENTITY, Vector3(1, 2, 3)), "high": 0.05, "color": Color.RED, "bold": bold})
+	add_child_autofree(plot)
+	var written := plot.find_children("*", "Label3D", true, false)
+	assert_eq(written.map(func(label: Label3D) -> bool: return label is CutWords), [false, true])
+	for label: Label3D in written:
+		assert_eq([label.text, label.position, label.modulate], ["Thrupp", Vector3(1, 2, 3), Color.RED])
+		assert_not_null(label.font)
+		await wait_process_frames(1)
+		# Six letters, of which the tallest is a capital with what is over and under it.
+		assert_between(label.get_aabb().size.y, 0.05, 0.12)
+		assert_between(label.get_aabb().size.x, 0.12, 0.3)
+
+
 func test_a_gate_closes_by_itself_when_nobody_stands_in_it() -> void:
 	var gate := PlotGate.new()
 	gate.size = Vector3(1.4, 1.1, 0.08)

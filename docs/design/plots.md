@@ -124,11 +124,23 @@ as one. What it needs and nobody else has is in `tools/plots/plot_museum.gd`: 16
 
 ### Bees
 
-`Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
-of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn. The hives of other plots can have them too.
+`Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives of the museum that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
+of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn.
 
 **One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. How loud it is follows
 [the volume](settings.md#sound) in the settings.
+It takes 0.1 s to work out, so another thread does that while the world is opened (`Bees.prepare()`, #529), and nobody waits for it at the first hive.
+
+**The hives in the yards have them too** (#531), in any town: every `hive`, `hive_log`, `hive_log_hung` and `hook_tree`, unless its `how` says `"bees": false`. A `skep` is empty unless it says `"bees": true`:
+those of Honeywell were made to be sold (Hal Skepper's), or are for the next swarm (the Hobdays').
+
+- **No two do the same.** Each has its own number of bees, its own side where the flowers are, and its own distance to them. It is busier at one time than at another, and not when its neighbour is;
+  at dusk one is home sooner than the next. The museum's do what they always did.
+- **Many hives are no roar.** Of all that are near, only the six that one hears best hum, together at most 5 dB louder than the loudest of them would alone. As one walks on, a hum comes and goes in 0.6 s.
+- **A hive that is far off is nothing but a place**: no bees, no sound, and nothing that runs. Ten times in a second one function, `Bees.go_round()`, goes past the hives of all plots that are there, and wakes those within 33 m
+  of the camera. With 30 hives awake a round takes 0.07 ms.
+- **What they cost** is less than one can measure: on the green of Honeywell (68 hives in the world, 7 awake) and between the Hobdays' (30 awake), a frame takes the graphics card as long with them as without, within 0.2 ms, on Medium at
+  1920 x 1080 and with the owner's effects at 2560 x 1440 (RTX 5070 laptop, 2026-12-31). On Medium the card was at work for only 70 % of the time, so that is a rough guide.
 
 ## Over the water
 
@@ -210,5 +222,8 @@ and the trees, is made in the same way in pieces of 44 m: a plot without a house
 
 - **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
 - **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
+- **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread. Godot's `Label3D` has the main thread draw it as
+  soon as anything of it is set, also while it is outside the tree and another thread is still making it. Both then wrote in the same lists, and that gave an error now and then (`p_element->data != this`), or
+  a crash. So no scene that another thread makes, a plot or the rooms of a house, may have a `Label3D` in it: `finish_towns.gd` stops when one has.
 - **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every
   2 m, a path would be a blur. [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl) reads it, for the grass, the flowers and the litter. Two towns that are both within 260 m of the player would need a second one.

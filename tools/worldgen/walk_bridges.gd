@@ -4,8 +4,9 @@ extends SceneTree
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_bridges.gd [-- --only tarnhold_roots]... [--sides 8]
 ##
-## It needs the whole built world. --sides says from how many sides they run at it, 0 for none. Exit code 1 if something is wrong.
+## It needs the whole built world. --sides says from how many sides they run at it, 0 for none. Exit code 1 if something is wrong, or the engine gave an error on the way (EngineErrors).
 
+const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const STEPS := 60.0  # Physics steps in a second.
 const BEFORE := 5.0  # Metres of the path before a bridge and behind it.
@@ -37,6 +38,7 @@ func _run() -> void:
 			sides = args[i + 1].to_int()
 		else:
 			return _fail("it does not know %s" % " ".join(args.slice(i, i + 2)))
+	var errors := EngineErrors.listen()
 	root.get_node(^"GameSettings").reset()
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -70,7 +72,10 @@ func _run() -> void:
 		print("%s: %s" % [data.id, "; ".join(found) if not found.is_empty() else "both ways, along both rails, and round it from %d sides" % sides])
 		wrong += found.size()
 	print("%d things are wrong" % wrong if wrong > 0 else "All of them can be walked.")
-	quit(1 if wrong > 0 else 0)
+	var problem: String = errors.problem()
+	if not problem.is_empty():
+		printerr(problem)
+	quit(1 if wrong > 0 or not problem.is_empty() else 0)
 
 
 ## Walks over the bridge with that [param middle], from one end to the other or [param back]. Returns what went wrong, or "".

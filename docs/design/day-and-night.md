@@ -82,10 +82,10 @@ as it was: outside the lantern's light nothing changes.
   trail of light behind it.
 - **When the camera is so near that the player is hidden**, the light stays.
 
-**What it costs**: about 1.4 ms of the GPU a frame at 1920 × 1080 on Medium and 1.0 ms at 2560 × 1440 with the owner's
-effects, and 1.6 to 2.3 ms of the CPU, which draws its shadows again as it moves. That is at night in the Elderwood, among
-as many trees and ferns as anywhere (RTX 5070 Laptop, 2026-12-30, a test of another project on the CPU). In the first of
-the two the GPU had to wait for the CPU most of the time, so its clock may have been low, and the 1.4 ms too high.
+**What it costs**: 1.2 to 1.4 ms of a frame at 1920 × 1080 on Medium, and 1.8 to 2.4 ms at 2560 × 1440 with the owner's
+effects, most of it for its shadows, and 370 to 490 draw calls. That is at night in two woods, of which one is dense (RTX
+5070 Laptop, 2026-12-31, with other work on the machine). Until #524 it had
+[all kinds of trees of the world](world-building.md#the-shadows-of-lamps-and-fires) in its shadows, wherever one was: 5,600 draw calls.
 
 ## The sky
 

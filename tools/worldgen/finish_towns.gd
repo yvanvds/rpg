@@ -50,6 +50,8 @@ static func cut(id: String, folder: String) -> String:
 	facts.called = called(id)
 	var problem := ""
 	for part: Array in [["afar", HouseParts.afar(house)], ["outside", HouseParts.outside(house)], ["inside", HouseParts.inside(house)]]:
+		if problem.is_empty() and part[0] == "inside":
+			problem = problem_of(part[1])
 		if problem.is_empty():
 			problem = _save(part[1], folder.path_join("%s_%s.scn" % [id, part[0]]))
 		part[1].free()
@@ -118,6 +120,8 @@ static func lay_plots(plots: Array, folder: String) -> String:
 		plot.grass = PackedByteArray()
 		plot.grass_wide = 0
 		if problem.is_empty():
+			problem = problem_of(plot)
+		if problem.is_empty():
 			problem = _save(plot, folder.path_join(name + ".scn"))
 		plot.free()
 		if houses[i] != null:
@@ -138,6 +142,12 @@ static func height_in(at: Vector2, ground: Dictionary) -> float:
 	var number := row * int(ground.count) + column
 	var share := on - Vector2(column, row)
 	return lerpf(lerpf(ground.heights[number], ground.heights[number + 1], share.x), lerpf(ground.heights[number + int(ground.count)], ground.heights[number + int(ground.count) + 1], share.x), share.y)
+
+
+## Why another thread may not make [param root] from its file, as [TownPlot] and [TownHouse] have it do, or "": see docs/design/plots.md, "In the world" (#526).
+static func problem_of(root: Node) -> String:
+	var labels := root.find_children("*", "Label3D", true, false)
+	return "" if labels.is_empty() else "%s in %s is a Label3D, and only the main thread may make those: keep what it says as data, as Plot.words does" % [labels[0].name, root.name]
 
 
 static func _save(root: Node, path: String) -> String:

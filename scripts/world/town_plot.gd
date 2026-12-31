@@ -81,6 +81,7 @@ func solidify() -> void:
 	_add()
 
 
+## On another thread: nothing of it is in the tree yet. There may be no Label3D in it ([Plot]).
 func _make(scene: PackedScene) -> void:
 	_made = scene.instantiate()
 

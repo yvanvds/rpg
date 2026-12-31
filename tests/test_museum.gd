@@ -90,15 +90,15 @@ func test_the_bees_fly_by_day_and_stay_in_at_night_and_in_the_rain() -> void:
 	var bees := Bees.new()
 	SunCycle.shown_twilight = 1.0
 	add_child_autofree(bees)
-	bees._process(0.0)
+	Bees.go_round(bees.position, 0.1)
 	assert_eq(bees.out, 1.0)
 	assert_true(bees.get_node(^"All").visible)
 	assert_true(bees.get_node(^"Hum").playing, "one hears them")
 	# At dusk they go home one after the other.
 	SunCycle.shown_twilight = 0.0
-	bees._process(1.0)
+	Bees.go_round(bees.position, 1.0)
 	assert_between(bees.out, 0.5, 0.95)
-	bees._process(Bees.TURNS)
+	Bees.go_round(bees.position, Bees.TURNS)
 	assert_eq(bees.out, 0.0)
 	assert_false(bees.get_node(^"All").visible)
 	assert_false(bees.get_node(^"Hum").playing)
@@ -106,6 +106,8 @@ func test_the_bees_fly_by_day_and_stay_in_at_night_and_in_the_rain() -> void:
 	assert_eq(bees.wish(), 1.0)
 	var weather: Weather = autofree(Weather.new())
 	weather.set_process(false)
+	# Not that of the game that happens to be there, in which it can snow (#536).
+	weather.fixed = "clear"
 	add_child(weather)
 	weather.now.rain = 0.5
 	assert_eq(bees.wish(), 0.0)

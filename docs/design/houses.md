@@ -327,7 +327,8 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **What no roof stops**, such as the lights that fill in the shadows outside, goes out while the player is inside, so far as the
   room is darker than outside.
 - **A fire** ([`HearthFire`](../../scripts/world/hearth_fire.gd)) flickers and throws moving shadows, and its chimney smokes.
-  It takes 24 minutes of the game's time to come up. The smoke goes with the wind.
+  It takes 24 minutes of the game's time to come up. The smoke goes with the wind. Its shadows are of what is in the house, not of
+  [the trees and the plants](world-building.md#the-shadows-of-lamps-and-fires).
 
 A window's bars throw no shadow: the map of the sun's shadows reaches 400 m, and is so coarse near by that bars of 5 cm would
 shut the whole window.

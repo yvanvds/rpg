@@ -118,6 +118,11 @@ func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file(
 	assert_eq(kept.stands, first.stands)
 	assert_eq(kept.find_children("*", "CollisionShape3D", true, false).size(), first.find_children("*", "CollisionShape3D", true, false).size())
 	assert_eq(kept.find_children("*", "HouseDoor", true, false).size(), 1)
+	# What is written is not in it: another thread makes a plot from its file, and may make no Label3D (#526).
+	assert_true(kept.words.any(func(word: Dictionary) -> bool: return word.text == "LEEKS"))
+	assert_eq(kept.words, first.words)
+	assert_eq(kept.find_children("*", "Label3D", true, false), [])
+	assert_eq(first.find_children("*", "Label3D", true, false).size(), first.words.size())
 
 
 ## A plot may have no house, and something on it may move by itself (#498): that is there again when it comes out of a file, with its parts and what was said of them.
@@ -134,6 +139,29 @@ func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
 	assert_gt(hive.get_node(^"Body").find_children("*", "MeshInstance3D", true, false).size(), 0)
 	var bees: Bees = hive.get_node(^"Body/Bees")
 	assert_ne(bees.home, Vector3.ZERO, "they come home to the back")
+
+
+## Whoever lives in a hive has a number and a way of its own, and a hive looks the same without them (#531).
+func test_a_hive_has_bees_unless_it_is_empty() -> void:
+	var of := func(id: String, how: Dictionary, seed_number := 7) -> PlotEdges:
+		var stuff := PlotEdges.new(seed_number)
+		stuff.make(id, how)
+		return stuff
+	for one: Array in [["hive", 1], ["hive_log", 1], ["hive_log_hung", 1], ["hook_tree", 2], ["skep", 0], ["hive_half_done", 0], ["hive_plinth", 0]]:
+		assert_eq(of.call(one[0], {}).moves.size(), one[1], one[0])
+	for id: String in ["hive", "hive_log", "hive_log_hung", "hook_tree"]:
+		var empty: PlotEdges = of.call(id, {"bees": false})
+		var lived_in: PlotEdges = of.call(id, {})
+		assert_eq(empty.moves, [] as Array[Dictionary], id)
+		for name: String in lived_in.skin.surfaces:
+			assert_eq(empty.skin.surfaces[name].vertices, lived_in.skin.surfaces[name].vertices, "%s of %s" % [name, id])
+	assert_eq(of.call("skep", {"bees": true}).moves.size(), 1)
+	var ways := {}
+	for i in 12:
+		var move: Dictionary = of.call("hive", {}, i).moves[0]
+		ways[[move.set.busy, move.set.toward, move.set.own]] = true
+		assert_gt(move.at.origin.z, 0.2, "before its front")
+	assert_eq(ways.size(), 12)
 
 
 ## Whoever writes a plot can't draw a line with a ruler (docs/design/art-direction.md, "Made by hand, not with a ruler").

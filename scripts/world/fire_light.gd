@@ -65,6 +65,7 @@ func _set_up() -> void:
 	light_size = 0.25
 	shadow_enabled = true
 	shadow_bias = 0.06
+	ListShadows.have_near(self)
 	distance_fade_enabled = true
 	distance_fade_begin = LESS_FROM
 	distance_fade_length = LESS_OVER
@@ -87,7 +88,7 @@ func _process(delta: float) -> void:
 	position = _foot + Vector3(_noise.get_noise_1d(50.0 + _time * 1.9), HIGH * lerpf(0.7, 1.0, minf(burns, 1.0)) + 1.5 * MOVES * _noise.get_noise_1d(90.0 + _time * 2.3), _noise.get_noise_1d(130.0 + _time * 1.7)) * Vector3(MOVES, 1.0, MOVES) * _size
 
 
-## Shadows are dear: all that grows is drawn once more for them, however little one sees of them (#522).
+## Shadows are dear: what stands near is drawn six times more for them, however little one sees of them (#522).
 func _fade_shadows() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:

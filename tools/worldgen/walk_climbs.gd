@@ -6,8 +6,9 @@ extends SceneTree
 ##
 ## It needs the whole built world. The player sprints along the line of the path and never jumps. With --back 1 they come from its other end.
 ## With --out DIR and a real renderer (xvfb-run) it takes a picture every --every metres (150), as the player sees it, in DIR/<path>_<metres>.jpg. Exit code 1 if a
-## path can't be walked.
+## path can't be walked, or the engine gave an error on the way (EngineErrors).
 
+const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const AHEAD := 5.0  # Metres along the path that the player steers at.
 const STUCK := 4.0  # Seconds in which they come no farther.
@@ -45,6 +46,7 @@ func _run() -> void:
 	for id: String in only:
 		if not paths.has(id):
 			return _fail("there is no path %s; they are %s" % [id, ", ".join(paths.keys())])
+	var errors := EngineErrors.listen()
 	root.get_node(^"GameSettings").reset()
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -64,7 +66,10 @@ func _run() -> void:
 		if given["--back"] == "1":
 			line.reverse()
 		failed = not await _go(id, line, out, given["--every"].to_float()) or failed
-	quit(1 if failed else 0)
+	var problem: String = errors.problem()
+	if not problem.is_empty():
+		printerr(problem)
+	quit(1 if failed or not problem.is_empty() else 0)
 
 
 ## The paths of the world that is built in [param world], by their ids: their points, 2 m apart.

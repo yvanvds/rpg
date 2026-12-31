@@ -45,8 +45,12 @@ const GONE := 75.0
 const FIELD_BYTES := 9 * 16
 ## Room for the shadows that pictures throw, as in trees.glsl.
 const MOST_FAR_SHADOWS := 8192
-## The height in metres from which on a tree has its levels of detail farther away, as in trees.glsl.
+## The height in metres from which on a tree has its levels of detail farther away; up to which it has them nearer by, and what the smallest has of that; and how much of its distance
+## it takes to go over. All as in trees.glsl.
 const TALL := 36.0
+const HIGH := 22.0
+const LEAST := 0.42
+const OVER := 0.07
 ## Metres from the walker up to which a trunk is solid: at most so many more in each step, and near by always.
 const SOLID_WITHIN := 24.0
 const SOLID_AT_ONCE := 5.0
@@ -96,6 +100,14 @@ var _trees := PackedFloat32Array()
 var _lists := TreeLists.new()
 var _constants: Array[PackedByteArray] = []
 var _far_material: ShaderMaterial
+## Of each kind, how wide and how high the largest is, against its model; and how far from its foot that one reaches, over the ground.
+var _largest := PackedVector2Array()
+var _wide := PackedFloat32Array()
+## The lights in which their shadows are, but for the sun.
+var _shadow_lights := ListShadows.new()
+## Which of the lists something can be in; and how far away the sun's shadows end, by which that was worked out: less than 0 before it is.
+var _near := ListsNear.new()
+var _shadows_end := -1.0
 ## Of each kind: its meshes, from the most to the least detail; and as [method picture_of] and [method own_leaves] have it.
 var _levels: Array[Array] = []
 var _pictures := PackedVector2Array()
@@ -245,6 +257,8 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		_pictured.append(pictured(id))
 		var tree: ProceduralTree = (load(TREES % id) as PackedScene).instantiate()
 		_levels.append(meshes_of(tree))
+		_largest.append(_largest_of(_ranges[_kinds.find(id)]))
+		_wide.append(_largest[-1].x * width_of(_levels[-1][0]))
 		_pictures.append(picture_of(_levels[-1][0]))
 		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
 		_glows.append(glow_of(_levels[-1][0]))
@@ -357,9 +371,39 @@ func _process(_delta: float) -> void:
 		if covers_sky:
 			RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
 		var numbers := seen_by(_camera, _sun, quality, terrain)
+		if _shadows_end != shadows_end(_sun):
+			_shadows_end = shadows_end(_sun)
+			_near.lay_out(_squares, _cell, _kinds.size(), reaches.bind(_shadows_end))
+		_near.look(_camera.global_position, _lists)
 		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+		if _shadow_lights.look(get_tree()):
+			_lists.let_lights_have(kinds_in_light(_shadow_lights.lights))
 		if fallen != null:
-			fallen.fill(numbers)
+			fallen.fill(numbers, _camera.global_position, _shadows_end)
+
+
+## The kinds, by their numbers, of which a tree can be in one of these [param lights], as [member ListShadows.lights] has them.
+func kinds_in_light(lights: Array[Vector4]) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
+	var widest := 0.0
+	for wide in _wide:
+		widest = maxf(widest, wide)
+	for light in lights:
+		var here := Vector2(light.x, light.z)
+		var first := Vector2i(((here - Vector2.ONE * (light.w + widest)) / _cell).floor())
+		var last := Vector2i(((here + Vector2.ONE * (light.w + widest)) / _cell).floor())
+		for row in range(first.y, last.y + 1):
+			for column in range(first.x, last.x + 1):
+				var some: PackedInt32Array = _squares.get(Vector2i(column, row), PackedInt32Array())
+				for i in range(0, some.size(), 3):
+					if some[i] in found:
+						continue
+					var reach := light.w + _wide[some[i]]
+					for tree in range(some[i + 1], some[i + 1] + some[i + 2]):
+						if here.distance_squared_to(Vector2(_trees[tree * NUMBERS], _trees[tree * NUMBERS + 2])) < reach * reach:
+							found[some[i]] = true
+							break
+	return found
 
 
 ## How many were drawn in the last frame: [with each level of detail, shadows, pictures, shadows of pictures]. It waits
@@ -383,6 +427,8 @@ func _cover_sky(covers: bool) -> void:
 
 func _set_quality() -> void:
 	_lists.free_all()
+	_shadow_lights.forget()
+	_shadows_end = -1.0
 	if fallen != null:
 		fallen.quality = quality
 	_cover_sky(_camera != null and is_inside_tree() and is_visible_in_tree())
@@ -406,7 +452,7 @@ func _make_lists() -> void:
 		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
 				+ PackedFloat32Array([box.end.y, _pictures[kind].x / 2.0]).to_byte_array()
 				+ PackedInt32Array([kind, surfaces, room | room << 16, count()]).to_byte_array()
-				+ PackedFloat32Array([GONE * box.end.y * QUALITY[quality].ends.z / QUALITY.medium.ends.z if box.end.y < LOW else 0.0, 0.0, 0.0, 0.0]).to_byte_array())
+				+ PackedFloat32Array([_gone(kind), 0.0, 0.0, 0.0]).to_byte_array())
 	var shadow := _far_material.duplicate()
 	shadow.set_shader_parameter(&"for_shadow", true)
 	_lists.add(_quad(_far_material), count(), scenario, false)
@@ -415,12 +461,24 @@ func _make_lists() -> void:
 	_lists.start(_trees.to_byte_array(), FIELD_BYTES, COMPUTE.get_spirv(&"trees"))
 
 
+## How far away the largest of that kind is gone, in metres, or 0 for one that is always there.
+func _gone(kind: int) -> float:
+	var high: float = _levels[kind][0].get_aabb().end.y
+	return GONE * high * QUALITY[quality].ends.z / QUALITY.medium.ends.z if high < LOW else 0.0
+
+
+## How far from the camera a tree of that kind can be in each of its lists, in metres: what trees.glsl puts there, for the largest that there is. The last is that of its shadows, and the sun's end after
+## [param shadows].
+func reaches(kind: int, shadows: float) -> PackedFloat32Array:
+	var high: float = _levels[kind][0].get_aabb().end.y * _largest[kind].y
+	var ends: Vector4 = QUALITY[quality].ends * (1.0 + OVER) * clampf(high / HIGH, LEAST, 1.0) * maxf(high / TALL, 1.0)
+	var gone := _gone(kind) if _gone(kind) > 0.0 else INF
+	return PackedFloat32Array([minf(ends.x, gone), minf(ends.y, gone), minf(ends.z, gone), minf(minf(ends.w, shadows), gone)])
+
+
 ## The most trees of a kind that can be near enough to be more than a picture: those of three by three squares as large as that is far.
 func _room(kind: int) -> int:
-	var highest := 0.0
-	for tree in range(_ranges[kind].x, _ranges[kind].x + _ranges[kind].y):
-		highest = maxf(highest, _trees[tree * NUMBERS + 5])
-	var reach: float = QUALITY[quality].ends.z * 1.1 * maxf(highest * _levels[kind][0].get_aabb().end.y / TALL, 1.0)
+	var reach: float = QUALITY[quality].ends.z * 1.1 * maxf(_largest[kind].y * _levels[kind][0].get_aabb().end.y / TALL, 1.0)
 	var side := ceilf(reach / _cell) * _cell
 	var crowds := {}
 	for square: Vector2i in _crowds[kind]:
@@ -434,6 +492,14 @@ func _room(kind: int) -> int:
 				all += crowds.get(large + Vector2i(column, row), 0)
 		most = maxi(most, all)
 	return most
+
+
+## How wide the widest and how high the highest of these trees is, against their model: [param some] has the first of them and how many there are.
+func _largest_of(some: Vector2i) -> Vector2:
+	var largest := Vector2.ZERO
+	for tree in range(some.x, some.x + some.y):
+		largest = largest.max(Vector2(_trees[tree * NUMBERS + 4], _trees[tree * NUMBERS + 5]))
+	return largest
 
 
 static func _quad(material: Material) -> Mesh:
@@ -451,6 +517,12 @@ static func meshes_of(tree: Node) -> Array[Mesh]:
 	for level in 3:
 		found.append((tree.find_children("*_LOD%d" % level, "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh)
 	return found
+
+
+## How far a tree with that [param mesh] reaches from its foot, over the ground, whichever way it is turned.
+static func width_of(mesh: Mesh) -> float:
+	var box := mesh.get_aabb()
+	return Vector2(maxf(box.end.x, -box.position.x), maxf(box.end.z, -box.position.z)).length()
 
 
 ## The pictures of a tree with that [param mesh], in metres: how wide and high each is, so that it is all on it from any side, and
@@ -543,6 +615,11 @@ func _shadows_reach() -> float:
 ## How far away [param sun] throws shadows, or 0 where it throws none.
 static func shadows_reach(sun: DirectionalLight3D) -> float:
 	return sun.directional_shadow_max_distance if is_instance_valid(sun) and sun.is_visible_in_tree() and sun.shadow_enabled else 0.0
+
+
+## How far away the shadows of [param sun] end when it throws some, whether it does so now or not: or all would have to be looked up as it rises.
+static func shadows_end(sun: DirectionalLight3D) -> float:
+	return sun.directional_shadow_max_distance if is_instance_valid(sun) else 0.0
 
 
 ## The numbers of the Field in trees.glsl, for what [param camera] sees, with that [param sun], a key of [constant QUALITY] and the ground

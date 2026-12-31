@@ -6,8 +6,9 @@ extends SceneTree
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd [-- --only hobday]...
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/walk_towns.gd -- --time    # in real time, with how long the frames took on the way
 ##
-## It needs the whole built world. Exit code 1 if something is wrong.
+## It needs the whole built world. Exit code 1 if something is wrong, or the engine gave an error on the way (EngineErrors).
 
+const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const WayRound := preload("res://tools/houses/way_round.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const REACH := 0.35  # Metres to a point at which one goes on to the next.
@@ -61,6 +62,7 @@ func _run() -> void:
 		else:
 			return _fail("it does not know %s" % args[0])
 	physics_interpolation = _is_timed
+	var errors := EngineErrors.listen()
 	root.get_node(^"GameSettings").reset()
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -100,7 +102,10 @@ func _run() -> void:
 				_tell_times()
 			wrong += int(not found.is_empty())
 	print("%d things are wrong" % wrong if wrong > 0 else "All of them can be walked.")
-	quit(1 if wrong > 0 else 0)
+	var problem: String = errors.problem()
+	if not problem.is_empty():
+		printerr(problem)
+	quit(1 if wrong > 0 or not problem.is_empty() else 0)
 
 
 func _count() -> void:

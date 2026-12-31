@@ -3259,6 +3259,8 @@ godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --no-towns      #
 `XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): along the streets from where the road comes in, by the gate of the plot, which it opens, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. Over a lake it goes along the walkways, and to a door over the water through the house; to a house for gnomes goes a gnome (#500). A plot without a house, such as the museum, it enters from the road too, and goes to every place that it names (`--only museum`). Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
 time and names every frame that took too long.
 
+**A walk also fails on what the engine reports** (#530), this one and those over the lakes, the bridges, the footpaths and the climbs (`tools/worldgen/engine_errors.gd`): the player gets into a house whose walls are not drawn too. When the memory of the graphics card is full (`VkResult error -2`), Godot can't make the buffers of what comes near, and goes on without them: walls and doors are missing, and a flood of errors names the models ("Vertex amount (1115) must be a multiple of … (3)", "Parameter "vertex_array" is null"), though nothing is wrong with them. The walk then says that the card was full. It happened while two worlds were drawn at once, so draw one at a time.
+
 [`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_cellar.gd`](../../tests/test_towns_cellar.gd) has the same with a cellar. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/test_towns_plots.gd`](../../tests/test_towns_plots.gd) has a plot, a street and the map of the grass. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre, and [`tests/assets/test_worldgen_town_plan.gd`](../../tests/assets/test_worldgen_town_plan.gd) lays out a hamlet there.
 
 #### What the towns cost
@@ -3673,6 +3675,81 @@ other effects on, before → after:
 | The southern beach, at eye level | 5.8 → 5.9 |
 | The southern shore at a slant, from 50 m up | 9.1 → 9.3 |
 | Mirrormere, at eye level | 7.5 → 7.6 |
+
+### The shadows of lamps and fires
+
+The trees, the rocks and the plants are drawn in lists, one for each kind and level of detail, as [the trees](#the-trees) are. To the renderer each list is one thing, as large as the world, so it was within reach of every light. A light with
+shadows draws what is within its reach once for each of six sides, and so each lamp and each fire had all kinds of the world drawn six times more: about 5,500 draw calls, whatever stood round it (#524).
+
+Now every light with shadows, but for the sun, says where it is ([`ListShadows`](../../scripts/world/list_shadows.gd)):
+
+| | What it has in its shadows | Which do |
+|---|---|---|
+| `leave_out(light)`, in a house or in a cave | nothing of the lists: none of that stands there | the fires in [the hearths](houses.md#the-light-in-the-rooms), the lamps of [a cave](#a-cave) |
+| `have_near(light)`, out in the open | the plants, and the kinds of trees, bushes, dead wood, rocks and wonders of which one stands within its reach | the player's [lantern](day-and-night.md#the-lantern), the light of the burning bush |
+
+- **A new light with shadows has to call one of the two.** [`tests/test_list_shadows.gd`](../../tests/test_list_shadows.gd) fails on a script or a scene that turns shadows on and doesn't. A light without shadows needs neither.
+- **All else** (walls, furniture, people, the ground, the plants of a garden) is left out by the renderer itself where it is out of reach, so it needs nothing.
+- **Which kinds are near** is looked up on the CPU, by each field for its own, when a light has gone a metre, comes on or goes out. That takes about 0.1 ms, for all fields together. It looks a metre farther than the light reaches, and to the end of
+  the widest crown, so a shadow is there before the light gets to it.
+- **It works by render layers**: what is listed and throws a shadow is on `ListShadows.LAYER` (16), and what a light in the open has also on `NEAR_LAYER` (15). A light leaves out the first or both with its `shadow_caster_mask`. The other layers in
+  use are 17 (what is outside on a house), 18 (who carries a lantern), 19 (the inside of a cave or a house) and 20 (the water); a camera sees 20.
+
+**The shadows are the same as before.** The same frame, drawn both ways, differs in no pixel on Medium before the cave, in the mead house, by the burning bush and in two woods at night with the lantern. With the owner's effects it differs in
+0.002 to 0.022 % of the pixels, and the same frame drawn twice in as many. While the player walked (with the lantern through two woods and into the cave to its chamber, without it into the cave again and past the burning bush, and in and round the houses), 3 of
+269 frames had a spot that differed, too small to see: the end of a beam, a window and the edge of the player.
+
+**What it costs**: draw calls, and the time of a whole frame in ms, as it was, as it is, and with the shadows of these lights switched off. The player stands still; in the cave, somebody who walks adds up to 350 calls. The middle one of 3 turns, on an
+RTX 5070 Laptop on 2026-12-31, with other work on the machine (a load of 3 to 17 on 24 cores):
+
+| Where | Draw calls | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+|---|---|---|---|
+| Before the cave, by day, 3 lamps | 23,617 → 6,845; 6,845 | 17.2 → 9.2; 9.1 | 28.6 → 27.5; 27.4 |
+| In the mead house by the hearth, 21:00, 4 fires | 31,261 → 9,061; 7,753 | 26.6 → 13.5; 7.5 | 33.2 → 21.5; 17.0 |
+| By the burning bush, at night | 12,578 → 7,322; 7,036 | 10.1 → 8.5; 7.8 | 24.1 → 23.7; 22.6 |
+| In a wood with the lantern (`-1100,-980`) | 12,312 → 7,134; 6,762 | 9.6 → 9.4; 8.4 | 24.4 → 24.1; 22.8 |
+| In a dense wood with the lantern (`-878,-2052`) | 12,361 → 7,261; 6,782 | 10.5 → 10.2; 8.9 | 26.3 → 26.2; 24.4 |
+
+So it helps most where the frame waited for the CPU: in the houses and at the cave. In the woods it waits for the GPU, and there only the CPU has less to do. The GPU's own time saves little: 17.2 → 16.3 ms by the hearth, with the owner's effects and a
+frame every 60 ms for both. Compare it only so: at full speed, where the frames come faster than before, the same measurement gave 17.2 → 20.7. Most of the 7,000 draw calls that were left were lists too, of kinds that
+stand [nowhere near](#what-is-nowhere-near).
+
+### What is nowhere near
+
+There are some 430 kinds of trees, bushes, dead wood, rocks, wonders and things on the fields, and each has four lists: one for each level of detail and one for its shadows. [To the renderer](#the-shadows-of-lamps-and-fires) each is as large as the world, so all of them were
+drawn in every pass, for the camera and once more for each part of the sun's shadows, also where the GPU had put nothing in them: some 5,000 of the 7,000 draw calls of any frame drew nothing (#527).
+
+Now a list is hidden for as long as nothing can be in it ([`ListsNear`](../../scripts/world/lists_near.gd)). In most places 30 to 220 of the 1,736 are shown on Medium.
+
+- **What can be in a list goes by how far it reaches**: how far from the camera the largest of its kind still has that level of detail, or throws a shadow. `reaches()` in [`tree_field.gd`](../../scripts/world/tree_field.gd) and
+  [`fallen_field.gd`](../../scripts/world/fallen_field.gd) works that out for each kind and list, from the sizes of the models, the graphics setting and how far the sun's shadows go. So on Medium it is 13 m for the finest level of a bush, and 3.6 km for an arch.
+- **It has to say the same as [`trees.glsl`](../../scenes/world/trees.glsl)**, which fills the lists. Change a distance there, and change `reaches()` with it, or something is missing.
+- **Nothing comes too late.** The camera looks round anew after 8 m (16 m for the rocks and the wonders, and more for what reaches far), and it looks that much farther than a list reaches. Only the way over the ground counts, so it makes no difference how high the camera is or which way it looks: what is behind it still
+  throws its shadow. Wherever it is all at once, it looks round before the first frame there is drawn.
+- **It costs no jerk.** It goes by the squares in which a field has its kinds, and not by each tree: 0.8 ms for all fields together where one is put down (at most 1.5, and 2.2 on Ultra), at most 0.4 ms in a frame in which one walks or
+  runs and that looks round, and 0.005 ms in the others.
+- **The pictures of the trees from afar**, and what throws their shadows, are one list each for all kinds together, and always drawn.
+- **What grows on the ground** (grass, flowers, ferns, stones) has [lists of its own](#the-grass), which are not looked at here.
+
+[`tests/test_lists_near.gd`](../../tests/test_lists_near.gd) goes up to the largest of each kind from where it can not be seen yet, and works out for each step by itself whether it is in its list. With a display (`xvfb-run`, without `--headless`) it also asks the GPU.
+
+**The picture is the same as before.** In 18 views by day, in a low sun and at night, on Medium, no pixel differed by more than 2 of 255 with all lists drawn and with only these, but for 34 pixels on the green of Honeywell: behind a house two surfaces lie in one
+place, and which of them is seen changes with how many lists are drawn, whatever is in them. On all four presets, at noon and in the low evening sun, in 2,600 frames in which the camera was put down somewhere and went on from there at 1.4 to 300 m/s, the GPU had put nothing in any list that was hidden.
+Nor did a list make a difference in 195 frames while the player walked, ran out of a wood, and flew over woods, the desert and from Honeywell to Reedby. (Just after one is put down somewhere the picture changes by itself for some frames, mostly on the water, with and without this.)
+
+**What it saves**: draw calls, and in ms the time of a whole frame and the CPU's part in it, as it was → as it is. The player stands still, the middle one of 3 turns, on an RTX 5070 Laptop on 2026-12-31, with nothing else on the graphics card and a load of 3 to 10 on 24 cores:
+
+| Where | Draw calls | Medium, 1920 x 1080: whole frame | its CPU part | The owner's effects, 2560 x 1440: whole frame | its CPU part |
+|---|---|---|---|---|---|
+| Before the trial cave, by day | 6,855 → 704 | 9.0 → 8.6 | 4.6 → 0.7 | 27.7 → 27.7 | 10.4 → 1.7 |
+| In the mead house by the hearth, 21:00 | 9,201 → 3,114 | 12.9 → 9.1 | 9.1 → 2.4 | 23.8 → 21.4 | 16.5 → 4.6 |
+| By the burning bush, at night | 7,605 → 1,815 | 10.6 → 8.2 | 6.9 → 1.6 | 24.1 → 23.8 | 11.4 → 3.1 |
+| In a dense wood with the lantern (`-878,-2052`) | 7,231 → 1,632 | 11.3 → 11.1 | 6.5 → 1.8 | 30.7 → 30.6 | 10.7 → 2.8 |
+| On the green of Honeywell, by day (`honeywell_green`) | 8,334 → 2,303 | 10.1 → 9.8 | 5.9 → 1.7 | 26.6 → 26.4 | 10.0 → 2.7 |
+| On the Planks of Reedby, by day (`reedby_planks`) | 9,696 → 3,556 | 15.6 → 9.2 | 10.8 → 3.0 | 22.3 → 22.1 | 8.9 → 2.9 |
+
+So the CPU has 4 to 8 ms less to do on Medium, and the frame gets shorter where it waited for that. Elsewhere it waits for the GPU, whose own time stays as it was: with a frame every 30 ms, 7.7 → 7.5 ms by the hearth and 8.0 → 7.8 on the green. It takes no other memory of the graphics card: the
+lists are there as before, and only not drawn.
 
 ### The game on the continent
 
@@ -4119,9 +4196,9 @@ mine entrances and the like. Why this cave was made is a story still to be writt
   - the sun's shadows get whole and the fill lights go out by where the player is.
 
   By day and at night it looks nearly the same with SDFGI as without. A little light is left where there is none (`LEAST_LIGHT`), or one would see nothing at all.
-- **A lamp with shadows costs from everywhere** (#522): each has the trees and the grass of the whole world drawn once more, about 5,600 draw calls, as soon as it is in the
-  direction one looks, however far away. So it needs a distance at which it goes out. The [lamps of a cave](../../scenes/world/cave_lamp.tscn) go out from 90 to 120 m from the eye; from the
-  land before the mouth one sees nothing of their light anyway. They have their shadows until they are out, or they would shine through the rock.
+- **A lamp with shadows needs a distance at which it goes out** (#522), or it costs as soon as it is in the direction one looks, however far away. The [lamps of a cave](../../scenes/world/cave_lamp.tscn) go
+  out from 90 to 120 m from the eye; from the land before the mouth one sees nothing of their light anyway. They have their shadows until they are out, or they would shine through the rock. What they have in
+  those is under [The shadows of lamps and fires](#the-shadows-of-lamps-and-fires).
 - **The camera** looks 60 cm past the player's shoulder, and in a passage 2 m wide that was inside the wall. It now
   keeps clear of what is beside it, everywhere ([Camera and controls](player-character.md#camera-and-controls)). With that a dwarf and the tallest elf
   walk through without the camera ever in the rock.

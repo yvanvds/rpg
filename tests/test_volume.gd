@@ -72,6 +72,10 @@ func test_the_sounds_of_the_world_have_their_own_bus() -> void:
 	assert_eq(AudioServer.get_bus_send(world), &"Master")
 	var bees := Bees.new()
 	add_child_autofree(bees)
+	var was := SunCycle.shown_twilight
+	SunCycle.shown_twilight = 1.0
+	Bees.go_round(bees.position, 1.0)
+	SunCycle.shown_twilight = was
 	var guest := HiveGuest.new()
 	for i in 2:
 		var feeler := Node3D.new()

@@ -113,7 +113,7 @@ func test_the_fire_lights_the_ground_at_night_and_is_never_still() -> void:
 	assert_lt(fire.light_energy, 0.5 * FireLight.STRENGTH, "by day the sun leaves little of it")
 
 
-## They have all that grows drawn once more (#522).
+## They have what stands near drawn six times more, from however far (#522).
 func test_its_shadows_are_gone_from_afar_and_its_light_is_not() -> void:
 	var fire := _field.fire
 	var camera := Camera3D.new()

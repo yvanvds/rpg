@@ -31,7 +31,7 @@ func is_empty() -> bool:
 
 
 ## Makes the lists, each with [param room] for so many, in [param scenario]. Those whose number is in [param shadows] throw
-## some. [param maps] are the textures of the shader and the number each is bound at, [param kinds] the settings at number
+## some, but not in every light ([ListShadows]). [param maps] are the textures of the shader and the number each is bound at, [param kinds] the settings at number
 ## 5, and [param field_bytes] how large its Field is.
 func make(room: PackedInt32Array, scenario: RID, shadows: Array[int], maps: Dictionary[int, RID], kinds: PackedByteArray, field_bytes: int, code: RDShaderSPIRV) -> void:
 	for i in _meshes.size():
@@ -43,6 +43,8 @@ func make(room: PackedInt32Array, scenario: RID, shadows: Array[int], maps: Dict
 		RenderingServer.instance_set_custom_aabb(instance, AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5))
 		RenderingServer.instance_geometry_set_cast_shadows_setting(instance,
 				RenderingServer.SHADOW_CASTING_SETTING_ON if i in shadows else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+		if i in shadows:
+			RenderingServer.instance_set_layer_mask(instance, ListShadows.LAYER | ListShadows.NEAR_LAYER)
 		_lists.append(list)
 		_instances.append(instance)
 	RenderingServer.call_on_render_thread(_set_up.bind(_lists.duplicate(), maps, kinds, field_bytes, code))

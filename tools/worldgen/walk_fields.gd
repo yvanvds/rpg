@@ -4,8 +4,9 @@ extends SceneTree
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_fields.gd [-- --only back_way]...
 ##
-## It needs the whole built world. Exit code 1 if something is wrong.
+## It needs the whole built world. Exit code 1 if something is wrong, or the engine gave an error on the way (EngineErrors).
 
+const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const STEPS := 60.0  # Physics steps in a second.
 const AHEAD := 1.2  # Metres ahead that they look where to go.
@@ -29,6 +30,7 @@ func _run() -> void:
 		if i + 1 >= args.size() or args[i] != "--only":
 			return _fail("it does not know %s" % " ".join(args.slice(i, i + 2)))
 		only.append(args[i + 1])
+	var errors := EngineErrors.listen()
 	root.get_node(^"GameSettings").reset()
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
@@ -56,7 +58,10 @@ func _run() -> void:
 				print("%s, %s, %s: %s" % [farm.id, id, "back" if back == 1 else "out", "; ".join(found) if not found.is_empty() else "%.0f m, all of it" % _long(line)])
 				wrong += found.size()
 	print("%d things are wrong" % wrong if wrong > 0 else "All of them can be walked.")
-	quit(1 if wrong > 0 else 0)
+	var problem: String = errors.problem()
+	if not problem.is_empty():
+		printerr(problem)
+	quit(1 if wrong > 0 or not problem.is_empty() else 0)
 
 
 ## Walks along that [param line]. Returns what went wrong.
