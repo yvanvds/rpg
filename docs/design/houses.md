@@ -72,7 +72,7 @@ Each step of a history has a `kind`. Most stand `against` a room, at a `side` of
 
 - **`unfinished`** on a step leaves its posts, beams and rafters standing in the open. Nobody lives there yet, so it is no room to go into.
 - **A stair of the kind `ladder`** has steps that one walks up, steep as it is: nobody needs their hands, and nobody jumps.
-- **A house on a cellar needs a hole in the ground.** `House.cellars()` says where: whoever puts it down leaves the ground out there.
+- **A house on a cellar needs a hole in the ground.** `House.cellars()` says where: whoever puts it down leaves the ground out there. In the world [that happens by itself](world-building.md#the-towns).
 - **Where a stair on the outside goes** is in `House.outside_stairs`, for who lays out the yard.
 
 ### What makes a house its own

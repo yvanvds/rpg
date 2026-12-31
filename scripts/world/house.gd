@@ -29,6 +29,8 @@ const BLEND := 0.35
 ## One is in a room as soon as one stands so far in its doorway.
 const SILL := 0.12
 const DIMS := 2.5
+## So far into the walls of a cellar, in metres, the ground is left out: the edge of that is seen from nowhere.
+const INTO_CELLAR_WALLS := 0.12
 
 ## Of each room: "id", "name", "use", "box" (an AABB from its floor), "outline" (where its walls are, in x and z, for no house is square), "daylight", the share of the light from outside, "firelight",
 ## "furniture": what has its place where ("for" and an AABB), and "stands", a free place on its floor.
@@ -130,7 +132,7 @@ func room_at(at: Vector3) -> int:
 	return -1
 
 
-## The rooms under the ground, from their floors: whoever puts the house down leaves the ground out there, or it would lie in them.
+## The rooms under the ground, from their floors: whoever puts the house down leaves the ground out there, and [constant INTO_CELLAR_WALLS] farther, or it would lie in them.
 func cellars() -> Array[AABB]:
 	var found: Array[AABB] = []
 	for room in rooms:

@@ -105,7 +105,7 @@ func _lay(square: Vector2i) -> void:
 	at.y = GroundHeight.at(terrain, at, NAN)
 	if is_nan(at.y) or not weather.is_open(at + Vector3.UP * 0.2) or (is_instance_valid(water) and water.at(at) != null):
 		return
-	var up := terrain.data.get_normal(at)
+	var up := GroundHeight.normal_at(terrain, at)
 	if not up.is_finite() or up.y < LEVEL:
 		return
 	var heap: MaterialPickup = PICKUP.instantiate()

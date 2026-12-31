@@ -52,6 +52,8 @@ func test_who_asks_for_the_ground_knows_the_floors() -> void:
 	assert_almost_eq(GroundHeight.floor_under(terrain, landing + Vector3.UP * 40.0), GroundHeight.at(terrain, landing), 0.001, "but who flies over the house is over the ground")
 	assert_eq(house.stand_in("dungeon"), Vector3.INF)
 	assert_has(_continent.place_ids(), "hobday", "and it is a place in the list")
+	assert_false(_continent.towns.has_node(^"BesideCellars"), "it has no cellar, so the ground is whole")
+	assert_true(is_finite(terrain.data.get_surface_height(house.position)), "under it too")
 
 
 func test_no_rain_falls_in_it() -> void:

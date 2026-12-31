@@ -1,5 +1,5 @@
 extends GutTest
-## What the tests of the houses in the world share (#493; docs/design/world-building.md, "The towns"): the game on a small world that this makes, with the Hobdays' house on its slope.
+## What the tests of the houses in the world share (#493; docs/design/world-building.md, "The towns"): the game on a small world that this makes, with the Hobdays' house on its slope, or another.
 
 const Finish := preload("res://tools/worldgen/finish_towns.gd")
 const SCENE := preload("res://scenes/world/continent.tscn")
@@ -19,6 +19,8 @@ var _saved := {}
 var _continent: Continent
 var _has_started := false
 var _level := 0.0
+## Which house stands there.
+var _kind := "hobday"
 
 
 func before_all() -> void:
@@ -90,17 +92,17 @@ func _build_world(name_: String) -> void:
 func _build_town(name_: String, many := 1) -> void:
 	var folder := SCRATCH.path_join(name_).path_join("towns")
 	DirAccess.make_dir_recursive_absolute(folder)
-	assert_eq(Finish.cut("hobday", folder), "")
+	assert_eq(Finish.cut(_kind, folder), "")
 	_level = _ground(AT.x) + 0.3
 	var turn := PI - deg_to_rad(FACES)
 	var heights := []
 	for i in 80 * 80:
 		var there := Vector3(-20.0 + i % 80 * 0.5, 0.0, -20.0 + i / 80 * 0.5).rotated(Vector3.UP, turn)
 		heights.append(_ground(AT.x + there.x) - _level)
-	assert_eq(Finish.put_feet([{"name": "hobday", "house": "hobday", "seed": 1, "ground": {"x": -20.0, "z": -20.0, "cell": 0.5, "count": 80, "heights": heights}}], folder), "")
-	var standing := range(many).map(func(i: int) -> Dictionary: return {"id": "hobday" if i == 0 else "hobday_%d" % i, "house": "hobday", "at": [AT.x + i % 6 * 17.0, _level + i % 6 * 0.7, AT.y - i / 6 * 17.0], "turn": turn})
+	assert_eq(Finish.put_feet([{"name": _kind, "house": _kind, "seed": 1, "ground": {"x": -20.0, "z": -20.0, "cell": 0.5, "count": 80, "heights": heights}}], folder), "")
+	var standing := range(many).map(func(i: int) -> Dictionary: return {"id": _kind if i == 0 else "%s_%d" % [_kind, i], "house": _kind, "at": [AT.x + i % 6 * 17.0, _level + i % 6 * 0.7, AT.y - i / 6 * 17.0], "turn": turn})
 	_write(folder.path_join("honeywell.json"), {"id": "honeywell", "houses": standing})
-	_write(folder.path_join("towns.json"), {"ground": "small", "towns": ["honeywell"], "houses": {"hobday": "of this test"}})
+	_write(folder.path_join("towns.json"), {"ground": "small", "towns": ["honeywell"], "houses": {_kind: "of this test"}})
 
 
 func _write(path: String, data: Dictionary) -> void:
@@ -149,7 +151,7 @@ func _close_and_go_on() -> void:
 
 
 func _house() -> TownHouse:
-	return _continent.towns.find("hobday")
+	return _continent.towns.find(_kind)
 
 
 func _in_room() -> String:

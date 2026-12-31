@@ -66,7 +66,10 @@ static func dig(terrain: Terrain3D, light: WorldEnvironment, who: Node3D, file :
 			continue
 		shapes.append(shape)
 		caves._digging.append([WorkerThreadPool.add_task(shape.build), shape, data])
-	caves._open_ground(terrain, shapes)
+	var holes := PackedVector3Array()
+	for shape in shapes:
+		holes.append_array(shape.holes)
+	open_ground(terrain, holes)
 	return caves
 
 
@@ -148,14 +151,16 @@ func _dim(share: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"gi_fill", share)
 
 
-func _open_ground(terrain: Terrain3D, shapes: Array[CaveShape]) -> void:
+## Takes the vertices at [param holes] out of the ground of [param terrain], in memory, and gives them those [param marks] in the control map ([CellarGround]).
+static func open_ground(terrain: Terrain3D, holes: PackedVector3Array, marks := 0) -> void:
 	var opened: Array[Terrain3DRegion] = []
-	for shape in shapes:
-		for hole in shape.holes:
-			terrain.data.set_control_hole(hole, true)
-			var region := terrain.data.get_regionp(hole)
-			if region not in opened:
-				opened.append(region)
+	for hole in holes:
+		if marks != 0:
+			terrain.data.set_control(hole, terrain.data.get_control(hole) | marks)
+		terrain.data.set_control_hole(hole, true)
+		var region := terrain.data.get_regionp(hole)
+		if region not in opened:
+			opened.append(region)
 	for region in opened:
 		region.edited = true
 	if not opened.is_empty():

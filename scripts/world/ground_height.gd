@@ -16,10 +16,23 @@ const SUNK := 0.5
 
 
 ## The height of the ground of [param terrain] at the x and z of [param place], or
-## [param otherwise] where there is none: in a hole, and outside the regions.
+## [param otherwise] where there is none: in a hole, and outside the regions. Over a cellar and beside it ([CellarGround]) it is as if that wasn't there.
 static func at(terrain: Terrain3D, place: Vector3, otherwise := NAN) -> float:
 	var height := terrain.data.get_surface_height(place)
+	if is_nan(height):
+		height = _over_cellar(terrain, place)
 	return height if is_finite(height) else otherwise
+
+
+## Which way the ground of [param terrain] faces at [param place]: NAN where [method at] is.
+static func normal_at(terrain: Terrain3D, place: Vector3) -> Vector3:
+	var normal := terrain.data.get_normal(place)
+	if normal.is_finite():
+		return normal
+	var step := terrain.vertex_spacing / 2.0
+	normal = Vector3(at(terrain, place + Vector3.LEFT * step) - at(terrain, place + Vector3.RIGHT * step), 2.0 * step,
+			at(terrain, place + Vector3.FORWARD * step) - at(terrain, place + Vector3.BACK * step))
+	return normal.normalized() if normal.is_finite() else normal
 
 
 ## Whether there is ground at the x and z of [param place].
@@ -54,6 +67,21 @@ static func _floor_inside(terrain: Terrain3D, place: Vector3) -> float:
 	var towns := Towns.of(terrain)
 	var height := towns.floor_at(place) if towns != null else NAN
 	return height if is_finite(height) else _cave_floor(terrain, place)
+
+
+## The height of the ground where that is only open for a cellar, NAN where it is open for a cave or there is none.
+static func _over_cellar(terrain: Terrain3D, place: Vector3) -> float:
+	var on := Vector2(place.x, place.z) / terrain.vertex_spacing
+	var corner := on.floor()
+	var part := on - corner
+	var heights := PackedFloat32Array()
+	for i in 4:
+		var vertex := (corner + Vector2(i % 2, i / 2)) * terrain.vertex_spacing
+		var there := Vector3(vertex.x, 0.0, vertex.y)
+		if terrain.data.get_control_hole(there) and terrain.data.get_control(there) & CellarGround.MENDED == 0:
+			return NAN
+		heights.append(terrain.data.get_height(there))
+	return lerpf(lerpf(heights[0], heights[1], part.x), lerpf(heights[2], heights[3], part.x), part.y)
 
 
 static func _cave_floor(terrain: Terrain3D, place: Vector3) -> float:

@@ -74,7 +74,7 @@ const STEP_OVER := 0.24
 # -- What the world has to know --------------------------------------------------
 
 ## Of a house: "outline", where it stands on the ground, polygons of [x, z]; "rooms" and "stairs", as [House] has them; "exits", of each door to outside where one steps off ("at") and the "way" from there; "lines",
-## the foot of its walls, each a list of [x, z] with their "way" out; "hearths", when they burn; and "is_open", whether one looks into a room without a pane.
+## the foot of its walls, each a list of [x, z] with their "way" out; "hearths", when they burn; "cellars", where the ground has to be left out, each as [least x, least z, most x, most z]; and "is_open", whether one looks into a room without a pane.
 static func measure(house: House) -> Dictionary:
 	var mask := _stands_on(house)
 	var outline := []
@@ -116,6 +116,9 @@ static func measure(house: House) -> Dictionary:
 			"rooms": house.rooms.map(func(room: Dictionary) -> Dictionary: return {"id": room.id, "name": room.name, "floor": snappedf(room.stands.y, 0.001), "high": snappedf(room.box.size.y, 0.001),
 					"outline": _numbers(Array(room.outline)), "stands": _three(room.stands)}),
 			"stairs": house.stairs.map(func(stair: Dictionary) -> Dictionary: return {"from": stair.from, "to": stair.to, "foot": _three(stair.foot), "top": _three(stair.top)}),
+			"cellars": house.cellars().map(func(room: AABB) -> Array:
+				var box := room.grow(House.INTO_CELLAR_WALLS)
+				return _two(Vector2(box.position.x, box.position.z)) + _two(Vector2(box.end.x, box.end.z))),
 			"is_open": house.rooms.any(_is_open), "hearths": house.hearths, "size": _two(Vector2(bits.get_size()) * CELL)}
 
 

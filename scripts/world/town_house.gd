@@ -86,6 +86,8 @@ var house: House
 var towns: Towns
 
 var _outline: Array[PackedVector2Array] = []
+## Where the ground is left out for its cellars, in the world: of each its corners.
+var _cellars: Array[PackedVector2Array] = []
 var _box := AABB()
 ## From the world into the house: these are asked for before it is in the tree, too.
 var _into := Transform3D.IDENTITY
@@ -116,6 +118,12 @@ func _init(standing: Dictionary, town_: String, kind_: Kind, folder: String) -> 
 			low = low.min(at)
 			high = high.max(at)
 	_box = AABB(Vector3(low.x, -1.0, low.y), Vector3(high.x - low.x, 12.0, high.y - low.y))
+	for cellar: Array in kind.facts.get("cellars", []):
+		var corners := PackedVector2Array()
+		for at: Vector2 in [Vector2(cellar[0], cellar[1]), Vector2(cellar[2], cellar[1]), Vector2(cellar[2], cellar[3]), Vector2(cellar[0], cellar[3])]:
+			var there := transform * Vector3(at.x, 0.0, at.y)
+			corners.append(Vector2(there.x, there.z))
+		_cellars.append(corners)
 	for room: Dictionary in kind.facts.rooms:
 		if not room.has("polygon"):
 			room.polygon = PackedVector2Array(room.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1])))
@@ -125,6 +133,11 @@ func _init(standing: Dictionary, town_: String, kind_: Kind, folder: String) -> 
 	var foot := folder.path_join(id + "_foot.scn")
 	if ResourceLoader.exists(foot):
 		add_child((load(foot) as PackedScene).instantiate())
+
+
+## Where the ground has to be left out for its cellars: of each its corners, x and z in the world.
+func cellars() -> Array[PackedVector2Array]:
+	return _cellars
 
 
 ## Metres from [param at] to its walls, on the ground, or less: to the box round it.

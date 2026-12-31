@@ -3210,6 +3210,11 @@ The houses that stand on the land (#493): one walks in from the road, through th
 **In the game**, [`Towns`](../../scripts/world/towns.gd) reads it, and hangs under the terrain as the [caves](#a-cave) do:
 
 - **The floors are ground too**: `GroundHeight.floor_under()` gives the floor of the room somebody is in, also of two over each other, and that of a stair. So a game that is [saved](saves.md) upstairs goes on upstairs, and nobody is put on the roof.
+- **The ground is left out in a cellar** (#510) and nowhere beside it: `build_towns.py` writes where, from `House.cellars()`, and [`CellarGround`](../../scripts/world/cellar_ground.gd) does the rest in memory, as the caves do.
+  - Terrain3D can only have a hole round a vertex, up to 4 m across. What that takes beside the cellar is put back as a body and a mesh of its own, drawn by [the ground's shader](../../scenes/world/ground.gdshader), so that no edge is seen or felt. The hole goes 0.12 m into the cellar's walls.
+  - Farther away than 104 m the ground is drawn whole: its coarser rings would have a hole wider than the house.
+  - **No `discard` in the ground's shader.** That would be simpler, and it was tried: it cost 28 ms a frame on Medium and 25 ms with the owner's effects, wherever one stood (2026-12-31).
+  - Who asks for the ground's height with `GroundHeight.at()`, or for its slope with `normal_at()`, gets it as if there were no cellar. Terrain3D's own `get_surface_height()` and `get_normal()` give NAN there.
 - **The land gives way**: no grass, flowers or litter within its walls; right beside them they grow. Trees, bushes and stones are kept away when it is built.
 - **The weather stays outside.** What falls stops at the roof, by [the look upwards](sky-and-weather.md) that is also used under a rock; a house that comes nearer and gets solid has it look again.
 - **Every house is a place** in the walk's list (P), by its id: one arrives before its front door. With a room after it one starts inside: `--at hobday.kitchen`. The rooms' ids are in the file of the town's people, in [`data/towns/`](../../data/towns/honeywell.json).
@@ -3221,10 +3226,10 @@ godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      #
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --no-towns      # the land without it
 ```
 
-`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): over the land, in with the key, up the stair and down, and out. Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): over the land, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
 time and names every frame that took too long.
 
-[`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre.
+[`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_cellar.gd`](../../tests/test_towns_cellar.gd) has the same with a cellar. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre.
 
 #### What the towns cost
 

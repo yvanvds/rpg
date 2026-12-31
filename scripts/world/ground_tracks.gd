@@ -308,7 +308,7 @@ func _stand(walker: _Walker, sunk: float) -> void:
 
 ## Metres that [param who] is above the ground while they stand on it, and INF when that is something else.
 func _height_above(who: CharacterBody3D) -> float:
-	var level := _terrain.data.get_normal(who.global_position).y
+	var level := GroundHeight.normal_at(_terrain, who.global_position).y
 	var above := who.global_position.y - GroundHeight.at(_terrain, who.global_position, INF)
 	return above if absf(above) < ON + CAPSULE * (1.0 / maxf(level, 0.5) - 1.0) else INF
 

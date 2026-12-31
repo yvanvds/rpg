@@ -192,6 +192,9 @@ void vertex() {
 	float inv_scale = 1.0 / scale;
 	float max_xz = max(abs(v_vertex.x - _target_pos.x), abs(v_vertex.z - _target_pos.z));
 	float vertex_lerp = smoothstep(0.0, 1.0, (max_xz * inv_scale - _mesh_size - 4.0) / (_mesh_size - 4.0));
+	// What was put back beside a cellar (#510; scripts/world/cellar_ground.gd) is a mesh of its own, as large as it is: nothing of it moves.
+	bool is_beside = scale < 0.75 * _vertex_spacing / _subdiv;
+	vertex_lerp *= float(!is_beside);
 	vec2 vertex_fract = fract(VERTEX.xz * 0.5) * 2.0;
 	// For LOD0 morph from a regular grid to an alternating grid to align with LOD1+
 	vec2 shift = (scale < _vertex_spacing / _subdiv + 1e-6) ? // LOD0 or not
@@ -208,6 +211,10 @@ void vertex() {
 
 	uint control = floatBitsToUint(texelFetch(_control_maps, get_index_coord(start_pos), 0).r);
 	bool hole = bool(control >> 2u & 0x1u);
+	// One for a cellar (bit 3) is there near by only, where what lies beside it is drawn as well. In the coarser rings it would be far wider than the house.
+	if (bool(control >> 3u & 0x1u)) {
+		hole = !is_beside && scale < 1.5 * _vertex_spacing / _subdiv && vertex_lerp == 0.0;
+	}
 	// Show holes to all cameras except mouse camera (on exactly 1 layer)
 	if (!(CAMERA_VISIBLE_LAYERS == _mouse_layer) && (hole || (_background_mode == 0u && is_none_bg(UV)))) {
 		v_vertex.x = 0. / 0.;

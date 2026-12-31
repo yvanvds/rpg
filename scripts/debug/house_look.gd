@@ -32,8 +32,7 @@ const NEXT_WIND := KEY_V
 const FURNITURE := KEY_F
 ## Metres from the house where one begins outside.
 const BEFORE := 8.0
-## How much more than a cellar is dug out for it, and how far the ground goes on round one.
-const DUG := 0.12
+## How far the ground goes on round one that has a cellar.
 const FAR := 500.0
 const TILE := 3.0  # Metres that the texture of the ground is wide.
 ## The hives stand in half a circle: how many, how wide it is, and how far its middle is before the porch.
@@ -320,7 +319,7 @@ func _lay_ground() -> void:
 	for one in houses:
 		for cellar in one.cellars():
 			var box := one.transform * cellar
-			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(DUG))
+			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(House.INTO_CELLAR_WALLS))
 	if holes.is_empty():
 		return
 	# Of pieces, with nothing where a cellar is.

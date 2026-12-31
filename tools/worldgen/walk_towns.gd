@@ -1,16 +1,18 @@
 extends SceneTree
-## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, by the first stair up and down again if
-## there is one, and out. Says where they stick, fall, or don't get in:
+## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair and down again
+## if there is one, down into a cellar and up again, and out. Says where they stick, fall, or don't get in:
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd [-- --only hobday]...
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/walk_towns.gd -- --time    # in real time, with how long the frames took on the way
 ##
 ## It needs the whole built world. Exit code 1 if something is wrong.
 
+const WayRound := preload("res://tools/houses/way_round.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const REACH := 0.35  # Metres to a point at which one goes on to the next.
 const AT_LADDER := 0.2  # The same before a stair that is as narrow as a ladder,
 const LADDER := 3.6  # which is one that goes up over fewer metres than this.
+const AT_TURN := 0.15  # And before a turn round something.
 const BEFORE := 0.8  # Metres before and behind a door from which one goes through.
 const FROM := 70.0  # Metres from the front door from which one comes, where there is nothing in the way: past what is loaded near by (TownHouse).
 const LEAST := 7.0  # And from any other.
@@ -128,27 +130,37 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 		return problem
 	if is_nan(one.floor_at(_player.global_position)) or house.room_at(_player.global_position) < 0:
 		return "not in it at %s" % _player.global_position
-	problem = await _walk_to(house.middle_of(exit.into))
+	problem = await _walk_to(house.middle_of(exit.into), REACH, true)
+	var has_gone_up := false
 	for stair in house.stairs:
-		if not problem.is_empty() or stair.from != exit.into:
+		if not problem.is_empty() or stair.to != exit.into and (stair.from != exit.into or has_gone_up):
 			continue
+		# A stair is told from below: this one goes down from here.
+		var is_down: bool = stair.to == exit.into
+		has_gone_up = has_gone_up or not is_down
 		var reach := AT_LADDER if Vector2(stair.foot.x - stair.top.x, stair.foot.z - stair.top.z).length() < LADDER else REACH
 		# From its top first aside: straight to the middle of the room one could step into the stairwell.
 		var middle := house.to_local(house.middle_of(stair.to))
+		var other: String = stair.from if is_down else stair.to
 		var aside := Vector3(stair.top.z - stair.foot.z, 0.0, stair.foot.x - stair.top.x).normalized()
-		var up: Array[Vector3] = [stair.foot, stair.top, stair.top + aside * aside.dot(middle - stair.top), middle]
+		var ways: Array[Vector3] = [stair.foot, stair.top, stair.top + aside * aside.dot(middle - stair.top), middle]
+		if is_down:
+			ways = [stair.top, stair.foot, house.to_local(house.middle_of(other))]
 		for on in 2:
-			for at in up:
+			for i in ways.size():
 				if problem.is_empty():
-					problem = await _walk_to(house.to_global(at), reach if at == [stair.foot, stair.top][on] else REACH)
+					# On the stair itself, and off it, straight.
+					var is_on: bool = ways[i] in [stair.foot, stair.top] and i > 0 and ways[i - 1] in [stair.foot, stair.top]
+					problem = await _walk_to(house.to_global(ways[i]), reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
+			if problem.is_empty() and on == 0 and house.rooms[house.room_at(_player.global_position)].id != other:
+				problem = "at %s one should be in %s" % [_player.global_position, other]
 			if problem.is_empty() and on == 0 and absf(GroundHeight.floor_under(_walk.terrain, _player.global_position) - _player.global_position.y) > 0.15:
 				problem = "at %s the floor should be at %.2f" % [_player.global_position, GroundHeight.floor_under(_walk.terrain, _player.global_position)]
-			up.reverse()
+			ways.reverse()
 		if problem.is_empty():
-			problem = await _walk_to(house.middle_of(exit.into))
-		break
+			problem = await _walk_to(house.middle_of(exit.into), REACH, true)
 	if problem.is_empty():
-		problem = await _go_through(house, door, door.leads[1] != exit.into)
+		problem = await _go_through(house, door, door.leads[1] != exit.into, true)
 	if problem.is_empty() and exit.has("up"):
 		problem = await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
 		if problem.is_empty():
@@ -166,16 +178,20 @@ func _start(one: TownHouse, step: Vector3, way: Vector3, far: float) -> Vector3:
 		var first := step + way * LEAST * 0.6
 		var goes := way.rotated(Vector3.UP, turned)
 		var free := 0.0
-		while free < far - LEAST and _walk._can_stand(Vector2(first.x + goes.x * (free + 0.5), first.z + goes.z * (free + 0.5))):
+		while free < far - LEAST and _is_free(first + goes * (free + 0.5)):
 			free += 0.5
 		if free >= LEAST * 0.4 and (best == Vector3.INF or free > best.distance_to(first) + 5.0):
 			best = first + goes * free
 	return best
 
 
-func _go_through(house: House, door: HouseDoor, with_it: bool) -> String:
+func _is_free(at: Vector3) -> bool:
+	return _walk._can_stand(Vector2(at.x, at.z)) and (_walk.farm_things == null or not _walk.farm_things.is_in_the_way(at, BEFORE))
+
+
+func _go_through(house: House, door: HouseDoor, with_it: bool, goes_round := false) -> String:
 	var way := house.global_basis * door.way * (1.0 if with_it else -1.0)
-	var problem := await _walk_to(door.threshold() - way * BEFORE)
+	var problem := await _walk_to(door.threshold() - way * BEFORE, REACH, goes_round)
 	if problem.is_empty() and not door.is_open:
 		_player.look_toward(way)
 		for frame in 8:
@@ -193,7 +209,13 @@ func _go_through(house: House, door: HouseDoor, with_it: bool) -> String:
 	return problem if not problem.is_empty() else await _walk_to(door.threshold() + way * BEFORE)
 
 
-func _walk_to(point: Vector3, reach := REACH) -> String:
+## Walks to [param point], straight or, in a house, round what stands between ([param goes_round]).
+func _walk_to(point: Vector3, reach := REACH, goes_round := false) -> String:
+	if goes_round:
+		for at: Vector3 in WayRound.turns(_player, point):
+			var wrong := await _walk_to(at, AT_TURN)
+			if not wrong.is_empty():
+				return wrong
 	var before := _player.global_position.y
 	var nearest := INF
 	var since := 0

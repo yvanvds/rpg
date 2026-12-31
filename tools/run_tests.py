@@ -468,6 +468,7 @@ SECONDS = {
     "tests/test_farmland.gd": 30,
     "tests/test_towns.gd": 30,
     "tests/test_towns_near.gd": 40,
+    "tests/test_towns_cellar.gd": 30,
     "tests/assets/test_worldgen_towns.gd": 60,
     "tests/assets/test_world_walk.gd": 240,
 }

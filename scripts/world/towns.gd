@@ -111,6 +111,13 @@ func warm_up(camera: Camera3D) -> void:
 func _ready() -> void:
 	if clock == null:
 		clock = get_node_or_null(^"/root/GameClock")
+	var terrain := get_parent() as Terrain3D
+	if terrain != null:
+		var cellars: Array[PackedVector2Array] = []
+		for one in houses:
+			cellars.append_array(one.cellars())
+		if not cellars.is_empty():
+			add_child(CellarGround.new(terrain, cellars))
 	for i in houses.size():
 		var round_ := houses[i].transform * houses[i]._box
 		for x in range(floori((round_.position.x - 1.0) / SQUARE), floori((round_.end.x + 1.0) / SQUARE) + 1):
