@@ -18,7 +18,9 @@ const WALL := Vector2(228.0, 240.0)
 const HAMLET := Vector3(200.0, 200.0, 18.0)
 const TOWN: Array[Vector2] = [Vector2(110, 215), Vector2(140, 215), Vector2(140, 245), Vector2(110, 245)]
 const GLADE := Vector3(130.0, 130.0, 24.0)
-const PART_Z := 90.0
+const PART_Z := 120.0
+## Metres past the border of a part up to which a plant of the other part can stand, as grass_tufts.glsl has it, and a bit for how coarse the map is.
+const PAST := 33.0
 
 var _terrain: Terrain3D
 var _water: WaterLevel
@@ -299,30 +301,39 @@ func test_an_opening_in_the_roof_has_what_likes_the_light() -> void:
 func test_in_a_part_only_that_grows_which_it_names() -> void:
 	var map := _field(Vector2(128, 90), 1, _parts()).map
 	assert_eq(map.gathers[GrassMap.texel(Vector2i(60, 30)) + 3], 1)
-	assert_eq(map.gathers[GrassMap.texel(Vector2i(60, 60)) + 3], 2)
+	assert_eq(map.gathers[GrassMap.texel(Vector2i(60, 75)) + 3], 2)
 	if _has_no_gpu():
 		return
 	var sizes := {}
 	var found := {}
-	for side: String in ["north", "south", "without parts"]:
-		var has_parts := side != "without parts"
-		# They go over into each other over some 11 m.
-		var field := _field(Vector2(140, PART_Z + (-28.0 if side == "north" else 28.0)), 1, _parts() if has_parts else null)
+	# From the middle of each view one sees some 14 m to the north and the south, so the first two are out of reach of the other part.
+	for view: String in ["north", "south", "border", "without parts"]:
+		var has_parts := view != "without parts"
+		var field := _field(Vector2(140, PART_Z + {"north": -PAST - 15.0, "south": PAST + 15.0}.get(view, 0.0)), 1, _parts() if has_parts else null)
 		await wait_process_frames(4)
 		var drawn := field.plants.drawn()
+		found[view] = {}
 		for mesh in drawn.size():
 			var id: String = field.plants.ids()[mesh / 2]
 			for stands: Transform3D in drawn[mesh]:
-				if absf(stands.origin.z - PART_Z) < 12.0:
+				var past := stands.origin.z - PART_Z
+				if view in ["north", "south"] and absf(past) < PAST:
 					continue
-				found.get_or_add(side, {})[id] = found[side].get(id, 0) + 1
+				var where := id if view != "border" else "%s %s" % [id, "north" if past < 0.0 else "south"]
+				found[view][where] = found[view].get(where, 0) + 1
 				if id == "primrose":
 					sizes.get_or_add(has_parts, []).append(stands.basis.get_scale().y)
 		field.free()
-	assert_eq(found.get("north", {}).keys(), ["fern"], "%s" % found)
-	assert_eq(found.get("south", {}).keys(), ["primrose"], "%s" % found)
-	assert_gt(found.south.primrose, 50, "under the trees too, as the part says")
-	assert_eq(found.get("without parts", {}).size(), PlantField.read().plants.size(), "%s" % found)
+	assert_eq(found.north.keys(), ["fern"], "%s" % found)
+	assert_gt(found.north.get("fern", 0), 50)
+	assert_eq(found.south.keys(), ["primrose"], "%s" % found)
+	assert_gt(found.south.get("primrose", 0), 50, "under the trees too, as the part says")
+	# There they go over into each other (#440): each stands on both sides, and most on its own.
+	var between: Dictionary = found.border
+	assert_eq(between.size(), 4, "%s" % between)
+	assert_gt(between.get("fern north", 0), between.get("fern south", 0))
+	assert_gt(between.get("primrose south", 0), between.get("primrose north", 0))
+	assert_eq(found["without parts"].size(), PlantField.read().plants.size(), "%s" % found)
 	assert_gt(sizes[true].max(), 1.6 * sizes[false].max(), "and larger")
 
 
