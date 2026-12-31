@@ -117,8 +117,8 @@ More: [Peoples and settlements](design/peoples-and-settlements.md).
 
 A town starts from who lives there: its households are made up first, and its houses,
 yards and quirks follow from them. A house is generated from a description, as one room
-that grew over time, and the player can enter every one. The first town,
-Honeywell, is built, and still empty. Human towns on the Goldmead come first.
+that grew over time, and the player can enter every one. The first towns,
+Honeywell and Reedby, are built, and still empty. Human towns on the Goldmead come first.
 
 Round each house lies its plot: a garden, and a yard that shows what the household does.
 

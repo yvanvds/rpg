@@ -11,5 +11,5 @@
 		{"thing": "boat", "at": [-2.2, 5.4], "faces": -20, "how": {"lies": "floats", "long": 2.4, "wide": 0.95, "oars": false}},
 		{"thing": "mooring_post", "at": [-0.9, 7.0], "faces": 0}
 	],
-	"stands": {"gate": [11.7, 19.4], "door": [0.9, 5.4], "yard": [1.4, 6.2], "garden": [6.0, 11.2], "back": [9.0, 14.1]}
+	"stands": {"gate": [11.7, 19.4], "door": [1.2, 5.4], "yard": [1.4, 6.2], "garden": [6.0, 11.2], "back": [9.0, 14.1]}
 }

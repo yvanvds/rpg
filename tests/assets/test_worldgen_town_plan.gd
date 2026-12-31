@@ -180,3 +180,55 @@ func test_what_is_in_something_else_is_said() -> void:
 		for part: String in wrong[1]:
 			assert_string_contains(built[1], part)
 		assert_false(built[1].contains("Traceback"), built[1])
+
+
+## Over a lake (#500) a house stands on its piles, and nothing is dug; the planks of the town are one piece, with what stands on them, and one is on them when one is over them.
+func test_a_town_can_stand_over_a_lake() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	var level := 101.6
+	_lake(level)
+	var at := Vector2(HAMLET.x, HAMLET.y)
+	var town := _hamlet()
+	town.erase("trees")
+	town.houses[0].over = 0.5
+	town.decks = [{"line": [[at.x - 6, at.y - 40], [at.x - 3, at.y - 33], [at.x - 6, at.y - 25]], "wide": [1.6, 1.9], "up": 0.02}]
+	town.things = [{"thing": "stump", "at": [at.x + 30, at.y - 12]}, {"thing": "barrel", "at": [at.x - 3.2, at.y - 33]}, {"thing": "boat", "at": [at.x - 0.4, at.y - 32.5], "how": {"lies": "floats"}}]
+	var built := _build_town(town)
+	assert_eq(built[0], 0, built[1])
+	if built[0] == 0:
+		var folder := _scratch("world/towns")
+		var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("hamlet.json")))
+		assert_almost_eq(made.houses[0].at[1], level + 0.5, 0.01, "so high over the water")
+		assert_false(FileAccess.file_exists(folder.path_join("hobday_foot.scn")), "it has piles, and no stones under it")
+		var towns: Towns = autofree(Towns.open(_scratch("world")))
+		var planks := towns.plots.filter(func(plot: TownPlot) -> bool: return not plot.decks.is_empty())
+		assert_eq(planks.size(), 1)
+		var terrain: Node3D = autofree(Node3D.new())
+		var bridges := RootBridges.new()
+		bridges.name = String(RootBridges.NAME)
+		terrain.add_child(bridges)
+		add_child(terrain)
+		for i: int in planks[0].decks.size():
+			var floor_ := Node3D.new()
+			floor_.set_meta(RootBridges.FLOOR, planks[0].decks[i])
+			floor_.set_meta(RootBridges.HALF, planks[0].halves[i])
+			bridges.put(floor_, Transform3D.IDENTITY)
+		assert_almost_eq(bridges.floor_at(Vector3(at.x - 3.0, level + 1.0, at.y - 33.0)), level + 0.57, 0.05, "the planks are the floor there")
+		assert_true(is_nan(bridges.floor_at(Vector3(at.x - 3.0, level - 0.6, at.y - 33.0))), "but not for who swims under them")
+		assert_true(is_nan(bridges.floor_at(Vector3(at.x + 1.0, level + 1.0, at.y - 33.0))))
+	town.houses[0].erase("over")
+	assert_string_contains(_build_town(town)[1], "would stand in the lake")
+	town.houses[0].over = 9
+	assert_string_contains(_build_town(town)[1], "0.2 to 4")
+	town.houses[0].over = 0.5
+	_lake(NAN)
+	assert_string_contains(_build_town(town)[1], "no lake")
+
+
+## Water everywhere at that [param level], or nowhere.
+func _lake(level: float) -> void:
+	var output := []
+	var make := "import sys, numpy as np; np.save(sys.argv[1], np.full((64, 64), float(sys.argv[2]), np.float32))"
+	assert_eq(OS.execute(_python(), PackedStringArray(["-c", make, _scratch("world/water_level.npy"), str(level)]), output, true), 0, "".join(output))

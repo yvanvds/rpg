@@ -140,6 +140,17 @@ func _ready() -> void:
 				_in_square[square] = _in_square.get(square, PackedInt32Array()) + PackedInt32Array([i])
 
 
+## Has the planks over the water be what is under somebody on them ([method GroundHeight.floor_under]), on [param terrain] (#500).
+func bridge(terrain: Terrain3D) -> void:
+	var others := RootBridges.of(terrain)
+	for plot in plots:
+		for i in plot.decks.size() if others != null else 0:
+			var floor_ := Node3D.new()
+			floor_.set_meta(RootBridges.FLOOR, plot.decks[i])
+			floor_.set_meta(RootBridges.HALF, plot.halves[i])
+			others.put(floor_, Transform3D.IDENTITY)
+
+
 ## Gives [param house] the light that is there.
 func light(house: House) -> void:
 	house.clock = clock

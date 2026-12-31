@@ -367,6 +367,29 @@ func test_looking_down_dives_unless_the_setting_is_off() -> void:
 	assert_true(await _until(func() -> bool: return not _player.diving, 400))
 
 
+## Over the steps of a landing stage (#500), which end in the deep: a slope for who swims, and nobody has to jump.
+func test_one_swims_onto_steps_and_walks_out() -> void:
+	const PITCH := deg_to_rad(40.0)
+	var steps := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(1.2, 0.3, 4.0)
+	steps.add_child(shape)
+	steps.rotation.x = PITCH
+	add_child_autofree(steps)
+	# Its upper end is half a metre over the water, and its lower end 2 m under it.
+	steps.position = Vector3(0, 0.5 - 2.0 * sin(PITCH), -30 - 2.0 * cos(PITCH)) - steps.basis.y * 0.15
+	for race: String in ["human", "gnome"]:
+		_hold([])
+		assert_true(_player.set_appearance(CharacterAppearance.preset(race)))
+		_player.camera_yaw = 0.0
+		await _put(Vector3(0, -_player.get_float_depth(), -26))
+		assert_true(_player.swimming, "it is deep there")
+		_player.look_toward(Vector3.FORWARD)
+		_hold([&"move_forward"])
+		assert_true(await _until(func() -> bool: return not _player.swimming and _player.global_position.y > 0.2, 600), "%s got to %s" % [race, _player.global_position])
+
+
 func test_every_body_stays_out_of_the_bed() -> void:
 	for race: String in ["human", "elf", "dwarf", "gnome"]:
 		_hold([])

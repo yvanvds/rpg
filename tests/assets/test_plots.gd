@@ -236,12 +236,15 @@ func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> vo
 	for at: Vector2 in [Vector2(-5, 6.4), Vector2(1, 6.1), Vector2(0.6, 11)]:
 		assert_almost_eq(floor_at.call(at), 0.0, 0.07, "one walks on it at %s" % at)
 	assert_between(floor_at.call(Vector2(-0.3, 19.6)), -0.25, 0.0, "its end lies on the shore")
-	# One climbs out over the steps, from where one still swims.
+	# One climbs out over the steps, from where one still swims: a swimmer slides along what is in the way and steps on nothing, so that is a slope.
 	var before := 0.0
 	for i in range(1, 7):
-		var now: float = floor_at.call(Vector2(7.0 + 0.29 * (i - 0.5), 6.6))
+		var now: float = floor_at.call(Vector2(7.0 + 0.32 * (i - 0.5), 6.6))
 		assert_lt(before - now, 0.36, "no step of them is higher than a step")
 		before = now
+	var slope := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(8.4, 1.2, 6.6), Vector3(8.4, -5, 6.6)))
+	assert_between(rad_to_deg(slope.normal.angle_to(Vector3.UP)), 25.0, 44.0)
+	assert_lt(floor_at.call(Vector2(9.2, 6.6)), -0.55 - 1.35, "it goes on under who floats")
 	# And the piles stand on the bed.
 	var lowest := INF
 	for mesh: MeshInstance3D in plot.find_children("*", "MeshInstance3D", true, false):

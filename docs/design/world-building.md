@@ -3168,6 +3168,7 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 | `gate`, `fence` | how wide a gate is and how far `from_corner`; how long a hurdle is |
 | `paths` | how `wide` they are, metres of short grass `beside` them, of which `part`, and what each kind of land costs one who seeks the easiest way |
 | of a town: `core`, `reach` | metres from its middle up to where the houses and gardens come, from and to, for a town that is not [laid out](towns.md#how-a-town-is-laid-out): of one that is, the fields go round its plots and streets (#497); and how far its fields go |
+| `edges`, `hedge_trees`, `lone` | only where it is not as elsewhere (#500): what lies between its fields, as `edges` above; which trees stand in its hedges, and then also along its ditches; and which stand alone |
 | `grows`, `things` | which share of its land has what; and how many scarecrows, haystacks, haycocks, barns, troughs and lone trees |
 | `paths` | each footpath with an `id` and the points it goes `through`: `x, z`, `"town"` for the edge of the core, or the nearest end of a lane of a town that is laid out, or another town for its nearest road |
 
@@ -3214,6 +3215,7 @@ The houses that stand on the land (#493): one walks in from the road, through th
 | `house` | which one of `assets/houses/`, by its id |
 | `at` | x and z of its middle |
 | `faces` | which way its front looks, in degrees from north over east |
+| `over` | only over a lake: how many metres it stands over that, on its own piles (#500) |
 | `id` | only when the same house stands twice: a name of its own, that no other house of any town has |
 
 [`tools/worldgen/build_towns.py`](../../tools/worldgen/build_towns.py) puts them on the ground that is there ([`towns.py`](../../tools/worldgen/towns.py)), in about 5 s, or 60 s for a town that is laid out, and writes `world_build/towns/`. A house that is new or was built again is also cut into the parts that the game loads
@@ -3237,6 +3239,7 @@ The houses that stand on the land (#493): one walks in from the road, through th
   - **No `discard` in the ground's shader.** That would be simpler, and it was tried: it cost 28 ms a frame on Medium and 25 ms with the owner's effects, wherever one stood (2026-12-31).
   - Who asks for the ground's height with `GroundHeight.at()`, or for its slope with `normal_at()`, gets it as if there were no cellar. Terrain3D's own `get_surface_height()` and `get_normal()` give NAN there.
 - **The land gives way**: no grass, flowers or litter within its walls; right beside them they grow. Trees, bushes and stones are kept away when it is built.
+- **Planks are ground too** (#500): over the lake `GroundHeight.floor_under()` gives the walkway for who is on it, and the bed for who swims under it.
 - **The weather stays outside.** What falls stops at the roof, by [the look upwards](sky-and-weather.md) that is also used under a rock; a house that comes nearer and gets solid has it look again.
 - **Every house is a place** in the walk's list (P), by its id: one arrives before its front door, or before the gate of its plot. So are the `places` of the town's file. With a room after it one starts inside: `--at hobday.kitchen`. The rooms' ids are in the file of the town's people, in [`data/towns/`](../../data/towns/honeywell.json).
 
@@ -3245,13 +3248,15 @@ godot --path . scenes/debug/world_walk.tscn -- --at honeywell_road             #
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_green --hour 19.6   # on the green, at dusk
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_ford             # from over the brook
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_museum           # before the gate of the museum of beehives
+godot --path . scenes/debug/world_walk.tscn -- --at reedby_landing             # where the roads of Reedby end, before the Planks
+godot --path . scenes/debug/world_walk.tscn -- --at reedby_planks --hour 20.5  # on the Planks, by the alehouse
 godot --path . scenes/debug/world_walk.tscn -- --at hobday --hour 18.5         # before the gate, in the evening
 godot --path . scenes/debug/world_walk.tscn -- --at hobday.landing             # upstairs
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      # from the fields, to walk to it
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --no-towns      # the land without it
 ```
 
-`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): along the streets from where the road comes in, by the gate of the plot, which it opens, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. A plot without a house, such as the museum, it enters from the road too, and goes to every place that it names (`--only museum`). Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): along the streets from where the road comes in, by the gate of the plot, which it opens, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. Over a lake it goes along the walkways, and to a door over the water through the house; to a house for gnomes goes a gnome (#500). A plot without a house, such as the museum, it enters from the road too, and goes to every place that it names (`--only museum`). Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
 time and names every frame that took too long.
 
 [`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_cellar.gd`](../../tests/test_towns_cellar.gd) has the same with a cellar. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/test_towns_plots.gd`](../../tests/test_towns_plots.gd) has a plot, a street and the map of the grass. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre, and [`tests/assets/test_worldgen_town_plan.gd`](../../tests/assets/test_worldgen_town_plan.gd) lays out a hamlet there.
@@ -3272,9 +3277,12 @@ low and those numbers are a rough guide.
 | In the middle of Honeywell, on the green, `-3113,1385` (`312`) (#497): without the town; with it | 7.4; 9.2 | 24.8; 26.9 |
 | By the well, `-3107,1376` (`300`): without; with | 7.2; 8.9 | 25.3; 26.5 |
 | Where the road comes in, `-3077,1487` (`336`): without; with | 7.7; 9.3 | 25.2; 25.1 |
+| On the landing of Reedby, `-4085,1852` (`170`), over the lake (#500, 2026-12-31): with it | 6.9 | 21.6 |
+| On the Planks, `-4083.6,1895` (`20`), with the whole town in view: with it | 7.5 | 20.9 |
 
 - **A town of 35 houses costs nothing that one can measure outside**: they hide as much as they are. Indoors the others take about 1 ms. So 34 m for the rooms is no problem, and needs no shorter distance.
 - **A whole town, with its plots, takes about 1.7 ms more on Medium** and 0 to 2 ms with the owner's effects, and 1700 more draw calls (6900 without it, 8600 with it), measured on 2026-12-31 (#497). A frame on Medium went from 8.5 to 9.2 ms to 11.1 to 12.0 ms, with the processor's part, with other work on the machine (a load of 7 to 19). So the plots cost more than the houses: their hedges, fences and beds hide little.
+- **Reedby is about as dear as Honeywell**: 2050 draw calls of the 25,700 in that view from the Planks. 16,750 others are the shadows of the lamps in the trial cave, 3.6 km away (#522), and make a frame there take 23 ms with the processor's part.
 - **A walk through it has no jerks**: from the road along the streets to two houses, in and out, on Medium, the middle one of 7288 frames took 16.4 ms and the longest 40.5 ms (`walk_towns.gd --time`, with little else running). Under a load of 13 there were jerks of 40 to 100 ms.
 - **A town three times as large is possible.** What lies round a house is only there within 150 m (`TownPlot.THERE`), which in Honeywell is already nearly everything: 12 of its 13 houses stand within 120 m of the green. A larger town spreads out, so more of it is out of that reach than in it; and the rooms are those of 20 houses at most. This is reasoned from these numbers, not measured on such a town: measure it when Goldthorpe stands, and if it is too much, shorten `THERE` for the small things first.
 - **35 of one house share their meshes.** Of different ones each has about 6 MB of files, of which the 5 MB of the outside and the rooms are only there within 120 and 64 m. What that takes of the memory was not measured.

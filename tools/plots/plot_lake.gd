@@ -22,7 +22,7 @@ const RAMP := 2.2
 const DECK_RAIL := 0.95
 ## How far down the steps into the water go, under the deck, and how deep each is: a swimmer finds the lowest with his feet.
 const STEPS_DOWN := 2.45
-const STEP := Vector2(0.27, 0.29)
+const STEP := Vector2(0.27, 0.32)
 
 
 ## Where a deck is: how far along its middle, how wide to each side, and how high. PlotBuilder asks it for the floor under what stands there.
@@ -194,7 +194,13 @@ func _landing_steps(how: Dictionary) -> void:
 		var y := -STEP.x * (i + 1)
 		var z := STEP.y * (i + 0.5)
 		board(BOARDS if i > 1 else TIMBER, Vector3(-wide / 2.0 + off(0.03), y - 0.03, z), Vector3(wide / 2.0 + off(0.03), y - 0.03 + off(0.012), z), STEP.y + 0.03, 0.055, Vector3.BACK)
-		solid(Vector3(0, y - 0.2, z), Vector3(wide, 0.4, STEP.y + 0.02))
+		if i == 0:
+			solid(Vector3(0, y - 0.2, z), Vector3(wide, 0.4, STEP.y + 0.02))
+	# A swimmer slides along what is in the way and doesn't step on it: under the first step it is a slope, so that they come up over it until they can stand.
+	var first := Vector3(0, -STEP.x * 1.5, STEP.y)
+	var last := Vector3(0, -STEP.x * count, STEP.y * (count - 0.5))
+	var slope := Basis(Vector3.RIGHT, atan2(first.y - last.y, last.z - first.z))
+	solid((first + last) / 2.0 - slope.y * 0.15, Vector3(wide, 0.3, first.distance_to(last)), slope)
 	for x: float in [-1.0, 1.0]:
 		var path := PackedVector3Array()
 		for i in 4:

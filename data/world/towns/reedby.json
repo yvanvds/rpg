@@ -1,0 +1,113 @@
+{
+	"_comment": "How Reedby lies (#500; the format is in docs/design/towns.md, \"How a town is laid out\"; who lives where, and why, is in docs/towns/reedby.md). Two roads came to the water and went no further, and what was unloaded between them became the landing. The first houses were set on the bank that stays dry in spring, along the Strand; who came later, or was poor, or wanted to be alone, drove piles. The Planks go round every place where a pile would not go in. The south of the farm, the ditches and the brook decide on the rest.",
+	"streets": [
+		{"id": "north_road", "line": [[-4137, 1639], [-4129, 1655], [-4127, 1669], [-4119, 1684], [-4117, 1700], [-4122, 1718], [-4120, 1735], [-4111, 1751], [-4110, 1768], [-4101, 1783], [-4097, 1800], [-4090, 1813], [-4091, 1827], [-4087, 1840], [-4088.6, 1852], [-4086.6, 1859], [-4084.6, 1865]], "width": 4.0, "surface": "earth"},
+		{"id": "west_road", "line": [[-4178, 1809], [-4167, 1814], [-4156, 1813], [-4146, 1819], [-4135, 1829], [-4122, 1833], [-4112, 1841], [-4100, 1842], [-4088, 1838]], "width": 3.6, "surface": "earth"},
+		{"id": "strand", "line": [[-4087, 1836], [-4078, 1833], [-4070, 1833], [-4060, 1826], [-4050, 1818], [-4038, 1816], [-4025, 1810], [-4012, 1806], [-4001, 1795.4], [-3988, 1791.4], [-3975, 1796], [-3963, 1797.8], [-3950, 1792.2], [-3935, 1788.8], [-3920, 1790], [-3905, 1792], [-3892, 1797], [-3880, 1795]], "width": 3.0, "surface": "earth"},
+		{"id": "duck_lane", "line": [[-4115, 1744], [-4103, 1739], [-4090, 1739], [-4076, 1732], [-4061, 1726], [-4047, 1726], [-4034, 1721], [-4021, 1721], [-4009, 1717]], "width": 2.4, "surface": "trail"},
+		{"id": "drake_path", "line": [[-4040, 1723], [-4036, 1738], [-4041, 1753], [-4038, 1768], [-4028, 1781], [-4024, 1794], [-4014, 1805]], "width": 1.6, "surface": "trail"}
+	],
+	"greens": [
+		{"_comment": "Trodden clay, where both roads end. Whatever is too heavy to carry on lies here.", "id": "landing", "around": [[-4094, 1842], [-4084, 1840], [-4072, 1836], [-4067, 1841], [-4069, 1852], [-4072, 1862], [-4084, 1865], [-4095, 1863], [-4096, 1853]]}
+	],
+	"free": [
+		{"_comment": "For the walking boat.", "id": "walking_boat", "around": [[-4024, 1820], [-4014, 1812], [-4005, 1811], [-4001.6, 1818], [-4003, 1829], [-4010, 1836], [-4021, 1834]]}
+	],
+	"houses": [
+		{"house": "pannell", "at": [-4102, 1682], "faces": 262},
+		{"house": "brack", "at": [-4150, 1776], "faces": 165},
+		{"house": "reddaway", "at": [-4137, 1804], "faces": 190},
+		{"house": "rushworth", "at": [-4161.7, 1833.2], "faces": 2},
+		{"house": "strake", "at": [-4131, 1848], "faces": 176},
+		{"house": "wadlow", "at": [-4105, 1852], "faces": 163},
+		{"house": "stannard", "at": [-4110, 1820], "faces": 139},
+		{"house": "withers", "at": [-4070, 1814], "faces": 197},
+		{"house": "larkin", "at": [-4041, 1797], "faces": 203},
+		{"house": "lovell", "at": [-4059.6, 1843.4], "faces": 22},
+		{"house": "tumblewick", "at": [-4034, 1838], "faces": 338},
+		{"house": "reek", "at": [-3985, 1808], "faces": 7},
+		{"house": "plum", "at": [-4004, 1851], "faces": 336, "over": 2.9},
+		{"house": "blandish", "at": [-3925, 1777], "faces": 187},
+		{"house": "mallory", "at": [-4012, 1704], "faces": 172},
+		{"house": "dace", "at": [-4066, 1885], "faces": 272, "over": 0.55},
+		{"house": "sallow_reedby", "at": [-4065, 1908], "faces": 258, "over": 0.55},
+		{"house": "gudgeon", "at": [-4104, 1898], "faces": 97, "over": 0.55},
+		{"house": "stoop", "at": [-4128, 1895], "faces": 68, "over": 0.55},
+		{"house": "thole", "at": [-4073, 1949], "faces": 168, "over": 0.55}
+	],
+	"decks": [
+		{"_comment": "The Planks: from the landing to the last house.", "line": [[-4084, 1866.5], [-4085, 1872], [-4087, 1878], [-4083.6, 1884.2], [-4082.7, 1888.2], [-4083.7, 1896.4], [-4081.7, 1904], [-4080.4, 1910.6], [-4081.3, 1919], [-4083, 1926.5], [-4078.8, 1934], [-4075.4, 1941.8]], "wide": [2.7, 2.3, 2.4, 2.2, 2.3, 2.3, 2.0, 2.0, 1.6, 1.8, 1.5, 1.7], "up": 0.05, "ramp": ["begin"]},
+		{"_comment": "Behind the alehouse to the Stoops, who are always the next to be repaired.", "line": [[-4123.2, 1890.4], [-4119.3, 1889.3], [-4115.6, 1890.6], [-4112.2, 1889.4], [-4109.3, 1889.8]], "wide": [1.6, 1.4, 1.7, 1.5, 1.6], "up": -0.05},
+		{"_comment": "And from there back to the land, by the boatyard.", "line": [[-4126.4, 1885.6], [-4126.9, 1880], [-4123.4, 1874.5], [-4123.9, 1868.5], [-4120.6, 1861.6]], "wide": [1.5, 1.4, 1.6, 1.4, 1.9], "up": -0.05, "ramp": ["end"]}
+	],
+	"things": [
+		{"thing": "water_mark", "at": [-4088.7, 1873.0], "faces": 150, "how": {"high": 2.7, "years": [[1.18, "THE YEAR OF JUNE"], [0.42, "LAST SPRING"], [1.9, "NOBODY WILL SAY"]]}},
+		{"thing": "boat", "at": [-4075.6, 1864.6], "faces": 62, "how": {"lies": "over", "long": 4.3, "wide": 1.45}},
+		{"thing": "boat", "at": [-4091.6, 1864.4], "faces": -28, "how": {"lies": "side", "long": 4.0, "wide": 1.35, "tar": false}},
+		{"thing": "boat", "at": [-4093.4, 1873.8], "faces": 14, "how": {"lies": "floats", "long": 4.6, "wide": 1.5, "holds": "net"}},
+		{"thing": "mooring_post", "at": [-4090.9, 1876.4], "faces": 0},
+		{"thing": "boat", "at": [-4080.9, 1874.6], "faces": -20, "how": {"lies": "floats", "long": 3.6, "wide": 1.25}},
+		{"thing": "mooring_post", "at": [-4082.2, 1877.4], "faces": 30, "how": {"high": 0.9}},
+		{"thing": "net_rack", "at": [-4073.9, 1856.2], "faces": 38, "how": {"long": 4.4, "high": 1.75}},
+		{"thing": "net_rack", "at": [-4071.4, 1847.4], "faces": 112, "how": {"long": 3.3, "high": 1.6}},
+		{"thing": "net_heap", "at": [-4077.4, 1857.9], "faces": 0, "how": {"wide": 1.2}},
+		{"thing": "reed_stack", "at": [-4078.6, 1846.8], "faces": -32, "how": {"long": 2.6}},
+		{"thing": "oars", "at": [-4092.5, 1856.0], "faces": 70, "how": {"count": 5}},
+		{"thing": "barrel", "at": [-4080.6, 1861.8], "faces": 20, "how": {"iron": true}},
+		{"thing": "barrel", "at": [-4081.4, 1860.9], "faces": 75, "how": {"iron": true}},
+		{"thing": "barrel", "at": [-4080.3, 1860.7], "faces": 130, "how": {"open": true, "holds": "water"}},
+		{"thing": "crate", "at": [-4093.4, 1850.3], "faces": 24, "how": {"long": 0.8}},
+		{"thing": "crate", "at": [-4092.4, 1849.3], "faces": 61, "how": {"long": 0.7}},
+		{"thing": "bench", "at": [-4090.6, 1859.6], "faces": 28, "how": {"of": "plank", "long": 2.1}},
+		{"thing": "slate", "at": [-4081.2, 1864.6], "faces": 160, "how": {"text": "THE POST\nUP A THUMB\nBETS: ASK MABEL", "letters": 0.055, "wide": 0.8, "high": 0.55}},
+		{"thing": "wheelbarrow", "at": [-4084.2, 1857.4], "faces": 130},
+		{"thing": "lantern_post", "at": [-4081.6, 1866.9], "faces": -60, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-4082.0, 1892.2], "faces": -90, "how": {"high": 2.2}},
+		{"thing": "lantern_post", "at": [-4082.6, 1908.0], "faces": 90, "how": {"high": 2.1}},
+		{"thing": "lantern_post", "at": [-4082.0, 1924.0], "faces": -80, "how": {"high": 2.2}},
+		{"thing": "lantern_post", "at": [-4125.4, 1874.7], "faces": 90, "how": {"high": 2.1}},
+		{"thing": "landing_steps", "at": [-4088.0, 1878.6], "faces": -72, "how": {"wide": 1.1}},
+		{"thing": "landing_steps", "at": [-4083.8, 1926.9], "faces": -86, "how": {"wide": 1.0}},
+		{"thing": "landing_steps", "at": [-4122.6, 1874.2], "faces": 86, "how": {"wide": 1.0}},
+		{"thing": "mooring_post", "at": [-4080.3, 1899.6], "faces": 0},
+		{"thing": "boat", "at": [-4078.6, 1901.4], "faces": -14, "how": {"lies": "floats", "long": 3.9, "wide": 1.3}},
+		{"thing": "mooring_post", "at": [-4078.9, 1921.6], "faces": 20, "how": {"count": 2}},
+		{"thing": "boat", "at": [-4078.4, 1925.6], "faces": 24, "how": {"lies": "floats", "long": 4.4, "wide": 1.4, "oars": false}},
+		{"thing": "eel_trap", "at": [-4084.4, 1902.4], "faces": 40},
+		{"thing": "basket", "at": [-4080.0, 1915.6], "faces": 20, "how": {"wide": 0.5}},
+		{"thing": "bucket", "at": [-4083.4, 1886.0], "faces": 0},
+		{"thing": "lantern_post", "at": [-4078.6, 1836.6], "faces": 10},
+		{"thing": "lantern_post", "at": [-4026.6, 1808.6], "faces": 20},
+		{"thing": "lantern_post", "at": [-4113.2, 1836.2], "faces": 40},
+		{"thing": "lantern_post", "at": [-4090.7, 1804.5], "faces": -60},
+		{"thing": "lantern_post", "at": [-4115.0, 1750.4], "faces": 70},
+		{"thing": "bench", "at": [-4002.6, 1801.4], "faces": 30, "how": {"of": "hollow", "long": 1.8}},
+		{"thing": "trough", "at": [-4092.4, 1833.6], "faces": 96, "how": {"of": "wood", "long": 1.8}}
+	],
+	"edges": [],
+	"ground": [
+		{"of": "worn", "around": [[-4092, 1844], [-4082, 1842.5], [-4074, 1845], [-4075.5, 1853], [-4078, 1861], [-4083, 1867.5], [-4089, 1866], [-4092.5, 1857], [-4090.5, 1851]], "much": 0.9, "soft": 2.2},
+		{"of": "mud", "at": [-4090.5, 1865.6], "size": [5.2, 3.0], "turn": -14, "soft": 1.0},
+		{"of": "mud", "at": [-4078.4, 1866.4], "size": [4.4, 2.4], "turn": 22, "soft": 0.9},
+		{"of": "mud", "at": [-4087.5, 1848.5], "size": [4.6, 2.6], "turn": 70, "soft": 1.0}
+	],
+	"trees": [
+		{"tree": "willow_pollard", "at": [-4069.2, 1859.6], "size": 0.95, "turn": 40},
+		{"tree": "alder", "at": [-4104.5, 1791], "size": 0.85, "turn": 120},
+		{"tree": "willow_pollard", "at": [-4120.9, 1699], "size": 1.0, "turn": 10},
+		{"tree": "willow_pollard", "at": [-4115.2, 1737.2], "size": 0.86, "turn": 200},
+		{"tree": "alder", "at": [-4131.4, 1662.6], "size": 0.95, "turn": 300},
+		{"tree": "alder", "at": [-3955.6, 1803.6], "size": 0.9, "turn": 20},
+		{"tree": "willow_pollard", "at": [-3897.2, 1791.6], "size": 0.92, "turn": 150},
+		{"tree": "alder", "at": [-4043.8, 1744.6], "size": 0.8, "turn": 250},
+		{"tree": "willow_pollard", "at": [-4172.4, 1807.8], "size": 0.9, "turn": 80}
+	],
+	"places": [
+		{"id": "reedby_road", "name": "Reedby, where the road comes in", "at": [-4133, 1650], "looks": 158},
+		{"id": "reedby_landing", "name": "Reedby, on the landing", "at": [-4085, 1850], "looks": 182},
+		{"id": "reedby_planks", "name": "Reedby, on the Planks", "at": [-4083.6, 1898.5], "looks": 350},
+		{"id": "reedby_planks_end", "name": "Reedby, at the end of the Planks", "at": [-4080.6, 1931], "looks": 342},
+		{"id": "reedby_west", "name": "Reedby, from the west road", "at": [-4172, 1812], "looks": 98},
+		{"id": "reedby_strand", "name": "Reedby, by the walking boat's place", "at": [-4027, 1812.5], "looks": 170}
+	]
+}

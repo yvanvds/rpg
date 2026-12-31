@@ -654,6 +654,7 @@ func _open_towns(facts: Dictionary) -> void:
 	towns.begin(player, light)
 	towns.sun_cycle = get_node_or_null(^"SunCycle")
 	terrain.add_child(towns)
+	towns.bridge(terrain)
 	if grass != null:
 		grass.map.towns = towns
 

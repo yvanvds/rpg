@@ -37,6 +37,8 @@
 		"beech_young": {"free": 0.9, "size": [0.8, 1.25]},
 		"cherry_low": {"free": 1.1, "size": [0.85, 1.1]},
 		"hazel": {"free": 2.0, "size": [0.8, 1.1]},
+		"willow_pollard": {"free": 1.0, "size": [0.75, 1.1]},
+		"alder": {"free": 1.0, "size": [0.6, 0.95]},
 		"oak_spreading": {"free": 2.4, "size": [0.85, 1.05]},
 		"apple_old": {"free": 1.3, "size": [0.9, 1.12]}
 	},
@@ -59,6 +61,24 @@
 				{"id": "round_the_clover", "through": ["town", [-3160, 1560], [-3300, 1650], [-3395, 1490]]}
 			],
 			"things": {"scarecrow": 2, "haystack": 2, "haycock": 16, "barn": 2, "trough": 2, "lone_tree": 4}
+		},
+		"reedby": {
+			"_comment": "Wet land, and little of it: ditches with pollards along them, where Honeywell has hedges. Hay for three donkeys and for whoever thatches in a hurry, pasture for the ducks, beans and cabbages near the houses. The bread comes from Goldthorpe.",
+			"seed": 12,
+			"core": [90, 110],
+			"reach": 330,
+			"grows": {"hay": 0.3, "pasture": 0.2, "mown": 0.12, "beans": 0.08, "cabbages": 0.07, "fallow": 0.13, "flax": 0.06, "barley": 0.04},
+			"edges": {
+				"road": {"ditch": 1.0, "hedge": 0.3, "fence": 0.3}, "town": {"ditch": 1.0, "fence": 0.7, "baulk": 0.4}, "wild": {"ditch": 1.0, "baulk": 0.5, "hedge": 0.25},
+				"beasts": {"ditch": 1.0, "fence": 0.6, "hedge": 0.2}, "open": {"ditch": 1.0, "baulk": 0.5, "hedge": 0.12}
+			},
+			"hedge_trees": {"willow_pollard": 1.0, "alder": 0.7},
+			"lone": {"willow_pollard": 1.0, "alder": 0.4},
+			"paths": [
+				{"id": "to_the_duck_ponds", "through": ["town", [-3935, 1660], [-3850, 1640]]},
+				{"id": "the_reed_way", "through": ["town", [-4260, 1770], [-4330, 1690]]}
+			],
+			"things": {"scarecrow": 1, "haystack": 1, "haycock": 13, "barn": 1, "trough": 2, "lone_tree": 9}
 		}
 	}
 }

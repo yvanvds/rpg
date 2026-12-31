@@ -107,7 +107,7 @@ class World:
             for end in (line[0], line[-1]):
                 if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
                     roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
-        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan)
+        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan, town_files.lake_of(self.folder, plan))
 
     def standing(self, near):
         """What stands and lies at the places of which [near] says so: the trees, with the room that they need, and the rocks and the like, each as x, z and its radius."""

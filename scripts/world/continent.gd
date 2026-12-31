@@ -295,7 +295,8 @@ func _go_on() -> void:
 	# In a cave that is its floor, and not the hill over it.
 	var ground := GroundHeight.floor_under(terrain, at, -INF)
 	var there := player.water.at(at)
-	var highest := there.surface + OFF_GROUND if there != null else ground + PUT_FROM
+	# Over the water one can be on a bridge, or on the planks of a town.
+	var highest := there.surface + OFF_GROUND if there != null and there.surface > ground else ground + PUT_FROM
 	if _was_flying or ground == -INF:
 		fly()
 	elif at.y < ground - OFF_GROUND or at.y > highest:

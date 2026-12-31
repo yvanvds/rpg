@@ -111,6 +111,9 @@ static func lay_plots(plots: Array, folder: String) -> String:
 			stands[place] = [snappedf(plot.stands[place].x, 0.01), snappedf(plot.stands[place].y, 0.01), snappedf(plot.stands[place].z, 0.01)]
 		var facts := {"reaches": [plot.reaches.position.x, plot.reaches.position.y, plot.reaches.size.x, plot.reaches.size.y], "stands": stands,
 				"grass": {"from": [plot.grass_from.x, plot.grass_from.y], "wide": plot.grass_wide, "cell": plot.grass_cell, "high": plot.grass.hex_encode()}}
+		if not builders[i].decks().is_empty():
+			facts["decks"] = builders[i].decks().map(func(deck: Dictionary) -> Dictionary:
+				return {"half": snappedf(deck.half, 0.01), "line": Array(deck.line).map(func(at: Vector3) -> Array: return [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)])})
 		# The world has that on a map of the whole town.
 		plot.grass = PackedByteArray()
 		plot.grass_wide = 0

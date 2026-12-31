@@ -397,14 +397,16 @@ func _stand_on_leg(deep: float) -> void:
 	var front := Vector3(door.middle, 0.0, rect.end.y)
 	var high := HousePlan.PLINTH - 0.03
 	const DEEP := 2.1
-	const WIDE := 3.6
+	const WIDE := 4.0
+	# How wide the ladder is: half as large, a gnome still goes between its rails.
+	const LADDER := 1.6
 	for i in 7:
 		skin.box("outside/boards", front + Vector3((i - 3) * WIDE / 7.0, high - 0.05 + _astray(0.012), DEEP / 2.0 + _astray(0.05)), Basis(UP, _astray(0.012)), Vector3(WIDE / 7.0 - 0.02, 0.1, DEEP), HouseSkin.SEEN, 0.0, 2)
 	skin.box("outside/boards", front + Vector3(0.0, high - 0.15, DEEP / 2.0), Basis.IDENTITY, Vector3(WIDE, 0.29, DEEP), HouseSkin.SOLID)
 	for x: float in [-WIDE * 0.42, WIDE * 0.4]:
 		skin.timber("outside/timber", PackedVector3Array([front + Vector3(x, high - 0.2, -0.1), front + Vector3(x, high - 0.2, DEEP + 0.1)]), 0.17, 0.2, UP, 0.0, HouseSkin.SEEN)
 		skin.timber("outside/timber", PackedVector3Array([front + Vector3(x, high - 1.5, 0.02), front + Vector3(x, high - 0.3, DEEP - 0.3)]), 0.15, 0.15, UP, 0.0, HouseSkin.SEEN)
-	var gap := WIDE / 2.0 - 1.25
+	var gap := WIDE / 2.0 - LADDER - 0.15
 	shape.build_railing(front + Vector3(-WIDE / 2.0 + 0.06, high, 0.1), front + Vector3(-WIDE / 2.0 + 0.06, high, DEEP - 0.07), Vector3.LEFT, "outside/timber")
 	shape.build_railing(front + Vector3(-WIDE / 2.0 + 0.06, high, DEEP - 0.07), front + Vector3(gap, high, DEEP - 0.07), Vector3.BACK, "outside/timber")
 	shape.build_railing(front + Vector3(WIDE / 2.0 - 0.06, high, 0.1), front + Vector3(WIDE / 2.0 - 0.06, high, DEEP - 0.07), Vector3.RIGHT, "outside/timber")
@@ -416,9 +418,9 @@ func _stand_on_leg(deep: float) -> void:
 		var y := high - (down + high) * (i + 1) / steps
 		var at := foot + Vector3(0.0, y, TREAD * (i + 0.5))
 		if i < steps - 1:
-			skin.box("outside/boards", at + Vector3(_astray(0.02), -0.03, 0.0), Basis(Vector3.BACK, _astray(0.02)), Vector3(1.06, 0.06, TREAD + 0.05), HouseSkin.SEEN, 0.0, 0)
-			skin.box("outside/boards", at - UP * 0.16, Basis.IDENTITY, Vector3(1.1, 0.32, TREAD + 0.002), HouseSkin.SOLID)
-	for x: float in [-0.55, 0.55]:
+			skin.box("outside/boards", at + Vector3(_astray(0.02), -0.03, 0.0), Basis(Vector3.BACK, _astray(0.02)), Vector3(LADDER - 0.04, 0.06, TREAD + 0.05), HouseSkin.SEEN, 0.0, 0)
+			skin.box("outside/boards", at - UP * 0.16, Basis.IDENTITY, Vector3(LADDER, 0.32, TREAD + 0.002), HouseSkin.SOLID)
+	for x: float in [-LADDER / 2.0, LADDER / 2.0]:
 		skin.timber("outside/timber", PackedVector3Array([foot + Vector3(x, high - 0.12, -0.05), foot + Vector3(x, -down - 0.05, TREAD * steps)]), 0.2, 0.09, Vector3.RIGHT, 0.0, HouseSkin.SEEN, 0.4)
 		skin.timber("outside/timber", PackedVector3Array([foot + Vector3(x, high + 0.95, 0.0), foot + Vector3(x, -down + 0.95, TREAD * steps)]), 0.08, 0.08, Vector3.RIGHT, 0.0, HouseSkin.SEEN)
 		for t: float in [0.32, 0.72, 0.99]:

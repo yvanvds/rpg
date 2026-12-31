@@ -74,6 +74,8 @@ const CAMERA_UNDER := 0.2
 ## Metres that the player goes onto a step at once, at least: the rim of their shape is a bit round for Jolt, and
 ## on less of it the step's edge would seem too steep to stand on.
 const STEP_ONTO := 0.06
+## How high a doorstep is at most, as a part of [member max_step_height].
+const DOORSTEP := 0.3
 ## How fast the player turns to whom they talk with, next to turn_speed.
 const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
@@ -412,6 +414,9 @@ func _swim(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 	var climb: float
 	if not diving:
 		climb = clampf((floating - global_position.y) * 5.0, -2.5, 2.5)
+		# Steps or a slip that somebody built carry a swimmer up, until they can stand (#500): the water doesn't pull them down through it.
+		if climb < -0.05 and _has_footing():
+			climb = 0.0
 	elif direction.is_zero_approx():
 		climb = float_up_speed
 	else:
@@ -1134,21 +1139,29 @@ func _step_up(delta: float) -> void:
 		return
 	if hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
 		return  # A slope: move_and_slide() walks up it.
-	var lift := Vector3.UP * max_step_height
+	# And then no higher than a doorstep: under a lintel that is not much over the head one goes only so high (#500).
+	if not _step_onto(motion, max_step_height):
+		_step_onto(motion, max_step_height * DOORSTEP)
+
+
+## Lifts the player by at most [param high] and lets them down [param motion] farther, if there is something to stand on. Returns whether there was.
+func _step_onto(motion: Vector3, high: float) -> bool:
+	var lift := Vector3.UP * high
 	var over := KinematicCollision3D.new()
 	if test_move(global_transform, lift, over):
-		# As high as there is room for: over a doorstep under a low lintel, or up a gnome's stair (#500).
+		# As high as there is room for: up a gnome's stair (#500).
 		lift = over.get_travel()
 	var raised := global_transform.translated(lift)
 	if test_move(raised, motion):
-		return  # Still blocked when raised: a wall, not a step.
+		return false  # Still blocked when raised: a wall, not a step.
 	var ahead := raised.translated(motion)
 	var landing := KinematicCollision3D.new()
 	if not test_move(ahead, -lift, landing):
-		return  # Nothing to stand on.
+		return false  # Nothing to stand on.
 	if landing.get_normal().angle_to(Vector3.UP) > floor_max_angle:
-		return
+		return false
 	global_position = ahead.origin + landing.get_travel()
+	return true
 
 
 func _update_animation(here: WaterLevel.Water) -> void:

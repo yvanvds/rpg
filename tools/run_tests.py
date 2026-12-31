@@ -445,7 +445,7 @@ SECONDS = {
     "tests/assets/test_cleanup_props.gd": 170,
     "tests/assets/test_cleanup_shadows.gd": 120,
     "tests/assets/test_cleanup_shapes.gd": 195,
-    "tests/assets/test_generate_houses.gd": 40,
+    "tests/assets/test_generate_houses.gd": 60,
     "tests/assets/test_house_look.gd": 30,
     "tests/assets/test_plots.gd": 6,
     "tests/assets/test_vast_session.gd": 15,

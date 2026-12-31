@@ -7,6 +7,7 @@ data/plots/ round it. The farmland leaves that land to the town, the regions pai
      "greens": [{"id": "green", "around": [[x, z], ...]}],                                           # common land, which geese keep short
      "free": [{"id": "museum", "around": [[x, z], ...]}],                                            # land that is kept for what comes later
      "bridges": [{"from": [x, z], "to": [x, z]}],                                                    # for who walks
+     "decks": [{"line": [[x, z], ...], "wide": 1.8}],                                                 # over a lake, as high over it as DECK: each as in a plot, with what stands on them (planks())
      "things": [], "edges": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
      "places": [{"id": "honeywell_green", "name": "...", "at": [x, z], "looks": 40}]}                # where one can start, for the walk; "looks" is in degrees from north over east
 """
@@ -23,7 +24,9 @@ PLOTS = os.path.join(REPO, "data", "plots")
 # What a street can be made of: a ground of data/world/ground_causes.json, "roads", and how much of it one sees (paint.py).
 SURFACES = ("earth", "trail", "track")
 COMMON = ("things", "edges", "ground", "patches", "trees")  # as in a plot
-KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "bridges", "places", *COMMON}
+DECK = 0.55  # metres that the planks of a town are over its lake
+ON_DECK = 3.6  # and how near the middle of one a thing is that belongs to them: it stands there, or is moored
+KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "bridges", "places", "decks", *COMMON}
 NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
 STEP = 1.0  # metres between two places of a street's line
 WAVERS = 0.35  # metres that it is off a smooth line, at most
@@ -67,7 +70,7 @@ def check(name, about):
                 if one["id"] in known:
                     raise SettingsError(f"{what} is there twice")
                 known.add(one["id"])
-    for key in COMMON:
+    for key in (*COMMON, "decks"):
         for one in about.get(key, []):
             places = [one.get("at")] if isinstance(one, dict) and "at" in one else one.get("line", one.get("around")) if isinstance(one, dict) else None
             if not places or not all(map(_is_place, places)):
@@ -115,9 +118,13 @@ def near_line(line, x, z, half, closed=False):
     line = np.asarray(line, float)[:, :2]
     halves = np.broadcast_to(np.asarray(half, float), len(line))
     found = np.zeros(np.shape(x), bool)
+    # A road can go over the whole continent, and the places are those of one town.
+    low, high = (x.min(), z.min()), (x.max(), z.max())
     for i in range(len(line) if closed else len(line) - 1):
         a, b = line[i], line[(i + 1) % len(line)]
         most = max(halves[i], halves[(i + 1) % len(line)])
+        if max(a[0], b[0]) + most < low[0] or min(a[0], b[0]) - most > high[0] or max(a[1], b[1]) + most < low[1] or min(a[1], b[1]) - most > high[1]:
+            continue
         close = (x >= min(a[0], b[0]) - most) & (x <= max(a[0], b[0]) + most) & (z >= min(a[1], b[1]) - most) & (z <= max(a[1], b[1]) + most)
         if close.any():
             way, px, pz = b - a, x[close] - a[0], z[close] - a[1]
@@ -157,7 +164,7 @@ class Plot:
         with open(os.path.join(folder, f"{id}.json"), encoding="utf-8") as f:
             about = json.load(f)
         self.id, self.about = id, about
-        shapes = [shape for of in ("edge", "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
+        shapes = [shape for of in ("decks", "edge", "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
         points = np.concatenate([[[-9.0, -9.0], [9.0, 9.0]], *(line for line, *_ in shapes)])
         self.first = np.floor(points.min(axis=0) - 5.0)
         wide, deep = np.ceil((points.max(axis=0) + 5.0 - self.first) / CELL).astype(int)
@@ -263,6 +270,24 @@ class Plan:
 
         return np.clip(1.0 - ndimage.distance_transform_edt(~self.land(x, z, noise)) * float(x[0, 1] - x[0, 0]) / FADES, 0.0, 1.0).astype("<f4")
 
+    def planks(self):
+        """The decks of the town over its lake, with what stands on them or is moored to them, as one plot that is as high as they are: (its name, where its middle is, the plot seen from there), or None."""
+        decks = self.about.get("decks", [])
+        if not decks:
+            return None
+        middle = np.round(np.mean(np.concatenate([np.array(one["line"], float) for one in decks]), axis=0))
+
+        def here(places):
+            return np.round(np.asarray(places, float) - middle, 3).tolist()
+
+        name = f"{self.id}_planks"
+        plot = {"household": name, "town": self.id, "tidy": 0.2, "decks": [{"up": 0.0, **one, "line": here(one["line"])} for one in decks],
+                "things": [{**one, "at": here(one["at"])} for one in self.about.get("things", []) if self.is_on_deck(one)]}
+        return name, middle, plot
+
+    def is_on_deck(self, thing):
+        return any(near_line(one["line"], *np.array(thing["at"], float)[:, None], ON_DECK)[0] for one in self.about.get("decks", []))
+
     def commons(self):
         """The common land as plots without a house, for tools/plots/plot_builder.gd: [(its name, where its middle is, the plot seen from there)]. The narrow lanes are among it, because on the map of the
         ground, which has a place every 2 m, they would be blurs."""
@@ -286,6 +311,8 @@ class Plan:
             add("ground", {"around": one["around"], "grass": MOWN, "wild": 1.4}, np.mean(one["around"], axis=0))
         for key in COMMON:
             for one in self.about.get(key, []):
+                if key == "things" and self.is_on_deck(one):
+                    continue
                 add(key, one, one["at"] if "at" in one else np.mean(one.get("line", one.get("around")), axis=0))
 
         found = []

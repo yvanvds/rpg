@@ -20,6 +20,8 @@ const LEAST := 7.0  # And from any other.
 ## Of the streets every so many points, a metre from each other; how near a point of another street is to which one walks on;
 const EVERY := 2
 const MEETS := 3.0
+## on planks how near, for beside them is water (#500);
+const MEETS_ON_PLANKS := 1.7
 ## how far round something one looks for a way out of doors, and how far before and behind a gate one goes through.
 const ROUND_OUTSIDE := 16.0
 const AT_GATE := 1.3
@@ -33,8 +35,12 @@ var _is_timed := false
 var _to: TownHouse
 ## The plot without a house in which one walks.
 var _round: TownPlot
+## Who walks: one of the races.
+var _race := "human"
 ## Of each town the net of its streets: the number of each point, and which ones lie so near each other that one walks on from there.
 var _nets: Dictionary[String, AStar2D] = {}
+## And the number of its first point on planks.
+var _first_plank: Dictionary[String, int] = {}
 var _last := 0
 
 
@@ -117,16 +123,36 @@ func _tell_times() -> void:
 			", ".join(Array(sorted.slice(-5)).map(func(time: float) -> String: return "%.1f" % (time * 1000.0)))])
 
 
+## Who walks: a gnome in what is all for gnomes, for nobody else fits in.
+func _be(one: TownHouse) -> void:
+	var described: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/houses/%s.json" % one.kind.id))
+	_be_of("gnome" if described.has("scale") else "human")
+
+
+func _be_of(race: String) -> void:
+	if race != _race:
+		_race = race
+		_player.set_appearance(CharacterAppearance.preset(race))
+
+
+func _tall() -> float:
+	return 1.25 if _race == "gnome" else WayRound.TALLEST
+
+
 ## To a door, in, up, down and out. Returns what went wrong.
 func _visit(one: TownHouse, exit: Dictionary) -> String:
 	_to = one
 	var way := one.basis * Vector3(exit.way[0], 0.0, exit.way[1])
 	var step := one.transform * Vector3(exit.at[0], 0.0, exit.at[1])
+	_be(one)
 	var plot: TownPlot = _walk.towns.plot_of(one.id)
 	if plot != null and plot.stands.has("gate"):
+		var front: Dictionary = one.kind.facts.exits.filter(func(other: Dictionary) -> bool: return other.is_front)[0]
+		if not exit.is_front and exit.into == front.into and _player.water.at(step) != null:
+			return await _go_out_behind(one, plot, front, exit)
 		var wrong := await _come_in(plot, exit.is_front)
 		if wrong.is_empty():
-			wrong = await _walk_out(step + way * (exit.get("ramp", 0.0) + BEFORE_STEP))
+			wrong = await _walk_out(plot.stands.door if _is_high(one, plot) else _before(step, way, exit))
 		if not wrong.is_empty():
 			return wrong
 		return await _go_in(one, exit, step, way, plot)
@@ -150,6 +176,7 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 ## From the road into a [param plot] that has no house, to each of its places, and out. Returns what went wrong.
 func _go_round(plot: TownPlot) -> String:
 	_round = plot
+	_be_of("human")
 	var problem := await _come_in(plot, true)
 	for place in plot.stands:
 		if problem.is_empty() and place != "gate":
@@ -162,8 +189,34 @@ func _go_round(plot: TownPlot) -> String:
 	return problem
 
 
+## To a door over the water that one only comes to through the house (#500): in by the [param front], out by the other door of that room, and in and out again.
+func _go_out_behind(one: TownHouse, plot: TownPlot, front: Dictionary, exit: Dictionary) -> String:
+	var way := one.basis * Vector3(front.way[0], 0.0, front.way[1])
+	var before: Vector3 = one.transform * Vector3(front.at[0], 0.0, front.at[1]) + way * (front.get("ramp", 0.0) + 1.0)
+	var problem := await _come_in(plot, false)
+	if problem.is_empty():
+		problem = await _walk_out(before)
+	if not problem.is_empty():
+		return problem
+	var doors: Array = [front, exit].map(func(of: Dictionary) -> HouseDoor: return one.house.doors().filter(func(door: HouseDoor) -> bool:
+		return (door.position + (door.get_node(^"Use") as Node3D).position).distance_to(Vector3(of.door[0], of.door[1], of.door[2])) < 0.1)[0])
+	for on: Array in [[doors[0], true], [doors[1], false], [doors[1], true], [doors[0], false]]:
+		if problem.is_empty():
+			problem = await _go_through(one.house, on[0], (on[0].leads[1] == exit.into) == on[1], true)
+	return problem if not problem.is_empty() else await _walk_to(before)
+
+
 ## From before a door on: up a stair outside, in, up, down and out. Returns what went wrong.
 func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot: TownPlot = null) -> String:
+	# Up to the floor before a door that is high over the ground (#500): straight to the house, from where its plot has one stand.
+	var foot := Vector3.INF
+	var top := foot
+	if plot != null and _is_high(one, plot):
+		foot = plot.stands.door
+		top = foot - way * ((foot - one.transform * Vector3(exit.door[0], exit.door[1], exit.door[2])).dot(way) - BEFORE)
+		var wrong := await _walk_to(top, AT_TURN)
+		if not wrong.is_empty():
+			return wrong + ", on the ladder"
 	# To an upper door by the stair outside.
 	if exit.has("up"):
 		var wrong := await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
@@ -204,7 +257,8 @@ func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot:
 				if problem.is_empty():
 					# On the stair itself, and off it, straight.
 					var is_on: bool = ways[i] in [stair.foot, stair.top] and i > 0 and ways[i - 1] in [stair.foot, stair.top]
-					problem = await _walk_to(house.to_global(ways[i]), reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
+					# Down to its last step: from the one before that one would turn back up it.
+					problem = await _walk_to(house.to_global(ways[i]), AT_LADDER if is_on and ways[i] == stair.foot else reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
 			if problem.is_empty() and on == 0 and house.rooms[house.room_at(_player.global_position)].id != other:
 				problem = "at %s one should be in %s" % [_player.global_position, other]
 			if problem.is_empty() and on == 0 and absf(GroundHeight.floor_under(_walk.terrain, _player.global_position) - _player.global_position.y) > 0.15:
@@ -218,17 +272,38 @@ func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot:
 		problem = await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
 		if problem.is_empty():
 			problem = await _walk_to(step)
-	if problem.is_empty():
-		problem = await _walk_to(step + way * (LEAST if plot == null else exit.get("ramp", 0.0) + BEFORE_STEP))
+	if problem.is_empty() and foot != Vector3.INF:
+		problem = await _walk_to(top, AT_TURN)
+		if problem.is_empty():
+			problem = await _walk_to(foot)
+	elif problem.is_empty():
+		problem = await _walk_to(step + way * LEAST if plot == null else _before(step, way, exit))
 	if problem.is_empty() and plot != null:
 		problem = await _pass_gate(plot, false)
 	return problem
+
+
+## Whether its front door is so high over what one comes over that a stair goes up to it.
+func _is_high(one: TownHouse, plot: TownPlot) -> bool:
+	return plot.stands.has("door") and plot.stands.door.y < one.global_position.y - 1.0
+
+
+## Where one is clear of the step of a door: nearer to it when something stands there.
+func _before(step: Vector3, way: Vector3, exit: Dictionary) -> Vector3:
+	var is_free := WayRound.freedom(_player, 0.25, _stands_on, _tall())
+	for far: float in [BEFORE_STEP, 1.8, 1.4]:
+		var at: Vector3 = step + way * (exit.get("ramp", 0.0) + far)
+		if is_free.call(at):
+			return at
+	return step + way * (exit.get("ramp", 0.0) + BEFORE_STEP)
 
 
 ## Along the streets from where the road comes into the town to the gate of a [param plot], if [param from_road], or else from before that gate; and in. Returns what went wrong.
 func _come_in(plot: TownPlot, from_road: bool) -> String:
 	var gate := plot.stands.gate
 	var ways := _streets_to(plot.town, Vector2(gate.x, gate.z)) if from_road else PackedVector2Array()
+	if from_road and ways.is_empty():
+		return "no street or walkway goes there"
 	var from := ways[0] if from_road else Vector2(gate.x, gate.z)
 	Input.action_release(&"move_forward")
 	_walk.go_to("%f,%f" % [from.x, from.y], 0.0)
@@ -237,7 +312,9 @@ func _come_in(plot: TownPlot, from_road: bool) -> String:
 	_times.clear()
 	_last = 0
 	for at in ways:
-		var wrong := await _walk_to(Vector3(at.x, 0.0, at.y))
+		# On planks beside what stands there; a street is free.
+		var there := Vector3(at.x, 0.0, at.y)
+		var wrong := await _walk_out(there) if _player.water != null and _player.water.at(there) != null else await _walk_to(there)
 		if not wrong.is_empty():
 			return wrong + ", on the street"
 	var problem := await _walk_out(gate)
@@ -272,30 +349,74 @@ func _pass_gate(plot: TownPlot, is_in: bool) -> String:
 func _streets_to(town: String, at: Vector2) -> PackedVector2Array:
 	if not _nets.has(town):
 		var net := AStar2D.new()
-		for street: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(_walk.world.path_join("towns/%s.json" % town))).streets:
+		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_walk.world.path_join("towns/%s.json" % town)))
+		var lines: Array = about.streets.map(func(street: Dictionary) -> Array: return street.line)
+		var streets := lines.size()
+		# Over the water one walks on along the planks (#500).
+		for plot: TownPlot in _walk.towns.plots:
+			if plot.town == town:
+				lines.append_array(plot.decks.map(func(deck: PackedVector3Array) -> Array: return Array(deck).map(func(at: Vector3) -> Array: return [at.x, at.z])))
+		var on_planks := 0
+		for i in lines.size():
 			var first := net.get_point_count()
+			if i == streets:
+				on_planks = first
 			var before := -1
-			for point: Array in street.line:
+			for point: Array in _each_metre(lines[i]):
 				var number := net.get_point_count()
 				var here := Vector2(point[0], point[1])
 				net.add_point(number, here)
 				for other in net.get_point_ids():
-					if other == before or other < first and net.get_point_position(other).distance_to(here) < MEETS:
+					var meets := MEETS_ON_PLANKS if i >= streets and other >= on_planks else MEETS
+					if other == before or other < first and net.get_point_position(other).distance_to(here) < meets:
 						net.connect_points(number, other)
 				before = number
+		_first_plank[town] = on_planks if lines.size() > streets else net.get_point_count()
 		_nets[town] = net
-	var found: PackedVector2Array = _nets[town].get_point_path(0, _nets[town].get_closest_point(at))
+	var net_ := _nets[town]
+	var found := net_.get_id_path(0, net_.get_closest_point(at))
+	if found.is_empty():
+		# Its planks begin somewhere on the shore: by the street as near as one can, and then over the grass.
+		for number in range(_first_plank[town], net_.get_point_count()):
+			net_.set_point_disabled(number)
+		found = net_.get_id_path(0, net_.get_closest_point(at))
+		for number in range(_first_plank[town], net_.get_point_count()):
+			net_.set_point_disabled(number, false)
 	var some := PackedVector2Array()
 	for i in found.size():
-		if i % EVERY == 0 or i == found.size() - 1:
-			some.append(found[i])
+		if i % EVERY == 0 or i == found.size() - 1 or found[i] >= _first_plank[town]:
+			some.append(_nets[town].get_point_position(found[i]))
 	return some
+
+
+## The places of [param line], and between those that are farther apart one for each metre.
+static func _each_metre(line: Array) -> Array:
+	var found := [line[0]]
+	for i in range(1, line.size()):
+		var a := Vector2(line[i - 1][0], line[i - 1][1])
+		var b := Vector2(line[i][0], line[i][1])
+		var count := maxi(1, roundi(a.distance_to(b)))
+		for k in range(1, count + 1):
+			var at := a.lerp(b, float(k) / count)
+			found.append([at.x, at.y])
+	return found
+
+
+## What one stands on at [param there]: planks, or the ground. Its y is NAN in the lake: nobody goes to a door through that.
+func _stands_on(there: Vector3) -> Vector3:
+	var on := GroundHeight.on_ground(_walk.terrain, Vector3(there.x, NAN, there.z))
+	var bridges := RootBridges.of(_walk.terrain)
+	var planks := bridges.floor_at(on + Vector3.UP * 5.0) if bridges != null else NAN
+	if is_finite(planks):
+		on.y = maxf(on.y, planks)
+	elif _player.water != null and _player.water.at(on) != null and _player.water.at(on).surface > on.y + 0.3:
+		on.y = NAN
+	return on
 
 
 ## Walks to [param point] out of doors, round what stands between.
 func _walk_out(point: Vector3) -> String:
-	for at: Vector3 in WayRound.turns(_player, GroundHeight.on_ground(_walk.terrain, Vector3(point.x, NAN, point.z)), ROUND_OUTSIDE, 0.22, 0.25,
-			func(there: Vector3) -> Vector3: return GroundHeight.on_ground(_walk.terrain, Vector3(there.x, NAN, there.z))):
+	for at: Vector3 in WayRound.turns(_player, _stands_on(point), ROUND_OUTSIDE, 0.22, 0.25, _stands_on, _tall()):
 		var wrong := await _walk_to(at, AT_TURN)
 		if not wrong.is_empty():
 			return wrong
@@ -348,7 +469,7 @@ func _open(door: HouseDoor, way: Vector3, at: Vector3) -> String:
 ## Walks to [param point], straight or, in a house, round what stands between ([param goes_round]).
 func _walk_to(point: Vector3, reach := REACH, goes_round := false) -> String:
 	if goes_round:
-		for at: Vector3 in WayRound.turns(_player, point):
+		for at: Vector3 in WayRound.turns(_player, point, 4.0, 0.125, 0.4, Callable(), _tall()):
 			var wrong := await _walk_to(at, AT_TURN)
 			if not wrong.is_empty():
 				return wrong

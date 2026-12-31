@@ -104,7 +104,7 @@ the Moss Fens to Snow Cup, high in the Frostspine.
 ### The people of the towns
 
 A town starts from who lives there, so its people are made up first. They are nowhere in the
-game yet; of their towns Honeywell is built, and stands empty. Each town has a page of its own:
+game yet; of their towns Honeywell and Reedby are built, and stand empty. Each town has a page of its own:
 
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
@@ -114,6 +114,9 @@ game yet; of their towns Honeywell is built, and stands empty. Each town has a p
 - [Reedby](towns/reedby.md) (#499): fishers and reed cutters, who need each other's half of the lake;
   a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
   that was to walk three years ago, with the gnomes who are still building it.
+  **It is built** (#500), but for the boat: grey clay, black tar and thick reed on the shore, and from the landing the Planks
+  go out over the shallows to five houses on piles and one on a brass leg. All 20 houses can be entered, though a tall
+  one only looks in at the gnomes'. The place where the *Punctual* is to stand is kept free.
 
 ### The Complete Museum of the Beehive
 

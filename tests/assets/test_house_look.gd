@@ -123,7 +123,7 @@ func test_only_the_house_that_one_is_at_has_the_probes_of_its_rooms() -> void:
 		look._process(0.0)
 		var there: Array = look.houses.map(func(house: House) -> int: return house.find_children("*", "ReflectionProbe", true, false).size())
 		assert_eq(there[look.houses.find(one)], one.rooms.size() + 1, one.name)
-		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 40, "in all, at %s" % one.name)
+		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 60, "in all, at %s: Godot has room for 64" % one.name)
 
 
 func test_the_ground_is_dug_out_for_a_cellar() -> void:
