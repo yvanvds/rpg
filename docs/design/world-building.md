@@ -3244,13 +3244,14 @@ The houses that stand on the land (#493): one walks in from the road, through th
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_road             # where the road comes in, to walk through the town
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_green --hour 19.6   # on the green, at dusk
 godot --path . scenes/debug/world_walk.tscn -- --at honeywell_ford             # from over the brook
+godot --path . scenes/debug/world_walk.tscn -- --at honeywell_museum           # before the gate of the museum of beehives
 godot --path . scenes/debug/world_walk.tscn -- --at hobday --hour 18.5         # before the gate, in the evening
 godot --path . scenes/debug/world_walk.tscn -- --at hobday.landing             # upstairs
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      # from the fields, to walk to it
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --no-towns      # the land without it
 ```
 
-`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): along the streets from where the road comes in, by the gate of the plot, which it opens, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd` sends the real player to every door of every house (`--only hobday` for one): along the streets from where the road comes in, by the gate of the plot, which it opens, in with the key, up the stair and down, down into a cellar and up again, and out. In the house it goes round what stands there. A plot without a house, such as the museum, it enters from the road too, and goes to every place that it names (`--only museum`). Run it when a town, a house or the ground changed. With `--time`, under `xvfb-run`, it does so in real
 time and names every frame that took too long.
 
 [`tests/test_towns.gd`](../../tests/test_towns.gd) has the game on a small world of its own with one house: saving and going on upstairs, the floors, no rain and no grass indoors. [`tests/test_towns_cellar.gd`](../../tests/test_towns_cellar.gd) has the same with a cellar. [`tests/test_towns_near.gd`](../../tests/test_towns_near.gd) has what is there at which distance, and 36 houses side by side. [`tests/test_towns_plots.gd`](../../tests/test_towns_plots.gd) has a plot, a street and the map of the grass. [`tests/assets/test_worldgen_towns.gd`](../../tests/assets/test_worldgen_towns.gd) stands houses on a made-up kilometre, and [`tests/assets/test_worldgen_town_plan.gd`](../../tests/assets/test_worldgen_town_plan.gd) lays out a hamlet there.

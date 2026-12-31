@@ -8,6 +8,9 @@ const THERE := 150.0
 const STAYS := 1.15
 
 var plot: Plot
+## Its id, which is that of its house if it has one; "" when it is common land. And the town that it is in.
+var id := ""
+var town := ""
 ## The id of its house, or "".
 var house := ""
 var stands: Dictionary[String, Vector3] = {}
@@ -19,9 +22,11 @@ var _made: Plot
 var _making := -1
 
 
-func _init(standing: Dictionary, folder: String) -> void:
+func _init(standing: Dictionary, folder: String, town_ := "") -> void:
 	name = String(standing.name).to_pascal_case()
 	house = standing.house
+	id = standing.get("id", house)
+	town = town_
 	position = Vector3(standing.at[0], standing.at[1], standing.at[2])
 	rotation.y = standing.turn
 	_into = transform.affine_inverse()

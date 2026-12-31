@@ -20,8 +20,8 @@
 		{"_comment": "Old trees of nobody's. Whoever is there first has the apples.", "id": "orchard", "around": [[-3158, 1388.5], [-3167, 1382], [-3184, 1373.5], [-3196, 1377], [-3198, 1390], [-3189, 1403], [-3174, 1402.5], [-3165, 1393.5]]},
 		{"_comment": "Too wet for anything, and the way of the rope.", "id": "wet_corner", "around": [[-3077, 1341], [-3066, 1329], [-3056, 1321], [-3049.5, 1334], [-3055, 1343], [-3066, 1346], [-3074, 1346]]}
 	],
-	"free": [
-		{"_comment": "For the Complete Museum of the Beehive (#498).", "id": "museum", "around": [[-3139, 1449], [-3136, 1478], [-3158, 1490], [-3180, 1474], [-3170, 1452], [-3154, 1448]]}
+	"plots": [
+		{"_comment": "The Complete Museum of the Beehive (#498), in the field behind the Thrupps'. Its gate is where the path ends.", "id": "museum", "plot": "beehive_museum", "at": [-3156, 1467], "faces": 180}
 	],
 	"houses": [
 		{"house": "lightbourne", "at": [-3070.4, 1448.2], "faces": 243},
@@ -48,6 +48,7 @@
 		{"thing": "bench", "at": [-3138.0, 1387.0], "faces": 288, "how": {"of": "hollow", "long": 1.9}},
 		{"thing": "goose_house", "at": [-3146.4, 1389.4], "faces": 40},
 		{"thing": "trough", "at": [-3165.7, 1399.6], "faces": 63, "how": {"of": "wood", "long": 1.5}},
+		{"_comment": "At the corner of the path, for who comes in by the road.", "thing": "museum_notice", "at": [-3091.5, 1464.5], "faces": 35, "paint": "#3f5a3c", "how": {"text": "MUSEUM\nBY THE PATH,\nNOT BY THE DOOR"}},
 		{"thing": "lantern_post", "at": [-3113.9, 1408.4], "faces": 20},
 		{"thing": "lantern_post", "at": [-3116.0, 1370.3], "faces": 100},
 		{"thing": "lantern_post", "at": [-3105.8, 1338.9], "faces": 210},
@@ -87,6 +88,7 @@
 	"places": [
 		{"id": "honeywell_road", "name": "Honeywell, where the road comes in", "at": [-3077, 1487], "looks": 336},
 		{"id": "honeywell_green", "name": "Honeywell, on the green", "at": [-3113, 1385], "looks": 312},
+		{"id": "honeywell_museum", "name": "Honeywell, the museum of beehives", "at": [-3133.5, 1465.2], "looks": 270},
 		{"id": "honeywell_ford", "name": "Honeywell, at the ford", "at": [-3172, 1213], "looks": 165}
 	]
 }

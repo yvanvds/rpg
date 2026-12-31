@@ -49,6 +49,7 @@ import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
+import town_plan  # noqa: E402
 import towns as town_files  # noqa: E402
 import wonders  # noqa: E402
 
@@ -64,8 +65,8 @@ LINES = {"hedge": (24, 70, 26), "bank": (120, 100, 50), "ditch": (60, 90, 200), 
 class World:
     """The built world, as far as the fields need it."""
 
-    def __init__(self, folder, layout, forests, towns=town_files.SETTINGS):
-        self.folder, self.towns = folder, towns
+    def __init__(self, folder, layout, forests, towns=town_files.SETTINGS, plots=town_plan.PLOTS):
+        self.folder, self.towns, self.plots = folder, towns, plots
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(folder, "ground"))
         with open(layout, encoding="utf-8") as f:
             self.places = {place["id"]: place for place in json.load(f).get("settlements", []) if "at" in place and not place.get("underground")}
@@ -99,7 +100,7 @@ class World:
 
         trees, rocks = self.standing(near)
         # A road ends where the land of the town begins, and goes on to its houses.
-        roads, plan = list(self.roads), town_files.plan_of(id, self.towns)
+        roads, plan = list(self.roads), town_files.plan_of(id, self.towns, self.plots)
         if plan is not None:
             roads += [street["line"] for street in plan.streets]
         for line in self.roads if plan is None else []:
@@ -235,7 +236,7 @@ def picture(path, farm, bushes):
     image.save(path, quality=88)
 
 
-def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS):
+def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS, plots=town_plan.PLOTS):
     start = time.perf_counter()
 
     def say(text):
@@ -243,7 +244,7 @@ def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS):
 
     some, before = some_tiles.of(only, world, "fields/fields.json", "fields", PROG)
     settings = farmland.read_settings(what)
-    there = World(world, layout, forests, towns)
+    there = World(world, layout, forests, towns, plots)
     unknown = [id for id in settings["towns"] if id not in there.places]
     if unknown:
         raise stands.SettingsError(f"farmland.json has fields for {', '.join(unknown)}, which is no settlement of the layout above the ground")
@@ -290,10 +291,11 @@ def main():
     parser.add_argument("--forests", default=stands.SETTINGS, help="how much room each kind of tree needs")
     parser.add_argument("--fields", default=farmland.SETTINGS, help="which towns have fields, and of what")
     parser.add_argument("--towns", default=town_files.SETTINGS, help="the folder with the file of each town: its fields leave the land of a town that is laid out there to that")
+    parser.add_argument("--plots", default=town_plan.PLOTS, help="the folder with what lies round each house")
     some_tiles.add_to(parser)
     args = parser.parse_args()
     try:
-        return build(os.path.abspath(args.world), args.layout, args.forests, args.fields, args.only, args.towns)
+        return build(os.path.abspath(args.world), args.layout, args.forests, args.fields, args.only, args.towns, args.plots)
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

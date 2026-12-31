@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair and down again
 ## if there is one, down into a cellar and up again, and out. In a town that is laid out (#497) they come along its streets from where the road comes in, and by the gate of the plot, which they open. Says where
-## they stick, fall, or don't get in:
+## they stick, fall, or don't get in. A plot without a house, such as the museum (#498), they enter by its gate, go to every place that it names, and leave:
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd [-- --only hobday]...
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/walk_towns.gd -- --time    # in real time, with how long the frames took on the way
@@ -31,6 +31,8 @@ var _player: Player
 var _times := PackedFloat32Array()
 var _is_timed := false
 var _to: TownHouse
+## The plot without a house in which one walks.
+var _round: TownPlot
 ## Of each town the net of its streets: the number of each point, and which ones lie so near each other that one walks on from there.
 var _nets: Dictionary[String, AStar2D] = {}
 var _last := 0
@@ -83,6 +85,14 @@ func _run() -> void:
 			if _is_timed:
 				_tell_times()
 			wrong += int(not found.is_empty())
+	for plot: TownPlot in _walk.towns.plots:
+		if plot.house.is_empty() and plot.stands.has("gate") and (only.is_empty() or plot.id in only):
+			_times.clear()
+			var found := await _go_round(plot)
+			print("%s: %s" % [plot.id, found if not found.is_empty() else "in, to %d places, and out" % plot.stands.size()])
+			if _is_timed:
+				_tell_times()
+			wrong += int(not found.is_empty())
 	print("%d things are wrong" % wrong if wrong > 0 else "All of them can be walked.")
 	quit(1 if wrong > 0 else 0)
 
@@ -93,8 +103,9 @@ func _count() -> void:
 	if _last > 0:
 		_times.append((now - _last) / 1e6)
 		var many := _times.size()
+		var to: Node3D = _round if _round != null else _to
 		if many > 6 and _times[-1] > 2.0 * _times[-3] and _times[-1] > 2.0 * _times[-5]:
-			print("    a jerk: %.0f ms after %.0f, %.1f m from %s, at %s" % [_times[-1] * 1000.0, _times[-3] * 1000.0, _to.away(_player.global_position), _to.id, (_to.global_transform.affine_inverse() * _player.global_position).snappedf(0.1)])
+			print("    a jerk: %.0f ms after %.0f, %.1f m from %s, at %s" % [_times[-1] * 1000.0, _times[-3] * 1000.0, to.away(_player.global_position), to.id, (to.global_transform.affine_inverse() * _player.global_position).snappedf(0.1)])
 	_last = now
 
 
@@ -113,7 +124,7 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 	var step := one.transform * Vector3(exit.at[0], 0.0, exit.at[1])
 	var plot: TownPlot = _walk.towns.plot_of(one.id)
 	if plot != null and plot.stands.has("gate"):
-		var wrong := await _come_in(one, plot, exit.is_front)
+		var wrong := await _come_in(plot, exit.is_front)
 		if wrong.is_empty():
 			wrong = await _walk_out(step + way * (exit.get("ramp", 0.0) + BEFORE_STEP))
 		if not wrong.is_empty():
@@ -134,6 +145,21 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 		if not wrong.is_empty():
 			return wrong + ", on the way to the door"
 	return await _go_in(one, exit, step, way)
+
+
+## From the road into a [param plot] that has no house, to each of its places, and out. Returns what went wrong.
+func _go_round(plot: TownPlot) -> String:
+	_round = plot
+	var problem := await _come_in(plot, true)
+	for place in plot.stands:
+		if problem.is_empty() and place != "gate":
+			problem = await _walk_out(plot.stands[place])
+			if not problem.is_empty():
+				problem += ", on the way to %s" % place
+	if problem.is_empty():
+		problem = await _pass_gate(plot, false)
+	_round = null
+	return problem
 
 
 ## From before a door on: up a stair outside, in, up, down and out. Returns what went wrong.
@@ -200,9 +226,9 @@ func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot:
 
 
 ## Along the streets from where the road comes into the town to the gate of a [param plot], if [param from_road], or else from before that gate; and in. Returns what went wrong.
-func _come_in(one: TownHouse, plot: TownPlot, from_road: bool) -> String:
+func _come_in(plot: TownPlot, from_road: bool) -> String:
 	var gate := plot.stands.gate
-	var ways := _streets_to(one.town, Vector2(gate.x, gate.z)) if from_road else PackedVector2Array()
+	var ways := _streets_to(plot.town, Vector2(gate.x, gate.z)) if from_road else PackedVector2Array()
 	var from := ways[0] if from_road else Vector2(gate.x, gate.z)
 	Input.action_release(&"move_forward")
 	_walk.go_to("%f,%f" % [from.x, from.y], 0.0)

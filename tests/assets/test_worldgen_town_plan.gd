@@ -46,6 +46,7 @@ func _hamlet() -> Dictionary:
 		"streets": [{"id": "the_lane", "line": [to.call(-44, 22), to.call(-14, 26), to.call(12, 21), to.call(42, 27)], "width": 3.0, "surface": "earth"},
 				{"id": "to_the_green", "line": [to.call(12, 21), to.call(17, 6), to.call(25, -6)], "width": 1.4, "surface": "trail"}],
 		"greens": [{"id": "green", "around": [to.call(18, -8), to.call(34, -6), to.call(38, -20), to.call(24, -26), to.call(16, -18)]}],
+		"plots": [{"id": "fair", "plot": "show", "at": to.call(-60, -4), "faces": 180}],
 		"places": [{"id": "hamlet_green", "name": "The green", "at": to.call(27, -10), "looks": 300}],
 		"houses": [{"house": "hobday", "at": to.call(-8, 0), "faces": 187}],
 		"things": [{"thing": "stump", "at": to.call(30, -12)}],
@@ -62,12 +63,22 @@ func _plot() -> Dictionary:
 	}
 
 
+## A place of the town that has no house (#498).
+func _show() -> Dictionary:
+	return {
+		"household": "show", "town": "hamlet", "house": "none",
+		"edge": [{"kind": "rails", "closed": true, "line": [[6.0, -5.5], [6.8, 4.6], [-5.2, 6.3], [-6.4, -4.4]], "gates": [{"at": [6.4, -0.5], "kind": "gap", "wide": 1.6}]}],
+		"stands": {"gate": [7.6, -0.4], "middle": [0.4, 0.8]},
+	}
+
+
 func _build_town(about: Dictionary) -> Array:
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("towns"), _scratch("plots")]))
 	DirAccess.make_dir_recursive_absolute(_scratch("towns"))
 	DirAccess.make_dir_recursive_absolute(_scratch("plots"))
 	_write("towns/hamlet.json", about)
 	_write("plots/hobday.json", _plot())
+	_write("plots/show.json", _show())
 	return _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
 
 
@@ -118,6 +129,9 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	var before := towns.before(towns.houses[0])
 	assert_almost_eq(before[0], Vector2(gate.x, gate.z), Vector2.ONE * 0.01, "who comes stands before the gate")
 	assert_gt(before[1].dot(Vector2(towns.houses[0].position.x, towns.houses[0].position.z) - before[0]), 0.0, "and looks at the house")
+	var fair := towns.plot_of("fair")
+	assert_eq([fair.house, fair.town, fair.stands.size()], ["", "hamlet", 2], "a plot without a house stands there too")
+	assert_almost_eq(Vector2(fair.stands.gate.x, fair.stands.gate.z), Vector2(HAMLET.x - 60 + 7.6, HAMLET.y - 4 - 0.4), Vector2.ONE * 0.05, "turned to 180 its x goes east and its z south")
 	assert_almost_eq(towns.grass_at(green.x, green.y), found.grass[0] / 255.0, 0.01)
 	assert_eq(towns.grass_at(far.x, far.y), 1.0, "outside it grows as ever")
 
@@ -132,7 +146,7 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Farmland.PATH))
 	fields.towns = {"hamlet": {"seed": 3, "core": [40, 60], "reach": 180, "grows": {"wheat": 0.5, "clover": 0.5}, "paths": [], "things": {}}}
 	_write("fields.json", fields)
-	var laid := _run(FIELDS, ["--fields", _scratch("fields.json")])
+	var laid := _run(FIELDS, ["--fields", _scratch("fields.json"), "--plots", _scratch("plots")])
 	assert_eq(laid[0], 0, laid[1])
 	if laid[0] == 0:
 		var sown := _ask(SOWN, [_scratch("towns/hamlet.json"), _scratch("plots")])
@@ -155,6 +169,9 @@ func test_what_is_in_something_else_is_said() -> void:
 		[func(town: Dictionary) -> void: town.streets[1].id = "the_lane", ["twice"]],
 		[func(town: Dictionary) -> void: town.greens[0].around = [[1, 2]], ["green", "at least 3"]],
 		[func(town: Dictionary) -> void: town.moat = [], ["moat"]],
+		[func(town: Dictionary) -> void: town.plots[0].at = [at.x - 14, at.y + 24], ["streets", "that of fair"]],
+		[func(town: Dictionary) -> void: town.plots[0].id = "hobday", ["hobday", "a house too"]],
+		[func(town: Dictionary) -> void: town.plots[0].plot = "nowhere", ["no plot nowhere"]],
 	]:
 		var town := _hamlet()
 		wrong[0].call(town)

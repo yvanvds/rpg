@@ -13,7 +13,7 @@ it has to (towns.py); it moves nothing, and stops when a house would stand in a 
 - for each house of assets/houses/ that stands somewhere, <house>_afar.scn, <house>_outside.scn, <house>_inside.scn and <house>.json (finish_towns.gd);
 - for each town, <town>.json: what stands where, how high, and turned how far; and <town>_dug.bin: how much lower the ground is made;
 - for each that needs them, <id>_foot.scn: the stones under its walls and the steps before its doors.
-- for each town that is laid out (town_plan.py): <id>_plot.scn and .json for the plot of each house (data/plots/), <town>_common_<number>.scn and .json for the pieces of its common land,
+- for each town that is laid out (town_plan.py): <id>_plot.scn and .json for the plot of each house, and for each that has none (data/plots/), <town>_common_<number>.scn and .json for the pieces of its common land,
   <town>_grass.bin: how high the grass may be, every 25 cm; and <town>_kept.bin: how much of the ground is the town's, for build_regions.py.
 
 And towns.json, which is written last: which towns there are, on which ground, and from which files the houses came. The game reads it all (scripts/world/towns.gd). Without any file of a town there is no
@@ -96,11 +96,10 @@ def plots_of(plan, placed, ground, height):
     """What finish_towns.gd needs for each plot of a town and each piece of its common land, with where that stands: [(place, level, what)]."""
     found = []
     by_id = {house.id: house for house in placed}
-    for one, place in plan.places:
-        id = one.get("id", one["house"])
-        if id in plan.plots:
-            own = plan.plots[id].places()
-            found.append((place, by_id[id].level, {"name": f"{id}_plot", "house": one["house"], "plot": plan.plots[id].about}, own))
+    for id, place in plan.lots:
+        house = by_id.get(id)
+        level = house.level if house is not None else float(farmland.at_places(ground, height, *place.at[:, None])[0])
+        found.append((place, level, {"name": f"{id}_plot", "house": house.kind if house is not None else "", "plot": plan.plots[id].about}, plan.plots[id].places()))
     for name, middle, plot in plan.commons():
         level = float(farmland.at_places(ground, height, *middle[:, None])[0])
         own = np.array([at for some in plot.values() if isinstance(some, list) for part in some for at in ([part["at"]] if "at" in part else part.get("line", part.get("around", [])))], float)
@@ -134,7 +133,7 @@ def grass_of(plan, plots, made):
 
 def ground_of(some, tiles, plan=None):
     """The grid of whole places of the ground round those houses of the settings, and round all of the [plan]."""
-    at = np.array([one["at"] for one in some] + ([place for street in plan.streets for place in street["line"][:, :2]] if plan is not None else []), float)
+    at = np.array([one["at"] for one in some] + ([place for street in plan.streets for place in street["line"][:, :2]] + [place.at for _, place in plan.lots] if plan is not None else []), float)
     low, high = at.min(axis=0) - 20.0 - MARGIN, at.max(axis=0) + 20.0 + MARGIN
     side, half = float(np.ceil(np.max(high - low) / 16.0) * 16.0), tiles.size / 2
     low = np.clip(np.floor(low / 16.0) * 16.0, -half, half - side)
@@ -311,7 +310,7 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
             x, z, side, high = grass_of(plans[id], some, facts)
             high.tofile(os.path.join(out, f"{id}_grass.bin"))
             abouts[id]["grass"] = {"x": x, "z": z, "cell": GRASS, "count": side}
-            abouts[id]["plots"] = [{"name": what["name"], "house": what["name"][:-5] if what["house"] else "", "at": [float(place.at[0]), round(float(level), 3), float(place.at[1])], "turn": round(float(place.turn), 5),
+            abouts[id]["plots"] = [{"name": what["name"], "id": what["name"].removesuffix("_plot") if what["name"].endswith("_plot") else "", "house": what["name"][:-5] if what["house"] else "", "at": [float(place.at[0]), round(float(level), 3), float(place.at[1])], "turn": round(float(place.turn), 5),
                                     "reaches": facts[what["name"]]["reaches"], "stands": facts[what["name"]]["stands"]} for place, level, what in some]
         with open(os.path.join(out, f"{id}.json"), "w", encoding="utf-8") as f:
             json.dump(abouts[id], f, indent=1)

@@ -68,7 +68,7 @@ static func open(world: String) -> Towns:
 	for town: String in facts.towns:
 		var about := _json(folder.path_join(town + ".json"))
 		for standing: Dictionary in about.get("plots", []):
-			var plot := TownPlot.new(standing, folder)
+			var plot := TownPlot.new(standing, folder, town)
 			towns.plots.append(plot)
 			towns.add_child(plot)
 		towns.places.assign(towns.places + about.get("places", []))
@@ -178,10 +178,10 @@ func stand_in(place: String) -> Vector3:
 	return one.stand_in(place.get_slice(".", 1)) if one != null else Vector3.INF
 
 
-## The plot round the house with that [param id], or null.
+## The plot round the house with that [param id], or the one without a house that is called so, or null.
 func plot_of(id: String) -> TownPlot:
 	for one in plots:
-		if one.house == id:
+		if one.id == id:
 			return one
 	return null
 

@@ -3,6 +3,7 @@ data/plots/ round it. The farmland leaves that land to the town, the regions pai
 
     {"streets": [{"id": "the_road", "line": [[x, z], ...], "width": 4.4, "surface": "earth"}],     # the line is bent through those places, and wavers
      "houses": [{"house": "hobday", "at": [x, z], "faces": 61}],                                     # with the plot of that name round it, or of its "plot", if there is one
+     "plots": [{"id": "museum", "plot": "beehive_museum", "at": [x, z], "faces": 180}],              # one of data/plots/ that has no house; "at" is its middle, and x east and z south when it faces 180
      "greens": [{"id": "green", "around": [[x, z], ...]}],                                           # common land, which geese keep short
      "free": [{"id": "museum", "around": [[x, z], ...]}],                                            # land that is kept for what comes later
      "bridges": [{"from": [x, z], "to": [x, z]}],                                                    # for who walks
@@ -22,8 +23,8 @@ PLOTS = os.path.join(REPO, "data", "plots")
 # What a street can be made of: a ground of data/world/ground_causes.json, "roads", and how much of it one sees (paint.py).
 SURFACES = ("earth", "trail", "track")
 COMMON = ("things", "edges", "ground", "patches", "trees")  # as in a plot
-KEYS = {"_comment", "houses", "streets", "greens", "free", "bridges", "places", *COMMON}
-NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
+KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "bridges", "places", *COMMON}
+NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
 STEP = 1.0  # metres between two places of a street's line
 WAVERS = 0.35  # metres that it is off a smooth line, at most
 FADES = 9.0  # over how many metres the ground beyond the town becomes that of the land
@@ -188,6 +189,15 @@ class Plan:
             name = one.get("plot", one["house"])
             if os.path.exists(os.path.join(plots, f"{name}.json")):
                 self.plots[one.get("id", one["house"])] = Plot(name, plots)
+        # Of each plot, with a house or without one: its id and where it lies.
+        self.lots = [(one.get("id", one["house"]), place) for one, place in self.places if one.get("id", one["house"]) in self.plots]
+        for one in about.get("plots", []):
+            if one["id"] in {house.get("id", house["house"]) for house, _ in self.places}:
+                raise SettingsError(f"{id}: \"plots\": {one['id']} is a house too")
+            if not os.path.exists(os.path.join(plots, f"{one['plot']}.json")):
+                raise SettingsError(f"{id}: \"plots\": there is no plot {one['plot']} in {plots}")
+            self.plots[one["id"]] = Plot(one["plot"], plots)
+            self.lots.append((one["id"], place_of(one["at"], one["faces"])))
 
     def is_laid_out(self):
         """Whether this is more than some houses in a field."""
@@ -196,9 +206,9 @@ class Plan:
     def approaches(self):
         """What people have trodden between the gate of each plot and the nearest street, where that does not pass it: lines of x and z, a little bent."""
         found = []
-        for one, place in self.places:
-            plot = self.plots.get(one.get("id", one["house"]))
-            if plot is None or "gate" not in plot.stands or not self.streets:
+        for id, place in self.lots:
+            plot = self.plots[id]
+            if "gate" not in plot.stands or not self.streets:
                 continue
             gate = place.out(plot.stands["gate"])
             points = np.concatenate([street["line"] for street in self.streets])
@@ -221,13 +231,11 @@ class Plan:
     def taken(self, x, z):
         """{what: which of those places it takes}: each plot, "streets", and each green and piece of free land. [x] and [z] are of a map whose squares are all as large."""
         cell, found = float(x[0, 1] - x[0, 0]), {}
-        for one, place in self.places:
-            id = one.get("id", one["house"])
-            if id in self.plots:
-                # Each place of the plot's own map, a few times, so that none of the other is missed between them.
-                own = self.plots[id].places()
-                own = np.concatenate([own + (a, b) for a in (-0.17, 0.17) for b in (-0.17, 0.17)])
-                found[id] = self.map_of(place.out(own), x[0, 0] - cell / 2, z[0, 0] - cell / 2, x.shape[0], cell)
+        for id, place in self.lots:
+            # Each place of the plot's own map, a few times, so that none of the other is missed between them.
+            own = self.plots[id].places()
+            own = np.concatenate([own + (a, b) for a in (-0.17, 0.17) for b in (-0.17, 0.17)])
+            found[id] = self.map_of(place.out(own), x[0, 0] - cell / 2, z[0, 0] - cell / 2, x.shape[0], cell)
         streets = np.zeros(x.shape, bool)
         for one in self.streets:
             streets |= near_line(one["line"], x, z, one["line"][:, 2] / 2)
@@ -295,7 +303,7 @@ class Plan:
     def in_the_way(self, houses, trees, rocks, roads, water, fields):
         """What is in what, in words, each once: of what is laid out here, with what else is there. [houses]: the outlines of each, by its id; [trees] and [rocks]: x, z and how wide each is; [roads] and
         [water]: lines of x, z and width; [fields] says of places whether a field is there."""
-        points = np.concatenate([place.out(self.plots[id].places()) for one, place in self.places for id in [one.get("id", one["house"])] if id in self.plots] + [one["line"][:, :2] for one in self.streets])
+        points = np.concatenate([place.out(self.plots[id].places()) for id, place in self.lots] + [one["line"][:, :2] for one in self.streets])
         low = np.floor(points.min(axis=0)) - 4.0
         count = int(np.ceil((points.max(axis=0) + 4.0 - low).max() / CELL))
         x, z = np.meshgrid(low[0] + (np.arange(count) + 0.5) * CELL, low[1] + (np.arange(count) + 0.5) * CELL)

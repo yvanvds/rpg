@@ -87,7 +87,8 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | In the file | What it is |
 |---|---|
 | `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. |
-| `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `cobbles`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
+| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
+| `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
 | `greens` | Land of everybody, `around` which its outline goes. Its grass is kept short. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field and no bush comes there. |
@@ -98,11 +99,11 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 - **It says what is in something else** and then builds nothing: a plot in a street, the brook or another plot, a tree in a street, a thing in a garden.
 - **The fields begin where the town ends**: they go round its plots, streets and greens, and the footpaths begin at the ends of its lanes.
 
-**Honeywell**, as an example. The road comes in from the south-east between hedges and poplars, passes the patent office with the museum hut, and
+**Honeywell**, as an example. The road comes in from the south-east between hedges and poplars, passes the path to the museum and the house of who keeps it, and
 bends round the Merrydews, who were there first. The green with the well lies where it bends, with Quillwort's tally house in the
 middle of it. From there it goes down to a ford in the brook, with a footbridge beside it. The two houses of mead
-do not look at each other, and have the cooper between them. Dunnock lives alone at the end of a path over the brook. **The field for [the museum](../towns/honeywell.md#the-museum)** (#498) is kept free at the south-west
-edge: about 44 by 42 m round `-3156,1467`, with a path from the road that comes in at its east side, at `-3136,1465`.
+do not look at each other, and have the cooper between them. Dunnock lives alone at the end of a path over the brook. **[The museum](../towns/honeywell.md#the-museum)** (#498) lies in a field at the south-west
+edge, about 44 by 42 m round `-3156,1467`. The path to it goes behind the Thrupps' and comes in at its east side, at `-3136,1465`.
 
 ## The order
 

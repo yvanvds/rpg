@@ -296,7 +296,7 @@
 				"lies": "At the edge, by the field of the museum, with the road in sight, because a museum that nobody passes is a shed.", "near": ["road", "clover"], "far_from": ["dunnock"],
 				"edge": "Iron railings from Gearhaven, on the side of the road only. On the other sides a hedge, with a hole of the size of a child.",
 				"garden": "Four beds that were meant to be square, with a label for each plant. One says: weed. It is thriving.",
-				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "the hut at the gate, with a basket for the eggs and a book for the opinions"]},
+				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "a board at the gate, for those who take the house for the museum"]},
 				"state": "Everything at right angles, says Euphemia. The ground does not agree."
 			}
 		},

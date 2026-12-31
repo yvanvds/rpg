@@ -158,6 +158,8 @@ Merrydew's, the heaviest, takes 0.7 to 1.1 ms of the graphics card on Medium at 
 
 The museum has 218,000 triangles. It takes 0.2 to 0.5 ms on Medium at 1920 x 1080, from the gate, the middle and 45 m off, and up to 0.9 ms with
 the owner's effects at 2560 x 1440, from the gate and the middle (the same laptop and day, on its own field without the town).
+In Honeywell it makes 0.1 to 0.35 ms on Medium, where the GPU was not at work all of the time, so that is a rough guide, and from nothing to 0.5 ms with the owner's effects, from the gate, the middle and the path
+to it 50 m off, with 140 to 340 more draw calls.
 
 ## To check one
 
@@ -180,6 +182,7 @@ In a town that is [laid out](towns.md#how-a-town-is-laid-out) (#497), `build_tow
 the real slope, and keeps it as `world_build/towns/<id>_plot.scn`. Only what changed is built again. The common land, with its paths, the well
 and the trees, is made in the same way in pieces of 44 m: a plot without a house.
 
+- **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
 - **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
 - **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every
   2 m, a path would be a blur. [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl) reads it, for the grass, the flowers and the litter. Two towns that are both within 260 m of the player would need a second one.
