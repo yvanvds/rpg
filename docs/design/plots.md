@@ -6,7 +6,7 @@ what the household does before one reads a word, and no two are the same.
 
 Who the people are and what they have is in the file of their town
 ([Towns and houses](towns.md#the-plot)); this file is about how that is described for the game, and how it
-is laid out. All 13 households of Honeywell have a plot (#495). Where they stand in the town is for #497.
+is laid out. All 13 households of Honeywell have a plot (#495). They lie round their houses in the world since #497 ([In the world](#in-the-world)).
 
 ## To see one
 
@@ -15,6 +15,7 @@ godot scenes/debug/house_look.tscn -- --house brindle --at gate      # or yard, 
 godot scenes/debug/house_look.tscn -- --house brindle --slope 6      # on land that falls 6 degrees
 godot scenes/debug/house_look.tscn -- --house all                    # all of them, along a lane
 godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house alone
+godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
 ```
 
 It is laid out anew each time, in 1 to 3 seconds, so after a change in its file one starts again and
@@ -42,7 +43,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 
 | Field | What it is |
 |---|---|
-| `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another. |
+| `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another, or `none` for a place without one, such as [the museum](#the-museum). |
 | `age`, `tidy` | How weathered everything is, and how orderly, 0 to 1. |
 | `paint` | The colour of what is painted; without it that of the shutters. |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
@@ -99,6 +100,32 @@ and what may be said in `how` is written above the function of that thing.
 **A new trade** is a new file with things that exist. When a trade needs something that nobody has, it is
 one function in that file and one line in its `THINGS`; every plot can then have it.
 
+## The museum
+
+The Complete Museum of the Beehive (#498) is a plot without a house: `data/plots/beehive_museum.json`. Its middle is the middle of the field, so it can be put down and turned
+as one. What it needs and nobody else has is in `tools/plots/plot_museum.gd`: 16 hives, each a function of its own, and the place that is kept for one more, the sign, the board with opinions and the labels.
+
+- **One sees the joke before one reads it**: the hive on its head with THIS WAY UP on it, the chimney that is all that is left
+  of the shed, a cushion with bees round nothing. The label only makes it worse. She never says that something is funny.
+- **The words are in one place**: `big_thing.hives` in [Honeywell's file](../../data/towns/honeywell.json). A label says
+  `"how": {"hive": 9}`, and is as large as its words need. It is dark green with pale letters of 5 cm, stands 1.2 m from the middle of the path
+  and leans back, so that one reads it without a step aside.
+- **How they stand has reasons**: in the order of how sure the inventor was, along one path that goes round the apple tree, what is left of the shed
+  and a wall that was too heavy to carry any farther. So no two of them are in a line, a ring or as far apart
+  ([`tests/test_museum.gd`](../../tests/test_museum.gd)). People don't keep to the path, and one sees where they went.
+- **From outside** one looks in by the railings at the gate; elsewhere the hedge is so low that a chimney, a top hat and four table legs stick out above it. A child made a hole in it.
+- **Number 12** (`SunHive`) turns after the sun, a little at each tick. **Number 14** (`HiveGuest`) has two feelers in its door, which
+  go in when one comes near; at night two eyes look out. What it is isn't decided, and shouldn't be.
+- **What moves** is said by a thing in `moves`: parts with a name, on each other, and the script that turns them.
+
+### Bees
+
+`Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
+of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn. The hives of other plots can have them too.
+
+**One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. How loud it is follows
+[the volume](settings.md#sound) in the settings.
+
 ## What grows
 
 Besides the wild flowers and the crops there are thirteen plants for gardens, by
@@ -129,6 +156,11 @@ Low things are gone from 62 m on, and what is thinner than a pixel from 34 m: fr
 Merrydew's, the heaviest, takes 0.7 to 1.1 ms of the graphics card on Medium at 1920 x 1080, and 0.4 to 1.8 ms with the owner's effects at
 2560 x 1440 (RTX 5070 laptop, 2026-12-31, with and without the plot, from the gate, the yard and 48 m off).
 
+The museum has 218,000 triangles. It takes 0.2 to 0.5 ms on Medium at 1920 x 1080, from the gate, the middle and 45 m off, and up to 0.9 ms with
+the owner's effects at 2560 x 1440, from the gate and the middle (the same laptop and day, on its own field without the town).
+In Honeywell it makes 0.1 to 0.35 ms on Medium, where the GPU was not at work all of the time, so that is a rough guide, and from nothing to 0.5 ms with the owner's effects, from the gate, the middle and the path
+to it 50 m off, with 140 to 340 more draw calls.
+
 ## To check one
 
 ```sh
@@ -140,9 +172,17 @@ The first says what floats, sinks in, stands before a door, in the house, in a f
 costs. The second sends the real player through every plot, on level land and on a slope, by the gate to every
 place that it names, and fails when one gets stuck or the camera is in something. It takes about 6 minutes.
 
-## In a town
+## In the world
 
 `PlotBuilder.build(description, house, ground)` in `tools/plots/plot_builder.gd` gives a `Plot`
 ([`scripts/world/plot.gd`](../../scripts/world/plot.gd)), which stands where its house does and is turned as that is. It
-can be kept in a scene of its own. The town (#497) lays them out on the built ground, so a plot follows
-the real slope, and asks each how high the grass may be.
+can be kept in a scene of its own.
+
+In a town that is [laid out](towns.md#how-a-town-is-laid-out) (#497), `build_towns.py` has it build each plot on the ground that is there, so it follows
+the real slope, and keeps it as `world_build/towns/<id>_plot.scn`. Only what changed is built again. The common land, with its paths, the well
+and the trees, is made in the same way in pieces of 44 m: a plot without a house.
+
+- **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
+- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
+- **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every
+  2 m, a path would be a blur. [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl) reads it, for the grass, the flowers and the litter. Two towns that are both within 260 m of the player would need a second one.

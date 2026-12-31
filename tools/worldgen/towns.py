@@ -1,5 +1,5 @@
 """What stands where in the towns (#493; docs/design/world-building.md, "The towns"): each house of data/world/towns/<settlement>.json gets its height on the ground that is there, and where that rises too
-much under it, a little of the ground is dug away. build_towns.py writes it, and Built reads that for the tools that come after it.
+much under it, a little of the ground is dug away, and on a slope the lower side is raised with that. build_towns.py writes it, and Built reads that for the tools that come after it.
 
 A house looks along +z of its own, and is built for level ground at its height 0 (tools/houses/). Its floors are a step higher. So it stands as high as the highest ground under it, but for what fits under
 its floors, and where the ground falls away its walls go on down in stones, and more steps go to its doors.
@@ -14,6 +14,7 @@ import numpy as np
 import farmland
 import grids
 import tiles
+import town_plan
 from stands import SettingsError
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -24,6 +25,8 @@ UNDER, AGAINST = 0.08, 0.2
 FALLS = 0.8
 # The most that is dug away for one, in metres. Where it takes more, the house is better turned or moved.
 MOST_DUG = 2.5
+# On a slope no more than so much is dug away while the ground under its lower side can be raised, by at most so much: people level a place with what they dug.
+DUG_FIRST, MOST_RAISED = 1.8, 1.4
 # What is dug away goes on for so many metres round the house, and then up again by so much in a metre.
 ROUND, BANK = 1.6, 0.6
 # How near a house is to what it may not stand in, in metres: the edge of a road and of the water, what stands or lies somewhere, a field, and another house.
@@ -46,6 +49,7 @@ def read_settings(folder=SETTINGS, layout=None):
         houses = about.get("houses") if isinstance(about, dict) else None
         if not isinstance(houses, list):
             raise SettingsError(f"{name} has no list of \"houses\"")
+        town_plan.check(name, about)
         for one in houses:
             what = f"{name}: {one.get('house', 'a house without a name') if isinstance(one, dict) else one}"
             if not isinstance(one, dict) or set(one) - {"id"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
@@ -64,6 +68,17 @@ def read_settings(folder=SETTINGS, layout=None):
     return towns
 
 
+def plan_of(id, folder=SETTINGS, plots=town_plan.PLOTS):
+    """The town_plan.Plan of the settlement [id], or None when it has no file, or one that says no more than where some houses stand."""
+    path = os.path.join(folder, f"{id}.json")
+    if not os.path.exists(path):
+        return None
+    houses = read_settings(folder)[id]
+    with open(path, encoding="utf-8") as f:
+        plan = town_plan.Plan(id, {**json.load(f), "houses": houses}, Place, plots)
+    return plan if plan.is_laid_out() else None
+
+
 class Place:
     """Where a house stands: its front looks [faces] degrees from north over east, and its middle is [at]."""
 
@@ -76,6 +91,21 @@ class Place:
         points = np.asarray(points, float)
         x, z = points[..., 0], points[..., 1]
         return np.stack([x * self.cos + z * self.sin, z * self.cos - x * self.sin], axis=-1) + self.at
+
+    def into(self, points):
+        """And the other way round."""
+        points = np.asarray(points, float) - self.at
+        x, z = points[..., 0], points[..., 1]
+        return np.stack([x * self.cos - z * self.sin, z * self.cos + x * self.sin], axis=-1)
+
+
+def ground_seen(place, level, first, last, ground, height):
+    """The finished ground as finish_towns.gd wants it, from the place [first] to the [last] as they are seen from the [place], by the height [level]."""
+    count = int(np.ceil(np.max(np.asarray(last) - first) / CELL)) + 1
+    x, z = np.meshgrid(first[0] + np.arange(count) * CELL, first[1] + np.arange(count) * CELL)
+    there = place.out(np.stack([x, z], axis=-1))
+    heights = farmland.at_places(ground, height, there[..., 0], there[..., 1]) - level
+    return {"x": float(first[0]), "z": float(first[1]), "cell": CELL, "count": count, "heights": np.round(heights, 3).ravel().tolist()}
 
 
 def inside(outline, x, z):
@@ -116,27 +146,27 @@ class House:
         under, near = there[far == 0.0], there[far < 0.5]
         self.level = max(under.max() - UNDER, near.max() - AGAINST)
         self.falls = self.level - near.min()
-        self.level -= max(self.falls - FALLS, 0.0)
+        too_much = max(self.falls - FALLS, 0.0)
+        raised = float(np.clip(too_much - DUG_FIRST, 0.0, MOST_RAISED))
+        self.level -= too_much - raised
         # The ground of a square of the grid is as high as its corners make it.
         most = self.level + UNDER - 0.03 + np.maximum(self.away - ROUND - ground.pixel / 2, 0.0) * BANK
         self.dug = np.minimum(most - height, 0.0) if self.falls > FALLS else np.zeros(ground.shape)
+        if raised:
+            least = self.level - FALLS - np.maximum(self.away - ROUND, 0.0) * 1.5 * BANK
+            self.dug += np.maximum(least - height, 0.0)
 
     def ground_round(self, ground, height):
         """The finished ground as finish_towns.gd wants it: seen from the house, by its height."""
         corners = np.concatenate([np.array(polygon, float) for polygon in self.facts["outline"]])
-        first = corners.min(axis=0) - AROUND
-        count = int(np.ceil((np.max(corners.max(axis=0) - first) + AROUND) / CELL)) + 1
-        x, z = np.meshgrid(first[0] + np.arange(count) * CELL, first[1] + np.arange(count) * CELL)
-        there = self.place.out(np.stack([x, z], axis=-1))
-        heights = farmland.at_places(ground, height, there[..., 0], there[..., 1]) - self.level
-        return {"x": first[0], "z": first[1], "cell": CELL, "count": count, "heights": np.round(heights, 3).ravel().tolist()}
+        return ground_seen(self.place, self.level, corners.min(axis=0) - AROUND, corners.max(axis=0) + AROUND, ground, height)
 
 
 class Built:
     """What build_towns.py wrote for the built [world], on its [ground], for the tools that come after it; without that it says that nothing stands anywhere."""
 
     def __init__(self, world, ground):
-        self.towns = []
+        self.towns, self.kept = [], []
         folder = os.path.join(world, "towns")
         path = os.path.join(folder, "towns.json")
         if not os.path.exists(path):
@@ -150,12 +180,33 @@ class Built:
                 about = json.load(f)
             of = grids.Grid(*(about["ground"][key] for key in ("x", "z", "cell", "count")))
             self.towns.append((about, of, np.fromfile(os.path.join(folder, f"{id}_dug.bin"), "<f4").reshape(of.count, -1)))
+            kept = os.path.join(folder, f"{id}_kept.bin")
+            if os.path.exists(kept):
+                self.kept.append((of, np.fromfile(kept, "<f4").reshape(of.count, -1)))
+
+    def streets(self):
+        """The streets and the lanes of all of them, each with its surface and its line of x, z and width."""
+        return [(one["surface"], np.array(one["line"], float)) for about, *_ in self.towns for one in about.get("streets", [])]
 
     def dug_at(self, grid):
-        """How much higher the ground is made at each place of a [grid] of whole places of the ground: never higher, so 0 or less."""
+        """How much higher the ground is made at each place of a [grid] of whole places of the ground: below 0 where it is dug away."""
         found = np.zeros(grid.shape, np.float32)
         for _, of, dug in self.towns:
             farmland._lay_over(found, grid, dug, of)
+        return found
+
+    def kept_near(self, x, z):
+        """The same at any places."""
+        found = np.zeros(len(x))
+        for of, kept in self.kept:
+            found = np.maximum(found, farmland.at_places(of, kept, x, z) * ((x >= of.x0) & (z >= of.z0) & (x <= of.x0 + (of.count - 1) * of.pixel) & (z <= of.z0 + (of.count - 1) * of.pixel)))
+        return found
+
+    def kept_at(self, grid):
+        """How much each place of a [grid] of whole places of the ground is the land of a town, 0 to 1: what lies between its houses, and is grazed and walked on."""
+        found = np.zeros(grid.shape, np.float32)
+        for of, kept in self.kept:
+            farmland._lay_over(found, grid, kept, of)
         return found
 
 

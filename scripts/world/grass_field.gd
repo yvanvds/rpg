@@ -48,8 +48,10 @@ const BUDGET := 1.5
 ## For how many tufts of each list there is room, as a share of the cells that are gone through: four
 ## times what a camera in the highest grass has seen. What is over is left out.
 const ROOM: Array[float] = [0.09, 0.11, 0.15, 0.02]
-## How large the Field in grass_tufts.glsl is: 18 times four numbers.
-const FIELD_BYTES := 18 * 16
+## How large the Field in grass_tufts.glsl is: 19 times four numbers.
+const FIELD_BYTES := 19 * 16
+## Metres from the edge of a town at which its map of the grass is the one that counts. Farther off than the last tuft.
+const TOWN_NEAR := 260.0
 
 var map: GrassMap
 ## A key of [constant QUALITY].
@@ -82,6 +84,9 @@ var _grounds: ImageTexture
 var _lies: ImageTexture
 var _gathers: ImageTexture
 var _waters: ImageTexture
+## The town whose map of the grass counts, if any, and that as a texture; and one that says that all may grow.
+var _town: TownGrass
+var _town_grass: ImageTexture
 var _look := {}
 var _tufts := PackedByteArray()
 var _small := PackedByteArray()
@@ -223,6 +228,35 @@ func snap() -> void:
 	water_plants.snap(_camera.global_position)
 
 
+## Goes by the map of the town that is near [param at]. Returns whether the shader needs another texture for that, which is only so when the towns are new: it is as large as that of the largest town.
+func _go_by_town(at: Vector3) -> bool:
+	var nearest: TownGrass = null
+	var side := 1
+	for one in map.towns.grass if map.towns != null else []:
+		side = maxi(side, one.image.get_width())
+		if Rect2(one.from, Vector2.ONE * one.size).grow(TOWN_NEAR).has_point(Vector2(at.x, at.z)):
+			nearest = one
+	var is_new := _town_grass == null or _town_grass.get_width() != side
+	if nearest == _town and not is_new:
+		return false
+	_town = nearest
+	var all := _map_of(_town, side)
+	if is_new:
+		_town_grass = ImageTexture.create_from_image(all)
+	else:
+		_town_grass.update(all)
+	return is_new
+
+
+## How high the grass may be in [param town], in a map of so many places on a side; without one all may grow.
+static func _map_of(town: TownGrass, side: int) -> Image:
+	var all := Image.create_empty(side, side, false, Image.FORMAT_R8)
+	all.fill(Color.WHITE)
+	if town != null:
+		all.blit_rect(town.image, Rect2i(Vector2i.ZERO, town.image.get_size()), Vector2i.ZERO)
+	return all
+
+
 func _process(delta: float) -> void:
 	if map == null or not is_visible_in_tree() or not is_instance_valid(_camera):
 		return
@@ -236,6 +270,8 @@ func _process(delta: float) -> void:
 	var moved := map.move_to(_camera.global_position)
 	if map.work(BUDGET) or moved:
 		_show_map()
+	if _go_by_town(_camera.global_position):
+		_set_quality()
 	if not _lists.is_empty() and _camera.is_inside_tree():
 		var numbers := _numbers()
 		_lists.fill(numbers, _grids(), _seed)
@@ -301,6 +337,9 @@ func _make_lists() -> void:
 	var maps := {1: _land.get_rid(), 2: _growth.get_rid(), 4: _grounds.get_rid(), 6: _lies.get_rid(),
 			3: (_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid()} as Dictionary[int, RID]
 	maps[7] = _gathers.get_rid()
+	if _town_grass == null:
+		_go_by_town(_camera.global_position if is_instance_valid(_camera) and _camera.is_inside_tree() else Vector3.INF)
+	maps[10] = _town_grass.get_rid()
 	_lists.make(_room, get_world_3d().scenario, [], maps, _tufts + _small, FIELD_BYTES, COMPUTE.get_spirv(&"grass"))
 	strewn.start(_terrain, map.sea_level, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"strewn"))
 	plants.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"plants"))
@@ -355,7 +394,8 @@ func _numbers() -> PackedByteArray:
 		Vector4(BLADE * QUALITY[quality].wider, TUFT, pixel * _finer, GrassMap.SIZE * map.spacing),
 		Vector4(GroundMix.VARY.x, GroundMix.VARY.y, map.spacing, _look.get("turf_from", -9.0)),
 	])
-	return numbers.to_byte_array() + _room.to_byte_array()
+	var town := Vector4(_town.from.x, _town.from.y, _town_grass.get_width() * _town.cell, 0.0) if _town != null else Vector4.ZERO
+	return numbers.to_byte_array() + _room.to_byte_array() + PackedVector4Array([town]).to_byte_array()
 
 
 func _show_map() -> void:

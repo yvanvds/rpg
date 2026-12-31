@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/debug/house_look.gd" id="1_look"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_screen.tscn" id="3_settings_screen"]
 
 [sub_resource type="WorldBoundaryShape3D" id="Shape_ground"]
 
@@ -20,3 +21,5 @@ shape = SubResource("Shape_ground")
 mesh = SubResource("Mesh_ground")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
+
+[node name="SettingsScreen" parent="." instance=ExtResource("3_settings_screen")]

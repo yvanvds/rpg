@@ -207,7 +207,7 @@ TOOLS = {
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
                   "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_climbs.gd", "test_worldgen_lakes.gd", "test_worldgen_trees.gd",
-                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_trees_tiles.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd", "test_worldgen_fields.gd", "test_worldgen_towns.gd"],
+                  "test_worldgen_trees_parts.gd", "test_worldgen_trees_borders.gd", "test_worldgen_trees_clearings.gd", "test_worldgen_trees_fallen.gd", "test_worldgen_trees_rare.gd", "test_worldgen_trees_magical.gd", "test_worldgen_trees_forsaken.gd", "test_worldgen_trees_settings.gd", "test_worldgen_trees_shapes.gd", "test_worldgen_trees_ways.gd", "test_worldgen_trees_lakes.gd", "test_worldgen_trees_tiles.gd", "test_worldgen_rocks.gd", "test_worldgen_wonders.gd", "test_worldgen_meadows.gd", "test_worldgen_groves.gd", "test_worldgen_fields.gd", "test_worldgen_towns.gd", "test_worldgen_town_plan.gd"],
         "paths": ["tests/assets/worldgen_trees_test.gd", "tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/climbs.json", "data/world/small_lakes.json", "data/world/caves.json", "data/world/root_bridges.json",
@@ -215,7 +215,7 @@ TOOLS = {
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json",
                   "scripts/world/wonder_field.gd", "scripts/world/guard_tree.gd", "scripts/world/sign_tree.gd", "scripts/world/umbrella_tree.gd", "scripts/world/rest_plant.gd", "scripts/world/bed_bush.gd", "scripts/world/kettle_gourd.gd", "scripts/world/wind_thistle.gd", "scripts/world/day_lamp.gd", "scripts/world/wild_hedge.gd", "scripts/world/brass_label.gd", "data/world/wonders.json", "data/world/guard_trees.json", "data/world/resting_places.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json",
                   "scripts/world/farmland.gd", "scripts/world/farm_things.gd", "scripts/world/crop_field.gd", "data/world/farmland.json",
-                  "scripts/world/towns.gd", "scripts/world/town_house.gd", "tools/houses/*.gd"],
+                  "scripts/world/towns.gd", "scripts/world/town_house.gd", "scripts/world/town_plot.gd", "scripts/world/town_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd"],
     },
     "generate_houses": {
         "tests": ["test_generate_houses.gd"],
@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -240,7 +240,7 @@ TOOLS = {
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
-        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
+        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tests/ui_keys.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres", "scenes/world/brook_material.tres",
                   "scripts/world/brook_water.gd", "scripts/world/brook_stones.gd", "scenes/world/brook_stone.gdshader", "scenes/world/brook_stone_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
@@ -389,6 +389,8 @@ SECONDS = {
     "tests/test_house.gd": 20,
     "tests/test_house_gnome.gd": 32,
     "tests/test_house_walk.gd": 17,
+    "tests/test_museum.gd": 1,
+    "tests/test_museum_walk.gd": 19,
     "tests/test_plot.gd": 4,
     "tests/test_plot_walk.gd": 20,
     "tests/test_hud_village.gd": 3,
@@ -411,6 +413,7 @@ SECONDS = {
     "tests/test_run_tests_py.gd": 18,
     "tests/test_save_game.gd": 13,
     "tests/test_settings_village.gd": 3,
+    "tests/test_volume.gd": 10,
     "tests/test_talk_camera_even_village.gd": 16,
     "tests/test_talk_camera_places_village.gd": 29,
     "tests/test_talk_camera_village.gd": 24,
@@ -451,7 +454,7 @@ SECONDS = {
     "tests/assets/test_worldgen_beds.gd": 26,
     "tests/assets/test_worldgen_delta.gd": 196,
     "tests/assets/test_worldgen_ground.gd": 233,
-    "tests/assets/test_worldgen_regions.gd": 149,
+    "tests/assets/test_worldgen_regions.gd": 74,
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_climbs.gd": 105,
@@ -479,7 +482,9 @@ SECONDS = {
     "tests/test_towns.gd": 30,
     "tests/test_towns_near.gd": 40,
     "tests/test_towns_cellar.gd": 30,
-    "tests/assets/test_worldgen_towns.gd": 60,
+    "tests/assets/test_worldgen_towns.gd": 25,
+    "tests/assets/test_worldgen_town_plan.gd": 22,
+    "tests/test_towns_plots.gd": 40,
     "tests/assets/test_world_walk.gd": 240,
 }
 

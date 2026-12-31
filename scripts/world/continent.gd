@@ -6,7 +6,7 @@ extends "res://scripts/debug/world_walk.gd"
 ## The world, and what one does in it, is that of the walk it extends: the built ground with its
 ## water and grass, and for now also flying, the list of places and hiding the grass. This adds what
 ## makes it a game: the character with its clothes, the pack, the recipe book and the settings, the
-## clock with its sun and night, and saving and loading. There are no towns, NPCs, quests or law here
+## clock with its sun and night, and saving and loading. There are no NPCs, quests or law here
 ## yet, but for the burning bush, which talks (TalkingBush, #462); what a save of the village holds of them stays in it (SaveSystem.collect).
 ##
 ## A new game starts at the layout's first fixed point, and so does a save made in the village, whose
@@ -68,7 +68,6 @@ var _sky_hour := -INF
 
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
-@onready var settings_screen: SettingsScreen = %SettingsScreen
 @onready var cover: LoadingCover = %LoadingCover
 @onready var _clock: Node = get_node(^"/root/GameClock")
 
@@ -168,7 +167,6 @@ func _let_time_go() -> void:
 func _arrive() -> void:
 	inventory_screen.setup(player)
 	recipe_book_screen.setup(player)
-	settings_screen.setup(player)
 	PlayerSave.register(player, _save_player, _load_player)
 	var saves := get_node_or_null(^"/root/SaveSystem")
 	if saves != null and talking_bush != null:

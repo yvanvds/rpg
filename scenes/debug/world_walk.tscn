@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/debug/world_walk.gd" id="1_walk"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_screen.tscn" id="3_settings_screen"]
 
 [node name="WorldWalk" type="Node3D"]
 script = ExtResource("1_walk")
@@ -20,3 +21,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="SettingsScreen" parent="." instance=ExtResource("3_settings_screen")]
+unique_name_in_owner = true

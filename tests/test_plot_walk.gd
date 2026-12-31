@@ -4,15 +4,19 @@ extends "res://tests/house_test.gd"
 ##
 ## After a change to the plots, all of them are walked through by hand, with RPG_WALK_PLOTS=all, or some by their ids with a comma between.
 
-const PLOTS := "lightbourne"
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
 ## Before and after a gate.
 const FROM_GATE := 1.3
 
 
+## The plots that are walked round here, by their ids with a comma between. A test that is run beside this one has others.
+func plots() -> String:
+	return "lightbourne"
+
+
 func test_one_walks_in_by_the_gate_to_every_place_of_a_plot_and_out_again() -> void:
 	var asked := OS.get_environment("RPG_WALK_PLOTS")
-	var ids := (asked if not asked.is_empty() else PLOTS).split(",")
+	var ids := (asked if not asked.is_empty() else plots()).split(",")
 	if asked == "all":
 		ids = PlotBuilder.all_of()
 	for id in ids:

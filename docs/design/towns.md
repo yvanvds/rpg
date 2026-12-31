@@ -4,10 +4,9 @@ How a town is thought up, what stands on its land, and what its houses are like.
 Which towns there are, where they lie and who lives there is in
 [Peoples and settlements](peoples-and-settlements.md#the-settlements).
 
-Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
-yet.** The people of [Honeywell](../towns/honeywell.md) (#491) and [Reedby](../towns/reedby.md) (#499) are written, and
-the houses of all of Honeywell's households can be walked through (#492, #494; [Houses](houses.md)); the first of them
-stands on its land (#493). What is not written here is not
+Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
+written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
+(#495). The people of [Reedby](../towns/reedby.md) (#499) are written. What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -65,6 +64,46 @@ and laid out is in [Plots](plots.md) (#495). Plots, streets and all else in a to
   hearths, stairs, beams, porches.
 - **The floor plan says what each room is for**, and keeps wall space free for the
   furniture of that room.
+
+## How a town is laid out
+
+Built in #497 with Honeywell, by data and tools that the next towns use too. The plan of a town is in
+`data/world/towns/<settlement id>.json`, such as [Honeywell's](../../data/world/towns/honeywell.json);
+[`build_towns.py`](../../tools/worldgen/build_towns.py) puts it on the ground ([The towns](world-building.md#the-towns)).
+
+**It is drawn by hand, on the map of the ground**, in this order, because shapes come from causes:
+
+1. **The way through.** The road was there first. It goes on into the town as its street, and bends round what is wet, steep or somebody's.
+2. **Who came first** has the best place: level, dry, near the water. The others came where there was room, and turned
+   their front to the street, the sun, the yard or away from a neighbour.
+3. **Who likes and avoids whom**: `near` and `far_from` of each household, and the `ties`.
+4. **The lanes** came last, where people walk: from a gate to the well, to the field, to the brook. A lane ends at a gate or a footpath, and not in the grass.
+5. **The middle** is what was left between them: a green with the well, a tree and a bench.
+
+No grid, ring, row or arc, and no two distances alike
+([Made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler)). Compare the directions of the houses, turned to within a quarter: Honeywell's 13
+lie between 4 and 88 degrees, and no two are nearer to each other than 6.
+
+| In the file | What it is |
+|---|---|
+| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. |
+| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
+| `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
+| `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
+| `greens` | Land of everybody, `around` which its outline goes. Its grass is kept short. |
+| `free` | The same for land that is kept free for something else. Nothing of the town, no field and no bush comes there. |
+| `things`, `edges`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
+| `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
+
+- **A path from each gate to the nearest street** comes by itself.
+- **It says what is in something else** and then builds nothing: a plot in a street, the brook or another plot, a tree in a street, a thing in a garden.
+- **The fields begin where the town ends**: they go round its plots, streets and greens, and the footpaths begin at the ends of its lanes.
+
+**Honeywell**, as an example. The road comes in from the south-east between hedges and poplars, passes the path to the museum and the house of who keeps it, and
+bends round the Merrydews, who were there first. The green with the well lies where it bends, with Quillwort's tally house in the
+middle of it. From there it goes down to a ford in the brook, with a footbridge beside it. The two houses of mead
+do not look at each other, and have the cooper between them. Dunnock lives alone at the end of a path over the brook. **[The museum](../towns/honeywell.md#the-museum)** (#498) lies in a field at the south-west
+edge, about 44 by 42 m round `-3156,1467`. The path to it goes behind the Thrupps' and comes in at its east side, at `-3136,1465`.
 
 ## The order
 
@@ -162,7 +201,7 @@ that it lies `over`, and who `sleeps` in it. Everybody sleeps in exactly one roo
 ### What stands where
 
 `data/towns/` says who lives in a town and what their houses are like. **Which house stands where** on the land is in a file of its own, `data/world/towns/<settlement id>.json` (#493), beside what else is
-laid out on the continent. What it holds, and which tools to run after a change to it, is in [The towns](world-building.md#the-towns).
+laid out on the continent. What it holds is in [How a town is laid out](#how-a-town-is-laid-out), and which tools to run after a change to it in [The towns](world-building.md#the-towns).
 
 ## Still open
 

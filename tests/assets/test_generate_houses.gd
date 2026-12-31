@@ -625,6 +625,59 @@ func test_the_light_comes_in_by_the_windows() -> void:
 		assert_eq((house.get_node(bars) as MeshInstance3D).cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "or their shadow would shut the windows")
 
 
+# -- Posts past the floor that was put on (#517) -----------------------------------
+
+func test_no_post_is_cut_off_where_the_wall_comes_out_over_it() -> void:
+	const HISTORY: Array[Dictionary] = [
+		{"kind": "first_room", "years_ago": 90, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+		{"kind": "wing", "years_ago": 70, "side": "back", "against": "hall", "rooms": [{"id": "works", "name": "the works", "floor": 0, "use": "work"}]},
+		{"kind": "upper_floor", "years_ago": 60, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]},
+		{"kind": "roof_room", "years_ago": 50, "against": "works", "through": "up", "rooms": [{"id": "over", "name": "the room over the works", "floor": 1, "use": "bedroom", "sleeps": ["b"]}]},
+	]
+	# Its own walls go on over that floor, up to the low roof of the room in it.
+	var shape := HouseShape.new(HousePlan.of(HISTORY, SEED, {"over": {"walls": 1.6}}), SEED)
+	assert_eq(shape.plan.problem, "")
+	var levels := shape.skin.bender.levels
+	var works: HousePlan.Block = shape.plan.blocks[shape.plan.blocks.find_custom(func(one: HousePlan.Block) -> bool: return one.kind == "wing")]
+	var meshes: Array[TriangleMesh] = []
+	for name: String in ["outside/timber", "outside/limewash"]:
+		var surface: HouseSkin.Surface = shape.skin.surfaces[name]
+		var faces := PackedVector3Array()
+		for i in surface.indices:
+			faces.append(surface.vertices[i])
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		meshes.append(mesh)
+	var posts := 0
+	var out_sides := 0
+	for side: String in ["left", "right"]:
+		var out := Vector3(HousePlan.WAYS[side].x, 0.0, 0.0)
+		var rect := works.outer()
+		var x := rect.end.x if side == "right" else rect.position.x
+		# Whether who looks at the wall there sees timber.
+		var is_timber := func(z: float, y: float) -> bool:
+			var from := shape.skin.bend(Vector3(x, y, z)) + out * 0.6
+			var hits := meshes.map(func(mesh: TriangleMesh) -> float:
+				var hit := mesh.intersect_ray(from, -out)
+				return from.distance_to(hit.position) if not hit.is_empty() else INF)
+			return hits[0] < hits[1]
+		var comes_out: bool = (shape.skin.bend(Vector3(x, levels.y, rect.get_center().y)) - shape.skin.bend(Vector3(x, levels.x, rect.get_center().y))).dot(out) > 0.05
+		out_sides += int(comes_out)
+		var z := rect.position.y + 0.1
+		while z < rect.end.y - HousePlan.WALL - 0.7:
+			if comes_out:
+				assert_true(is_timber.call(z, levels.y + 0.07), "the beam on the %s at %.2f" % [side, z])
+			if [-0.05, 0.0, 0.05].all(func(aside: float) -> bool: return is_timber.call(z + aside, levels.x - 0.4) and is_timber.call(z + aside, levels.x - 0.9)):
+				posts += 1
+				for i in 14:
+					var y := levels.x - 0.35 + i * 0.05
+					# It may lean, or bend along the wall.
+					assert_true([-0.1, 0.0, 0.1].any(func(aside: float) -> bool: return is_timber.call(z + aside, y)), "the post on the %s at %.2f goes on at %.2f" % [side, z, y])
+			z += 0.05
+	assert_gt(posts, 5)
+	assert_eq(out_sides, 1, "it lies aside of the old walls, so on one side it comes out")
+
+
 # -- A cellar (#512) --------------------------------------------------------------
 
 func test_no_stone_of_the_floor_lies_over_the_stair_to_the_cellar() -> void:

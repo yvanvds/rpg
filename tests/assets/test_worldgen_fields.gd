@@ -140,6 +140,19 @@ func test_the_game_reads_them() -> void:
 				blocked.append([bush[0], bush[1]])
 	assert_eq(blocked, [], "no bush stands in the path")
 	assert_gt(path.size(), 50)
+	# Nor do two stiles stand in each other, or a gate hang across the way (#497).
+	var stiles: Array = farm.things.filter(func(thing: Dictionary) -> bool: return thing.kind == "stile")
+	for one: Dictionary in stiles:
+		for other: Dictionary in stiles:
+			if one != other:
+				assert_gt(Vector2(one.at[0], one.at[2]).distance_to(Vector2(other.at[0], other.at[2])), 1.6, "two stiles")
+	for gate: Dictionary in farm.things.filter(func(thing: Dictionary) -> bool: return thing.kind == "gate"):
+		var away := INF
+		for id: String in farm.paths:
+			for at: Array in farm.paths[id]:
+				away = minf(away, Vector2(gate.at[0], gate.at[2]).distance_to(Vector2(at[0], at[1])))
+		assert_false(gate.open and away > 2.0 and away < 4.0, "an open gate beside a path")
+		assert_false(not gate.open and away < 0.6, "a closed gate in a path")
 	var things := FarmThings.on_fields(farmland)
 	assert_not_null(things)
 	autofree(things)

@@ -3,11 +3,15 @@ extends SceneTree
 ##
 ##     godot --headless -s tools/worldgen/finish_towns.gd -- cut <folder> <house>...
 ##     godot --headless -s tools/worldgen/finish_towns.gd -- foot <folder> <file>
+##     godot --headless -s tools/worldgen/finish_towns.gd -- plots <folder> <file>
 ##
 ## "cut" cuts houses of assets/houses/ into the parts that the game loads by distance (tools/houses/house_parts.gd), and writes in the folder <house>_afar.scn, <house>_outside.scn and <house>_inside.scn,
 ## and <house>.json with what the world has to know of it. "foot" makes the stones and the steps of each house that stands somewhere: the file has of each its "name", its "house", a "seed", and in
-## "ground" how high the ground is round it, seen from the house: its first place "x" and "z", "cell", "count" and the "heights". It prints FINISHED at the end, when all went well.
+## "ground" how high the ground is round it, seen from the house: its first place "x" and "z", "cell", "count" and the "heights". "plots"
+## builds the plot round each house, and the pieces of common land ([PlotBuilder], docs/design/plots.md): the file has of each its "name", its "house" or "", its "plot", and such a "ground". It writes <name>.scn, and
+## <name>.json with how far it "reaches", where one "stands" there, and how high the "grass" may be. It prints FINISHED at the end, when all went well.
 
+const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
 const HouseParts := preload("res://tools/houses/house_parts.gd")
 const HOUSE := "res://assets/houses/%s.scn"
 const DATA := "res://data/houses/%s.json"
@@ -20,7 +24,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var problem := "usage: -- cut <folder> <house>... | foot <folder> <file>"
+	var problem := "usage: -- cut <folder> <house>... | foot <folder> <file> | plots <folder> <file>"
 	if args.size() > 1 and args[0] == "cut":
 		problem = ""
 		for id in args.slice(2):
@@ -28,6 +32,8 @@ func _run() -> void:
 				problem = cut(id, args[1])
 	elif args.size() == 3 and args[0] == "foot":
 		problem = put_feet(JSON.parse_string(FileAccess.get_file_as_string(args[2])), args[1])
+	elif args.size() == 3 and args[0] == "plots":
+		problem = lay_plots(JSON.parse_string(FileAccess.get_file_as_string(args[2])), args[1])
 	if problem.is_empty():
 		print("FINISHED")
 	else:
@@ -79,6 +85,46 @@ static func put_feet(houses: Array, folder: String) -> String:
 		if not problem.is_empty():
 			return problem
 	return ""
+
+
+## Writes each of [param plots] in [param folder], as <name>.scn and <name>.json. Returns what went wrong, or "".
+static func lay_plots(plots: Array, folder: String) -> String:
+	var builders: Array[PlotBuilder] = []
+	var houses: Array[House] = []
+	for one: Dictionary in plots:
+		var house: House = (load(HOUSE % one.house) as PackedScene).instantiate() if one.house != "" else null
+		var builder := PlotBuilder.new()
+		houses.append(house)
+		builders.append(builder)
+		if not builder.begin(one.plot, house, height_in.bind(one.ground)):
+			return "%s: %s" % [one.name, "; ".join(builder.problems)]
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: builders[i].work(), builders.size())
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var problem := ""
+	for i in plots.size():
+		var name: String = plots[i].name
+		var plot := builders[i].finish()
+		if problem.is_empty() and not builders[i].problems.is_empty():
+			problem = "%s: %s" % [name, "; ".join(builders[i].problems)]
+		var stands := {}
+		for place in plot.stands:
+			stands[place] = [snappedf(plot.stands[place].x, 0.01), snappedf(plot.stands[place].y, 0.01), snappedf(plot.stands[place].z, 0.01)]
+		var facts := {"reaches": [plot.reaches.position.x, plot.reaches.position.y, plot.reaches.size.x, plot.reaches.size.y], "stands": stands,
+				"grass": {"from": [plot.grass_from.x, plot.grass_from.y], "wide": plot.grass_wide, "cell": plot.grass_cell, "high": plot.grass.hex_encode()}}
+		# The world has that on a map of the whole town.
+		plot.grass = PackedByteArray()
+		plot.grass_wide = 0
+		if problem.is_empty():
+			problem = _save(plot, folder.path_join(name + ".scn"))
+		plot.free()
+		if houses[i] != null:
+			houses[i].free()
+		var file := FileAccess.open(folder.path_join(name + ".json"), FileAccess.WRITE)
+		if problem.is_empty() and file == null:
+			problem = "could not write in %s" % folder
+		if problem.is_empty():
+			file.store_string(JSON.stringify(facts) + "\n")
+	return problem
 
 
 ## How high the ground is at [param at] in that [param ground].

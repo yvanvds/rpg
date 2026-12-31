@@ -67,6 +67,8 @@ layout(set = 0, binding = 0, std140) uniform Field {
 	vec4 more;
 	// How many tufts each list has room for.
 	uvec4 room;
+	// Where the map of the town near by begins (x and z), and how many metres it is on a side: 0 without one.
+	vec4 town;
 } field;
 
 layout(push_constant, std430) uniform Grid {
@@ -88,6 +90,9 @@ layout(set = 0, binding = 4) uniform sampler2D grounds;
 // The place across the water, 1 at its edge, how much more turf the causes lay there, the place across a road and metres from
 // its middle to its edge, or 0 (GrassMap.lies).
 layout(set = 0, binding = 6) uniform sampler2D lies;
+
+// How high the grass may be in the town near by, 1 as elsewhere and 0 on a path (TownGrass).
+layout(set = 0, binding = 10) uniform sampler2D town_grass;
 
 #ifdef OF_GRASS
 // Of each ground that has grass in clumps, as GroundMix.tufts() fills them. The colours are linear.
@@ -503,9 +508,16 @@ float across_water(vec2 place) {
 	return abs(textureLod(lies, map_at(place), 0.0).x);
 }
 
+// How much of what grows by itself people leave there: all of it outside a town.
+float left_in_town(vec2 place) {
+	vec2 at = (place - field.town.xy) / max(field.town.z, 1.0);
+	return field.town.z > 0.0 && all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0))) ? textureLod(town_grass, at, 0.0).r : 1.0;
+}
+
 // The ground, and how much of the grass is allowed there: none in the water, and less right beside it.
 vec4 land_at(vec2 place) {
 	vec4 found = textureLod(land, map_at(place), 0.0);
+	found.w *= left_in_town(place);
 	found.w *= smoothstep(1.0, 1.7, across_water(place));
 	return found;
 }
@@ -883,7 +895,7 @@ void main() {
 		return;
 	}
 	vec4 gathered = textureLod(gathers, map_at(place), 0.0);
-	float open = smoothstep(0.55, 0.95, gathered.x) * smoothstep(1.1, 1.6, across_water(place));
+	float open = smoothstep(0.55, 0.95, gathered.x) * smoothstep(1.1, 1.6, across_water(place)) * smoothstep(0.5, 0.95, left_in_town(place));
 	if (open <= 0.0) {
 		return;
 	}
@@ -1090,7 +1102,7 @@ void main() {
 		return;
 	}
 	vec4 gathered = textureLod(gathers, map_at(place), 0.0);
-	float open = smoothstep(0.55, 0.95, min(gathered.x, gathered.z)) * smoothstep(1.15, 1.6, across_water(place));
+	float open = smoothstep(0.55, 0.95, min(gathered.x, gathered.z)) * smoothstep(1.15, 1.6, across_water(place)) * smoothstep(0.5, 0.95, left_in_town(place));
 	if (open <= 0.0) {
 		return;
 	}
@@ -1325,7 +1337,7 @@ void main() {
 		// The kind of shore some metres away by chance: so they go over into each other.
 		int beside_ = int(255.0 * texelFetch(waters, texel(ivec2(floor((place + aside_by) / field.more.z + 0.5))), 0).w + 0.5);
 		shore = beside_ > 0 ? beside_ : shore > 0 ? shore : int(255.0 * here_.w + 0.5);
-		open = smoothstep(0.55, 0.95, textureLod(gathers, map_at(place), 0.0).z);
+		open = smoothstep(0.55, 0.95, textureLod(gathers, map_at(place), 0.0).z) * smoothstep(0.5, 0.95, left_in_town(place));
 	}
 	if (shore == 0 || open <= 0.0) {
 		return;

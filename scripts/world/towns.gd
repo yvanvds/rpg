@@ -23,6 +23,12 @@ const SQUARE := 32.0
 ## The ground that they were built on.
 var ground := ""
 var houses: Array[TownHouse] = []
+## What lies round them, and the common land.
+var plots: Array[TownPlot] = []
+## Of each town the map of how high its grass may be.
+var grass: Array[TownGrass] = []
+## Where one can start in them, for the walk: each with its "id", its "name", where it is ("at", x and z) and which way one "looks", in degrees from north over east.
+var places: Array[Dictionary] = []
 ## Who comes and goes.
 var walker: Node3D
 var environment: WorldEnvironment
@@ -60,7 +66,15 @@ static func open(world: String) -> Towns:
 		kinds[id] = TownHouse.Kind.new(folder, id, _json(folder.path_join(id + ".json")))
 	towns._kinds.assign(kinds.values())
 	for town: String in facts.towns:
-		for standing: Dictionary in _json(folder.path_join(town + ".json")).houses:
+		var about := _json(folder.path_join(town + ".json"))
+		for standing: Dictionary in about.get("plots", []):
+			var plot := TownPlot.new(standing, folder, town)
+			towns.plots.append(plot)
+			towns.add_child(plot)
+		towns.places.assign(towns.places + about.get("places", []))
+		if about.has("grass"):
+			towns.grass.append(TownGrass.new(about.grass, FileAccess.get_file_as_bytes(folder.path_join(town + "_grass.bin"))))
+		for standing: Dictionary in about.houses:
 			var one := TownHouse.new(standing, town, kinds[standing.house], folder)
 			one.towns = towns
 			towns.houses.append(one)
@@ -164,6 +178,32 @@ func stand_in(place: String) -> Vector3:
 	return one.stand_in(place.get_slice(".", 1)) if one != null else Vector3.INF
 
 
+## The plot round the house with that [param id], or the one without a house that is called so, or null.
+func plot_of(id: String) -> TownPlot:
+	for one in plots:
+		if one.id == id:
+			return one
+	return null
+
+
+## Where somebody stands who comes to [param house], and which way they look then, both as x and z: before the gate of its plot, or else before its front door.
+func before(house: TownHouse) -> Array[Vector2]:
+	var plot := plot_of(house.id)
+	if plot == null or not plot.stands.has("gate"):
+		return house.before_door()
+	var from := Vector2(plot.stands.gate.x, plot.stands.gate.z)
+	var door := house.before_door(0.0)[0]
+	return [from, from.direction_to(door)]
+
+
+## How high the grass may be at a place, against what it is outside the towns.
+func grass_at(x: float, z: float) -> float:
+	var found := 1.0
+	for one in grass:
+		found = minf(found, one.at(x, z))
+	return found
+
+
 ## Those that are at most [param far] metres from somewhere in [param area], of x and z.
 func near(area: Rect2, far := 4.0) -> Array[TownHouse]:
 	var found: Array[TownHouse] = []
@@ -181,6 +221,9 @@ func is_in_the_way(at: Vector3, far: float) -> bool:
 
 ## Has what is near [param at] be solid now, for who is put there.
 func solidify_near(at: Vector3) -> void:
+	for one in plots:
+		if one.away(at) < SOLID_NOW:
+			one.solidify()
 	for one in houses:
 		var away := one.away(at)
 		if away < SOLID_NOW:
@@ -200,6 +243,8 @@ func _process(_delta: float) -> void:
 			one.burn(clock.hour)
 	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var did := false
+	for one in plots:
+		did = one.go_by(one.away(at), did) or did
 	for i in by_distance.size():
 		did = by_distance[i][1].go_by(by_distance[i][0], did, i == 0, i < MOST_SHOWN) or did
 

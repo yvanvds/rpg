@@ -35,10 +35,12 @@ var skin: HouseSkin
 var rng: RandomNumberGenerator
 ## What is solid: {"at": Transform3D, "size": Vector3} of a box, or with "round" for a cylinder of that width.
 var solids: Array[Dictionary] = []
-## What is written somewhere: {"at": Transform3D, "text", "high": metres of a capital, "color"}.
+## What is written somewhere: {"at": Transform3D, "text", "high": metres of a capital, "color", "bold": whether it is cut so deep that one reads it from a few metres (CutWords)}.
 var words: Array[Dictionary] = []
 ## Where a flame burns at dusk: {"at": Vector3}.
 var lamps: Array[Vector3] = []
+## What moves by itself: {"script": what it is, "at": Transform3D, "set": its properties, "parts": what hangs on it}. Each part has a "name", "at", "of" when it is on another part, and "stuff", what made it, or a "script" and "set" of its own.
+var moves: Array[Dictionary] = []
 ## How tidy they are who made it, 0 to 1: how much it leans, sags and misses. Not even at 1 is anything straight.
 var tidy := 0.35
 

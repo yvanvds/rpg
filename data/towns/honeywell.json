@@ -70,12 +70,21 @@
 		"hives": [
 			{"number": 1, "name": "The hollow log", "real": true, "label": "Hollow log. In use for longer than anybody has counted. No application was ever made."},
 			{"number": 2, "name": "The skep", "real": true, "label": "Straw. Made by H. Skepper, who has never seen this label and says it is too long."},
+			{"number": 3, "name": "The wall", "real": true, "label": "Wall, with bees. The wall was for sale. The rest of the house was not."},
 			{"number": 4, "name": "The clay pipe", "real": true, "label": "Clay pipe. Bees content. Potter not: he had meant it for a drain."},
+			{"number": 5, "name": "The boot", "real": false, "label": "Boot, left. Not an application. The bees applied. The owner had put it down for a moment, and has stopped asking."},
 			{"number": 6, "name": "The hive with stairs", "real": false, "label": "Three floors, with a staircase. The inventor was asked what the stairs were for. He asked for time to reply. Eighteen years ago."},
 			{"number": 7, "name": "The hive with a chimney", "real": false, "label": "Heated hive. The bees were warm. So was the honey. So was the shed."},
+			{"number": 8, "name": "The hive for export", "real": false, "label": "Made for the other side of the world, where everything is upside down. Came back with a note: it is not."},
 			{"number": 9, "name": "The Mayor", "real": false, "label": "Hive in the likeness of the Mayor of Honeywell. A gift from an admirer in Gearhaven. Honeywell has no mayor. The best colony in the town lives in his hat."},
+			{"number": 10, "name": "The hive with a door for each bee", "real": false, "label": "A door for each bee, so that nobody has to wait. He has done 64. A colony has forty thousand. He was not discouraged."},
+			{"number": 11, "name": "The flying hive", "real": false, "label": "With wings, so that the bees may rest on the way. It has flown once, out of the apple tree. Most of the distance was down."},
 			{"number": 12, "name": "The clockwork hive", "real": false, "label": "Turns to face the sun. Wind daily. The bees leave by the front, and come home to the back."},
-			{"number": 14, "name": "The hive for larger bees", "real": false, "label": "Built for bees three times as large. There are no such bees. Do not put your hand in: it is inhabited."}
+			{"number": 13, "name": "The invisible hive", "real": false, "label": "Said to be very handsome. Came in a crate that appeared to be empty. The bees found it before I did."},
+			{"number": 14, "name": "The hive for larger bees", "real": false, "label": "Built for bees three times as large. There are no such bees. Do not put your hand in: it is inhabited."},
+			{"number": 15, "name": "The fortress", "real": false, "label": "Proof against bears from the front, the back and both sides. The bear came from above."},
+			{"number": 16, "name": "Honey without bees", "real": false, "label": "Flowers go in at the top. What comes out is brown. The inventor is still certain, and writes to me every spring."},
+			{"number": 17, "name": "The place that is kept", "real": false, "label": "Reserved. The applicant has not told his mother yet."}
 		],
 		"open": "What lives in number 14. Euphemia knows, or says she does. She has put a second fence round it, and moved the label further away."
 	},
@@ -287,7 +296,7 @@
 				"lies": "At the edge, by the field of the museum, with the road in sight, because a museum that nobody passes is a shed.", "near": ["road", "clover"], "far_from": ["dunnock"],
 				"edge": "Iron railings from Gearhaven, on the side of the road only. On the other sides a hedge, with a hole of the size of a child.",
 				"garden": "Four beds that were meant to be square, with a label for each plant. One says: weed. It is thriving.",
-				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "the hut at the gate, with a basket for the eggs and a book for the opinions"]},
+				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "a board at the gate, for those who take the house for the museum"]},
 				"state": "Everything at right angles, says Euphemia. The ground does not agree."
 			}
 		},

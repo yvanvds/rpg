@@ -157,6 +157,8 @@ var _list_window: BvWindow
 var _status: Label
 
 @onready var player: Player = %Player
+## The settings (Esc), as in the game (#520).
+@onready var settings_screen: SettingsScreen = %SettingsScreen
 @onready var _ui: Control = %Root
 
 
@@ -212,6 +214,7 @@ func _ready() -> void:
 	add_child(loose)
 	loose.begin(terrain, player.water, player, light.get_node(^"Sun"))
 	_arrive()
+	settings_screen.setup(player)
 	if towns != null and with_towns:
 		towns.warm_up(player.get_node(^"%Camera3D"))
 	_build_ui()
@@ -694,10 +697,12 @@ func _read_places() -> void:
 	wonders = WonderField.open(world) if with_wonders else null
 	for place: Dictionary in wonders.landmarks if wonders != null else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": "wonder", "at": place.from, "look": place.look}
-	# The houses (#493), from before their front doors.
+	# The houses (#493), from before their front doors, or from the gate of their plots (#497); and what else the file of a town names.
 	towns = Towns.open(world) if with_towns else null
+	for place: Dictionary in towns.places if towns != null else []:
+		_layout[place.id] = {"id": place.id, "name": place.name, "type": "town_place", "at": place.at, "look": place.looks}
 	for house: TownHouse in towns.houses if towns != null else []:
-		var from := house.before_door()
+		var from := towns.before(house)
 		_layout[house.id] = {"id": house.id, "name": "%s in %s" % [house.called, house.town.capitalize()], "type": "house", "at": [from[0].x, from[0].y], "look": rad_to_deg(from[1].angle()) + 90.0}
 	# The passes, the summits and the fields in the snow (#441): they lie beside the layout that they fit.
 	var climbs := layout.get_base_dir().path_join("climbs.json")
@@ -882,6 +887,7 @@ func _build_ui() -> void:
 	if grass != null:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(WIND), "Wind"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(&"settings"), "Settings"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"

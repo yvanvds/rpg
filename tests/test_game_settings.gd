@@ -143,20 +143,36 @@ func test_the_interface_settings_reach_the_ui_at_once() -> void:
 	assert_false(UiMotion.reduce_motion())
 
 
+func test_the_volume_is_that_of_all_sound() -> void:
+	var before := 1.0
+	for volume: float in [0.95, 0.5, 0.05]:
+		_settings.set_value("volume", volume)
+		var loud := AudioServer.get_bus_volume_linear(0)
+		assert_lt(loud, before, "softer at %s" % volume)
+		assert_false(AudioServer.is_bus_mute(0), "still heard at %s" % volume)
+		before = loud
+	_settings.set_value("volume", 0.0)
+	assert_true(AudioServer.is_bus_mute(0), "off")
+	_settings.reset()
+	assert_false(AudioServer.is_bus_mute(0))
+	assert_almost_eq(AudioServer.get_bus_volume_db(0), 0.0, 0.001)
+
+
 ## The game itself, in processes of its own with a user:// of their own: what
 ## one run changes, the next has from its first scene on.
 func test_the_settings_survive_a_restart() -> void:
 	if OS.get_name() != "Linux":
 		pending("XDG_DATA_HOME places user:// on Linux only")
 		return
-	var first := _run_game(["ssao=high", "max_fps=120", "ui_scale=1.25"])
+	var first := _run_game(["ssao=high", "max_fps=120", "volume=0.5", "ui_scale=1.25"])
 	assert_true(first.persistent, "the game reads and writes the player's file")
 	assert_string_starts_with(first.path, ProjectSettings.globalize_path(SCRATCH))
 	assert_eq(first.changed, [], "a new player has the defaults")
-	assert_eq([first.ssao, first.max_fps, first.ui_scale], [false, 60.0, 1.0])
+	assert_eq([first.ssao, first.max_fps, first.volume_db, first.ui_scale], [false, 60.0, 0.0, 1.0])
 	var second := _run_game([])
-	assert_eq(second.changed, ["ssao", "max_fps", "ui_scale"], "saved though the game quit at once")
+	assert_eq(second.changed, ["ssao", "max_fps", "volume", "ui_scale"], "saved though the game quit at once")
 	assert_eq([second.ssao, second.max_fps, second.ui_scale], [true, 120.0, 1.25], "and applied")
+	assert_almost_eq(second.volume_db as float, -12.04, 0.01, "it is as loud as one left it")
 
 
 func _run_game(args: Array) -> Dictionary:
@@ -169,4 +185,4 @@ func _run_game(args: Array) -> Dictionary:
 		if line.begins_with("PROBE="):
 			return JSON.parse_string(line.trim_prefix("PROBE="))
 	fail_test("the game printed no PROBE line:\n%s" % "".join(output))
-	return {"persistent": false, "path": "", "changed": [], "ssao": null, "max_fps": 0, "ui_scale": 0}
+	return {"persistent": false, "path": "", "changed": [], "ssao": null, "max_fps": 0, "volume_db": 0.0, "ui_scale": 0}

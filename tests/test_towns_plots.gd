@@ -1,0 +1,123 @@
+extends "res://tests/towns_test.gd"
+## What lies round the houses in the world (#497; docs/design/plots.md, "In the world"; docs/design/towns.md, "How a town is laid out"): [TownPlot] and [TownGrass], in the game on a small world, with the Hobdays'
+## house in a fence of its own and a street that leads to it.
+##
+## - One walks along the street, opens the gate with the key, and stands before the front door.
+## - The plot comes and goes with the player.
+## - The town's places are in the list, and a house is seen from before its gate.
+## - Grass grows by the map of the town.
+
+## The street, seen from the house: it passes the gate.
+const STREET := [Vector2(-17, 21), Vector2(-8, 19.5), Vector2(1, 18.6)]
+const PLOT := {
+	"household": "hobday", "town": "honeywell",
+	"edge": [{"kind": "rails", "closed": true, "line": [[0.6, 15.0], [11.8, 13.6], [14.0, 1.0], [12.6, -12.4], [-3.0, -14.6], [-14.0, -11.0], [-13.0, 9.2]], "gates": [{"at": [0.6, 15.0], "kind": "bars", "wide": 1.6}]}],
+	"stands": {"gate": [0.6, 16.6], "door": [1.0, 7.0]},
+}
+const GRASS := 0.5
+
+
+func _build() -> void:
+	super()
+	var folder := SCRATCH.path_join("with/towns")
+	var town: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("honeywell.json")))
+	var turn: float = town.houses[0].turn
+	var heights := []
+	for i in 100 * 100:
+		var there := Vector3(-25.0 + i % 100 * 0.5, 0.0, -25.0 + i / 100 * 0.5).rotated(Vector3.UP, turn)
+		heights.append(_ground(AT.x + there.x) - _level)
+	assert_eq(Finish.lay_plots([{"name": "hobday_plot", "house": "hobday", "plot": PLOT, "ground": {"x": -25.0, "z": -25.0, "cell": 0.5, "count": 100, "heights": heights}}], folder), "")
+	var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("hobday_plot.json")))
+	town.plots = [{"name": "hobday_plot", "house": "hobday", "at": town.houses[0].at, "turn": turn, "reaches": made.reaches, "stands": made.stands}]
+	town.places = [{"id": "honeywell_green", "name": "The green", "at": [AT.x + 34.0, AT.y], "looks": 270}]
+	# Half of the map is trodden.
+	var high := PackedByteArray()
+	for i in 40 * 40:
+		high.append(0 if i % 40 < 20 else 255)
+	town.grass = {"x": AT.x + 20.0, "z": AT.y - 10.0, "cell": GRASS, "count": 40}
+	_write(folder.path_join("honeywell.json"), town)
+	FileAccess.open(folder.path_join("honeywell_grass.bin"), FileAccess.WRITE).store_buffer(high)
+
+
+func _walk_to(point: Vector3, frames := 900) -> String:
+	var player := _continent.player
+	Input.action_press(&"move_forward")
+	for frame in frames:
+		var to := point - player.global_position
+		to.y = 0.0
+		if to.length() < 0.25:
+			Input.action_release(&"move_forward")
+			return ""
+		player.camera_yaw = atan2(-to.x, -to.z)
+		await get_tree().physics_frame
+	Input.action_release(&"move_forward")
+	return "stuck at %s on the way to %s" % [player.global_position, point]
+
+
+func test_one_comes_along_the_street_and_in_by_the_gate() -> void:
+	var from := Vector3(STREET[0].x, 0.0, STREET[0].y).rotated(Vector3.UP, PI - deg_to_rad(FACES))
+	await _start("with", "%f,%f" % [AT.x + from.x, AT.y + from.z])
+	var house := _house()
+	var plot := _continent.towns.plot_of("hobday")
+	assert_not_null(plot.plot, "the plot is there, and solid")
+	for at: Vector2 in STREET.slice(1):
+		assert_eq(await _walk_to(house.transform * Vector3(at.x, 0.0, at.y)), "")
+	assert_eq(await _walk_to(plot.stands.gate), "")
+	var gate: PlotGate = plot.plot.find_children("*", "HouseDoor", true, false)[0]
+	assert_ne(await _walk_to(plot.stands.door, 150), "", "shut, it holds")
+	assert_eq(await _walk_to(plot.stands.gate), "")
+	var player := _continent.player
+	player.look_toward(gate.threshold() - player.global_position)
+	await wait_physics_frames(8)
+	var key := InputEventAction.new()
+	key.action = &"interact"
+	key.pressed = true
+	Input.parse_input_event(key)
+	await wait_seconds(HouseDoor.SECONDS + 0.2)
+	assert_true(gate.is_open, "the key opens it")
+	assert_eq(await _walk_to(plot.stands.door), "", "and one stands before the front door")
+	assert_lt(house.away_from(player.global_position.x, player.global_position.z, 8.0), 4.0)
+
+
+func test_it_comes_and_goes_with_the_player() -> void:
+	await _start("with", "honeywell_green")
+	assert_almost_eq(_continent.player.global_position.x, AT.x + 34.0, 0.1, "a place of the town is in the list")
+	var plot := _continent.towns.plot_of("hobday")
+	await wait_until(func() -> bool: return plot.plot != null, 10.0)
+	assert_not_null(plot.plot)
+	assert_eq(plot.away(plot.stands.door), 0.0)
+	assert_false(plot.go_by(TownPlot.THERE + 5.0), "a little farther than where it came it stays")
+	assert_false(plot.go_by(TownPlot.THERE * 2.0, true), "and when something else came")
+	assert_true(plot.go_by(TownPlot.THERE * 2.0))
+	assert_null(plot.plot)
+	plot.solidify()
+	assert_not_null(plot.plot)
+
+	assert_true(_continent.go_to("hobday"))
+	var gate := plot.stands.gate
+	assert_almost_eq(Vector2(_continent.player.global_position.x, _continent.player.global_position.z), Vector2(gate.x, gate.z), Vector2.ONE * 0.1, "one arrives before its gate")
+
+
+func test_grass_grows_by_the_map_of_the_town() -> void:
+	await _start("with", "honeywell_green")
+	var towns := _continent.towns
+	assert_eq(towns.grass_at(AT.x + 25.0, AT.y), 0.0, "none where it is trodden")
+	assert_eq(towns.grass_at(AT.x + 35.0, AT.y), 1.0)
+	assert_eq(towns.grass_at(AT.x + 5.0, AT.y), 1.0, "outside it as ever")
+
+	var code := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
+	var numbers := 0
+	for found in RegEx.create_from_string("vec4 \\w+(?:\\[(\\d+)\\])?;").search_all(code.get_slice("uniform Field {", 1).get_slice("} field;", 0)):
+		numbers += maxi(found.get_string(1).to_int(), 1)
+	assert_eq(numbers * 16, GrassField.FIELD_BYTES, "the shader reads as many numbers as it is told")
+	var grass: GrassField = autofree(GrassField.new())
+	grass.map = GrassMap.new(_continent.terrain, null)
+	grass.map.towns = towns
+	assert_true(grass._go_by_town(Vector3(AT.x, 20.0, AT.y)), "the first time the shader gets a texture")
+	assert_eq(grass._town_grass.get_size(), Vector2(40, 40))
+	assert_eq(grass._town, towns.grass[0], "near the town that is its map")
+	assert_false(grass._go_by_town(Vector3(AT.x + 900.0, 20.0, AT.y)), "and then never another: that would take a moment")
+	assert_null(grass._town, "far from it all may grow")
+	assert_eq(GrassField._map_of(null, 40).get_pixel(5, 20).r, 1.0)
+	var wider := GrassField._map_of(towns.grass[0], 60)
+	assert_eq([wider.get_pixel(5, 20).r, wider.get_pixel(30, 20).r, wider.get_pixel(50, 20).r], [0.0, 1.0, 1.0], "beyond a town that is smaller than the largest too")

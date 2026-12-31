@@ -1,6 +1,94 @@
 {
-	"_comment": "What stands where in Honeywell (#493; docs/design/towns.md, \"What stands where\"). tools/worldgen/build_towns.py puts it there. So far the Hobdays' house alone, as a trial: #497 lays out the town.",
+	"_comment": "How Honeywell lies (#497; the format is in docs/design/towns.md, \"How a town is laid out\"; who lives where, and why, is in docs/towns/honeywell.md). The road comes in from Brookholt over the level land, gives way to what was there before it, and winds down the slope to the ford in Mead Brook, for Cragfoot. The Dunnocks were first, over the little brook, and out of sight. The Merrydews built at the top of the slope, and the green is what was left between their yard, the road and the lane to the clover. No two houses look the same way, because nobody ever measured.",
+	"streets": [
+		{"id": "the_road", "line": [[-3087, 1466], [-3095, 1447], [-3107, 1430], [-3112, 1412], [-3107.5, 1396], [-3113.5, 1379], [-3109.5, 1363], [-3112, 1349], [-3116, 1336], [-3112.5, 1323], [-3108, 1310], [-3110, 1296], [-3120, 1286.5], [-3137, 1280], [-3154, 1268], [-3165, 1251], [-3170, 1233], [-3170.5, 1219]], "width": 4.4, "surface": "earth"},
+		{"_comment": "To the clover, by the Hobdays' and the Brindles', and on over the fields.", "id": "clover_lane", "line": [[-3111, 1405], [-3127, 1397], [-3148, 1395], [-3170, 1405], [-3188, 1407], [-3204, 1401.5], [-3222, 1404]], "width": 2.8, "surface": "earth"},
+		{"_comment": "To the Merrydews' yard: as far as a cart with barrels goes.", "id": "mead_lane", "line": [[-3112, 1353], [-3121, 1360], [-3132, 1370], [-3145, 1380]], "width": 3.0, "surface": "earth"},
+		{"id": "goose_path", "line": [[-3145, 1380], [-3155, 1386], [-3163, 1394], [-3172, 1405]], "width": 1.3, "surface": "trail"},
+		{"id": "brook_path", "line": [[-3145, 1380], [-3163, 1379], [-3182, 1370], [-3199, 1352]], "width": 1.1, "surface": "trail"},
+		{"_comment": "Between two gardens, to the wood.", "id": "wood_path", "line": [[-3112, 1377.5], [-3098, 1378.5], [-3081, 1376], [-3064, 1378.5]], "width": 1.4, "surface": "trail"},
+		{"_comment": "It ends with him.", "id": "dunnocks_way", "line": [[-3114, 1335], [-3096, 1336.6], [-3078.5, 1335.8], [-3067.6, 1327], [-3067.5, 1314], [-3065.8, 1307], [-3059.4, 1303.1], [-3058.4, 1297], [-3062.2, 1291]], "width": 1.2, "surface": "trail"},
+		{"id": "museum_path", "line": [[-3091, 1460], [-3103, 1469], [-3120, 1471.5], [-3136, 1465]], "width": 1.6, "surface": "trail"},
+		{"_comment": "For who has shoes on.", "id": "dry_foot", "line": [[-3165.5, 1249], [-3165.6, 1242], [-3164.8, 1236.8], [-3162.6, 1226.2], [-3164, 1221], [-3170, 1215]], "width": 1.1, "surface": "trail"}
+	],
+	"bridges": [
+		{"from": [-3164.8, 1236.8], "to": [-3162.6, 1226.2]},
+		{"from": [-3064.8, 1306.3], "to": [-3060.4, 1303.7]}
+	],
+	"greens": [
+		{"_comment": "A triangle that no cart ever wanted. The geese keep it short.", "id": "green", "around": [[-3114.5, 1359], [-3122, 1363.5], [-3133, 1373], [-3142, 1381.5], [-3148, 1385], [-3151, 1392.5], [-3137, 1393.5], [-3126, 1395], [-3114, 1400.5], [-3110.5, 1395], [-3115.5, 1379]]},
+		{"_comment": "Old trees of nobody's. Whoever is there first has the apples.", "id": "orchard", "around": [[-3158, 1388.5], [-3167, 1382], [-3184, 1373.5], [-3196, 1377], [-3198, 1390], [-3189, 1403], [-3174, 1402.5], [-3165, 1393.5]]},
+		{"_comment": "Too wet for anything, and the way of the rope.", "id": "wet_corner", "around": [[-3077, 1341], [-3066, 1329], [-3056, 1321], [-3049.5, 1334], [-3055, 1343], [-3066, 1346], [-3074, 1346]]}
+	],
+	"plots": [
+		{"_comment": "The Complete Museum of the Beehive (#498), in the field behind the Thrupps'. Its gate is where the path ends.", "id": "museum", "plot": "beehive_museum", "at": [-3156, 1467], "faces": 180}
+	],
 	"houses": [
-		{"house": "hobday", "at": [-3132, 1408], "faces": 61}
+		{"house": "lightbourne", "at": [-3070.4, 1448.2], "faces": 243},
+		{"house": "thrupp", "at": [-3115.3, 1453.1], "faces": 51},
+		{"house": "maddock", "at": [-3084.6, 1397.2], "faces": 268},
+		{"house": "merrydew", "at": [-3145.6, 1351.0], "faces": 147},
+		{"house": "tunstall", "at": [-3130.4, 1312.0], "faces": 70},
+		{"house": "pellow", "at": [-3086.0, 1316.5], "faces": 94},
+		{"house": "skepper", "at": [-3083.7, 1355.9], "faces": 262},
+		{"house": "quillwort", "at": [-3125.6, 1384.3], "faces": 32},
+		{"house": "fairweather", "at": [-3118.9, 1265.5], "faces": 206},
+		{"house": "hobday", "at": [-3145.8, 1424.1], "faces": 13},
+		{"house": "brindle", "at": [-3191.2, 1425.9], "faces": 346},
+		{"house": "sallow", "at": [-3214.5, 1386.4], "faces": 135},
+		{"house": "dunnock", "at": [-3055.5, 1275.1], "faces": 218}
+	],
+	"things": [
+		{"thing": "well", "at": [-3118.6, 1366.8], "faces": 74},
+		{"thing": "trough", "at": [-3115.9, 1364.6], "faces": 118, "how": {"long": 1.9}},
+		{"thing": "bench", "at": [-3121.8, 1368.4], "faces": 61, "how": {"of": "plank", "long": 1.8}},
+		{"thing": "oven", "at": [-3117.4, 1392.9], "faces": 98},
+		{"thing": "firewood", "at": [-3119.9, 1395.0], "faces": 131, "how": {"long": 2.1, "high": 1.05}},
+		{"thing": "table", "at": [-3114.4, 1396.0], "faces": 152, "how": {"long": 1.7}},
+		{"thing": "bench", "at": [-3138.0, 1387.0], "faces": 288, "how": {"of": "hollow", "long": 1.9}},
+		{"thing": "goose_house", "at": [-3146.4, 1389.4], "faces": 40},
+		{"thing": "trough", "at": [-3165.7, 1399.6], "faces": 63, "how": {"of": "wood", "long": 1.5}},
+		{"_comment": "At the corner of the path, for who comes in by the road.", "thing": "museum_notice", "at": [-3091.5, 1464.5], "faces": 35, "paint": "#3f5a3c", "how": {"text": "MUSEUM\nBY THE PATH,\nNOT BY THE DOOR"}},
+		{"thing": "lantern_post", "at": [-3113.9, 1408.4], "faces": 20},
+		{"thing": "lantern_post", "at": [-3116.0, 1370.3], "faces": 100},
+		{"thing": "lantern_post", "at": [-3105.8, 1338.9], "faces": 210},
+		{"thing": "lantern_post", "at": [-3171.6, 1241.0], "faces": 5}
+	],
+	"edges": [
+		{"_comment": "Hal's rope: from his gate to the well, with a gap where the carts go, and from his garden to the brook.", "kind": "rope", "line": [[-3113.4, 1361.4], [-3115.4, 1363.0], [-3117.2, 1365.4]], "high": 0.95},
+		{"kind": "rope", "line": [[-3076.6, 1341.5], [-3071.4, 1340.6], [-3065.0, 1337.4], [-3059.5, 1337.6], [-3054.2, 1335.4]], "high": 0.95}
+	],
+	"ground": [
+		{"of": "worn", "at": [-3118.0, 1366.4], "size": [6.4, 5.2], "turn": 24, "much": 0.85, "soft": 1.1},
+		{"of": "cobbles", "at": [-3118.6, 1366.8], "size": [3.9, 3.5], "turn": 40, "soft": 0.4},
+		{"of": "worn", "at": [-3115.8, 1394.0], "size": [5.8, 4.4], "turn": -30, "much": 0.8, "soft": 1.1},
+		{"of": "mud", "at": [-3115.2, 1363.6], "size": [3.2, 2.0], "turn": 60, "soft": 0.7}
+	],
+	"trees": [
+		{"tree": "oak_spreading", "at": [-3135.4, 1388.4], "size": 0.78, "turn": 210},
+		{"tree": "cherry", "at": [-3124.6, 1372.4], "size": 0.8, "turn": 40},
+		{"tree": "apple_old", "at": [-3171.6, 1390.4], "size": 0.9, "turn": 15},
+		{"tree": "apple_old", "at": [-3180.9, 1384.1], "size": 1.02, "turn": 160},
+		{"tree": "apple", "at": [-3178.2, 1395.7], "size": 0.86, "turn": 290},
+		{"tree": "apple_old", "at": [-3190.6, 1391.3], "size": 0.82, "turn": 75},
+		{"tree": "apple", "at": [-3166.3, 1385.2], "size": 0.7, "turn": 120},
+		{"tree": "rowan", "at": [-3120.4, 1419.6], "size": 0.85, "turn": 30},
+		{"tree": "elder", "at": [-3118.7, 1411.0], "size": 0.9, "turn": 200},
+		{"tree": "hawthorn", "at": [-3098.2, 1427.4], "size": 0.95, "turn": 100},
+		{"tree": "willow_pollard", "at": [-3153.6, 1236.4], "size": 0.95, "turn": 10},
+		{"tree": "alder", "at": [-3178.3, 1239.8], "size": 0.8, "turn": 60},
+		{"tree": "willow_pollard", "at": [-3186.9, 1240.6], "size": 0.85, "turn": 190},
+		{"tree": "hazel", "at": [-3135.6, 1291.4], "size": 0.85, "turn": 250},
+		{"tree": "elder", "at": [-3101.6, 1291.2], "size": 0.8, "turn": 5},
+		{"tree": "birch", "at": [-3093.4, 1284.6], "size": 0.8, "turn": 140},
+		{"tree": "birch_leaning", "at": [-3089.9, 1287.2], "size": 0.72, "turn": 300},
+		{"tree": "alder_young", "at": [-3079.2, 1284.4], "size": 0.95, "turn": 45},
+		{"tree": "willow_pollard", "at": [-3060.6, 1326.7], "size": 0.8, "turn": 80}
+	],
+	"places": [
+		{"id": "honeywell_road", "name": "Honeywell, where the road comes in", "at": [-3077, 1487], "looks": 336},
+		{"id": "honeywell_green", "name": "Honeywell, on the green", "at": [-3113, 1385], "looks": 312},
+		{"id": "honeywell_museum", "name": "Honeywell, the museum of beehives", "at": [-3133.5, 1465.2], "looks": 270},
+		{"id": "honeywell_ford", "name": "Honeywell, at the ford", "at": [-3172, 1213], "looks": 165}
 	]
 }

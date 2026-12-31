@@ -4,7 +4,7 @@ The player's settings, and the graphics techniques they switch.
 
 The player's settings (#214): one window, opened with **Settings** in the
 main menu and with **Esc** in the game (until there is a pause menu). It has
-three tabs, Graphics, Controls and Interface. Changing the keys, audio and gameplay
+four tabs, Graphics, Sound, Controls and Interface. Changing the keys and gameplay
 settings come later.
 
 ![The settings window in the village, with the ultra preset](../images/ui_settings.jpg)
@@ -45,6 +45,7 @@ settings come later.
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 4096, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times what the scene says: 80 m, and 400 m on the continent). The near splits don't go farther away with it, so near shadows stay as sharp; on High [they end nearer by](#what-shadows-cost-in-a-forest) |
 | Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches); footprints: off, or how fine [the tracks in snow and sand](world-building.md#tracks-in-snow-and-sand) are and how far they reach; [glints on snow and sand](world-building.md#glints-and-what-the-wind-blows), on or off, and how much of them the wind blows and how far away: off, low, medium, high or ultra; [how finely the clouds are drawn](#clouds): low, medium, high or ultra; [how much rain and snow is drawn](#rain-and-snow): low, medium, high or ultra; skin detail, on or off |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
+| Sound tab | [volume](#sound), from off to 100% |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
 | Interface tab | interface scale, reduce motion (also: no [snow or sand blows](world-building.md#glints-and-what-the-wind-blows)), [the close view in a talk](conversation.md#the-camera) |
 
@@ -155,6 +156,23 @@ The fill lights, by day, at dusk and at night:
 The painterly shaders' fill at dusk, at sunset and at night:
 
 ![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](../images/settings_sdfgi_night_fill.jpg)
+
+## Sound
+
+**One volume for the whole game** (#520), from "Off" to 100% in steps of 5%, and 100% by default. One hears it change while
+the slider moves, and it is there from the game's first moment. `GameSettings` sets it on Godot's Master bus, which all
+sound goes through:
+
+- **At 0 the bus is muted**, so nothing at all is heard.
+- **The loudness is the slider squared**: 50% is 12 dB softer, which sounds about half as loud. With the plain number most of
+  the slider would hardly change anything, and all of it would happen near 0.
+
+**The buses** are in [`default_bus_layout.tres`](../../default_bus_layout.tres): **World**, for the sounds of the world
+([the bees](plots.md#bees) are the first), goes to Master. A new sound of the world sets its player's `bus` to `World`;
+voices can get a bus of their own beside it later, with a volume of their own.
+
+The scenes that one tries things out in, [a house](houses.md#to-walk-through-one) and
+[the walk](world-building.md#a-walk-on-the-continent), have the same settings window (Esc) and the same saved settings.
 
 ## What the presets cost on the continent
 

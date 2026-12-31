@@ -17,11 +17,16 @@ const THINGS := {
 	# What a trade has lying about.
 	"press": "up", "bottle_rack": "up", "bales": "up", "bleaching_table": "up", "drying_board": "up", "wick_rack": "up", "straw_coils": "lies", "stave_tower": "up", "stave_pile": "up", "hoops": "lies", "sweepings": "lies",
 	"beam_stack": "up", "rods": "lies", "sticks_sorted": "up", "firewood": "up", "wheel": "up", "cart": "lies", "harness_rack": "up", "hurdles": "up", "dung_heap": "lies", "haystack": "lies", "cheese_cage": "up", "goose_house": "up", "churn_wall": "up", "tie_rail": "up",
+	# What belongs to a whole town.
+	"well": "up", "oven": "up",
 	"slipper_rack": "up", "slate": "up", "drain": "lies",
 	# Tools, where somebody left them.
 	"ladder": "up", "spade": "lies", "fork": "lies", "rake": "lies", "broom": "lies", "watering_can": "lies", "wheelbarrow": "lies", "adze": "lies", "swing": "up", "label": "up", "scarecrow_hat": "up",
 	# On a line, and on a wall.
 	"washing": "up", "pan_board": "wall", "wall_shelf": "wall",
+	# The museum of Honeywell (plot_museum.gd).
+	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
+	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {
@@ -808,6 +813,70 @@ func _hut(how: Dictionary) -> void:
 		for turned: float in [-1.0, 1.0]:
 			skin.face(BOARDS, one, Vector3(0, 0, turned), Vector3.RIGHT, Vector3.ZERO, HouseSkin.SEEN)
 	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.87, half.y + 0.056)), 0.075, Color(0.88, 0.85, 0.72))
+
+
+## The well of a town: a ring of field stones with a small roof of thatch over it, that keeps the leaves out. Bees moved in under it, before anybody can remember (docs/towns/honeywell.md).
+func _well(_how: Dictionary) -> void:
+	const WIDE := 0.86
+	for course in 3:
+		for i in 11:
+			var angle := i * TAU / 11.0 + course * 0.31 + off(0.05)
+			var at := Vector3(cos(angle), 0, sin(angle)) * (WIDE + off(0.025)) + UP * (0.02 + course * 0.27 + off(0.015))
+			lump(STONE, at, Vector3(rng.randf_range(0.42, 0.66), 0.3, 0.36), 0.09, 0.05, Basis(UP, -angle + PI / 2.0 + off(0.08)))
+	_disc(DARK, UP * 0.3, WIDE - 0.1, UP)
+	for i in 10:
+		var angle := i * TAU / 10.0
+		solid(Vector3(cos(angle), 0, sin(angle)) * WIDE + UP * 0.3, Vector3(0.6, 1.0, 0.4), Basis(UP, -angle + PI / 2.0))
+	solid_round(UP * -0.3, WIDE * 1.8, 0.7)
+	for side: float in [-1.0, 1.0]:
+		beam(Vector3(side * 1.06, -0.8, 0.02), Vector3(side * 0.99, 2.1, off(0.03)), 0.16, 0.15)
+		solid(Vector3(side * 1.02, 1.0, 0), Vector3(0.2, 2.3, 0.2))
+		for z: float in [-1.0, 1.0]:
+			beam(Vector3(side * 1.0, 1.5, z * 0.05), Vector3(side * 0.98, 1.98, z * 0.62), 0.08, 0.07, Vector3.RIGHT)
+		beam(Vector3(side * 0.98, 2.0, -0.78), Vector3(side * 0.98, 2.0, 0.78), 0.11, 0.11, Vector3.RIGHT)
+		for z: float in [-1.0, 1.0]:
+			beam(Vector3(side * 0.98, 1.98, z * 0.82), Vector3(side * 0.98, 2.62, 0.0), 0.09, 0.09, Vector3.RIGHT)
+	beam(Vector3(-1.2, 2.62, 0), Vector3(1.2, 2.58, 0), 0.1, 0.1)
+	# The roller, its crank, and what hangs on it.
+	pole(TIMBER, PackedVector3Array([Vector3(-0.98, 1.32, 0), Vector3(0.98, 1.34, 0)]), [0.085, 0.085], 9)
+	for i in 6:
+		ring(ROPE, Vector3(-0.16 + i * 0.05, 1.33, 0), 0.098, 0.014, Vector3.RIGHT)
+	pole(IRON, PackedVector3Array([Vector3(1.0, 1.34, 0), Vector3(1.2, 1.34, 0), Vector3(1.22, 1.1, 0.16), Vector3(1.42, 1.1, 0.16)]), [0.018, 0.018, 0.018, 0.022], 6)
+	rope(Vector3(-0.05, 1.27, 0.09), Vector3(0.12, 0.98, 0.62), 0.013, 0.05)
+	_staves(Vector3(0.14, 0.86, 0.74), 0.27, 0.27, UP, 0.0, TIMBER, true, 0.0, 0.06)
+	thatch(Vector2(1.36, 0.98), func(at: Vector2) -> float: return 2.72 + 0.1 - absf(at.y) * 0.72 - 0.05 * sin(at.x * 1.7 + 0.6) - 0.09 * (1.0 - smoothstep(0.0, 0.22, absf(at.y))) + 0.02 * sin(at.x * 5.0 + at.y * 3.0), 0.2)
+	# The combs, which have hung there for so long that they are brown, and who made them.
+	for i in 5:
+		var at := Vector3(-0.42 + i * 0.115, 2.36 - 0.05 * absf(i - 1.8) + off(0.02), off(0.03))
+		tint(HONEY.lerp(Color(0.52, 0.36, 0.16), rng.randf()), func() -> void: lump(MATTE, at, Vector3(0.045, 0.42 - 0.07 * absf(i - 1.8), 0.4 - 0.05 * absf(i - 2.0)), 0.02, 0.012))
+	for i in 34:
+		var there := Vector3(-0.2 + off(0.42), 2.28 + off(0.24), rng.randf_range(0.14, 0.26) * (1.0 if i % 2 == 0 else -1.0))
+		tint(Color(0.16, 0.1, 0.03), func() -> void: lump(MATTE, there, Vector3(0.022, 0.013, 0.012), 0.005, 0.0, Basis(UP, rng.randf() * TAU)))
+
+
+## The oven of a town: a dome of clay on a foot of field stones, black over its mouth, with the peel against it. It is lit on Thursdays.
+func _oven(_how: Dictionary) -> void:
+	for course in 3:
+		for i in 13:
+			var angle := i * TAU / 13.0 + course * 0.27 + off(0.05)
+			var at := Vector3(cos(angle) * (1.02 + off(0.03)), 0.02 + course * 0.26 + off(0.015), sin(angle) * (1.16 + off(0.03)))
+			lump(STONE, at, Vector3(rng.randf_range(0.46, 0.66), 0.3, 0.4), 0.09, 0.05, Basis(UP, -angle + PI / 2.0 + off(0.1)))
+	tint(DAUB.darkened(0.1), func() -> void:
+		heap(MATTE, UP * 0.6, [Vector2(1.06, 0.0), Vector2(1.0, 0.16), Vector2(0.96, 0.42), Vector2(0.82, 0.72), Vector2(0.52, 0.94), Vector2(0.0, 1.02)] as Array[Vector2], 0.05, 22, Vector3(1.0, 1.0, 1.06)))
+	# The mouth, with stones round it, and a slab before it.
+	lump(STONE, Vector3(0, 0.74, 1.16), Vector3(0.98, 0.12, 0.5), 0.03, 0.02)
+	dark(Vector3(0, 0.98, 0.98), Vector3(0.5, 0.38, 0.24))
+	for i in 7:
+		var angle := PI * i / 6.0
+		lump(STONE, Vector3(cos(angle) * 0.35, 0.86 + sin(angle) * 0.36, 1.05 - 0.05 * sin(angle)), Vector3(0.2, 0.18, 0.26), 0.05, 0.03, Basis(Vector3.BACK, angle))
+	tint(SOOT, func() -> void: lump(MATTE, Vector3(0.03, 1.36, 0.84), Vector3(0.46, 0.34, 0.12), 0.06, 0.03, Basis(Vector3.RIGHT, -0.55)), 0.3)
+	tint(DAUB.darkened(0.25), func() -> void:
+		pole(MATTE, PackedVector3Array([Vector3(-0.05, 1.4, -0.35), Vector3(-0.03, 1.9, -0.38), Vector3(-0.06, 2.25, -0.37)]), [0.2, 0.16, 0.17], 10))
+	dark(Vector3(-0.06, 2.235, -0.37), Vector3(0.2, 0.05, 0.2))
+	_handle(Vector3(0.98, 0.0, 1.0), Vector3(-0.12, 1.0, -0.24), 1.9)
+	board(TIMBER, Vector3(0.98, 0.0, 1.0) + Vector3(-0.12, 1.0, -0.24).normalized() * 1.7, Vector3(0.98, 0.0, 1.0) + Vector3(-0.12, 1.0, -0.24).normalized() * 2.15, 0.3, 0.025, Vector3.RIGHT)
+	solid_round(UP * -0.3, 2.25, 1.9)
+	solid(Vector3(0, 0.4, 1.1), Vector3(1.0, 1.0, 0.6))
 
 
 # -- Fire --------------------------------------------------------------------------------

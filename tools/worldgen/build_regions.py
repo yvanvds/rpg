@@ -109,8 +109,10 @@ def build(world, jobs, godot, only=None):
     # The fields round the towns: what is ploughed, and dug.
     fields = farmland.Built(world, ground["input"])
     _painter.with_fields(fields)
-    # And what is dug for the houses in them (#493).
-    _tiles = towns.Dug(farmland.Dug(_tiles, fields), towns.Built(world, ground["input"]))
+    # And the streets and the land of the towns (#497), and what is dug for their houses (#493).
+    houses = towns.Built(world, ground["input"])
+    _painter.with_towns(houses)
+    _tiles = towns.Dug(farmland.Dug(_tiles, fields), houses)
     across = _tiles.size / (SIZE * _tiles.pixel)
     if across % 2 or across > MOST:
         raise ValueError(f"a world of {_tiles.size:g} m is not an even number of regions of {SIZE * _tiles.pixel:g} m, at most {MOST}")

@@ -4,8 +4,8 @@ For the owner, to get to know them (#491). The source is
 [`data/towns/honeywell.json`](../../data/towns/honeywell.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down).
-**Nobody here is in the game yet, and of their houses only the [Hobdays'](#the-hobdays) stands there**, as a trial. One can already walk through each of the
-13 houses [on their own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
+**The town is built** (#497), with all 13 houses, and nobody lives in it yet: [how it is laid out](../design/towns.md#how-a-town-is-laid-out). One can also walk through each
+house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
 
 ## The town
 
@@ -293,19 +293,33 @@ It was Euphemia's work to refuse inventors. She was right each time, and it bega
 When she went home, she took the refused hives along, and she has been building them ever since.
 Somebody, she says, should at least have tried.
 
+The field is kept free for it: at the south-west edge of the town, about 44 by 42 m, with a path from the road along the back of the Thrupps'.
+
 They stand in order of how sure the inventor was: the doubtful by the gate, the surest right at the
-back. These are the first; the rest comes with the museum itself (#498). The labels are hers:
+back. The path goes round, so those stand beside the gate again when one has seen everything. The labels are hers:
 
 | | Hive | Label |
 |---|---|---|
 | 1 | The hollow log | Hollow log. In use for longer than anybody has counted. No application was ever made. |
 | 2 | The skep | Straw. Made by H. Skepper, who has never seen this label and says it is too long. |
+| 3 | The wall | Wall, with bees. The wall was for sale. The rest of the house was not. |
 | 4 | The clay pipe | Clay pipe. Bees content. Potter not: he had meant it for a drain. |
+| 5 | The boot | Boot, left. Not an application. The bees applied. The owner had put it down for a moment, and has stopped asking. |
 | 6 | The hive with stairs | Three floors, with a staircase. The inventor was asked what the stairs were for. He asked for time to reply. Eighteen years ago. |
 | 7 | The hive with a chimney | Heated hive. The bees were warm. So was the honey. So was the shed. |
+| 8 | The hive for export | Made for the other side of the world, where everything is upside down. Came back with a note: it is not. |
 | 9 | The Mayor | Hive in the likeness of the Mayor of Honeywell. A gift from an admirer in Gearhaven. Honeywell has no mayor. The best colony in the town lives in his hat. |
+| 10 | The hive with a door for each bee | A door for each bee, so that nobody has to wait. He has done 64. A colony has forty thousand. He was not discouraged. |
+| 11 | The flying hive | With wings, so that the bees may rest on the way. It has flown once, out of the apple tree. Most of the distance was down. |
 | 12 | The clockwork hive | Turns to face the sun. Wind daily. The bees leave by the front, and come home to the back. |
+| 13 | The invisible hive | Said to be very handsome. Came in a crate that appeared to be empty. The bees found it before I did. |
 | 14 | The hive for larger bees | Built for bees three times as large. There are no such bees. Do not put your hand in: it is inhabited. |
+| 15 | The fortress | Proof against bears from the front, the back and both sides. The bear came from above. |
+| 16 | Honey without bees | Flowers go in at the top. What comes out is brown. The inventor is still certain, and writes to me every spring. |
+| 17 | The place that is kept | Reserved. The applicant has not told his mother yet. |
 
 What lives in number 14 isn't known here either. She has put a second fence round it, and moved the
 label further away.
+
+Every visitor goes straight to the Mayor: the grass shows it, right behind the sign that asks them to keep to the path.
+How it is made is in [Plots](../design/plots.md#the-museum).

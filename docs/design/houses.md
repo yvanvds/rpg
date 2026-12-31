@@ -5,8 +5,8 @@ bit, its walls and roof, the light in its rooms, and its doors. What was decided
 [Towns and houses](towns.md).
 
 Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands there since #493 ([In the world](#in-the-world)). Since #494
-**each of the 13 households there has its own**, from a hovel to a farmhouse; the other twelve stand in no town yet. Which ones are approved is in the
-[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495), which is not on the land of the continent yet. A house, and all in it, is
+**each of the 13 households there has its own**, from a hovel to a farmhouse, and since #497 all of them stand in the town. Which ones are approved is in the
+[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495). A house, and all in it, is
 [made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## To walk through one
@@ -22,7 +22,7 @@ godot scenes/debug/house_look.tscn -- --body tallest_elf        # or gnome, dwar
 ```
 
 It needs no built world. `--at` also takes `front`, `back`, `left` and `right`. **H** goes on to the next hour, **B** to the next body, **V** to the next wind, and **F** shows
-where the furniture has its place. Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
+where the furniture has its place. **Esc** opens [the settings](settings.md), as in the game. Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
 
 ## How a house is described
 
@@ -236,6 +236,8 @@ round a house sees **in how many steps it was built, and in what order**. Each s
 - **An upper floor was put on the old walls.** It came down askew: over the front it comes out 0.3 to 0.4 m, more at one end than at the other, on the ends of its beams, and it is
   0.1 m aside of the walls. Under it still lies the beam that carried the roof. The gable over it is as old as the ground floor, for the roof was only lifted. The chimney
   is newer from there up, and bends.
+  What stands beside that floor and has walls of one piece, such as a wing with a room in its roof, goes aside with it. Where such a wall comes out, the beam goes on along it, and each post outside
+  follows the wall over the step, or it would be cut off in the plaster there (#517).
 - **It sags at a corner**, by up to 0.36 m, when the history names one (`sags`). Without that it does so a little, at any corner.
 - **A porch knows what it looks at** (`view`). The house passes that on (`House.views`), for who lays out the yard.
 
@@ -323,8 +325,9 @@ the generator knows nothing of it.
 ## The camera
 
 In a narrow room the camera of the player, 3.5 m behind them, always has a wall, a post or a door frame in its way. It goes nearer at once, or it would be in the wall. Since
-#492 it **goes back slowly** (2.5 in a second), because in a passage it jumped to and fro all the time; and when a wall beside a door hides the player for longer than 0.15 s, its
-eye **comes from over the shoulder** to where it sees them. Both are in [`player.gd`](../../scripts/player/player.gd), so it does this everywhere.
+#492 it **goes back slowly** (2.5 in a second), because in a passage it jumped to and fro all the time; and its
+eye **comes from over the shoulder** to where it sees the player. Since #514 it does so **before the edge of a wall hides them**: it stays 15 cm clear of that edge, so it moves aside evenly while they walk past a
+corner or through a door. Only for something narrow, such as a post or a tree, does it wait until that has hidden them for 0.15 s, or it would sway all the way through a wood. All of it is in [`player.gd`](../../scripts/player/player.gd), so it does this everywhere.
 
 ## Doors
 

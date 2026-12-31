@@ -314,6 +314,9 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 		var parts := maxi(1, roundi(path[i].distance_to(path[i - 1]) / 0.42))
 		for part in range(1, parts + 1):
 			points.append(path[i - 1].lerp(path[i], float(part) / parts))
+	var steps: Dictionary[int, Vector3] = {}
+	if name.begins_with("outside/"):
+		steps = _steps_of(points, out)
 	if hand != null:
 		bow *= hand.bow
 	var tile: float = TILES[name.get_file()]
@@ -339,12 +342,14 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 		var t := gone / maxf(length, 0.001)
 		shares.append(t)
 		var at := points[i] + aside * (bends.x * sin(PI * t) + bends.y * sin(TAU * t)) + out * bends.z * sin(PI * t)
-		middles.append(bend(at))
+		# At a step only its depth is that of the wall there: along the wall it goes on as it did.
+		middles.append(bend(at) if not steps.has(i) else bend(at) + steps[i])
 		outs.append(bender.along(at, out) if bender != null else out)
 	var on := surface(name)
 	var before := PackedInt32Array()
 	var ring := PackedVector3Array()
 	for i in points.size():
+		var dice := rng.state
 		var way := (middles[mini(i + 1, points.size() - 1)] - middles[maxi(i - 1, 0)]).normalized()
 		var side := way.cross(outs[i]).normalized()
 		var ahead := side.cross(way).normalized()
@@ -372,6 +377,9 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 			around += ring[k].distance_to(ring[(k + 1) % 8])
 		for corner in 8 if i > 0 else 0:
 			_two(on, [before[corner], before[corner + 1], here[corner + 1], here[corner]], ways[corner] + ways[(corner + 1) % 8])
+		if steps.has(i):
+			# The dice fall for the rest of the house as if it were not there.
+			rng.state = dice
 		if i in [0, points.size() - 1]:
 			var end := way * (-1.0 if i == 0 else 1.0)
 			var corners := PackedInt32Array()
@@ -386,6 +394,35 @@ func timber(name: String, path: PackedVector3Array, wide: float, deep: float, ou
 		var b := path[-1]
 		var way := (b - a).normalized()
 		_block((a + b) / 2.0, Basis(way.cross(out).normalized(), way, out.normalized()), Vector3(wide, a.distance_to(b), deep), name, is_what & ~SEEN)
+
+
+## Where a timber along [param points] goes past the floor that was put on the old walls, the wall behind it comes forward or goes back over a few centimetres, and a timber that is straight from one of
+## its points to the next would be in the plaster there (#517). Puts a point where that begins and one where it ends into [param points], if need be, and says of each by its number how far it is aside
+## of the wall, so that it stays where the straight one was.
+func _steps_of(points: PackedVector3Array, out: Vector3) -> Dictionary[int, Vector3]:
+	var steps: Dictionary[int, Vector3] = {}
+	if bender == null or bender.levels.y <= 0.0:
+		return steps
+	const LEAST := 0.02
+	var is_up := points[-1].y > points[0].y
+	var found: Array[Array] = []
+	for i in range(1, points.size()):
+		var a := points[i - 1]
+		var b := points[i]
+		for level: float in [bender.levels.x, bender.levels.y] if is_up else [bender.levels.y, bender.levels.x]:
+			if (a.y - level) * (b.y - level) >= 0.0:
+				continue
+			var share := (level - a.y) / (b.y - a.y)
+			var at := a.lerp(b, share)
+			var off := bend(a).lerp(bend(b), share) - bend(at)
+			found.append([i, at, off - out * off.dot(out), absf(off.dot(out))])
+	if not found.any(func(one: Array) -> bool: return one[3] > LEAST):
+		return steps
+	for one in found:
+		var i: int = one[0] + steps.size()
+		points.insert(i, one[1])
+		steps[i] = one[2]
+	return steps
 
 
 func _two(on: Surface, four: Array, normal: Vector3) -> void:
