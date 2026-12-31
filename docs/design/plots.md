@@ -6,7 +6,7 @@ what the household does before one reads a word, and no two are the same.
 
 Who the people are and what they have is in the file of their town
 ([Towns and houses](towns.md#the-plot)); this file is about how that is described for the game, and how it
-is laid out. All 13 households of Honeywell have a plot (#495). Where they stand in the town is for #497.
+is laid out. All 13 households of Honeywell have a plot (#495). They lie round their houses in the world since #497 ([In the world](#in-the-world)).
 
 ## To see one
 
@@ -140,9 +140,16 @@ The first says what floats, sinks in, stands before a door, in the house, in a f
 costs. The second sends the real player through every plot, on level land and on a slope, by the gate to every
 place that it names, and fails when one gets stuck or the camera is in something. It takes about 6 minutes.
 
-## In a town
+## In the world
 
 `PlotBuilder.build(description, house, ground)` in `tools/plots/plot_builder.gd` gives a `Plot`
 ([`scripts/world/plot.gd`](../../scripts/world/plot.gd)), which stands where its house does and is turned as that is. It
-can be kept in a scene of its own. The town (#497) lays them out on the built ground, so a plot follows
-the real slope, and asks each how high the grass may be.
+can be kept in a scene of its own.
+
+In a town that is [laid out](towns.md#how-a-town-is-laid-out) (#497), `build_towns.py` has it build each plot on the ground that is there, so it follows
+the real slope, and keeps it as `world_build/towns/<id>_plot.scn`. Only what changed is built again. The common land, with its paths, the well
+and the trees, is made in the same way in pieces of 44 m: a plot without a house.
+
+- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
+- **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every
+  2 m, a path would be a blur. [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl) reads it, for the grass, the flowers and the litter. Two towns that are both within 260 m of the player would need a second one.

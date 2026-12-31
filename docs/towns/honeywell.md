@@ -4,8 +4,8 @@ For the owner, to get to know them (#491). The source is
 [`data/towns/honeywell.json`](../../data/towns/honeywell.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down).
-**Nobody here is in the game yet, and of their houses only the [Hobdays'](#the-hobdays) stands there**, as a trial. One can already walk through each of the
-13 houses [on their own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
+**The town is built** (#497), with all 13 houses, and nobody lives in it yet: [how it is laid out](../design/towns.md#how-a-town-is-laid-out). One can also walk through each
+house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
 
 ## The town
 
@@ -292,6 +292,8 @@ beneath, in red.
 It was Euphemia's work to refuse inventors. She was right each time, and it began to weigh on her.
 When she went home, she took the refused hives along, and she has been building them ever since.
 Somebody, she says, should at least have tried.
+
+The field is kept free for it: at the south-west edge of the town, about 44 by 42 m, with a path from the road along the back of the Thrupps'.
 
 They stand in order of how sure the inventor was: the doubtful by the gate, the surest right at the
 back. These are the first; the rest comes with the museum itself (#498). The labels are hers:

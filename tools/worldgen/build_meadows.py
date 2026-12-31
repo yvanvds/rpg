@@ -89,6 +89,8 @@ class Builder:
         self.water, self.roads = build_trees.lines_of(world)
         self.parts = forest_parts.read(world)
         self.coast = build_rocks.coast_of(world, self.painter)
+        # Until plough() there are none: build_groves.py, which goes by this too, runs before the towns are built.
+        self.towns = None
 
     off_coast = build_rocks.Builder.off_coast
 
@@ -103,15 +105,17 @@ class Builder:
             self.settings["bushes"] = {**self.settings["bushes"], **{name: {**meadows.BUSH, **tree} for name, tree in farmland.read_settings()["trees"].items()}}
             self.fields.stamp(self.meadows)
         self.painter.with_fields(self.fields)
+        self.painter.with_towns(self.towns)
         self.tiles = towns.Dug(farmland.Dug(self.tiles, self.fields), self.towns)
 
     def is_open(self, x, z):
-        """How open the land is at each place, 0 to 1: at the edge of a forest as much as the wood is gone there, and else wholly."""
+        """How open the land is at each place, 0 to 1: at the edge of a forest as much as the wood is gone there, not at all in a town that is laid out (#497), and else wholly."""
         in_forest = np.zeros(len(x), bool)
         for forest, (grid, _) in self.parts.maps.items() if self.parts is not None and self.painter.edges is not None else ():
             inside = (x >= grid.x0) & (z >= grid.z0) & (x <= grid.x0 + (grid.count - 1) * grid.pixel) & (z <= grid.z0 + (grid.count - 1) * grid.pixel)
             in_forest[inside] |= self.parts.at(forest, x[inside], z[inside]) > 0
-        return np.where(in_forest, self.painter.edges.gone_at(x, z), 1.0) if in_forest.any() else np.ones(len(x))
+        open_ = np.where(in_forest, self.painter.edges.gone_at(x, z), 1.0) if in_forest.any() else np.ones(len(x))
+        return open_ if self.towns is None else open_ * (self.towns.kept_near(x, z) < 0.95)
 
     def bears(self, corner):
         """How much of the bushes the ground bears that is painted at each GROUND metres of the piece at [corner], and at its far edges."""

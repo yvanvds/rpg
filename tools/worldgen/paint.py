@@ -96,8 +96,11 @@ BEATEN, BEATEN_LOOK = 0.97, {"loose": -1.0, "stones": 0.35, "damp": -1.0}
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
 # What a field round a town is painted as (#496; farmland.GROUNDS), and how much of that: earth where a plough went, in fallow land in patches, and grass where it is manured and cut or grazed.
 # And what lies there: how damp and stony it looks.
-FIELDS = {"ploughed": ("earth", 0.96), "fallow": ("earth", 0.62), "green": ("grassland", 0.9), "damp": ("grassland", 0.95)}
-FIELDS_LOOK = {"ploughed": {"loose": -0.5, "stones": -0.2, "damp": 0.05}, "fallow": {"loose": -0.5, "stones": 0.1, "damp": 0.0}, "green": {"loose": -0.8, "stones": -0.2, "damp": 0.15}, "damp": {"loose": -0.8, "stones": -0.25, "damp": 0.45}}
+FIELDS = {"ploughed": ("earth", 0.96), "fallow": ("earth", 0.62), "green": ("grassland", 0.9), "damp": ("grassland", 0.95),
+          # And the land of a town (#497): geese graze it, and people carry water and muck there.
+          "town": ("grassland", 0.9)}
+FIELDS_LOOK = {"ploughed": {"loose": -0.5, "stones": -0.2, "damp": 0.05}, "fallow": {"loose": -0.5, "stones": 0.1, "damp": 0.0}, "green": {"loose": -0.8, "stones": -0.2, "damp": 0.15}, "damp": {"loose": -0.8, "stones": -0.25, "damp": 0.45},
+               "town": {"loose": -0.5, "stones": 0.0, "damp": 0.2}}
 # What each surface of roads.py is painted as.
 ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path", "mountain_path": "mountain_path"}
 # And what those are where the land is desert (#397): on how much of the ground, and by how much noise of 9 m moves that.
@@ -127,7 +130,7 @@ class Painter:
         self.biomes = facts["biomes"]
         self.sea = biome == self.biomes.index("sea") if "sea" in self.biomes else np.zeros(biome.shape, bool)
         self.settings = causes.read_settings(GROUNDS)
-        self.parts, self.glades, self.edges, self.fields = None, None, None, None
+        self.parts, self.glades, self.edges, self.fields, self.towns = None, None, None, None, None
         if with_parts:
             self.go_by(forest_parts.read(folder, self.seed), glades.read(folder), borders.read(folder, self.seed))
         # The share of each biome in the land round a place, as if the sea and the lakes were land too.
@@ -182,6 +185,11 @@ class Painter:
         """Has the [fields] round the towns, a farmland.Built, be ploughed, and their footpaths trodden."""
         self.fields = fields
         self.roads += [(line, NUMBER[ROADS["trail"]]) for line in fields.paths()]
+
+    def with_towns(self, of):
+        """Has the streets of the towns, a towns.Built, be roads, and the land between their houses green."""
+        self.towns = of
+        self.roads += [(line, NUMBER[ROADS[surface]]) for surface, line in of.streets()]
 
     def go_by(self, parts, opened=None, edges=None):
         """Has the [parts] of the forests decide too on what lies there, the glades [opened] in them, and their [edges]; None for none."""
@@ -288,12 +296,14 @@ class Painter:
         return guards.beaten(self.rings, x, z, lambda channel, wavelength, octaves: fractal(x, z, self.seed, channel, wavelength, octaves))
 
     def _farmed(self, grid):
-        """What the fields round the towns are at each place of [grid]: of each of farmland.GROUNDS that is there its name, and how much of it, 0 to 1."""
+        """What the land of the towns and the fields round them are at each place of [grid]: of each of farmland.GROUNDS that is there its name, and how much of it, 0 to 1."""
         lies = self.fields.on(grid, "lies") if self.fields is not None else np.zeros(1, np.uint8)
-        if not lies.any():
+        kept = self.towns.kept_at(grid) if self.towns is not None else np.zeros(1, np.float32)
+        if not lies.any() and not kept.any():
             return []
         patchy = smoothstep(0.62 + 1.3 * fractal(*grid.places(), self.seed, "fallow", 11.0, 3))
-        return [(name, (lies == number) * FIELDS[name][1] * (1.0 if name == "ploughed" else patchy if name == "fallow" else 0.65 + 0.35 * patchy))
+        in_town = [("town", kept * FIELDS["town"][1] * (0.7 + 0.3 * patchy))] if kept.any() else []
+        return in_town + [(name, (lies == number) * FIELDS[name][1] * (1.0 if name == "ploughed" else patchy if name == "fallow" else 0.65 + 0.35 * patchy))
                 for number, name in enumerate(farmland.GROUNDS, 1) if (lies == number).any()]
 
     def _rills(self, grid):

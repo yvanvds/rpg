@@ -1,0 +1,165 @@
+extends "res://tests/assets/worldgen_trees_test.gd"
+## A town that is laid out (#497; docs/design/towns.md, "How a town is laid out"): tools/worldgen/build_towns.py lays its streets, plots and common land on the ground that is there, and says what would stand in
+## what; the ground is painted by it, and build_fields.py leaves its land alone. On the kilometre that worldgen_trees_test.gd makes, with a plot of its own, never on the continent.
+
+const TOWNS := "res://tools/worldgen/build_towns.py"
+const FIELDS := "res://tools/worldgen/build_fields.py"
+## Prints of the world argv[2] how much is the town's and how high its grass may be at the places argv[3], and how much of it is sown.
+const ASK := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, farmland, grids, tiles, towns
+folder, at = sys.argv[2], np.array(json.loads(sys.argv[3]), float)
+_, facts = tiles.Tiles.built(os.path.join(folder, 'ground'))
+built = towns.Built(folder, facts['input'])
+grid = grids.Grid(-400.0, -100.0, 2.0, 351)
+kept = built.kept_at(grid)
+about = built.towns[0][0]['grass']
+high = np.fromfile(os.path.join(folder, 'towns/hamlet_grass.bin'), np.uint8).reshape(about['count'], -1)
+columns, rows = np.floor((at - (about['x'], about['z'])) / about['cell']).astype(int).T
+print(json.dumps({'streets': [surface for surface, _ in built.streets()], 'kept': [float(kept[int(round((z + 100) / 2)), int(round((x + 400) / 2))]) for x, z in at], 'grass': [int(high[r, c]) for r, c in zip(rows, columns)]}))
+"""
+## Prints how much of the town's land is sown, and how much is sown at all.
+const SOWN := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, farmland, town_plan, towns
+folder = sys.argv[2]
+fields = farmland.Built(folder, json.load(open(os.path.join(folder, 'ground/ground.json')))['input'])
+plan = town_plan.Plan('hamlet', json.load(open(sys.argv[3])), towns.Place, sys.argv[4])
+x, z = np.meshgrid(np.arange(-320.0, 80.0), np.arange(20.0, 420.0))
+sown = fields.sown(x, z)
+print(json.dumps({'sown': int(sown.sum()), 'in_town': int((sown & plan.land(x, z, np.zeros(x.shape))).sum())}))
+"""
+
+
+func before_all() -> void:
+	swells = 1.0
+	super()
+
+
+## A lane that goes by a house, and one from it to a green with a tree.
+func _hamlet() -> Dictionary:
+	var at := Vector2(HAMLET.x, HAMLET.y)
+	var to := func(x: float, z: float) -> Array: return [at.x + x, at.y + z]
+	return {
+		"streets": [{"id": "the_lane", "line": [to.call(-44, 22), to.call(-14, 26), to.call(12, 21), to.call(42, 27)], "width": 3.0, "surface": "earth"},
+				{"id": "to_the_green", "line": [to.call(12, 21), to.call(17, 6), to.call(25, -6)], "width": 1.4, "surface": "trail"}],
+		"greens": [{"id": "green", "around": [to.call(18, -8), to.call(34, -6), to.call(38, -20), to.call(24, -26), to.call(16, -18)]}],
+		"places": [{"id": "hamlet_green", "name": "The green", "at": to.call(27, -10), "looks": 300}],
+		"houses": [{"house": "hobday", "at": to.call(-8, 0), "faces": 187}],
+		"things": [{"thing": "stump", "at": to.call(30, -12)}],
+		"trees": [{"tree": "apple", "at": to.call(24, -18), "size": 0.8, "turn": 40}],
+	}
+
+
+func _plot() -> Dictionary:
+	return {
+		"household": "hobday", "town": "hamlet",
+		"edge": [{"kind": "rails", "closed": true, "line": [[0.6, 15.0], [11.8, 13.6], [14.0, 1.0], [12.6, -12.4], [-3.0, -14.6], [-14.0, -11.0], [-13.0, 9.2]], "gates": [{"at": [0.6, 15.0], "kind": "gap", "wide": 1.6}]}],
+		"paths": [{"of": "worn", "line": [[0.6, 15.4], [0.2, 10.0], [1.0, 6.0]], "wide": 0.9, "much": 0.9}],
+		"stands": {"gate": [0.6, 16.4], "door": [1.0, 6.6]},
+	}
+
+
+func _build_town(about: Dictionary) -> Array:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("towns"), _scratch("plots")]))
+	DirAccess.make_dir_recursive_absolute(_scratch("towns"))
+	DirAccess.make_dir_recursive_absolute(_scratch("plots"))
+	_write("towns/hamlet.json", about)
+	_write("plots/hobday.json", _plot())
+	return _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
+
+
+func _run(tool: String, more: Array) -> Array:
+	var output := []
+	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(tool), "--world", _scratch("world"), "--layout", _scratch("layout.json"), "--towns", _scratch("towns"),
+			"--forests", _scratch("forests.json")] + more), output, true)
+	return [code, "".join(output)]
+
+
+func _ask(code: String, more: Array) -> Dictionary:
+	var output := []
+	assert_eq(OS.execute(_python(), PackedStringArray(["-B", "-c", code, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world")] + more), output, true), 0, "".join(output))
+	return JSON.parse_string(output[0].strip_edges().split("\n")[-1])
+
+
+func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	var built := _build_town(_hamlet())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	assert_string_contains(built[1], "build the regions and the meadows again")
+	var folder := _scratch("world/towns")
+	var town: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("hamlet.json")))
+	assert_eq(town.places[0].id, "hamlet_green")
+	var names: Array = town.plots.map(func(plot: Dictionary) -> String: return plot.name)
+	assert_has(names, "hobday_plot")
+	assert_gt(names.size(), 1, "and there is common land")
+	for name_: String in names:
+		assert_true(FileAccess.file_exists(folder.path_join(name_ + ".scn")), name_)
+	var green := Vector2(HAMLET.x + 27, HAMLET.y - 12)
+	var lane := Vector2(HAMLET.x + 41, HAMLET.y + 26.7)
+	var far := Vector2(HAMLET.x + 100, HAMLET.y - 60)
+	var found := _ask(ASK, [JSON.stringify([[green.x, green.y], [lane.x, lane.y]])])
+	assert_eq(found.streets, ["earth", "trail"], "the ground is painted by its streets")
+	assert_eq(found.kept[0], 1.0, "the green is the town's")
+	assert_between(float(found.grass[0]), 100.0, 230.0, "and kept short")
+	assert_lt(float(found.grass[1]), 120.0, "in the lane it is trodden")
+	assert_eq(_ask(ASK, [JSON.stringify([[green.x, green.y], [lane.x, lane.y]])]).kept.size(), 2)
+
+	# What the game reads.
+	var towns: Towns = autofree(Towns.open(_scratch("world")))
+	assert_eq(towns.plots.size(), names.size())
+	var gate: Vector3 = towns.plot_of("hobday").stands.gate
+	var before := towns.before(towns.houses[0])
+	assert_almost_eq(before[0], Vector2(gate.x, gate.z), Vector2.ONE * 0.01, "who comes stands before the gate")
+	assert_gt(before[1].dot(Vector2(towns.houses[0].position.x, towns.houses[0].position.z) - before[0]), 0.0, "and looks at the house")
+	assert_almost_eq(towns.grass_at(green.x, green.y), found.grass[0] / 255.0, 0.01)
+	assert_eq(towns.grass_at(far.x, far.y), 1.0, "outside it grows as ever")
+
+	var files: Array = ["towns.json", "hamlet.json", "hamlet_grass.bin", "hamlet_kept.bin"].map(func(file: String) -> String: return folder.path_join(file))
+	var once: Array = files.map(FileAccess.get_md5)
+	var again := _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
+	assert_eq(again[0], 0, again[1])
+	assert_string_contains(again[1], "nothing else has to be built again")
+	assert_eq(files.map(FileAccess.get_md5), once, "the same again")
+
+	# The fields come up to the town, and not in it.
+	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Farmland.PATH))
+	fields.towns = {"hamlet": {"seed": 3, "core": [40, 60], "reach": 180, "grows": {"wheat": 0.5, "clover": 0.5}, "paths": [], "things": {}}}
+	_write("fields.json", fields)
+	var laid := _run(FIELDS, ["--fields", _scratch("fields.json")])
+	assert_eq(laid[0], 0, laid[1])
+	if laid[0] == 0:
+		var sown := _ask(SOWN, [_scratch("towns/hamlet.json"), _scratch("plots")])
+		assert_gt(sown.sown, 5000.0)
+		assert_eq(sown.in_town, 0.0, "nothing is sown on the land of the town")
+		again = _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
+		assert_eq(again[0], 0, "and it fits between them: %s" % again[1])
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
+
+
+func test_what_is_in_something_else_is_said() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	var at := Vector2(HAMLET.x, HAMLET.y)
+	for wrong: Array in [
+		[func(town: Dictionary) -> void: town.streets[0].line[1] = [at.x - 14, at.y + 9], ["streets", "that of hobday"]],
+		[func(town: Dictionary) -> void: town.trees[0].at = [at.x + 12, at.y + 21], ["apple", "street"]],
+		[func(town: Dictionary) -> void: town.streets[0].surface = "gold", ["the_lane", "earth"]],
+		[func(town: Dictionary) -> void: town.streets[1].id = "the_lane", ["twice"]],
+		[func(town: Dictionary) -> void: town.greens[0].around = [[1, 2]], ["green", "at least 3"]],
+		[func(town: Dictionary) -> void: town.moat = [], ["moat"]],
+	]:
+		var town := _hamlet()
+		wrong[0].call(town)
+		var built := _build_town(town)
+		assert_eq(built[0], 2, str(wrong[1]))
+		for part: String in wrong[1]:
+			assert_string_contains(built[1], part)
+		assert_false(built[1].contains("Traceback"), built[1])

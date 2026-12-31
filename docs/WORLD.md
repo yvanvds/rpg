@@ -104,11 +104,13 @@ the Moss Fens to Snow Cup, high in the Frostspine.
 ### The people of the towns
 
 A town starts from who lives there, so its people are made up first. They are nowhere in the
-game yet. Each town has a page of its own:
+game yet; of their towns Honeywell is built, and stands empty. Each town has a page of its own:
 
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
-  an inn; and a museum of every beehive that was ever a bad idea.
+  an inn; and a museum of every beehive that was ever a bad idea. **It is built** (#497): the road comes in
+  between poplars and hedges, bends round a green with a well and a tally house full of pigeonholes, and goes down
+  to a ford. All 13 houses can be entered, with their gardens and yards. The field for the museum is still empty.
 - [Reedby](towns/reedby.md) (#499): fishers and reed cutters, who need each other's half of the lake;
   a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
   that was to walk three years ago, with the gnomes who are still building it.

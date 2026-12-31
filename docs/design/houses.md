@@ -5,8 +5,8 @@ bit, its walls and roof, the light in its rooms, and its doors. What was decided
 [Towns and houses](towns.md).
 
 Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands there since #493 ([In the world](#in-the-world)). Since #494
-**each of the 13 households there has its own**, from a hovel to a farmhouse; the other twelve stand in no town yet. Which ones are approved is in the
-[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495), which is not on the land of the continent yet. A house, and all in it, is
+**each of the 13 households there has its own**, from a hovel to a farmhouse, and since #497 all of them stand in the town. Which ones are approved is in the
+[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495). A house, and all in it, is
 [made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## To walk through one

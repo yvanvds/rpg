@@ -40,6 +40,8 @@ ROUGH = 0  # the number of what is no field
 FADES = 3.2  # metres round a trunk in which nothing is dug, and as many more over which it sets in
 STILE, PLANK = 1.05, 1.0  # half of how wide a hedge or a fence is open for a stile, and a ditch for a plank
 IN_ROW = 11.0  # metres from tree to tree in a row
+CORNER = 3.2  # metres from where two borders meet that a footpath crosses neither
+IN_GATE = 1.3  # metres from the middle of a gate at which a footpath goes through it
 BRIDGE_ENDS = 1.3  # metres that a footbridge goes on over each bank
 
 
@@ -73,11 +75,13 @@ def read_settings(path=SETTINGS):
 
 class Around:
     """The land round a town, as the fields need it: [grid], of PIXEL metres; the [height] on the ground's own grid that goes farther; [water] and [roads] as lines of x, z and width; [trees] and
-    [rocks] as x, z and how wide each is; and where a [wood] is, on [grid], in which no field lies; how the fields of this land lie, in radians; and where a path comes to each of the other [towns]."""
+    [rocks] as x, z and how wide each is; and where a [wood] is, on [grid], in which no field lies; how the fields of this land lie, in radians; and where a path comes to each of the other [towns]. With the [plan] of the
+    town (town_plan.Plan) its land is what that takes; without one it is a round piece of land."""
 
-    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None):
+    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None):
         self.at, self.grid, self.ground, self.height = at, grid, ground, height
         self.water, self.roads, self.trees, self.rocks, self.wood, self.field_way, self.towns = water, roads, np.reshape(trees, (-1, 3)), np.reshape(rocks, (-1, 3)), wood, field_way, towns or {}
+        self.plan = plan
 
     def height_at(self, x, z):
         return at_places(self.ground, self.height, x, z)
@@ -159,7 +163,10 @@ class Farm:
         self.to_tree, self.to_rock = off_points(grid, around.trees), off_points(grid, around.rocks)
         self.to_wood = ndimage.distance_transform_edt(~around.wood) * PIXEL if around.wood.any() else np.full(grid.shape, 1e3)
         inner, outer = self.town["core"]
-        self.core = self.away < inner + (outer - inner) * (0.5 + 0.8 * fractal(x, z, self.seed, "core", 70.0, 2))
+        if around.plan is not None:
+            self.core = around.plan.land(x, z, 0.5 + 0.5 * np.clip(1.6 * fractal(x, z, self.seed, "core", 19.0, 2), -1.0, 1.0))
+        else:
+            self.core = self.away < inner + (outer - inner) * (0.5 + 0.8 * fractal(x, z, self.seed, "core", 70.0, 2))
         reach = self.town["reach"] * (0.9 + 0.22 * fractal(x, z, self.seed, "reach", 260.0, 2))
         self.within = self.away < reach
         ragged = 1.0 + 0.6 * fractal(x, z, self.seed, "off", 23.0, 2)
@@ -394,6 +401,9 @@ class Farm:
         to_edge = off_lines(grid, [np.column_stack([line, np.zeros(len(line))]) for line in lines])
         cost = np.where((to_edge > 1.6) & (to_edge < 5.5), cost * cost_of["beside_edge"], cost)
         cost = np.where(to_edge < 1.05, cost + cost_of["edge"], cost)
+        # Not over a corner, where two of them meet: there would be two stiles in each other.
+        corners = np.array([[*end, 0.0] for line in lines for end in (line[0], line[-1])] or np.zeros((0, 3)))
+        cost = np.where(off_points(grid, corners) < CORNER, cost + 2.0 * cost_of["edge"], cost)
         for gate in self.gates:
             near = np.hypot(x - gate["at"][0], z - gate["at"][1]) < 1.9
             cost = np.where(near, 1.0 + cost_of["gate"], cost)
@@ -405,12 +415,20 @@ class Farm:
         cost = np.where(wood > 0.5, cost * cost_of["wood"], cost)
         for points in (around.trees, around.rocks):
             cost = np.where(off_points(grid, np.column_stack([points[:, :2], np.minimum(points[:, 2], 1.3)])) < 1.0, 60.0, cost)
+        if around.plan is not None:
+            # Nobody walks through a garden.
+            for what, there in around.plan.taken(x, z).items():
+                cost = np.where(there, cost * 0.5 if what == "streets" else cost + cost_of["edge"], cost)
         self.path_cost = cost
         core_edge = np.argwhere(ndimage.binary_dilation(self.core) & ~self.core)
         core_edge = np.column_stack([self.grid.x0 + core_edge[:, 1] * PIXEL, self.grid.z0 + core_edge[:, 0] * PIXEL])
         for about in self.town["paths"]:
             places = [np.array(around.at, float) if place == "town" else np.array(around.towns[place] if isinstance(place, str) else place, float) for place in about["through"]]
-            if about["through"][0] == "town":
+            if about["through"][0] == "town" and around.plan is not None:
+                # Where a street or a lane of the town ends.
+                ends = around.plan.ends()
+                places[0] = ends[np.hypot(*(ends - places[1]).T).argmin()]
+            elif about["through"][0] == "town":
                 # From behind the gardens, at the side of where it goes.
                 places[0] = core_edge[np.hypot(*(core_edge - places[1]).T).argmin()]
                 # And a bit further in, so that it ends among the houses.
@@ -475,6 +493,9 @@ class Farm:
                         self.crossings.append({"kind": "bridge", "at": point, "way": float(way + np.pi / 2), "over": "water", "long": wide + 2 * BRIDGE_ENDS})
                     fixed.append((place, np.array(point), normal, wide / 2 + BRIDGE_ENDS))
             path["line"] = self._through(path["line"], fixed)
+        for one in self.around.plan.about.get("bridges", []) if self.around.plan is not None else []:
+            ends = np.array([one["from"], one["to"]], float)
+            self.crossings.append({"kind": "bridge", "at": tuple(ends.mean(axis=0)), "way": float(np.arctan2(*(ends[1] - ends[0])[::-1])), "over": "water", "long": float(np.hypot(*(ends[1] - ends[0])))})
 
     @staticmethod
     def _through(line, fixed):
@@ -619,7 +640,10 @@ class Farm:
             self.room = np.minimum(self.room, np.hypot(self.x - one["at"][0], self.z - one["at"][1]) - free)
         for gate in self.gates:
             if gate["kind"] in ("hedge", "fence", "bank"):
-                self.things.append({"kind": "gate", "at": gate["at"], "turn": gate["way"], "open": bool(random.random() < 0.45)})
+                is_open = bool(random.random() < 0.45)
+                away = min((_away_from(path["line"], gate["at"]) for path in self.paths), default=1e3)
+                # Who follows a path finds the gate in it open, and none that hangs open across it.
+                self.things.append({"kind": "gate", "at": gate["at"], "turn": gate["way"], "open": away < IN_GATE or is_open and away > self.settings["gate"]["wide"] + 1.5})
         for one in self.crossings:
             if one["kind"] in ("stile", "plank", "bridge"):
                 self.things.append({"kind": one["kind"], "at": tuple(map(float, one["at"])), "turn": one["way"], **({"long": one["long"]} if "long" in one else {})})
@@ -734,6 +758,15 @@ class Built:
             found[inside] |= at_places(of, away, np.asarray(x)[inside], np.asarray(z)[inside]) <= more
         return found
 
+    def sown(self, x, z):
+        """Which places are in a field itself, and not on a footpath or in what is between two."""
+        found = np.zeros(np.shape(x), bool)
+        for _, maps, of, _ in self.farms:
+            columns, rows = np.rint((x - of.x0) / of.pixel).astype(int), np.rint((z - of.z0) / of.pixel).astype(int)
+            inside = (columns >= 0) & (rows >= 0) & (columns < of.count) & (rows < of.count)
+            found[inside] |= maps["number"][rows[inside], columns[inside]] != ROUGH
+        return found
+
     def stamp(self, meadows):
         """Has the parts of the fields lie in the [meadows], a meadows.Meadows whose settings have a region laid out by them."""
         for about, maps, of, _ in self.farms:
@@ -785,6 +818,11 @@ def _lengths(line):
 
 def _length(line):
     return float(_lengths(line)[-1])
+
+
+def _away_from(line, at):
+    """Metres from a line to a place."""
+    return float(np.hypot(*(_dense(np.asarray(line, float)[:, :2], 0.5) - np.asarray(at, float)).T).min())
 
 
 def _on(line, along):

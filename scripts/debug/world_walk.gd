@@ -694,10 +694,12 @@ func _read_places() -> void:
 	wonders = WonderField.open(world) if with_wonders else null
 	for place: Dictionary in wonders.landmarks if wonders != null else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": "wonder", "at": place.from, "look": place.look}
-	# The houses (#493), from before their front doors.
+	# The houses (#493), from before their front doors, or from the gate of their plots (#497); and what else the file of a town names.
 	towns = Towns.open(world) if with_towns else null
+	for place: Dictionary in towns.places if towns != null else []:
+		_layout[place.id] = {"id": place.id, "name": place.name, "type": "town_place", "at": place.at, "look": place.looks}
 	for house: TownHouse in towns.houses if towns != null else []:
-		var from := house.before_door()
+		var from := towns.before(house)
 		_layout[house.id] = {"id": house.id, "name": "%s in %s" % [house.called, house.town.capitalize()], "type": "house", "at": [from[0].x, from[0].y], "look": rad_to_deg(from[1].angle()) + 90.0}
 	# The passes, the summits and the fields in the snow (#441): they lie beside the layout that they fit.
 	var climbs := layout.get_base_dir().path_join("climbs.json")

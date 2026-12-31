@@ -1,6 +1,7 @@
 extends SceneTree
 ## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair and down again
-## if there is one, down into a cellar and up again, and out. Says where they stick, fall, or don't get in:
+## if there is one, down into a cellar and up again, and out. In a town that is laid out (#497) they come along its streets from where the road comes in, and by the gate of the plot, which they open. Says where
+## they stick, fall, or don't get in:
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd [-- --only hobday]...
 ##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/walk_towns.gd -- --time    # in real time, with how long the frames took on the way
@@ -16,6 +17,13 @@ const AT_TURN := 0.15  # And before a turn round something.
 const BEFORE := 0.8  # Metres before and behind a door from which one goes through.
 const FROM := 70.0  # Metres from the front door from which one comes, where there is nothing in the way: past what is loaded near by (TownHouse).
 const LEAST := 7.0  # And from any other.
+## Of the streets every so many points, a metre from each other; how near a point of another street is to which one walks on;
+const EVERY := 2
+const MEETS := 3.0
+## how far round something one looks for a way out of doors, and how far before and behind a gate one goes through.
+const ROUND_OUTSIDE := 16.0
+const AT_GATE := 1.3
+const BEFORE_STEP := 2.2  # Metres from the step of a door to where one is clear of it.
 const DROP := 0.35  # The most that one goes down in a step of the physics.
 
 var _walk: Node3D
@@ -23,6 +31,8 @@ var _player: Player
 var _times := PackedFloat32Array()
 var _is_timed := false
 var _to: TownHouse
+## Of each town the net of its streets: the number of each point, and which ones lie so near each other that one walks on from there.
+var _nets: Dictionary[String, AStar2D] = {}
 var _last := 0
 
 
@@ -101,6 +111,14 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 	_to = one
 	var way := one.basis * Vector3(exit.way[0], 0.0, exit.way[1])
 	var step := one.transform * Vector3(exit.at[0], 0.0, exit.at[1])
+	var plot: TownPlot = _walk.towns.plot_of(one.id)
+	if plot != null and plot.stands.has("gate"):
+		var wrong := await _come_in(one, plot, exit.is_front)
+		if wrong.is_empty():
+			wrong = await _walk_out(step + way * (exit.get("ramp", 0.0) + BEFORE_STEP))
+		if not wrong.is_empty():
+			return wrong
+		return await _go_in(one, exit, step, way, plot)
 	var from := _start(one, step, way, FROM if exit.is_front else LEAST * 2.0)
 	if from == Vector3.INF:
 		return "there is no room before its door"
@@ -115,6 +133,11 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 		var wrong := await _walk_to(at)
 		if not wrong.is_empty():
 			return wrong + ", on the way to the door"
+	return await _go_in(one, exit, step, way)
+
+
+## From before a door on: up a stair outside, in, up, down and out. Returns what went wrong.
+func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot: TownPlot = null) -> String:
 	# To an upper door by the stair outside.
 	if exit.has("up"):
 		var wrong := await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
@@ -144,6 +167,10 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 		var other: String = stair.from if is_down else stair.to
 		var aside := Vector3(stair.top.z - stair.foot.z, 0.0, stair.foot.x - stair.top.x).normalized()
 		var ways: Array[Vector3] = [stair.foot, stair.top, stair.top + aside * aside.dot(middle - stair.top), middle]
+		# But not into the closed side of the next stair.
+		var ray := PhysicsRayQueryParameters3D.create(house.to_global(ways[1] + Vector3.UP), house.to_global(ways[2] + Vector3.UP), 1, [_player.get_rid()])
+		if not _player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			ways.remove_at(2)
 		if is_down:
 			ways = [stair.top, stair.foot, house.to_local(house.middle_of(other))]
 		for on in 2:
@@ -166,8 +193,87 @@ func _visit(one: TownHouse, exit: Dictionary) -> String:
 		if problem.is_empty():
 			problem = await _walk_to(step)
 	if problem.is_empty():
-		problem = await _walk_to(step + way * LEAST)
+		problem = await _walk_to(step + way * (LEAST if plot == null else exit.get("ramp", 0.0) + BEFORE_STEP))
+	if problem.is_empty() and plot != null:
+		problem = await _pass_gate(plot, false)
 	return problem
+
+
+## Along the streets from where the road comes into the town to the gate of a [param plot], if [param from_road], or else from before that gate; and in. Returns what went wrong.
+func _come_in(one: TownHouse, plot: TownPlot, from_road: bool) -> String:
+	var gate := plot.stands.gate
+	var ways := _streets_to(one.town, Vector2(gate.x, gate.z)) if from_road else PackedVector2Array()
+	var from := ways[0] if from_road else Vector2(gate.x, gate.z)
+	Input.action_release(&"move_forward")
+	_walk.go_to("%f,%f" % [from.x, from.y], 0.0)
+	for frame in 90 if _is_timed else 20:
+		await physics_frame
+	_times.clear()
+	_last = 0
+	for at in ways:
+		var wrong := await _walk_to(Vector3(at.x, 0.0, at.y))
+		if not wrong.is_empty():
+			return wrong + ", on the street"
+	var problem := await _walk_out(gate)
+	if not problem.is_empty():
+		return problem + ", from the street to the gate"
+	if plot.plot == null:
+		return "its plot is not there"
+	return await _pass_gate(plot, true)
+
+
+## Goes in or out by the gate of a [param plot], which may have closed by itself, and opens it if it is shut.
+func _pass_gate(plot: TownPlot, is_in: bool) -> String:
+	var gate := plot.stands.gate
+	for found: PlotGate in plot.plot.find_children("*", "HouseDoor", true, false):
+		var its := found.threshold()
+		# The one that one stands before.
+		if Vector2(its.x - gate.x, its.z - gate.z).length() > 4.0:
+			continue
+		var way := plot.global_basis * found.way
+		way *= 1.0 if way.dot(its - gate) > 0.0 == is_in else -1.0
+		var problem := await _walk_out(its - way * AT_GATE)
+		if problem.is_empty() and not found.is_open:
+			problem = await _open(found, way, _player.global_position)
+		if problem.is_empty():
+			problem = await _walk_to(its + way * AT_GATE)
+		if not problem.is_empty():
+			return problem + ", at the gate"
+	return "" if is_in else await _walk_out(gate)
+
+
+## The way along the streets of [param town] from the first end of its first street to as near [param at] as they come.
+func _streets_to(town: String, at: Vector2) -> PackedVector2Array:
+	if not _nets.has(town):
+		var net := AStar2D.new()
+		for street: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(_walk.world.path_join("towns/%s.json" % town))).streets:
+			var first := net.get_point_count()
+			var before := -1
+			for point: Array in street.line:
+				var number := net.get_point_count()
+				var here := Vector2(point[0], point[1])
+				net.add_point(number, here)
+				for other in net.get_point_ids():
+					if other == before or other < first and net.get_point_position(other).distance_to(here) < MEETS:
+						net.connect_points(number, other)
+				before = number
+		_nets[town] = net
+	var found: PackedVector2Array = _nets[town].get_point_path(0, _nets[town].get_closest_point(at))
+	var some := PackedVector2Array()
+	for i in found.size():
+		if i % EVERY == 0 or i == found.size() - 1:
+			some.append(found[i])
+	return some
+
+
+## Walks to [param point] out of doors, round what stands between.
+func _walk_out(point: Vector3) -> String:
+	for at: Vector3 in WayRound.turns(_player, GroundHeight.on_ground(_walk.terrain, Vector3(point.x, NAN, point.z)), ROUND_OUTSIDE, 0.22, 0.25,
+			func(there: Vector3) -> Vector3: return GroundHeight.on_ground(_walk.terrain, Vector3(there.x, NAN, there.z))):
+		var wrong := await _walk_to(at, AT_TURN)
+		if not wrong.is_empty():
+			return wrong
+	return await _walk_to(point)
 
 
 ## Where one can come from in a straight line, at most [param far] metres away, or Vector3.INF.
@@ -193,20 +299,24 @@ func _go_through(house: House, door: HouseDoor, with_it: bool, goes_round := fal
 	var way := house.global_basis * door.way * (1.0 if with_it else -1.0)
 	var problem := await _walk_to(door.threshold() - way * BEFORE, REACH, goes_round)
 	if problem.is_empty() and not door.is_open:
-		_player.look_toward(way)
-		for frame in 8:
-			await physics_frame
-		if _player.current_interactable == null or _player.current_interactable.get_parent() != door:
-			return "the door to %s is not offered at %s" % [door.leads, _player.global_position]
-		var key := InputEventAction.new()
-		key.action = &"interact"
-		key.pressed = true
-		Input.parse_input_event(key)
-		for frame in ceili((HouseDoor.SECONDS + 0.2) * Engine.physics_ticks_per_second):
-			await physics_frame
-		if not door.is_open:
-			return "the door to %s did not open" % door.leads
+		problem = await _open(door, way, _player.global_position)
 	return problem if not problem.is_empty() else await _walk_to(door.threshold() + way * BEFORE)
+
+
+## Opens a door or a gate with the key, looking [param way].
+func _open(door: HouseDoor, way: Vector3, at: Vector3) -> String:
+	_player.look_toward(way)
+	for frame in 8:
+		await physics_frame
+	if _player.current_interactable == null or _player.current_interactable.get_parent() != door:
+		return "the door to %s is not offered at %s" % [door.leads, at]
+	var key := InputEventAction.new()
+	key.action = &"interact"
+	key.pressed = true
+	Input.parse_input_event(key)
+	for frame in ceili((HouseDoor.SECONDS + 0.2) * Engine.physics_ticks_per_second):
+		await physics_frame
+	return "" if door.is_open else "the door to %s did not open" % door.leads
 
 
 ## Walks to [param point], straight or, in a house, round what stands between ([param goes_round]).
@@ -238,7 +348,12 @@ func _walk_to(point: Vector3, reach := REACH, goes_round := false) -> String:
 		elif _walk.falls > 0:
 			problem = "was under the ground at %s" % at
 		elif since > 2.0 * Engine.physics_ticks_per_second:
-			problem = "stuck at %s on the way to %s" % [at, point]
+			var against := PackedStringArray()
+			for i in _player.get_slide_collision_count():
+				var what := _player.get_slide_collision(i).get_collider() as Node
+				if what != null and String(_walk.get_path_to(what)) not in against:
+					against.append(String(_walk.get_path_to(what)))
+			problem = "stuck at %s on the way to %s, against %s" % [at, point, ", ".join(against)]
 		before = at.y
 	Input.action_release(&"move_forward")
 	return problem

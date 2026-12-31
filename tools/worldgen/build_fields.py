@@ -7,7 +7,7 @@
     tools/worldgen/build_regions.py      # and then what goes by it: the ground, with its ditches and its ploughed land
     tools/worldgen/build_meadows.py      # and what flowers there, with the hedges
 
-data/world/farmland.json says which towns have fields, and what each lives from. They fit between all that is there: the roads, the water, the slopes, the trees and the rocks, none of which
+data/world/farmland.json says which towns have fields, and what each lives from. They fit between all that is there: the town itself, when data/world/towns/ says how that is laid out, the roads, the water, the slopes, the trees and the rocks, none of which
 moves. So run it again after any of those. For each town it writes in world_build/fields/:
 
 - <town>.json: its fields, what grows on each, what is between them, the footpaths, and what stands there; the game reads it (scripts/world/farmland.gd);
@@ -49,6 +49,7 @@ import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
+import towns as town_files  # noqa: E402
 import wonders  # noqa: E402
 
 REPO = build_trees.REPO
@@ -63,8 +64,8 @@ LINES = {"hedge": (24, 70, 26), "bank": (120, 100, 50), "ditch": (60, 90, 200), 
 class World:
     """The built world, as far as the fields need it."""
 
-    def __init__(self, folder, layout, forests):
-        self.folder = folder
+    def __init__(self, folder, layout, forests, towns=town_files.SETTINGS):
+        self.folder, self.towns = folder, towns
         self.tiles, self.ground = tile_files.Tiles.built(os.path.join(folder, "ground"))
         with open(layout, encoding="utf-8") as f:
             self.places = {place["id"]: place for place in json.load(f).get("settlements", []) if "at" in place and not place.get("underground")}
@@ -98,12 +99,14 @@ class World:
 
         trees, rocks = self.standing(near)
         # A road ends where the land of the town begins, and goes on to its houses.
-        roads = list(self.roads)
-        for line in self.roads:
+        roads, plan = list(self.roads), town_files.plan_of(id, self.towns)
+        if plan is not None:
+            roads += [street["line"] for street in plan.streets]
+        for line in self.roads if plan is None else []:
             for end in (line[0], line[-1]):
                 if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
                     roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
-        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns)
+        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan)
 
     def standing(self, near):
         """What stands and lies at the places of which [near] says so: the trees, with the room that they need, and the rocks and the like, each as x, z and its radius."""
@@ -232,7 +235,7 @@ def picture(path, farm, bushes):
     image.save(path, quality=88)
 
 
-def build(world, layout, forests, what, only=None):
+def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS):
     start = time.perf_counter()
 
     def say(text):
@@ -240,7 +243,7 @@ def build(world, layout, forests, what, only=None):
 
     some, before = some_tiles.of(only, world, "fields/fields.json", "fields", PROG)
     settings = farmland.read_settings(what)
-    there = World(world, layout, forests)
+    there = World(world, layout, forests, towns)
     unknown = [id for id in settings["towns"] if id not in there.places]
     if unknown:
         raise stands.SettingsError(f"farmland.json has fields for {', '.join(unknown)}, which is no settlement of the layout above the ground")
@@ -286,10 +289,11 @@ def main():
     parser.add_argument("--layout", default=os.path.join(build_trees.WORLD_DATA, "layout.json"), help="the layout, with its settlements")
     parser.add_argument("--forests", default=stands.SETTINGS, help="how much room each kind of tree needs")
     parser.add_argument("--fields", default=farmland.SETTINGS, help="which towns have fields, and of what")
+    parser.add_argument("--towns", default=town_files.SETTINGS, help="the folder with the file of each town: its fields leave the land of a town that is laid out there to that")
     some_tiles.add_to(parser)
     args = parser.parse_args()
     try:
-        return build(os.path.abspath(args.world), args.layout, args.forests, args.fields, args.only)
+        return build(os.path.abspath(args.world), args.layout, args.forests, args.fields, args.only, args.towns)
     except stands.SettingsError as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2

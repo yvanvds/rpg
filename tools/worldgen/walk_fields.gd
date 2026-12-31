@@ -87,7 +87,12 @@ func _follow(line: PackedVector2Array, farm: Dictionary) -> PackedStringArray:
 			why = "off the path"
 		if not why.is_empty():
 			var beside: Array = farm.things.filter(func(thing: Dictionary) -> bool: return Vector2(thing.at[0], thing.at[2]).distance_to(here) < NEAR)
-			said.append("%s at (%.1f, %.1f), %.2f m high%s" % [why, here.x, here.y, _player.global_position.y, "" if beside.is_empty() else ", by a %s" % beside[0].kind])
+			var against := PackedStringArray()
+			for i in _player.get_slide_collision_count():
+				var what := _player.get_slide_collision(i).get_collider() as Node
+				if what != null:
+					against.append(String(_walk.get_path_to(what)))
+			said.append("%s at (%.1f, %.1f), %.2f m high%s, against %s" % [why, here.x, here.y, _player.global_position.y, "" if beside.is_empty() else ", by a %s" % beside[0].kind, ", ".join(against)])
 			at += SKIPS
 			if at >= all:
 				break
