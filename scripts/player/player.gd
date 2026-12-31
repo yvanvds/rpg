@@ -76,6 +76,9 @@ const CAMERA_UNDER := 0.2
 const STEP_ONTO := 0.06
 ## How high a doorstep is at most, as a part of [member max_step_height].
 const DOORSTEP := 0.3
+## How many of the things that the player touches at once are looked at to find a step among them: as many as
+## [method CharacterBody3D.move_and_slide] looks at.
+const TOUCHES := 6
 ## How fast the player turns to whom they talk with, next to turn_speed.
 const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
@@ -1135,13 +1138,24 @@ func _step_up(delta: float) -> void:
 		return
 	motion = motion.normalized() * maxf(motion.length(), STEP_ONTO)
 	var hit := KinematicCollision3D.new()
-	if not test_move(global_transform, motion, hit):
+	if not test_move(global_transform, motion, hit, safe_margin, false, TOUCHES):
 		return
-	if hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
+	if not _is_in_the_way(hit, motion):
 		return  # A slope: move_and_slide() walks up it.
 	# And then no higher than a doorstep: under a lintel that is not much over the head one goes only so high (#500).
 	if not _step_onto(motion, max_step_height):
 		_step_onto(motion, max_step_height * DOORSTEP)
+
+
+## Whether [param hit] has something too steep to walk up, into which [param motion] goes. Before a step at the end of a
+## slope the player touches the slope as well, and either can come first: by the first alone they stood still there (#553).
+## What they only go along, such as a wall beside them, is no step.
+func _is_in_the_way(hit: KinematicCollision3D, motion: Vector3) -> bool:
+	for i in hit.get_collision_count():
+		var normal := hit.get_normal(i)
+		if normal.angle_to(Vector3.UP) > floor_max_angle and normal.dot(motion) < -safe_margin:
+			return true
+	return false
 
 
 ## Lifts the player by at most [param high] and lets them down [param motion] farther, if there is something to stand on. Returns whether there was.

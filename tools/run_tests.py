@@ -407,7 +407,7 @@ SECONDS = {
     "tests/test_loose_ground.gd": 11,
     "tests/test_npc_bodies_village.gd": 11,
     "tests/test_penance_village.gd": 5,
-    "tests/test_player_controller.gd": 22,
+    "tests/test_player_controller.gd": 39,
     "tests/test_player_swimming.gd": 44,
     "tests/test_playtest_notes.gd": 10,
     "tests/test_quests_village.gd": 15,
