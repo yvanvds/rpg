@@ -8,7 +8,7 @@ extends OmniLight3D
 const FIRE := preload("res://scenes/world/bush_fire.gdshader")
 const HALO := preload("res://scenes/world/halo.gdshader")
 ## The flames and their shine are drawn after the water, or the sea on the horizon hides what is before it; and before the low clouds.
-const AFTER_WATER := 3
+const AFTER_WATER := 4
 ## Metres above its foot, how far it reaches, and how strong it is, for a bush of size 1.
 const HIGH := 2.0
 const REACH := 17.0

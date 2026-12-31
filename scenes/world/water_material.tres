@@ -18,6 +18,6 @@ bump_strength = 6.0
 noise = SubResource("FastNoiseLite_ripples")
 
 [resource]
-render_priority = 1
+render_priority = 2
 shader = ExtResource("1_water")
 shader_parameter/ripples = SubResource("NoiseTexture2D_ripples")

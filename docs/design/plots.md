@@ -159,6 +159,12 @@ A town on a lake (#500, Reedby) has yards of planks. What is new for that is in 
 - **What floats** (a `boat`, a `raft`, a `mooring_post`) lies at the height of the water. The world says how high that is;
   for the scene in which one looks at a plot, its `lake` does: `level`, `bed`, and for one at the shore `from` and `to`,
   the places between which the ground falls to that bed.
+- **A boat is closed and dry** (#543). Its planks end in a post before and behind, or in a transom (`stern`: `flat`). Its floor lies lower than the lake round it, whose surface would be drawn right through it, so from rail to
+  rail there is a skin that nobody sees (`plot/dry`, `scenes/world/boat_dry.gdshader`): it only says how near it is, and then the water behind it is not drawn. That goes by the order in which materials are drawn
+  (`render_priority`): what one sees through in the boat, such as a net, has 0, the skin 1, the lakes and rivers 2, the brooks 3 and flames 4. The sea has 0 too, so a boat on the sea needs another order.
+  No boat has a puddle: it mirrors the same sky as the lake, and looked like a hole in the bottom.
+- **A boat on land** lies on its keel and on its side (`lies`: `side`), as far over as its form lets it, and with the slope; or it stands on blocks and props (`keel`, `ribs`) or on trestles (`over`) that go on into the ground where
+  that falls. `check_plots.gd` measures it as all else that stands. One that would stand over the water belongs in it.
 - **Whoever falls in gets out** over `landing_steps`: they begin at the edge of a deck and go down so far that a swimmer's
   feet find them. Every deck has some, or a shore.
 - **The yards**: `boat` (on the water, on its keel, on its side, upside down or as ribs), `slip`, `net_rack`,

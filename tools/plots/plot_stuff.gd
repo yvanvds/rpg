@@ -26,6 +26,8 @@ const CLOTH := "plot/cloth"
 const LEAVES := "plot/leaves"
 const DARK := "plot/dark"
 const WATER := "plot/water"
+## What keeps the lake out of a boat: nobody sees it, and no water is drawn behind it (#543).
+const DRY := "plot/dry"
 const FOLDERS := {"outside": "res://assets/houses/outside_%s.tres", "plot": "res://assets/plots/%s.tres"}
 ## The green between the leaves of a hedge.
 const LEAFY := Color(0.17, 0.2, 0.09)

@@ -448,3 +448,125 @@ func test_what_is_dark_inside_something_stands_still_in_the_wind() -> void:
 						fail_test("it moves %.2f m" % moves.x)
 						return
 	assert_gt(seen, 100)
+
+
+## A boat is closed all round (#543): whoever looks at it from the side, from before or behind or from below sees its planks and not what is behind them, and who looks into it sees its other side.
+func test_a_hull_is_closed_all_round() -> void:
+	for how: Dictionary in [{}, {"long": 2.4, "wide": 0.95}, {"tar": false, "long": 5.2, "wide": 1.6}, {"stern": "flat"}]:
+		var stuff := PlotEdges.new(5)
+		stuff.make("boat", how.merged({"oars": false}))
+		var corners := _faces_of(stuff, [PlotEdges.DRY, PlotEdges.DARK])
+		var faces := [corners, _mesh_of(corners)]
+		var half := Vector2(how.get("wide", 1.4), how.get("long", 4.4)) / 2.0
+		var open := PackedStringArray()
+		for k in 60:
+			# Most of them at its ends, where its planks come together.
+			var turn := PI / 2.0 * floorf(k / 15.0) + 0.7 * pow((k % 15) / 7.0 - 1.0, 3.0)
+			var out := Vector3(sin(turn), 0, cos(turn))
+			for up: float in [-0.9, -0.3, 0.0]:
+				for high: float in [-0.12, 0.0, 0.12, 0.24]:
+					var to := Vector3(0, high, out.z * half.y * 0.5)
+					if not _shows(faces, to + (out + Vector3.UP * up) * 4.0, to):
+						open.append("from outside: %.2f, %.1f, %.2f" % [turn, up, high])
+			# And from over its rail on this side to the other one.
+			var there := Vector3(-out.x * half.x, 0.12, -out.z * half.y)
+			if not _shows(faces, Vector3(out.x * half.x * 0.6, 1.1, out.z * half.y * 0.6), there * Vector3(1.2, 1, 1.2)):
+				open.append("from within: %.2f" % turn)
+		assert_eq(open.size(), 0, "%s: %s" % [how, open.slice(0, 5)])
+
+
+## The lake is higher than the floor of a boat, and must not be drawn in it (#543): what hides it lies over all of the boat, and not over the water beside it.
+func test_the_lake_does_not_stand_in_a_boat() -> void:
+	for how: Dictionary in [{}, {"holds": "net"}, {"long": 2.4, "wide": 0.95}]:
+		var stuff := PlotEdges.new(8)
+		stuff.make("boat", how)
+		var over := _mesh_of(_faces_of(stuff, [], PlotEdges.DRY))
+		var corners := _faces_of(stuff, [PlotEdges.DRY])
+		var hull := [corners, _mesh_of(corners)]
+		var wet := 0
+		var beside := 0
+		var at_all := 0
+		for i in 60:
+			for k in 24:
+				var at := Vector3((k / 23.0 - 0.5) * 1.8, 0, (i / 59.0 - 0.5) * 5.0)
+				var is_over := _is_there(over, at + Vector3.UP * 3.0, at)
+				var is_boat := _shows(hull, at + Vector3.UP * 3.0, at - Vector3.UP * 0.4)
+				at_all += int(is_boat)
+				beside += int(is_over and not is_boat)
+				if is_boat and not is_over and absf(at.z) < how.get("long", 4.4) / 2.0 - 0.1:
+					# On its rail there is no water; and the feet of its two posts are in the lake.
+					wet += int(not _shows(hull, at + Vector3.UP * 3.0, at + Vector3.UP * 0.02))
+		assert_gt(at_all, 200)
+		assert_eq(wet, 0, "%s: here the lake is seen in it" % [how])
+		assert_eq(beside, 0, "%s: here the lake is hidden beside it" % [how])
+	# What one sees through in the boat comes first, then this, and then the lake; and flames before the lake after that.
+	var turns := ["res://assets/plots/net.tres", "res://assets/plots/dry.tres", "res://scenes/world/water_material.tres", "res://scenes/world/brook_material.tres"].map(func(path: String) -> int: return (load(path) as Material).render_priority)
+	turns.append(FireLight.AFTER_WATER)
+	for i in range(1, turns.size()):
+		assert_gt(turns[i], turns[i - 1], "%s" % [turns])
+	# And it is a mesh of its own, that throws no shadow and that no coarser mesh of its plot leaves out.
+	var made := _build({"household": "nobody", "town": "nowhere", "house": "sallow", "water": -0.55, "things": [{"thing": "boat", "at": [4, 12]}], "stands": {"gate": [0, 20]}}, func(_at: Vector2) -> float: return -2.0)
+	var dry: MeshInstance3D = made[0].get_node("Dry")
+	assert_eq(dry.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_eq(dry.mesh.surface_get_material(0), load("res://assets/plots/dry.tres"))
+	assert_eq(dry.visibility_range_end, 0.0)
+
+
+## A boat on land hangs nowhere in the air (#543), on a slope neither: on its side it lies on its keel and on its planks, and else what carries it reaches the ground everywhere and the boat.
+func test_a_boat_on_land_lies_on_the_ground_or_on_what_carries_it() -> void:
+	for seed_number in 4:
+		var stuff := PlotEdges.new(seed_number)
+		stuff.make("boat", {"lies": "side"})
+		var on_ground := AABB(Vector3.UP * 0.001, Vector3.ZERO)
+		var is_first := true
+		var lowest := INF
+		for at in _faces_of(stuff, []):
+			lowest = minf(lowest, at.y)
+			if at.y < 0.01:
+				on_ground = AABB(at, Vector3.ZERO) if is_first else on_ground.expand(at)
+				is_first = false
+		assert_gt(lowest, -0.1, "it is not in the ground")
+		assert_gt(on_ground.size.x, 0.25, "it lies on its keel and on its side")
+		assert_gt(on_ground.size.z, 1.0)
+	for lies: String in ["side", "keel", "over", "ribs"]:
+		for faces: float in [0.0, 70.0, 200.0]:
+			var ground := func(at: Vector2) -> float: return -(0.35 * at.x + 0.94 * at.y) * tan(deg_to_rad(6.0))
+			var made := _build({"household": "nobody", "town": "nowhere", "house": "sallow", "water": -9.0, "things": [{"thing": "boat", "at": [4, 14], "faces": faces, "how": {"lies": lies}}], "stands": {"gate": [0, 20]}}, ground)
+			var one: Dictionary = made[1].placed.filter(func(it: Dictionary) -> bool: return it.thing == "boat")[0]
+			assert_false(one.borne, "check_plots.gd measures how it stands")
+			assert_eq(CheckPlots._how_it_stands(one, ground), [], "%s, facing %.0f" % [lies, faces])
+
+
+func _faces_of(stuff: PlotEdges, without: Array, only := "") -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for name: String in stuff.skin.surfaces:
+		if name in without or (only != "" and name != only):
+			continue
+		var on: RefCounted = stuff.skin.surfaces[name]
+		for i: int in on.indices:
+			faces.append(on.vertices[i])
+	return faces
+
+
+func _mesh_of(faces: PackedVector3Array) -> TriangleMesh:
+	var all := TriangleMesh.new()
+	all.create_from_faces(faces)
+	return all
+
+
+func _is_there(all: TriangleMesh, from: Vector3, to: Vector3) -> bool:
+	return not all.intersect_segment(from, to).is_empty()
+
+
+## What [method _is_seen] says, for many triangles: [param faces] and the mesh of them.
+func _shows(faces: Array, from: Vector3, to: Vector3) -> bool:
+	var corners: PackedVector3Array = faces[0]
+	while true:
+		var hit: Dictionary = (faces[1] as TriangleMesh).intersect_segment(from, to)
+		if hit.is_empty():
+			return false
+		var i := int(hit.face_index) * 3
+		if (corners[i + 1] - corners[i]).cross(corners[i + 2] - corners[i]).dot(to - from) > 0.0:
+			return true
+		from = hit.position + (to - from).normalized() * 0.0005
+	return false
