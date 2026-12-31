@@ -17,6 +17,8 @@ const TURNS := 7.0
 const SEEN := 32.0
 const HEARD := 13.0
 const LOUD := -15.0
+## The bus of the sounds of the world (default_bus_layout.tres).
+const BUS := &"World"
 ## The hum: how long until it begins again, and the wings that it is made of, in beats per second.
 const RATE := 22050
 const SECONDS := 2
@@ -54,6 +56,7 @@ func _ready() -> void:
 	_hum = AudioStreamPlayer3D.new()
 	_hum.name = "Hum"
 	_hum.stream = sound()
+	_hum.bus = BUS
 	_hum.unit_size = 1.6
 	_hum.max_distance = HEARD
 	_hum.volume_db = LOUD

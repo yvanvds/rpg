@@ -15,8 +15,11 @@ func _ready() -> void:
 		"changed": settings.changed_from_defaults(),
 		"ssao": environment.ssao_enabled,
 		"max_fps": Engine.max_fps,
+		"volume_db": AudioServer.get_bus_volume_db(0),
 		"ui_scale": get_tree().root.content_scale_factor,
 	}))
 	for arg in OS.get_cmdline_user_args():
-		settings.set_value(arg.get_slice("=", 0), arg.get_slice("=", 1))
+		var id := arg.get_slice("=", 0)
+		var value := arg.get_slice("=", 1)
+		settings.set_value(id, value.to_float() if SettingsCatalog.find(id).kind == SettingsCatalog.RANGE else value)
 	get_tree().quit()

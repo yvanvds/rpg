@@ -3733,6 +3733,7 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
 - **V changes [the wind](wind.md#to-look-at-it)**, from calm to a storm; without it, it goes by the clock.
+- **Esc opens [the settings](settings.md)**, as in the game.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

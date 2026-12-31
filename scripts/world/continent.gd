@@ -68,7 +68,6 @@ var _sky_hour := -INF
 
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
-@onready var settings_screen: SettingsScreen = %SettingsScreen
 @onready var cover: LoadingCover = %LoadingCover
 @onready var _clock: Node = get_node(^"/root/GameClock")
 
@@ -168,7 +167,6 @@ func _let_time_go() -> void:
 func _arrive() -> void:
 	inventory_screen.setup(player)
 	recipe_book_screen.setup(player)
-	settings_screen.setup(player)
 	PlayerSave.register(player, _save_player, _load_player)
 	var saves := get_node_or_null(^"/root/SaveSystem")
 	if saves != null and talking_bush != null:

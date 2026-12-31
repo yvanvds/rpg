@@ -31,6 +31,9 @@ func test_clean_takes_only_what_a_setting_can_be() -> void:
 
 func test_the_defaults_are_the_projects() -> void:
 	var defaults := SettingsCatalog.defaults()
+	var buses: AudioBusLayout = load(ProjectSettings.get_setting("audio/buses/default_bus_layout"))
+	assert_eq(buses.get("bus/0/volume_db"), 0.0, "Master is as loud as it can be without a change")
+	assert_eq(defaults.volume, 1.0)
 	assert_eq(defaults.max_fps, str(ProjectSettings.get_setting("application/run/max_fps")))
 	assert_eq(ProjectSettings.get_setting("display/window/vsync/vsync_mode"),
 			GraphicsApplier.VSYNC_MODES[defaults.vsync])

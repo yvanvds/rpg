@@ -225,7 +225,7 @@ func _field(setting: Dictionary) -> BvField:
 			return BvField.create_toggle(setting.label, hint)
 		SettingsCatalog.RANGE:
 			return BvField.create_range(setting.label, setting.min, setting.max, setting.step,
-					func(value: float) -> String: return "%d%%" % roundi(value * 100.0), hint)
+					func(value: float) -> String: return setting.at_min if setting.has("at_min") and value <= setting.min else "%d%%" % roundi(value * 100.0), hint)
 	return BvField.create_select(setting.label, setting.choices, hint)
 
 

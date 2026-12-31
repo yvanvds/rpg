@@ -55,6 +55,7 @@ func _ready() -> void:
 	_hum = AudioStreamPlayer3D.new()
 	_hum.name = "Hum"
 	_hum.stream = Bees.sound()
+	_hum.bus = Bees.BUS
 	_hum.pitch_scale = LOW
 	_hum.unit_size = 2.0
 	_hum.max_distance = HEARD

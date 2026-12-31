@@ -157,6 +157,8 @@ var _list_window: BvWindow
 var _status: Label
 
 @onready var player: Player = %Player
+## The settings (Esc), as in the game (#520).
+@onready var settings_screen: SettingsScreen = %SettingsScreen
 @onready var _ui: Control = %Root
 
 
@@ -212,6 +214,7 @@ func _ready() -> void:
 	add_child(loose)
 	loose.begin(terrain, player.water, player, light.get_node(^"Sun"))
 	_arrive()
+	settings_screen.setup(player)
 	if towns != null and with_towns:
 		towns.warm_up(player.get_node(^"%Camera3D"))
 	_build_ui()
@@ -884,6 +887,7 @@ func _build_ui() -> void:
 	if grass != null:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(WIND), "Wind"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(&"settings"), "Settings"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"

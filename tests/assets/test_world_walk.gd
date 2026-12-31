@@ -12,6 +12,7 @@ extends GutTest
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
+const Keys := preload("res://tests/ui_keys.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
 const GroundFlicker := preload("res://tools/ground_flicker.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
@@ -511,6 +512,17 @@ func test_flying_and_landing() -> void:
 	player.global_position = Vector3(900, 10, 0)
 	await wait_physics_frames(3)
 	assert_true(_walk.flying)
+
+
+func test_esc_opens_the_settings() -> void:
+	_open()
+	await wait_physics_frames(2)
+	Keys.press(get_viewport(), KEY_ESCAPE)
+	assert_true(_walk.settings_screen.is_open())
+	assert_false(_walk.player.controls_enabled)
+	Keys.press(get_viewport(), KEY_ESCAPE)
+	assert_false(_walk.settings_screen.is_open())
+	assert_true(_walk.player.controls_enabled)
 
 
 func test_the_grounds_lie_there_and_have_their_places() -> void:

@@ -240,7 +240,7 @@ TOOLS = {
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
-        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
+        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tests/ui_keys.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres", "scenes/world/brook_material.tres",
                   "scripts/world/brook_water.gd", "scripts/world/brook_stones.gd", "scenes/world/brook_stone.gdshader", "scenes/world/brook_stone_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
@@ -413,6 +413,7 @@ SECONDS = {
     "tests/test_run_tests_py.gd": 18,
     "tests/test_save_game.gd": 13,
     "tests/test_settings_village.gd": 3,
+    "tests/test_volume.gd": 10,
     "tests/test_talk_camera_even_village.gd": 16,
     "tests/test_talk_camera_places_village.gd": 29,
     "tests/test_talk_camera_village.gd": 24,

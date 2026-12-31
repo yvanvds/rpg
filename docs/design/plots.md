@@ -123,8 +123,8 @@ as one. What it needs and nobody else has is in `tools/plots/plot_museum.gd`: 16
 `Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
 of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn. The hives of other plots can have them too.
 
-**One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. There is no setting for how loud it
-is yet.
+**One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. How loud it is follows
+[the volume](settings.md#sound) in the settings.
 
 ## What grows
 

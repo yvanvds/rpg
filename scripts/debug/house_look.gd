@@ -17,7 +17,7 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle --plot none    # without it
 ##     godot scenes/debug/house_look.tscn -- --house beehive_museum --at 9 --look 90   # a plot that has no house (#498), from one of its places, looking east: 0 is north
 ##
-## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door.
+## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door, and Esc the settings (#520).
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
@@ -116,6 +116,7 @@ func _ready() -> void:
 		if get_tree().current_scene == self:
 			get_tree().quit(2)
 		return
+	($SettingsScreen as SettingsScreen).setup(_player)
 	_lay_ground()
 	_hours.assign(asked["--hour"].map(func(hour: String) -> float: return fposmod(hour.to_float(), 24.0)) if not asked["--hour"].is_empty() else HOURS)
 	_wind = Wind.new()

@@ -22,6 +22,7 @@ const RANGE := &"range"
 
 ## The settings window's tabs.
 const GRAPHICS := "Graphics"
+const SOUND := "Sound"
 const CONTROLS := "Controls"
 const INTERFACE := "Interface"
 
@@ -52,8 +53,9 @@ const UNLIMITED := "unlimited"
 
 ## Every setting. Each has an id (its key in the file), the tab and section
 ## it is shown in, a label, a kind and a default; a CHOICE has its choices as
-## [value, label] pairs, a RANGE its min, max and step. A hint says in a
-## line what it does.
+## [value, label] pairs, a RANGE its min, max and step, and "at_min" when its
+## lowest value reads as a word and not as a percentage. A hint says in a line
+## what it does.
 const SETTINGS: Array[Dictionary] = [
 	{"id": "gi", "tab": GRAPHICS, "section": "Lighting", "label": "Global illumination", "kind": CHOICE,
 		"choices": [[OFF, "Off"], [SDFGI, "SDFGI"], [VOXEL_GI, "VoxelGI"]], "default": OFF,
@@ -116,6 +118,8 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": [["30", "30"], ["60", "60"], ["90", "90"], ["120", "120"], ["144", "144"], ["240", "240"],
 			[UNLIMITED, "Unlimited"]],
 		"default": "60"},
+	{"id": "volume", "tab": SOUND, "section": "", "label": "Volume", "kind": RANGE,
+		"min": 0.0, "max": 1.0, "step": 0.05, "default": 1.0, "at_min": "Off", "hint": "How loud the whole game is."},
 	{"id": "look_to_dive", "tab": CONTROLS, "section": "Swimming", "label": "Look down to dive", "kind": TOGGLE,
 		"default": true, "hint": "Swimming on while you look down dives. The dive key (C) always does."},
 	{"id": "ui_scale", "tab": INTERFACE, "section": "", "label": "Interface scale", "kind": CHOICE,

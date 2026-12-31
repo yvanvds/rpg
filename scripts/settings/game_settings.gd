@@ -3,7 +3,8 @@ extends Node
 ## holds a value for every setting of [SettingsCatalog], saves them per player
 ## in [constant DEFAULT_PATH], and applies them at start and whenever one
 ## changes: the graphics through its [GraphicsApplier], the interface ones as
-## the project settings that UiSettings and UiMotion read.
+## the project settings that UiSettings and UiMotion read, and how loud the game
+## is on the bus that all sound goes through.
 ##
 ## The file is JSON, [code]{"version": 1, "settings": {id: value}}[/code],
 ## and holds only what differs from the defaults. A value it can't use
@@ -24,6 +25,8 @@ const VERSION := 1
 ## A change is saved this long after the last one, so that dragging a slider
 ## doesn't write the file at every step.
 const SAVE_DELAY_SEC := 0.5
+## The bus that all others go to (default_bus_layout.tres).
+const MASTER := &"Master"
 
 ## Where the settings are saved.
 var path := DEFAULT_PATH
@@ -188,3 +191,14 @@ func _apply(ids: Array[String]) -> void:
 		get_tree().root.content_scale_factor = UiSettings.ui_scale()
 	if "reduce_motion" in ids:
 		ProjectSettings.set_setting(UiSettings.REDUCE_MOTION_SETTING, _values.reduce_motion)
+	if "volume" in ids:
+		_set_volume(_values.volume)
+
+
+## How loud all sound is, 0 (silent) to 1. Squared, because one hears half the
+## amplitude as only a little softer: this way half the slider sounds about half
+## as loud (-12 dB).
+func _set_volume(volume: float) -> void:
+	var bus := AudioServer.get_bus_index(MASTER)
+	AudioServer.set_bus_mute(bus, volume <= 0.0)
+	AudioServer.set_bus_volume_linear(bus, volume * volume)
