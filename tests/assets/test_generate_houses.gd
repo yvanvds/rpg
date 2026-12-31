@@ -16,6 +16,7 @@ const HouseShape := preload("res://tools/houses/house_shape.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseHand := preload("res://tools/houses/house_hand.gd")
 const HouseStones := preload("res://tools/houses/house_stones.gd")
+const HouseLight := preload("res://tools/houses/house_light.gd")
 const SEED := 11
 ## One room, and a lean-to.
 const SMALL: Array[Dictionary] = [
@@ -622,3 +623,45 @@ func test_the_light_comes_in_by_the_windows() -> void:
 	assert_eq(house.get_node(^"Fires").get_child_count(), 1)
 	for bars: String in ["BarsOutside", "BarsInside"]:
 		assert_eq((house.get_node(bars) as MeshInstance3D).cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "or their shadow would shut the windows")
+
+
+# -- A cellar (#512) --------------------------------------------------------------
+
+func test_no_stone_of_the_floor_lies_over_the_stair_to_the_cellar() -> void:
+	var shape := _shape(TALL)
+	var stair: HousePlan.Stair = shape.plan.stairs[shape.plan.stairs.find_custom(func(one: HousePlan.Stair) -> bool: return one.from.floor_number < 0)]
+	var floor_y := stair.to.y
+	for name: String in ["inside/flags", "inside/mortar"]:
+		var surface: HouseSkin.Surface = shape.skin.surfaces[name]
+		var over := 0
+		var beside := 0
+		for i in range(0, surface.indices.size(), 3):
+			var middle := shape.skin.bender.back((surface.vertices[surface.indices[i]] + surface.vertices[surface.indices[i + 1]] + surface.vertices[surface.indices[i + 2]]) / 3.0)
+			if absf(middle.y - floor_y) > 0.05:
+				continue
+			if stair.well.grow(-0.01).has_point(Vector2(middle.x, middle.z)):
+				over += 1
+			elif stair.well.grow(0.5).has_point(Vector2(middle.x, middle.z)):
+				beside += 1
+		assert_eq(over, 0, "%s over the well" % name)
+		assert_gt(beside, 0, "%s round it" % name)
+	assert_false(shape.skin.surfaces.keys().any(func(name: String) -> bool: return name.begins_with("over")), "what was cut away is gone")
+
+
+func test_no_daylight_comes_through_the_walls_of_a_cellar() -> void:
+	# One of its own: its light goes into the colors of what is in it.
+	var shape := HouseShape.new(HousePlan.of(TALL, SEED, {}), SEED)
+	HouseLight.bake(shape)
+	var stair: HousePlan.Stair = shape.plan.stairs[shape.plan.stairs.find_custom(func(one: HousePlan.Stair) -> bool: return one.from.floor_number < 0)]
+	var walls: HouseSkin.Surface = shape.skin.surfaces["inside/limewash"]
+	var lightest := 0.0
+	var count := 0
+	for i in walls.vertices.size():
+		var there := shape.skin.bender.back(walls.vertices[i])
+		# The end of a wall over the ceiling is in nobody's sight.
+		if there.y > stair.from.y + HousePlan.STOREY - HousePlan.BOARDS or stair.well.grow(1.0).has_point(Vector2(there.x, there.z)):
+			continue
+		count += 1
+		lightest = maxf(lightest, walls.colors[i].r * walls.colors[i].r)
+	assert_gt(count, 50)
+	assert_lt(lightest, 0.2, "away from the stair it is dark, also in the corners")

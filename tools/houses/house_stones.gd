@@ -37,7 +37,7 @@ static func lay(span: Vector2, foot: float, top: Callable, holes: Array[Rect2], 
 		var after := Vector2(middle.x + 0.1, top.call(minf(middle.x + 0.1, span.y)))
 		stone = _cut(stone, before, Vector2(before.y - after.y, after.x - before.x))
 		for hole in holes:
-			stone = _beside(stone, hole)
+			stone = beside(stone, hole)
 		if stone.size() < 3:
 			continue
 		for one in Geometry2D.offset_polygon(stone, -gap / 2.0):
@@ -69,7 +69,7 @@ static func _cut(stone: PackedVector2Array, at: Vector2, beyond: Vector2) -> Pac
 
 
 ## The largest part of it that is beside [param hole].
-static func _beside(stone: PackedVector2Array, hole: Rect2) -> PackedVector2Array:
+static func beside(stone: PackedVector2Array, hole: Rect2) -> PackedVector2Array:
 	if stone.size() < 3:
 		return stone
 	var box := Rect2(stone[0], Vector2.ZERO)

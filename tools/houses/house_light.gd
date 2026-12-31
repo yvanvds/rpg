@@ -33,12 +33,18 @@ var _sky := PackedFloat32Array()
 var _day := PackedFloat32Array()
 var _fire := PackedFloat32Array()
 var _fires := PackedVector3Array()
+## Of each cellar [its room on the plan, the well of its stair, how high its floor and its ceiling are]: there is earth round it, which is in no mesh.
+var _cellars: Array[Array] = []
 
 
 static func bake(shape: HouseShape, rays := RAYS) -> RefCounted:
 	var light: RefCounted = load("res://tools/houses/house_light.gd").new()
 	light._shape = shape
 	light._rays = rays
+	for stair in shape.plan.stairs:
+		if stair.to.floor_number < 0 or stair.from.floor_number < 0:
+			var room: HouseShape.HousePlan.Room = stair.to if stair.to.floor_number < 0 else stair.from
+			light._cellars.append([room.rect, stair.well, room.y, room.y + HouseShape.HousePlan.STOREY])
 	light._look_round()
 	for name in shape.skin.surfaces:
 		light._paint(shape.skin.surfaces[name], name.begins_with("inside"))
@@ -118,6 +124,28 @@ func _look_round() -> void:
 		_fire = fire
 
 
+## The cellar that a place is in, or nothing. The corners of its walls, floor and ceiling are too.
+func _cellar_of(at: Vector3) -> Array:
+	if _cellars.is_empty():
+		return []
+	var there := _shape.skin.bender.back(at)
+	for cellar in _cellars:
+		if there.y < cellar[3] + 0.005 and (cellar[0] as Rect2).grow(0.05).has_point(Vector2(there.x, there.z)):
+			return cellar
+	return []
+
+
+## Whether a ray from [param at] in [param cellar] that finds no wall goes into the earth. In the very corner of two walls it can start behind one of them. It only gets out by the well of the stair.
+func _ends_in_earth(cellar: Array, at: Vector3, to: Vector3) -> bool:
+	if cellar.is_empty():
+		return false
+	if to.y <= 0.0:
+		return true
+	var there := _shape.skin.bender.back(at)
+	var out := _shape.skin.bender.back(at + to * maxf(cellar[3] - there.y, 0.0) / to.y)
+	return not (cellar[1] as Rect2).grow(0.05).has_point(Vector2(out.x, out.z))
+
+
 func _each(count: int, does: Callable) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(does, count))
 
@@ -129,9 +157,12 @@ func _look_from(i: int) -> void:
 	var hits := PackedInt32Array()
 	var sky := 0.0
 	var turned := _turned(_normals[i])
+	var cellar := _cellar_of(at)
 	for way in _ways:
 		var to := turned * way
 		var hit := _mesh.intersect_ray(at, to)
+		if (hit.is_empty() or _inside[hit.face_index] == 0) and _ends_in_earth(cellar, at, to):
+			continue
 		if hit.is_empty():
 			sky += 1.0 if to.y > 0.0 else FROM_LAND
 		elif _normals[hit.face_index].dot(to) < 0.0:
@@ -167,9 +198,12 @@ static func _turned(normal: Vector3) -> Basis:
 func _gather(at: Vector3, normal: Vector3) -> Vector2:
 	var sum := Vector2.ZERO
 	var turned := _turned(normal)
+	var cellar := _cellar_of(at)
 	for way in _ways:
 		var to := turned * way
 		var hit := _mesh.intersect_ray(at, to)
+		if (hit.is_empty() or _inside[hit.face_index] == 0) and _ends_in_earth(cellar, at, to):
+			continue
 		if hit.is_empty():
 			sum.x += 1.0 if to.y > 0.0 else FROM_LAND
 		elif _normals[hit.face_index].dot(to) < 0.0:

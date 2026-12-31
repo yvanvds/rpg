@@ -74,6 +74,7 @@ Each step of a history has a `kind`. Most stand `against` a room, at a `side` of
 - **`unfinished`** on a step leaves its posts, beams and rafters standing in the open. Nobody lives there yet, so it is no room to go into.
 - **A stair of the kind `ladder`** has steps that one walks up, steep as it is: nobody needs their hands, and nobody jumps.
 - **A house on a cellar needs a hole in the ground.** `House.cellars()` says where: whoever puts it down leaves the ground out there. In the world [that happens by itself](world-building.md#the-towns).
+- **The floor over a cellar** ends at the beams round the well of the stair: its stones are cut off there.
 - **Where a stair on the outside goes** is in `House.outside_stairs`, for who lays out the yard.
 
 ### What makes a house its own
@@ -284,6 +285,7 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **How much daylight comes to a place** is worked out when the house is made, by following rays from every corner of
   the inside to the windows, and four times on from wall to wall. It is in the colours of the mesh. The same for what the walls
   throw back of the light of the fires.
+- **Round a cellar is earth**, which no mesh shows. So daylight only comes into it by the well of its stair.
 - **The sun itself** shines in through the windows as everywhere, with its shadows.
 - **Who stands in a room** gets the light of that room, by a probe for each.
 - **Godot has room for 64 of those probes**, counting every one that was drawn and is still in the world, and crashes when more are needed. Hiding one doesn't give its place back, only taking it out of the world does.

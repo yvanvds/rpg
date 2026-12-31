@@ -34,6 +34,8 @@ const STONE := Vector2(0.36, 0.21)
 const STONE_OUT := 0.045
 const FLAG := Vector2(0.78, 0.6)
 const JOINT := 0.018
+## How wide the beams round the well of a stair are.
+const TRIMMER := 0.12
 const PORCH_PLATE := 2.75
 const PORCH_PITCH := 0.95
 ## The part of a chimney over the roof: how wide and deep it is, and how far over the ridge it goes.
@@ -267,6 +269,9 @@ func _build_room(room: HousePlan.Room) -> void:
 			return over.call(_flat(how[0] + how[1] * s)) + 0.04 if is_top else room.y + HousePlan.STOREY
 		var frame := _frame_inside(room, side, how, holes, func(s: float) -> float: return over.call(_flat(how[0] + how[1] * s)))
 		var marks := frame.marks()
+		if room.floor_number < 0:
+			# Just under the ceiling: what lights the end of the wall, between that and the floor above, doesn't shine down here.
+			marks[1].append(room.y + HousePlan.STOREY - HousePlan.BOARDS - 0.02)
 		skin.wall("inside/limewash", how[0] + off, how[1], how[2], how[3], room.y, top, holes, (folds[0] if side in ["front", "back"] else folds[1]) + marks[0], 0.5, HouseSkin.ALL, 0.0,
 				_plaster(frame, how[3], room.y, 0.45), marks[1])
 		_put_up(frame, "inside/timber", how[0] + off, how[1], how[2], 0.03)
@@ -291,7 +296,12 @@ func _build_room(room: HousePlan.Room) -> void:
 	skin.sheet("inside/mortar" if is_stone else "inside/iron", xs, zs, func(_at: Vector2) -> float: return room.y - (0.012 if is_stone else 0.017), true, leaves_out, HouseSkin.SEEN)
 	if is_stone:
 		var laid := HouseStones.lay(Vector2(rect.position.x, rect.end.x), rect.position.y, func(_s: float) -> float: return rect.end.y, [], FLAG, JOINT, skin.rng)
-		skin.stones("inside/flags", laid, func(at: Vector2) -> Vector3: return Vector3(at.x, room.y - 0.012, at.y), UP, Vector3.RIGHT, 0.013, true)
+		for stone in laid:
+			# They end at the beams round the well. One that is all over it is made as well and thrown away, so that the dice fall for the rest of the house as they do without a well.
+			var left := HouseStones.beside(stone, well.grow(TRIMMER)) if has_hole else stone
+			var lies := HouseStones.area(left) > FLAG.x * FLAG.y * 0.03
+			skin.stones("inside/flags" if lies else "over_the_well/flags", [left if lies else stone], func(at: Vector2) -> Vector3: return Vector3(at.x, room.y - 0.012, at.y), UP, Vector3.RIGHT, 0.013, true)
+		skin.surfaces.erase("over_the_well/flags")
 	else:
 		skin.boards("inside/boards", rect, room.y, well if has_hole else Rect2(), room.floor_number > 0)
 	if is_top:
@@ -432,7 +442,7 @@ func _add_beams(room: HousePlan.Room, well: Rect2) -> void:
 		var to := b - into * 0.06 + UP * middle
 		if side in ["left", "right"] and absf(well.position.y - rect.position.y) < 0.05:
 			to += there * 0.12
-		skin.timber("inside/timber", PackedVector3Array([from, to]), deep, 0.12, into, 0.0, HouseSkin.SEEN, 0.3)
+		skin.timber("inside/timber", PackedVector3Array([from, to]), deep, TRIMMER, into, 0.0, HouseSkin.SEEN, 0.3)
 		from += into * 0.055
 		to += into * 0.055
 		skin.face("inside/timber", PackedVector3Array([from + UP * (low - middle), to + UP * (low - middle), to + UP * (top - middle), from + UP * (top - middle)]), into, there, from, HouseSkin.SOLID | HouseSkin.SHADES)
