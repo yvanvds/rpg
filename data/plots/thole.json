@@ -1,0 +1,22 @@
+{
+	"_comment": "At the very end, where the bottom falls away. There is one chair, and it is taken.",
+	"household": "thole",
+	"town": "reedby",
+	"tidy": 0.5,
+	"lake": {"level": -0.55, "bed": -2.6},
+	"decks": [
+		{"line": [[-4.2, 4.6], [-0.4, 4.9], [3.0, 4.6], [5.2, 2.4], [5.0, -1.6], [2.8, -4.3], [-0.8, -4.6], [-1.0, -7.0]], "wide": [2.0, 2.7, 2.6, 2.0, 1.6, 1.8, 2.2, 2.0], "up": 0.0}
+	],
+	"things": [
+		{"thing": "bench", "at": [0.0, 5.3], "faces": 2, "how": {"of": "backed", "long": 0.8}},
+		{"thing": "fishing_rods", "at": [-1.9, 5.4], "faces": 8, "how": {"count": 9}},
+		{"thing": "bucket", "at": [0.9, 5.5], "how": {"holds": "soil"}},
+		{"thing": "boat", "at": [-5.4, 1.2], "faces": 184, "how": {"lies": "floats", "long": 3.8, "wide": 1.25, "holds": "cushion"}},
+		{"thing": "mooring_post", "at": [-5.0, 3.6], "faces": 0},
+		{"thing": "mooring_post", "at": [-6.6, -2.6], "faces": 0, "how": {"high": 1.0}},
+		{"thing": "landing_steps", "at": [-4.2, 4.6], "faces": -80, "how": {"wide": 1.0}},
+		{"thing": "net_heap", "at": [2.6, 4.9], "how": {"wide": 0.7}},
+		{"thing": "fog_voice", "at": [3.9, 3.4], "faces": 40, "how": {"of": "bell"}}
+	],
+	"stands": {"gate": [-0.9, -5.4], "door": [1.7, 4.6], "yard": [0.6, 4.6], "garden": [4.9, 1.6], "back": [0.0, -4.4]}
+}

@@ -9,6 +9,7 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle                # another house, by its household
 ##     godot scenes/debug/house_look.tscn -- --house brindle --at -4,9      # from there: metres from its middle to the right and to the front
 ##     godot scenes/debug/house_look.tscn -- --house all --at quillwort     # all that are built, side by side along a lane; from its head, or from before one of them
+##     godot scenes/debug/house_look.tscn -- --town reedby                  # the same, with only the houses of that town (#523); also with --at
 ##
 ## Round it lies its plot (#495; docs/design/plots.md), and on that one can also stand at the places which it names:
 ##
@@ -17,12 +18,17 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle --plot none    # without it
 ##     godot scenes/debug/house_look.tscn -- --house beehive_museum --at 9 --look 90   # a plot that has no house (#498), from one of its places, looking east: 0 is north
 ##
+## A house of a town on a lake (#500) has the lake round it, or at its back, as its plot says.
+##
 ## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door, and Esc the settings (#520).
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
-const USAGE := "-- [--house ID|all] [--at ROOM|PLACE|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL] [--slope DEGREES] [--plot ID|none] [--look DEGREES]"
+const USAGE := "-- [--house ID|all] [--town TOWN] [--at ROOM|PLACE|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL] [--slope DEGREES] [--plot ID|none] [--look DEGREES]"
 const HOUSE := "res://assets/houses/%s.scn"
+## What says of which town a house is.
+const ABOUT := "res://data/houses/%s.json"
+const FIRST := "hobday"
 const ALL := "all"
 ## Of all houses along a lane: how far their fronts are from its middle, and metres between two of them.
 const LANE := 9.0
@@ -50,6 +56,23 @@ const LEVELLED := 0.15
 const DUG_ROUND := 1.6
 const BANK := 5.0
 const SLOPE_FAR := 90.0
+const WATER := "res://assets/plots/water.tres"
+
+
+## The water of a house in a lake.
+class Lake:
+	extends WaterLevel
+	var level := 0.0
+	var bed: Callable
+
+	func at(where: Vector3) -> Water:
+		var here := Water.new()
+		here.kind = LAKE
+		here.level = level
+		here.surface = level
+		here.ground = bed.call(Vector2(where.x, where.z))
+		return here if here.ground < level else null
+
 
 ## What it is started with, as USAGE has it.
 var arguments := OS.get_cmdline_user_args()
@@ -65,15 +88,16 @@ var _hours: Array[float] = []
 var _body := "human"
 var _wind: Wind
 var _places: Node3D
-var _nearest: House
 var _slope := 0.0
+## The lake, or {}: "level", "bed", and where there is a shore, "from", the place where the land begins to fall, and "to", where it is as deep as that.
+var _lake := {}
 var _stands_on := Rect2()
 
 @onready var _player: Player = $Player
 
 
 func _ready() -> void:
-	var asked := {"--house": ["hobday"], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""], "--look": [""]}
+	var asked := {"--house": [""], "--town": [""], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""], "--look": [""]}
 	for i in range(0, arguments.size(), 2):
 		if i + 1 >= arguments.size() or not asked.has(arguments[i]) or arguments[i] == "--hour" and not arguments[i + 1].is_valid_float():
 			problem = "it does not know %s" % " ".join(arguments.slice(i, i + 2))
@@ -82,10 +106,15 @@ func _ready() -> void:
 		else:
 			asked[arguments[i]] = [arguments[i + 1]]
 	var id: String = asked["--house"][0]
+	var town: String = asked["--town"][0]
+	if id.is_empty():
+		id = FIRST if town.is_empty() else ALL
 	var is_all := id == ALL
 	_slope = tan(deg_to_rad(clampf(asked["--slope"][0].to_float(), 0.0, 20.0))) if not is_all else 0.0
 	if is_all:
-		_build_lane(asked["--plot"][0] != "none")
+		_build_lane(asked["--plot"][0] != "none", town)
+	elif not town.is_empty():
+		problem = "--town shows all houses of a town, not only %s" % id
 	elif problem.is_empty() and not ResourceLoader.exists(HOUSE % id) and PlotBuilder.read(id).get("house", "") != "none":
 		problem = "there is no house %s" % id
 	if not BODIES.has(asked["--body"][0]):
@@ -131,6 +160,10 @@ func _ready() -> void:
 	cycle.world_environment = light
 	add_child(cycle)
 	for one in houses:
+		# Until _process() says which of them have probes.
+		if houses.size() > 1:
+			one.is_lit = false
+			one.lights_who_is_in = false
 		add_child(one)
 		one.light_by(light, cycle, _player)
 		if plots.has(one):
@@ -162,12 +195,15 @@ static func _no_house() -> House:
 	return none
 
 
-## Puts all houses on both sides of a lane along X, their fronts to it, each with room for how wide it is, or its plot.
-func _build_lane(with_plots: bool) -> void:
+## Puts all houses, or only those of [param town], on both sides of a lane along X, their fronts to it, each with room for how wide it is, or its plot.
+func _build_lane(with_plots: bool, town: String) -> void:
 	var ids: Array[String] = []
 	for file in ResourceLoader.list_directory("res://assets/houses"):
-		if file.ends_with(".scn"):
+		if file.ends_with(".scn") and (town.is_empty() or _town_of(file.get_basename()) == town):
 			ids.append(file.get_basename())
+	if ids.is_empty():
+		problem = "there is no town %s with houses" % town
+		return
 	ids.sort()
 	for id in ids:
 		var one: House = (load(HOUSE % id) as PackedScene).instantiate()
@@ -189,9 +225,18 @@ func _build_lane(with_plots: bool) -> void:
 		gone[side] += box.size.x + (BETWEEN_PLOTS if plots.has(one) else BETWEEN)
 
 
+## The id of the town that the house [param id] is of, or "".
+static func _town_of(id: String) -> String:
+	var about: Variant = JSON.parse_string(FileAccess.get_file_as_string(ABOUT % id)) if FileAccess.file_exists(ABOUT % id) else null
+	return about.get("town", "") if about is Dictionary else ""
+
+
 ## Lays out the plot [param id] round [param one], if there is one.
 func _lay_plot(one: House, id: String) -> void:
 	var how := PlotBuilder.read(id)
+	_lake = how.get("lake", {})
+	if not _lake.is_empty():
+		how.water = _lake.level
 	if how.is_empty():
 		if id != "none" and id != one.name and id in arguments:
 			problem = "there is no plot %s" % id
@@ -225,6 +270,14 @@ func _lay_plots(ids: Array[String]) -> void:
 
 ## How high the ground is at [param at], x and z seen from the house, against where that stands.
 func ground_at(at: Vector2) -> float:
+	if not _lake.is_empty():
+		var deep: float = _lake.bed + 0.12 * sin(at.x * 0.4 + 1.0) * sin(at.y * 0.33)
+		if not _lake.has("from"):
+			return deep
+		var from := Vector2(_lake.from[0], _lake.from[1])
+		var falls := Vector2(_lake.to[0], _lake.to[1]) - from
+		var share := (at - from).dot(falls) / falls.length_squared() + 0.05 * sin((at - from).dot(falls.orthogonal().normalized()) * 0.45)
+		return lerpf(0.0, deep, smoothstep(0.0, 1.0, share))
 	if _slope == 0.0:
 		return 0.0
 	var box := _stands_on
@@ -241,25 +294,26 @@ static func _all_of(one: House) -> AABB:
 	return one.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box)) if not one.rooms.is_empty() else AABB()
 
 
-## Leaves only the house that the player is in or nearest to the probes of its rooms, which are for who stands in them: Godot has room for 64, and stops with a crash past that ([member House.lights_who_is_in]).
-## All houses together have more. Each keeps the one that its rooms have their light from, as one sees them through the windows.
+## Leaves the probes to as many houses as in the world, so that there are never more of them with more houses: Godot has room for 64, and stops with a crash past that ([member House.is_lit]).
+## The [constant Towns.MOST_SHOWN] nearest each have the one that lights their rooms as one sees them through the windows, and those farther away have panes that are dark by then. Only the house that the player is in or
+## nearest to has those of its rooms too, which are for who stands in them.
 func _process(_delta: float) -> void:
 	if houses.size() < 2:
 		return
-	var nearest: House
-	var least := INF
+	# The nearest first: [metres, house].
+	var by_distance: Array[Array] = []
 	for one in houses:
 		var here := one.to_local(_player.global_position)
 		var box := _all_of(one)
-		var far := here.distance_to(here.clamp(box.position, box.end))
-		if far < least:
-			least = far
-			nearest = one
-	if nearest == _nearest:
-		return
-	_nearest = nearest
-	for one in houses:
-		one.lights_who_is_in = one == nearest
+		by_distance.append([here.distance_to(here.clamp(box.position, box.end)), one])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# From the farthest, so that what goes makes room before anything comes.
+	for i in range(by_distance.size() - 1, -1, -1):
+		var one: House = by_distance[i][1]
+		if one.is_lit != (i < Towns.MOST_SHOWN):
+			one.is_lit = i < Towns.MOST_SHOWN
+		if one.lights_who_is_in != (i == 0):
+			one.lights_who_is_in = i == 0
 
 
 ## [where one stands, and the way one looks] for the [param place], a room or a side of the house; [] when there is none.
@@ -352,7 +406,7 @@ func _sow() -> void:
 		for cellar in one.cellars():
 			var box := one.transform * cellar
 			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(House.INTO_CELLAR_WALLS))
-	grass.height = func(at: Vector2) -> float: return NAN if holes.any(func(hole: Rect2) -> bool: return hole.has_point(at)) else ground_at(at)
+	grass.height = func(at: Vector2) -> float: return NAN if holes.any(func(hole: Rect2) -> bool: return hole.has_point(at)) or not _lake.is_empty() and ground_at(at) < float(_lake.level) else ground_at(at)
 	grass.grows = func(at: Vector2) -> float:
 		for one in houses:
 			var here := one.transform.affine_inverse() * Vector3(at.x, 0.0, at.y)
@@ -381,6 +435,10 @@ func _lay_ground() -> void:
 		for cellar in one.cellars():
 			var box := one.transform * cellar
 			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(House.INTO_CELLAR_WALLS))
+	if not _lake.is_empty():
+		_lay_slope(material, holes)
+		_fill_lake()
+		return
 	if _slope > 0.0:
 		_lay_slope(material, holes)
 		return
@@ -415,6 +473,22 @@ func _lay_ground() -> void:
 			piece.material_override = material
 			piece.position = Vector3(middle.x, 0.0, middle.y)
 			$Ground.add_child(piece)
+
+
+## Still water, in which one swims.
+func _fill_lake() -> void:
+	var water := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2.ONE * 2.0 * SLOPE_FAR
+	water.mesh = mesh
+	water.material_override = load(WATER)
+	water.position.y = _lake.level
+	add_child(water)
+	var lake := Lake.new()
+	lake.level = _lake.level
+	lake.bed = ground_at
+	add_child(lake)
+	_player.water = lake
 
 
 ## The same as a slope, with a height for each metre and a half; and nothing where a cellar is.

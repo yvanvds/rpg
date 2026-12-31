@@ -527,6 +527,7 @@ func _let_there_be_light() -> void:
 	cycle.name = "SunCycle"
 	cycle.world_environment = light
 	add_child(cycle)
+	caves.sun_cycle = cycle
 
 
 func _open_world(facts: Dictionary) -> void:
@@ -654,6 +655,7 @@ func _open_towns(facts: Dictionary) -> void:
 	towns.begin(player, light)
 	towns.sun_cycle = get_node_or_null(^"SunCycle")
 	terrain.add_child(towns)
+	towns.bridge(terrain)
 	if grass != null:
 		grass.map.towns = towns
 

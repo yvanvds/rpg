@@ -115,6 +115,25 @@ func test_walks_up_the_steps() -> void:
 	assert_true(_player.is_on_floor())
 
 
+## As that of a gnome's house: raised as high as for a step of a stair, they would hit the lintel (#500).
+func test_walks_over_a_doorstep_under_a_lintel_just_over_the_head() -> void:
+	var shape := (_player.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
+	var tall := shape.get_debug_mesh().get_aabb().size.y
+	var frame := StaticBody3D.new()
+	for part: Array in [[Vector3(2, 0.06, 0.5), 0.03], [Vector3(2, 1.0, 0.5), tall + 0.06 + 0.1 + 0.5]]:
+		var box := BoxShape3D.new()
+		box.size = part[0]
+		var one := CollisionShape3D.new()
+		one.shape = box
+		one.position.y = part[1]
+		frame.add_child(one)
+	frame.position = _player.global_position + Vector3.FORWARD * 1.2
+	add_child_autofree(frame)
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(80)
+	assert_lt(_player.global_position.z, frame.position.z - 0.5, "through it")
+
+
 func test_walks_up_the_ramp() -> void:
 	await _teleport(Vector3(-6, 0, 1))
 	Input.action_press(&"move_forward")

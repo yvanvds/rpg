@@ -193,6 +193,48 @@ func test_the_meadows_take_them_along() -> void:
 	assert_gt(planted, 0.85 * farm.bushes.size(), "their hedges are planted")
 
 
+## A footpath of one town can end among the fields of the next (#500): there it gets over every ditch by a plank, and no tree stands on it.
+func test_the_footpath_of_another_town_stays_open() -> void:
+	if not _has_land():
+		return
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("layout.json")))
+	var before := FileAccess.get_file_as_string(_scratch("layout.json"))
+	layout.settlements.append({"id": "croft", "at": [20, 300], "radius": 40})
+	_write("layout.json", layout)
+	var fields := _fields()
+	fields.towns.hamlet.reach = 100
+	fields.towns.hamlet.paths[0].through = ["town", [70, 330]]
+	fields.towns.croft = {"seed": 5, "core": [20, 30], "reach": 130, "grows": {"wheat": 0.5, "pasture": 0.5}, "paths": [], "things": {}, "hedge_trees": {"alder": 1.0}, "edges": {}}
+	for beside: String in fields.edges:
+		fields.towns.croft.edges[beside] = {"ditch": 1.0}
+	var built := _lay(fields)
+	_write("layout.json", JSON.parse_string(before))
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var farms := Farmland.open(_scratch("land"), fields).farms
+	var croft: Dictionary = farms.filter(func(farm: Dictionary) -> bool: return farm.id == "croft")[0]
+	var hamlet: Dictionary = farms.filter(func(farm: Dictionary) -> bool: return farm.id == "hamlet")[0]
+	assert_eq(croft.paths, {}, "it is still that of the hamlet")
+	var line: Array = hamlet.paths.back_way.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))
+	var over := 0
+	for edge: Dictionary in croft.edges:
+		for i in range(1, edge.line.size()):
+			var a := Vector2(edge.line[i - 1][0], edge.line[i - 1][1])
+			var b := Vector2(edge.line[i][0], edge.line[i][1])
+			for k in range(1, line.size()):
+				var at: Variant = Geometry2D.segment_intersects_segment(a, b, line[k - 1], line[k])
+				if at != null:
+					over += 1
+					assert_true(croft.things.any(func(thing: Dictionary) -> bool: return thing.kind == "plank" and Vector2(thing.at[0], thing.at[2]).distance_to(at) < 3.0), "a plank at %s" % at)
+	assert_gt(over, 0, "it goes over ditches")
+	assert_gt(croft.bushes.size(), 10)
+	for bush: Array in croft.bushes:
+		for at: Vector2 in line:
+			if at.distance_to(Vector2(bush[0], bush[1])) < 1.5:
+				fail_test("a tree stands on it at %s" % at)
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_land():
 		return

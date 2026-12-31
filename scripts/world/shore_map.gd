@@ -145,6 +145,10 @@ func _fill(block: Vector2i, look: bool) -> bool:
 func _is_free(place: Vector3) -> bool:
 	if GroundMix.across_road(_terrain, place, _roads) < BESIDE_ROAD:
 		return false
+	# None through the planks and the houses of a town in a lake (#500).
+	var towns := Towns.of(_terrain) if _terrain != null else null
+	if towns != null and towns.grass_at(place.x, place.z) < 0.5:
+		return false
 	var at := Vector2(place.x, place.z)
 	if _open.any(func(circle: Vector3) -> bool: return at.distance_to(Vector2(circle.x, circle.y)) < circle.z):
 		return true

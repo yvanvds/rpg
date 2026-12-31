@@ -117,10 +117,14 @@ const WIDE_DOOR := Vector2(2.3, 2.6)
 ## A hatch to talk to the bees through, and how high its foot is; and where a shop sells from.
 const HATCH := Vector3(0.55, 0.5, 1.35)
 const COUNTER := Vector3(2.1, 1.3, 1.0)
+## The upper half of a door for people twice as tall, which opens as that of a cupboard does (#500).
+const CUPBOARD := Vector3(2.1, 2.0, 0.42)
 ## How far a roof hangs over the low walls, over its ends, and how far the underside of the thatch is over the slope of the rooms.
 const EAVES := 0.55
 const VERGE := 0.38
 const CLEAR := 0.2
+## How round a hull is: 2 is a bow, and more has a flatter bottom.
+const HULL := 2.5
 ## The way each side looks.
 const WAYS: Dictionary[String, Vector2] = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "front": Vector2.DOWN, "back": Vector2.UP}
 const OPPOSITE: Dictionary[String, String] = {"left": "right", "right": "left", "front": "back", "back": "front"}
@@ -161,6 +165,8 @@ class Block:
 	var is_round := false
 	## The part on whose roof it stands.
 	var host: Block
+	## Whether its roof is round, as the bottom of a boat is.
+	var is_hull := false
 	## Only its posts and beams are there.
 	var is_bare := false
 
@@ -190,6 +196,10 @@ class Block:
 		return high
 
 	func _slope(at: Vector2) -> float:
+		if is_hull:
+			var half := (rect.size.y if ridge == "x" else rect.size.x) / 2.0
+			var aside := absf(at.y - rect.get_center().y if ridge == "x" else at.x - rect.get_center().x) / half
+			return plate + pitch * half * (1.0 - pow(minf(aside, 1.13), HULL))
 		match ridge:
 			"x": return plate + pitch * (rect.size.y / 2.0 - absf(at.y - rect.get_center().y))
 			"z": return plate + pitch * (rect.size.x / 2.0 - absf(at.x - rect.get_center().x))
@@ -311,6 +321,7 @@ class Outside:
 
 class Porch:
 	var rect := Rect2()  # Its floor.
+	var is_along := false  # Of the whole front.
 	var door: Opening
 	var hand: HouseHand
 	var view := ""
@@ -347,6 +358,10 @@ var hands: Array[HouseHand] = []
 var problem := ""
 
 ## What the history doesn't say, of the part that a room by its id is in ([method how]).
+## A door and a stair are so wide here: "doors" of the house times as wide as elsewhere.
+var _wider := 1.0
+var _door := DOOR
+var _stair_wide := STAIR_WIDE
 var built := {}
 
 var _steps: Array[Dictionary] = []
@@ -364,8 +379,13 @@ var _approach := Vector2.ZERO
 static func of(history: Array, seed_number := 0, how_built := {}, builds_with := {}) -> RefCounted:
 	var plan: RefCounted = load("res://tools/houses/house_plan.gd").new()
 	plan.built = how_built
+	plan._wider = plan.how("house", "doors", 1.0)
+	plan._door = DOOR * Vector2(plan._wider, 1.0)
+	plan._stair_wide = STAIR_WIDE * plan._wider
 	plan._rng.seed = hash([seed_number, history.size()])
 	plan._steps.assign(history.map(func(step: Dictionary) -> Dictionary: return step.duplicate(true)))
+	plan._split_floors()
+	history = plan._steps
 	plan.hands.assign(HouseHand.all_of(history, seed_number, builds_with))
 	for i in history.size():
 		plan.sags = history[i].get("sags", plan.sags)
@@ -373,8 +393,38 @@ static func of(history: Array, seed_number := 0, how_built := {}, builds_with :=
 			plan.hands[i].roof = "turf"
 		for one: Dictionary in history[i].get("rooms", []):
 			plan.hands[i].keep(plan.how_all(one.id, "kept", -1.0), plan.how_all(one.id, "kept_inside", plan.how_all(one.id, "kept", -1.0)))
+			plan.hands[i].inner = plan.how(one.id, "inner", plan.hands[i].inner)
+			plan.hands[i].base = plan.how(one.id, "base", plan.hands[i].base)
+			plan.hands[i].wide *= float(plan.how("house", "timbers", 1.0))
+			if plan.how_all(one.id, "smoked", false):
+				plan.hands[i].wash = 1.0
+			if plan.how_all(one.id, "limed", false) and plan.hands[i].walls == "clay":
+				# As they have it in towns where nobody is ashamed of lime.
+				plan.hands[i].walls = "daub"
+				plan.hands[i].wash = 0.0
 	plan._make()
 	return plan
+
+
+## Rooms on two floors that came in one go are laid out as a floor, and then one under the roof on that.
+func _split_floors() -> void:
+	for i in range(_steps.size() - 1, 0, -1):
+		var step := _steps[i]
+		if step.kind != "roof_room":
+			continue
+		var lowest: int = step.rooms.map(func(one: Dictionary) -> int: return int(one.floor)).min()
+		var higher: Array = step.rooms.filter(func(one: Dictionary) -> bool: return int(one.floor) > lowest)
+		if higher.is_empty():
+			continue
+		var above := step.duplicate(true)
+		step.kind = "upper_floor"
+		step.rooms = step.rooms.filter(func(one: Dictionary) -> bool: return int(one.floor) == lowest)
+		# The one that the stair comes up in lies over what that goes up from.
+		above.rooms = higher.filter(func(one: Dictionary) -> bool: return how(one.id, "at_end", false) == false) + higher.filter(func(one: Dictionary) -> bool: return how(one.id, "at_end", false) == true)
+		above.against = step.rooms[0].id
+		above.stair = {"kind": step.stair.kind, "from": step.rooms[0].id}
+		above.stair_to = higher[0].id
+		_steps.insert(i + 1, above)
 
 
 ## What is said of the room [param id] about [param what], or [param usual].
@@ -637,7 +687,7 @@ func _lay_first() -> void:
 		x = _approach.y
 	var flight := Rect2()
 	if not up.is_empty():
-		flight = Rect2(x, 0.0, (STEPS - 1) * TREAD, STAIR_WIDE)
+		flight = Rect2(x, 0.0, (STEPS - 1) * TREAD, _stair_wide)
 		x = flight.end.x + PASSAGE
 	else:
 		x += 1.5
@@ -652,14 +702,15 @@ func _lay_first() -> void:
 	if up.is_empty():
 		return
 	block.raised_by = _steps.find(up)
-	var passages: Array = up.rooms.filter(func(one: Dictionary) -> bool: return one.use == "passage")
-	var others: Array = up.rooms.filter(func(one: Dictionary) -> bool: return one.use != "passage")
+	var is_landing := func(one: Dictionary) -> bool: return one.use == "passage" or how(one.id, "landing", false)
+	var passages: Array = up.rooms.filter(is_landing)
+	var others: Array = up.rooms.filter(func(one: Dictionary) -> bool: return not is_landing.call(one))
 	var landing_data: Dictionary = passages[0] if not passages.is_empty() else {"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}
 	if passages.is_empty() and others.size() == 1:
 		# One comes up in the room itself.
 		landing_data = others.pop_back()
 	var split := maxf(_approach.y - 0.45, 0.0) if not others.is_empty() else 0.0
-	var landing_deep := STAIR_WIDE + PASSAGE if others.size() > 1 else deep
+	var landing_deep := _stair_wide + PASSAGE if others.size() > 1 else deep
 	var landing := _add_room(landing_data, block, Rect2(split, 0.0, block.rect.end.x - split, landing_deep) if split > 0.0 else block.rect)
 	if not others.is_empty():
 		_add_room(others[0], block, Rect2(0.0, 0.0, split - PARTITION, deep))
@@ -671,13 +722,16 @@ func _lay_first() -> void:
 	var stair := Stair.new()
 	stair.rect = flight
 	stair.well = flight
+	if _wider > 1.0:
+		# Who is half as tall still lifts a foot as high as others: the head needs more room at the first step.
+		stair.well = flight.grow_side(SIDE_LEFT, 0.32)
 	stair.from = first
 	stair.to = landing
 	stairs.append(stair)
 	first.taken.append(flight)
-	first.free.append(Rect2(_approach.x, 0.0, PASSAGE, STAIR_WIDE + BEFORE))
-	landing.taken.append(flight)
-	landing.free.append(Rect2(flight.end.x, 0.0, PASSAGE, STAIR_WIDE))
+	first.free.append(Rect2(_approach.x, 0.0, PASSAGE, _stair_wide + BEFORE))
+	landing.taken.append(stair.well)
+	landing.free.append(Rect2(flight.end.x, 0.0, PASSAGE, _stair_wide))
 	if breast.has_area():
 		_go_on_up(first.hearth)
 
@@ -803,7 +857,7 @@ func _add_bay(step: Dictionary, index: int) -> void:
 	for over_it in rooms:
 		if over_it.floor_number == 1 and over_it.block == block:
 			for later in _steps:
-				if later.rooms.any(func(one: Dictionary) -> bool: return one.id == over_it.id and step.rooms.any(func(under: Dictionary) -> bool: return under.id == one.get("over", ""))):
+				if later.rooms.any(func(one: Dictionary) -> bool: return one.id == over_it.id and step.rooms.any(func(under: Dictionary) -> bool: return under.id == how(one.id, "over", one.get("over", "")))):
 					over_it.rect = over_it.rect.merge(Rect2(x, over_it.rect.position.y, long, over_it.rect.size.y))
 
 
@@ -910,6 +964,12 @@ func _add_hearth_at(one: Room, side: String) -> void:
 ## A floor on a part that is there: put on it, or made under its roof.
 func _add_floor(step: Dictionary, index: int) -> void:
 	var older := room(step.against)
+	if older != null and older.floor_number == older.block.floors - 2 and older.block.raised and not rooms.any(func(one: Room) -> bool: return one.block == older.block and one.floor_number == older.floor_number + 1 and one.rect.intersects(older.rect)):
+		# It was made longer before a floor was put on all of it, and there is nothing yet over this end.
+		for one in _lay_rooms(step.rooms, older.block, older.rect, true):
+			one.floor_number = older.floor_number + 1
+			one.y = floor_y(one.floor_number)
+		return
 	if older == null or older.block.is_lean() or older.floor_number != older.block.floors - 1 or older.is_bare:
 		problem = "there can be no floor over %s" % step.against
 		return
@@ -923,8 +983,9 @@ func _add_floor(step: Dictionary, index: int) -> void:
 	if block.is_attic:
 		block.knee = how(step.rooms[0].id, "walls", ROOF_LOW)
 		var farther_in := maxf((ROOF_KNEE - block.knee) / block.pitch, 0.0)
-		# Over that room only.
-		rect = older.rect.grow_individual(0.0, -farther_in, 0.0, -farther_in) if along_x else older.rect.grow_individual(-farther_in, 0.0, -farther_in, 0.0)
+		# Over that room only, or over all of the house.
+		var under := older.rect if not how(step.rooms[0].id, "over_all", false) else block.rect
+		rect = under.grow_individual(0.0, -farther_in, 0.0, -farther_in) if along_x else under.grow_individual(-farther_in, 0.0, -farther_in, 0.0)
 		# Where the roof slopes back over an end too.
 		for i in 2:
 			var end: String = (["left", "right"] if along_x else ["back", "front"])[i]
@@ -1004,6 +1065,9 @@ func _settle_roofs() -> void:
 				block.ridge = "z" if parent.ridge == "x" else "x"
 			else:
 				block.ridge = "z" if along_x else "x"
+		block.is_hull = builder(block).roof == "hull"
+		if block.parent == null:
+			block.ridge = how(block.id, "ridge", block.ridge)
 		var ends: Dictionary = how(block.id, "ends", {})
 		for i in 2:
 			var side: String = (["left", "right"] if block.is_along_x() else ["back", "front"])[i]
@@ -1037,6 +1101,9 @@ func _raise_roofs() -> void:
 			block.plate = top + block.knee
 			if block.floors == 1 or block.host != null:
 				block.collar = block.plate + 0.9
+		if builder(block).roof == "hull":
+			# Its ribs are the ceiling, nearly up to the keel.
+			block.collar = block.plate + block.pitch * _wide(block) / 2.0 * 0.92
 		if low_collar > 0.0:
 			block.collar = minf(block.collar, low_collar)
 	for block in blocks:
@@ -1114,6 +1181,8 @@ func _add_stairs() -> void:
 		var before := room(stair.from)
 		var floors_there: Array = step.rooms.duplicate()
 		floors_there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absi(int(a.floor)) < absi(int(b.floor)))
+		if step.has("stair_to"):
+			floors_there = floors_there.filter(func(one: Dictionary) -> bool: return one.id == step.stair_to)
 		if stair.kind == "outside":
 			_add_outside_stair(room(floors_there[0].id), hands[i])
 			continue
@@ -1134,14 +1203,17 @@ func _add_stairs() -> void:
 ## Finds a place for a stair between two rooms, one over the other: against a wall, where one can stand before it and at its top, and in nobody's way.
 func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 	var run: float = (STAIRS[kind][0] - 1) * STAIRS[kind][1]
-	var wide: float = STAIRS[kind][2]
-	var before := 0.95
+	var wide: float = STAIRS[kind][2] * _wider
+	# Whoever turns round there is as wide as anybody (see "doors").
+	var before := 0.95 if _wider == 1.0 else 1.6
 	var best: Stair
 	var most := -INF
 	var both := lower.rect.intersection(upper.rect.grow(0.01))
 	var wish: String = how(upper.id if upper.floor_number > 0 else lower.id, "stair_at", "")
 	if _flips and wish in ["left", "right"]:
 		wish = OPPOSITE[wish]
+	# Under a low roof one can't go round its well: it has to come up on the side where the most of the room is.
+	var goes: String = how(upper.id if upper.floor_number > 0 else lower.id, "stair_up", "")
 	for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
 		var size := Vector2(run, wide) if way.x != 0.0 else Vector2(wide, run)
 		var room_for := both.size - size
@@ -1179,6 +1251,8 @@ func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 					worth += 0.25 * minf(here.size.dot(way.abs()) / 2.0, absf((zone.get_center() - here.get_center()).dot(way)) * -1.0 + 2.0)
 				if lower.hearth != null:
 					worth += 0.12 * rect.get_center().distance_to(lower.hearth.rect.get_center())
+				if not goes.is_empty() and way == (WAYS[OPPOSITE[goes] if _flips else goes] as Vector2):
+					worth += 6.0
 				if worth > most + 0.001:
 					most = worth
 					best = Stair.new()
@@ -1258,7 +1332,7 @@ func _add_outside_stair(one: Room, hand: HouseHand) -> void:
 				stair.landing = Rect2(a, Vector2.ZERO).expand(b)
 				if blocks.any(func(other: Block) -> bool: return other != one.block and other.outer().grow(-0.05).intersects(stair.rect.merge(stair.landing))):
 					continue
-				stair.door = _add_opening("door", one, null, side, door_at, DOOR)
+				stair.door = _add_opening("door", one, null, side, door_at, _door)
 				outside_stairs.append(stair)
 				return
 	problem = "there is no place for a stair outside to %s" % one.id
@@ -1314,31 +1388,40 @@ func _open_ways() -> void:
 			elif step.kind == "shed" or one.use == "animals":
 				_open_out(one)
 			if step.kind == "porch_room":
-				front_door = _add_opening("door", one, null, step.side, one.rect.get_center().x, DOOR)
+				front_door = _add_opening("door", one, null, step.side, one.rect.get_center().x, _door)
 	for one in rooms:
 		for side: String in how(one.id, "out", []):
 			_open_out(one, OPPOSITE[side] if _flips and side in ["left", "right"] else side)
 	for i in _steps.size():
-		if _steps[i].kind == "porch" and room(_steps[i].against) != rooms[0] and problem.is_empty():
+		if _is_stage(_steps[i]):
+			if problem.is_empty() and _steps[i].side != "front":
+				_open_out(room(_steps[i].against), _steps[i].side)
+		elif _steps[i].kind == "porch" and room(_steps[i].against) != rooms[0] and problem.is_empty():
 			_open_front(room(_steps[i].against), i)
-		elif _steps[i].kind == "gallery" and problem.is_empty():
+		elif _steps[i].kind == "gallery" and problem.is_empty() and not (hands[i].piles and room(_steps[i].against).floor_number == 0):
+			# One over the water at the height of the floor is a walkway, as all of those are.
 			_add_gallery(_steps[i], i)
 	for one in rooms:
 		_open_hatches(one)
+
+
+## Whether a porch is no more than a stage before a door, which whoever lays out the ground round the house makes (#500).
+func _is_stage(step: Dictionary) -> bool:
+	return step.kind == "porch" and how(step.get("against", rooms[0].id), "porch", "") == "stage"
 
 
 ## A front door, with a porch if the history has one there.
 func _open_front(first: Room = null, porch_step := -1) -> void:
 	if first == null:
 		first = rooms[0]
-		porch_step = _steps.find_custom(func(step: Dictionary) -> bool: return step.kind == "porch" and step.get("against", first.id) == first.id)
+		porch_step = _steps.find_custom(func(step: Dictionary) -> bool: return step.kind == "porch" and step.get("against", first.id) == first.id and not _is_stage(step))
 	var has_porch := porch_step >= 0
 	if has_porch and _steps[porch_step].get("side", "front") != "front":
 		problem = "a porch stands at the front"
 		return
 	var ideal := (_approach.x + _approach.y) / 2.0 if first == rooms[0] and _approach.y > _approach.x else first.rect.position.x + first.rect.size.x * (0.6 if first == rooms[0] else 0.5)
 	var is_wide: bool = how(first.id, "door", "") == "wide"
-	var size := WIDE_DOOR if is_wide else DOOR
+	var size := WIDE_DOOR if is_wide else _door
 	var twin: String = how(first.id, "second_door", "")
 	if built.get(first.id, {}).has("door_at"):
 		ideal = first.rect.position.x + (float(how(first.id, "door_at", 0.0)) if not _flips else first.rect.size.x - float(how(first.id, "door_at", 0.0)))
@@ -1367,6 +1450,10 @@ func _open_front(first: Room = null, porch_step := -1) -> void:
 	if has_porch:
 		var porch := Porch.new()
 		porch.rect = Rect2(best - PORCH.x * 0.58, first.rect.end.y + WALL, PORCH.x, PORCH.y)
+		if how(first.id, "porch", "") == "along":
+			# All along the front, under a slope of its own.
+			porch.rect = Rect2(first.block.outer().position.x, first.rect.end.y + WALL, first.block.outer().size.x, PORCH.y + 0.1)
+			porch.is_along = true
 		porch.door = door
 		porch.hand = hands[porch_step]
 		porch.view = _steps[porch_step].get("view", "")
@@ -1376,19 +1463,21 @@ func _open_front(first: Room = null, porch_step := -1) -> void:
 ## A door to the garden at an end of a lean-to, where its ceiling is high.
 func _open_back(one: Room) -> void:
 	var lean := one.block
-	var near := lean.rect.position + lean.rect.size / 2.0 - WAYS[lean.side] * (_deep(lean) / 2.0 - DOOR.x / 2.0 - 0.3)
+	var near := lean.rect.position + lean.rect.size / 2.0 - WAYS[lean.side] * (_deep(lean) / 2.0 - _door.x / 2.0 - 0.3)
 	for side: String in ["left", "right"] if lean.side in ["front", "back"] else ["back", "front"]:
 		var middle := near.y if side in ["left", "right"] else near.x
 		for span in _spans(one, side):
-			if middle - DOOR.x / 2.0 >= span.x and middle + DOOR.x / 2.0 <= span.y:
-				_add_opening("door", one, null, side, middle, DOOR)
+			if middle - _door.x / 2.0 >= span.x and middle + _door.x / 2.0 <= span.y:
+				_add_opening("door", one, null, side, middle, _door)
 				return
 
 
 ## A door to outside, at [param at] or where there is the most room; a wide one where animals and goods go.
 func _open_out(one: Room, at := "") -> void:
 	var is_wide: bool = how(one.id, "door", "wide" if one.use in ["animals", "store"] else "") == "wide"
-	var size := WIDE_DOOR if is_wide else DOOR
+	var size := WIDE_DOOR if is_wide else _door
+	if built.get(one.id, {}).has("door_size"):
+		size = Vector2(how(one.id, "door_size", [])[0], how(one.id, "door_size", [])[1])
 	var best := Vector2.ZERO
 	var best_side := ""
 	for side: String in [at] if not at.is_empty() else ["front", "right", "left", "back"]:
@@ -1407,13 +1496,13 @@ func _open_out(one: Room, at := "") -> void:
 
 ## What else is in the walls of a room: a hatch, the counter of a shop, a door that was boarded up.
 func _open_hatches(one: Room) -> void:
-	for look: String in ["counter", "hatch", "boarded"]:
+	for look: String in ["counter", "hatch", "boarded", "cupboard"]:
 		var side: String = how(one.id, look, "front" if look == "counter" and one.use == "shop" else "")
 		if side.is_empty():
 			continue
 		if _flips and side in ["left", "right"]:
 			side = OPPOSITE[side]
-		var size := COUNTER if look == "counter" else HATCH if look == "hatch" else Vector3(DOOR.x, DOOR.y, 0.0)
+		var size := COUNTER if look == "counter" else HATCH if look == "hatch" else CUPBOARD if look == "cupboard" else Vector3(_door.x, _door.y, 0.0)
 		var best := Vector2.ZERO
 		for span in _spans(one, side):
 			if span.y - span.x > best.y - best.x:
@@ -1422,6 +1511,10 @@ func _open_hatches(one: Room) -> void:
 			problem = "there is no place for a %s in %s" % [look, one.id]
 			return
 		var middle := clampf(best.x + (best.y - best.x) * (0.5 if look != "hatch" else 0.3), best.x + size.x / 2.0 + 0.2, best.y - size.x / 2.0 - 0.2)
+		if look == "cupboard":
+			# It is one door with that below it.
+			middle = front_door.middle
+			front_door.paint = "brass"
 		if look == "boarded":
 			boarded.append({"room": one, "side": side, "middle": middle, "hand": one.hand})
 			one.taken.append(_wall_strip(one, side, middle, size.x))
@@ -1444,6 +1537,12 @@ func _add_gallery(step: Dictionary, index: int) -> void:
 		problem = "a gallery is along a room upstairs"
 		return
 	var side: String = step.side
+	if not _is_outer(one, side):
+		# One comes to it through the longest room that is on that side.
+		var there := rooms.filter(func(other: Room) -> bool: return other.block == one.block and other.floor_number == one.floor_number and _is_outer(other, side))
+		there.sort_custom(func(a: Room, b: Room) -> bool: return a.rect.size.dot(WAYS[side].abs().orthogonal().abs()) > b.rect.size.dot(WAYS[side].abs().orthogonal().abs()))
+		if not there.is_empty():
+			one = there[0]
 	var is_x := side in ["front", "back"]
 	var wall := Vector2(one.rect.position.x, one.rect.end.x) if is_x else Vector2(one.rect.position.y, one.rect.end.y)
 	var best := Vector2.ZERO
@@ -1458,10 +1557,13 @@ func _add_gallery(step: Dictionary, index: int) -> void:
 	gallery.side = side
 	gallery.hand = hands[index]
 	gallery.view = step.get("view", "")
-	gallery.door = _add_opening("door", one, null, side, best.x + (best.y - best.x) * 0.36, DOOR)
+	gallery.door = _add_opening("door", one, null, side, best.x + (best.y - best.x) * 0.36, _door)
 	var out: Vector2 = WAYS[side]
 	var edge := _edge(one.block.rect, side) + (out.x + out.y) * WALL
 	var far := edge + (out.x + out.y) * GALLERY
+	if how(step.against, "gallery", "") == "all":
+		# Past the rooms beside it too, but for a bit at the end.
+		wall = Vector2(one.block.outer().position.x, one.block.outer().end.x - 0.5) if is_x else Vector2(one.block.outer().position.y, one.block.outer().end.y - 0.5)
 	gallery.rect = Rect2(wall.x, minf(edge, far), wall.y - wall.x, GALLERY) if is_x else Rect2(minf(edge, far), wall.x, GALLERY, wall.y - wall.x)
 	galleries.append(gallery)
 
@@ -1480,14 +1582,14 @@ func _open_between(older: Room, newer: Room) -> void:
 		for a in _spans(older, side, newer):
 			for b in _spans(newer, OPPOSITE[side], older):
 				var span := Vector2(maxf(a.x, b.x), minf(a.y, b.y))
-				if span.y - span.x < DOOR.x + 0.1:
+				if span.y - span.x < _door.x + 0.1:
 					continue
-				var here := _under_high_roof(older, newer, side, span, clampf(_hub(older, is_x), span.x + DOOR.x / 2.0 + 0.05, span.y - DOOR.x / 2.0 - 0.05))
+				var here := _under_high_roof(older, newer, side, span, clampf(_hub(older, is_x), span.x + _door.x / 2.0 + 0.05, span.y - _door.x / 2.0 - 0.05))
 				if is_nan(best) or absf(here - _hub(older, is_x)) < absf(best - _hub(older, is_x)):
 					best = here
 		if is_nan(best):
 			continue
-		_add_opening("door", older, newer, side, best, DOOR if older.block == newer.block else DOOR + Vector2(0.0, UNEVEN_FLOORS), gap)
+		_add_opening("door", older, newer, side, best, _door if older.block == newer.block else _door + Vector2(0.0, UNEVEN_FLOORS), gap)
 		return
 	problem = "there is no place for a door between %s and %s" % [older.id, newer.id]
 
@@ -1506,7 +1608,7 @@ func _under_high_roof(one: Room, other: Room, side: String, span: Vector2, wante
 		return true
 	for i in 60:
 		for here: float in [wanted + i * 0.1, wanted - i * 0.1]:
-			if here > span.x + DOOR.x / 2.0 and here < span.y - DOOR.x / 2.0 and is_free.call(here):
+			if here > span.x + _door.x / 2.0 and here < span.y - _door.x / 2.0 and is_free.call(here):
 				return here
 	return wanted
 
@@ -1514,9 +1616,9 @@ func _under_high_roof(one: Room, other: Room, side: String, span: Vector2, wante
 ## Where one comes from in a room: the way before the stair, or along the well, but clear of the door at its end; that is where the doors are looked for.
 func _hub(one: Room, is_x: bool) -> float:
 	if not _up.is_empty() and stairs[0].to == one:
-		return stairs[0].rect.position.x + 1.2 if is_x else STAIR_WIDE + PASSAGE / 2.0
+		return stairs[0].rect.position.x + 1.2 if is_x else _stair_wide + PASSAGE / 2.0
 	if one == rooms[0]:
-		return (_approach.x + _approach.y) / 2.0 if is_x else STAIR_WIDE + BEFORE
+		return (_approach.x + _approach.y) / 2.0 if is_x else _stair_wide + BEFORE
 	return one.rect.get_center().x if is_x else one.rect.get_center().y
 
 

@@ -76,8 +76,8 @@ class World:
         with open(groves.SETTINGS, encoding="utf-8") as f:
             self.groves = json.load(f)["seed"]
 
-    def around(self, id, settings):
-        """The farmland.Around of the town [id]."""
+    def around(self, id, settings, footpaths=()):
+        """The farmland.Around of the town [id], with the [footpaths] that others laid before it."""
         town, at = settings["towns"][id], np.array(self.places[id]["at"], float)
         reach = np.ceil((town["reach"] * 1.12 + settings["fields"]["long"][1] / 2) / 8.0) * 8.0
         first = np.floor((at - reach) / 8.0) * 8.0
@@ -107,7 +107,7 @@ class World:
             for end in (line[0], line[-1]):
                 if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
                     roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
-        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan)
+        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan, town_files.lake_of(self.folder, plan), footpaths)
 
     def standing(self, near):
         """What stands and lies at the places of which [near] says so: the trees, with the room that they need, and the rocks and the like, each as x, z and its radius."""
@@ -170,7 +170,7 @@ def write(out, farm, bushes):
         json.dump({
             "id": farm.id, "at": [float(v) for v in farm.around.at], "map": of(grid), "ground": of(ground), "parts": farm.parts, "fields": fields,
             "edges": [{"kind": edge["kind"], "beside": edge["beside"], "fields": edge["fields"], "line": np.round(edge["line"][::3], 1).tolist()} for edge in farm.edges],
-            "paths": {path["id"]: np.round(np.column_stack([path["line"], np.full(len(path["line"]), farm.settings["paths"]["width"])]), 2).tolist() for path in farm.paths},
+            "paths": {path["id"]: np.round(np.column_stack([path["line"], np.full(len(path["line"]), farm.settings["paths"]["width"])]), 2).tolist() for path in farm.paths if path["id"] is not None},
             "things": [{**one, "at": [round(one["at"][0], 3), level(*one["at"]), round(one["at"][1], 3)], **banks(one)} for one in farm.things],
             "bushes": [[round(row[0], 2), round(row[1], 2), names[int(row[2])], round(row[3], 3), round(row[4], 3), round(row[5], 3)] for row in farm.hedges(bushes)],
         }, f, separators=(",", ":"), default=float)
@@ -253,7 +253,9 @@ def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS, pl
     os.makedirs(out, exist_ok=True)
     built = []
     for id in settings["towns"]:
-        around = there.around(id, settings)
+        # The footpaths of the towns before it can come through its fields (#500).
+        others = [line for other in built for line in some_tiles.read_json(os.path.join(out, f"{other}.json"))["paths"].values()]
+        around = there.around(id, settings, others)
         if some is not None and id in before["towns"] and not some.reach(around.ground):
             built.append(id)
             continue

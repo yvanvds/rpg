@@ -8,6 +8,8 @@ extends Node3D
 ## the light from outside: it takes its share of that vertex by vertex, as the shape says (cave_rock.gdshader).
 
 const ROCK := preload("res://scenes/world/cave_rock_material.tres")
+## Its light goes out from 90 to 120 m from the eye, where it can't be seen from outside any more: a light with shadows has all the trees and the grass drawn once more, however far away it is (#522). It has
+## its shadows till it is out, or it would shine through the rock.
 const LAMP := preload("res://scenes/world/cave_lamp.tscn")
 ## The render layer of the rock.
 const RENDER_LAYER := 1 << 18

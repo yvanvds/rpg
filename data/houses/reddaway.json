@@ -1,0 +1,13 @@
+{
+	"_comment": "The Reddaways thatch: a small house under the strangest roof of Reedby. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/reddaway.scn from it.",
+	"town": "reedby",
+	"household": "reddaway",
+	"seed": 5019,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.6, "hearth": "beam", "stair_side": "panels", "stair_rail": "bars", "stair_steps": "solid", "hearth_side": "left"},
+		"kitchen": {"deep": 5.4, "long": 7.6, "pitch": 1.5, "walls": 2.6, "eaves": 0.95, "ends": {"right": "hip"}, "chimney": "round", "hood": true, "straw_birds": 7, "patched": true},
+		"chamber": {"deep": 5.0, "straw_birds": 4, "pitch": 1.3, "ends": {"left": "half_hip"}},
+		"ladder_shed": {"deep": 4.6, "long": 4.4, "walls": 2.5}
+	}
+}

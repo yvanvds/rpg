@@ -14,6 +14,9 @@ var town := ""
 ## The id of its house, or "".
 var house := ""
 var stands: Dictionary[String, Vector3] = {}
+## Of each of its decks the middle of its planks, from end to end in the world, and metres from there to its edge.
+var decks: Array[PackedVector3Array] = []
+var halves := PackedFloat32Array()
 var _reaches := Rect2()
 var _into := Transform3D.IDENTITY
 var _path := ""
@@ -35,6 +38,9 @@ func _init(standing: Dictionary, folder: String, town_ := "") -> void:
 	for place: String in standing.stands:
 		var at: Array = standing.stands[place]
 		stands[place] = transform * Vector3(at[0], at[1], at[2])
+	for deck: Dictionary in standing.get("decks", []):
+		decks.append(transform * PackedVector3Array(deck.line.map(func(at: Array) -> Vector3: return Vector3(at[0], at[1], at[2]))))
+		halves.append(deck.half)
 
 
 ## Metres from [param at] to its edge, on the ground; 0 on it.

@@ -1,0 +1,39 @@
+{
+	"_comment": "Strict. What stands round it was taken from people: each oar has a story, and an owner who doesn't ask.",
+	"household": "stannard",
+	"town": "reedby",
+	"tidy": 0.85,
+	"paths": [
+		{"of": "flags", "line": [[-0.2, 21.3], [0.3, 16.1], [2.2, 9.2], [2.4, 7.0]], "wide": 1.5},
+		{"of": "worn", "line": [[2.4, 8.6], [-3.6, 7.4], [-7.6, 3.0], [-7.4, -3.6], [-2.4, -6.2], [5.4, -6.4], [6.4, -4.6]], "wide": 0.9}
+	],
+	"things": [
+		{"thing": "oars", "at": [-16.0, 0.7], "faces": 60, "how": {"count": 4}},
+		{"thing": "oars", "at": [-15.4, 3.3], "faces": 23, "how": {"count": 1}},
+		{"thing": "oars", "at": [-13.4, 8.0], "faces": -29, "how": {"count": 3}},
+		{"thing": "oars", "at": [-11.4, 10.6], "faces": -33, "how": {"count": 3}},
+		{"thing": "oars", "at": [-8.9, 13.9], "faces": -40, "how": {"count": 1}},
+		{"thing": "oars", "at": [-5.8, 16.2], "faces": -60, "how": {"count": 1}},
+		{"thing": "oars", "at": [3.9, 16.5], "faces": 51, "how": {"count": 2}},
+		{"thing": "oars", "at": [7.4, 13.4], "faces": 26, "how": {"count": 2}},
+		{"thing": "oars", "at": [9.6, 10.2], "faces": 54, "how": {"count": 3}},
+		{"thing": "oars", "at": [10.7, 6.1], "faces": -42, "how": {"count": 2}},
+		{"thing": "oars", "at": [11.8, 2.9], "faces": -60, "how": {"count": 4}},
+		{"thing": "oars", "at": [13.3, -2.8], "faces": 44, "how": {"count": 2}},
+		{"thing": "copper", "at": [-4.6, 6.0], "faces": 0, "how": {"holds": "soil"}},
+		{"thing": "net_heap", "groups": [{"at": [-6.8, 5.6], "count": 1, "faces": 0}, {"at": [-3.4, 4.9], "count": 1, "faces": 0}], "apart": 1.4, "how": {"wide": 1.2}},
+		{"thing": "slate", "at": [4.9, 7.6], "faces": 14, "how": {"text": "NOBODY OWNS THE LAKE.\nSEE UNDER: OARS", "letters": 0.055, "wide": 0.95, "high": 0.5}},
+		{"thing": "bench", "at": [4.0, 4.7], "faces": 6, "how": {"of": "backed", "long": 1.7}},
+		{"thing": "fog_voice", "at": [5.8, 9.4], "faces": -16, "how": {"of": "bell"}},
+		{"thing": "mooring_post", "at": [-1.6, 8.4], "faces": 0, "how": {"high": 2.1}},
+		{"thing": "crate", "groups": [{"at": [8.9, 3.4], "count": 2, "faces": 8}], "apart": 1.0, "how": {"text": "NOT YOURS"}},
+		{"thing": "firewood", "at": [10.0, -1.2], "faces": 92, "how": {"long": 2.2, "high": 1.1}}
+	],
+	"beds": [
+		{"line": [[-2.6, -8.4], [1.6, -9.6], [6.4, -8.8]], "wide": [1.7, 2.5, 1.8], "rim": "stones", "rows": [{"plant": "leek", "gap": 0.12}, {"plant": "leek", "gap": 0.12}, {"plant": "leek", "gap": 0.12}, {"plant": "leek", "gap": 0.12}, {"plant": "leek", "gap": 0.12}]}
+	],
+	"patches": [
+		{"at": [2, 9], "size": [14, 8], "gap": 1, "grass": 0.45}
+	],
+	"stands": {"gate": [-0.4, 22.7], "door": [2.4, 7.8], "yard": [-2.2, 6.4], "garden": [1.2, -7.4], "back": [4.0, -6.0]}
+}

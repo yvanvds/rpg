@@ -86,8 +86,9 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 
 | In the file | What it is |
 |---|---|
-| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. |
+| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). |
 | `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
+| `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
 | `greens` | Land of everybody, `around` which its outline goes. Its grass is kept short. |
@@ -104,6 +105,30 @@ bends round the Merrydews, who were there first. The green with the well lies wh
 middle of it. From there it goes down to a ford in the brook, with a footbridge beside it. The two houses of mead
 do not look at each other, and have the cooper between them. Dunnock lives alone at the end of a path over the brook. **[The museum](../towns/honeywell.md#the-museum)** (#498) lies in a field at the south-west
 edge, about 44 by 42 m round `-3156,1467`. The path to it goes behind the Thrupps' and comes in at its east side, at `-3136,1465`.
+
+### A town on a lake
+
+New with [Reedby](../../data/world/towns/reedby.json) (#500), and drawn in the same order. Two roads came to the water and
+went no further; what was unloaded between them became the landing. Then:
+
+- **Who came first is on the bank** that stays dry in spring. Who came later, was poor or wanted to be alone drove piles:
+  five households live over the shallows, and Bodkin Plum in a crate on a leg.
+- **The Planks go where a pile would go in**, so they bend, and are nowhere as wide as a step before. They go from the
+  landing past the Daces, the alehouse and the Sallows to Isaac Thole, 75 m out. Behind the alehouse another goes to the
+  Stoops, and from there back to the shore by the boatyard.
+- **All stands as high over the lake**: the planks 0.55 m (`DECK` in [`town_plan.py`](../../tools/worldgen/town_plan.py)), a
+  house as much as its `over` says. Nothing is dug for it, and no stones go under it. A house on the land must stand at
+  least 0.15 m over the lake, or the tool says so.
+- **The planks of the town are one piece**, with what stands on them and what is moored within 3.6 m of their middle.
+- **No reed or lily grows through them**, nor through a house.
+- **Its land has ditches with pollards**, where Honeywell has hedges: `edges`, `hedge_trees` and `lone` of a town in
+  [`farmland.json`](world-building.md#the-farmland).
+
+**Out of the water** one gets over the landing and the whole shore, and over steps: nine of them on the walkways and
+at the houses. The bed is 0.4 m under the water at the shore, 1 m at the alehouse and 1.7 m at Thole's.
+
+**Free for [the walking boat](../towns/reedby.md#the-walking-boat)**: the shore east of the Tumblewicks, about 24 by 26 m
+round `-4012,1823`.
 
 ## The order
 

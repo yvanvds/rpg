@@ -15,10 +15,10 @@ const REACH := 17.0
 const STRENGTH := 5.0
 ## What is left of it by day.
 const BY_DAY := 0.25
-## Metres from the camera from which on it is less, and over how many of them; and from where on it throws no shadows.
+## Metres from the camera from which on it is less, and over how many of them; and between which its shadows go.
 const LESS_FROM := 400.0
 const LESS_OVER := 250.0
-const SHADOWS := 38.0
+const SHADOWS := Vector2(70.0, 110.0)
 ## How much of it comes and goes, and how many metres it moves.
 const FLICKERS := 0.3
 const MOVES := 0.07
@@ -68,7 +68,8 @@ func _set_up() -> void:
 	distance_fade_enabled = true
 	distance_fade_begin = LESS_FROM
 	distance_fade_length = LESS_OVER
-	distance_fade_shadow = SHADOWS
+	# The shadows go by themselves (_fade_shadows): with this they would go over as many metres as the light does.
+	distance_fade_shadow = LESS_FROM + LESS_OVER
 	_noise.frequency = 1.0
 	_noise.fractal_octaves = 3
 	_process(0.0)
@@ -80,6 +81,16 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_fade_shadows()
 	var flickers := 1.0 + FLICKERS * (1.4 * _noise.get_noise_1d(_time * 2.6) + 0.5 * _noise.get_noise_1d(200.0 + _time * 9.0))
 	light_energy = STRENGTH * burns * flickers * lerpf(1.0, BY_DAY, SunCycle.shown_twilight)
 	position = _foot + Vector3(_noise.get_noise_1d(50.0 + _time * 1.9), HIGH * lerpf(0.7, 1.0, minf(burns, 1.0)) + 1.5 * MOVES * _noise.get_noise_1d(90.0 + _time * 2.3), _noise.get_noise_1d(130.0 + _time * 1.7)) * Vector3(MOVES, 1.0, MOVES) * _size
+
+
+## Shadows are dear: all that grows is drawn once more for them, however little one sees of them (#522).
+func _fade_shadows() -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return
+	shadow_opacity = 1.0 - smoothstep(SHADOWS.x, SHADOWS.y, camera.global_position.distance_to(global_position))
+	shadow_enabled = shadow_opacity > 0.0

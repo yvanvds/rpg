@@ -1,0 +1,14 @@
+{
+	"_comment": "The Stoops' house, that has walked a little and left its old piles behind. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/stoop.scn from it.",
+	"town": "reedby",
+	"household": "stoop",
+	"seed": 5015,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.2, "hearth": "slabs", "stair_side": "plaster", "stair_rail": "sticks", "stair_steps": "solid", "hearth_side": "left"},
+		"kitchen": {"deep": 5.4, "long": 7.2, "pitch": 1.25, "walls": 2.6, "eaves": 0.65, "ends": {"left": "half_hip"}, "chimney": "leaning", "lid": [1.0, 1.2], "clad": {"back": "tar"}},
+		"chamber": {"long": 3.4},
+		"loft": {"stair_up": "left"},
+		"girls_room": {"deep": 4.0, "walls": 2.5, "clad": {"right": "tar"}}
+	}
+}

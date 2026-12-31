@@ -1,0 +1,12 @@
+{
+	"_comment": "The Withers weave mats: long and low, with a porch along the front. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/withers.scn from it.",
+	"town": "reedby",
+	"household": "withers",
+	"seed": 5014,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.3, "hearth": "skep"},
+		"room": {"deep": 5.2, "long": 7.4, "pitch": 1.22, "walls": 2.75, "eaves": 0.5, "ends": {"right": "hip"}, "chimney": "cowl", "porch": "along"},
+		"loom_room": {"long": 5.6, "ends": {"left": "hip"}}
+	}
+}

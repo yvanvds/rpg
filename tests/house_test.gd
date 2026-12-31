@@ -33,6 +33,10 @@ var _looks_round := 4.0
 var _by := 0.125
 ## What is lower than this one steps over.
 var _steps_over := 0.4
+## So tall is who walks, for what they fit under.
+var _tall := WayRound.TALLEST
+## So near to a wall or a ceiling the camera's eye may be.
+var _eye := 0.06
 
 
 func before_all() -> void:
@@ -251,6 +255,15 @@ func _go_through(door: HouseDoor, with_it: bool) -> String:
 	return await _walk_to(door.threshold() + way * BEFORE)
 
 
+## What the player stands against, and where.
+func _touches() -> String:
+	var found := PackedStringArray()
+	for i in _player.get_slide_collision_count():
+		var hit := _player.get_slide_collision(i)
+		found.append("%s at %s" % [_look.get_path_to(hit.get_collider()), hit.get_position()])
+	return ", ".join(found)
+
+
 ## [param at], as high as the floor is there: those of a house are level.
 func _on_floor(at: Vector3) -> Vector3:
 	return at
@@ -264,14 +277,14 @@ func _walk_to(point: Vector3, reach := REACH, goes_round := true) -> String:
 	var hidden := 0
 	var near := PhysicsShapeQueryParameters3D.new()
 	near.shape = SphereShape3D.new()
-	(near.shape as SphereShape3D).radius = 0.06
+	(near.shape as SphereShape3D).radius = _eye
 	near.exclude = [_player.get_rid()]
 	var problem := ""
 	var stands := 0
 	var was := Vector3.INF
 	var ways: Array[Vector3] = []
 	if goes_round:
-		ways = WayRound.turns(_player, point, _looks_round, _by, _steps_over, _on_floor)
+		ways = WayRound.turns(_player, point, _looks_round, _by, _steps_over, _on_floor, _tall)
 	ways.append(point)
 	# Time for the whole way there, and not only for how far it is.
 	var far := _player.global_position.distance_to(ways[0])
@@ -304,7 +317,7 @@ func _walk_to(point: Vector3, reach := REACH, goes_round := true) -> String:
 		elif hidden > 30:
 			problem = "one does not see who is at %s from %s" % [at, eye]
 		elif left <= 0:
-			problem = "stuck at %s on the way to %s, by %s" % [at, point, ways]
+			problem = "stuck at %s on the way to %s, by %s, against %s" % [at, point, ways, _touches()]
 		before = at.y
 		# Against a wall right beside it: that is there too.
 		stands = stands + 1 if at.distance_to(was) < 0.002 else 0

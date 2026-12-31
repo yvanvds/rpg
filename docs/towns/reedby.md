@@ -4,7 +4,8 @@ For the owner, to get to know them (#499). The source is
 [`data/towns/reedby.json`](../../data/towns/reedby.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down).
-**Nobody here is in the game yet, and no house is built.** These people were Claude's proposal; the owner approved them on 2026-12-30.
+**The town is built** (#500), with all 20 houses, and nobody lives in it yet: [how it is laid out](../design/towns.md#a-town-on-a-lake). The walking boat
+is not there; its place is kept free. One can also walk through each house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
 
 ## The town
 

@@ -9,6 +9,7 @@ extends GutTest
 ## - The grass, the water and the light of the hill stay out.
 
 const SCENE := preload("res://scenes/world/continent.tscn")
+const WALK := preload("res://scenes/debug/world_walk.tscn")
 const Shape := preload("res://tests/test_cave_shape.gd")
 const TEST_ROOT := "user://test_saves/caves"
 const SCRATCH := "user://test_caves"
@@ -296,3 +297,48 @@ func test_the_light_from_outside_ends_in_the_cave() -> void:
 	assert_almost_eq(chamber.ambient_color.get_luminance(), Cave.LEAST_LIGHT.get_luminance(), 0.01, "nor on what stands in it")
 	assert_gt((probes.front() as ReflectionProbe).ambient_color.get_luminance(), 1.5 * chamber.ambient_color.get_luminance(), "and some near the mouth")
 	assert_eq(caves.daylight_at(Vector3(START.x, 20, START.y)), 1.0)
+
+
+## A light with shadows has the whole world's trees drawn once more, from however far (#522).
+func test_the_lamps_cost_nothing_from_afar() -> void:
+	await _start(CharacterAppearance.preset("human"))
+	var with_shadows := _cave().find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.shadow_enabled)
+	assert_eq(with_shadows.size(), Shape.data().lamps.size(), "the lamps")
+	assert_gt(with_shadows.size(), 0)
+	for lamp: OmniLight3D in with_shadows:
+		assert_true(lamp.distance_fade_enabled)
+		var gone := lamp.distance_fade_begin + lamp.distance_fade_length
+		assert_lt(gone, Cave.FAR, "it is out before the mouth is painted dark")
+		assert_gt(lamp.distance_fade_begin, 80.0, "but not where one sees its light")
+		assert_gte(lamp.distance_fade_shadow, gone, "and till then it does not shine through the rock")
+
+
+## The walk on the continent (scenes/debug/world_walk.tscn) at an hour that one asks for (#525).
+func test_the_rock_is_as_dark_at_night_in_the_walk_as_in_the_game() -> void:
+	await _start(CharacterAppearance.preset("human"))
+	_clock.paused = true
+	await wait_process_frames(2)
+	var by_day := _light_on_rock(_continent.caves)
+	_clock.set_time(23.0)
+	await wait_process_frames(2)
+	var in_game := _light_on_rock(_continent.caves)
+	assert_lt(in_game, by_day * 0.7, "it is dark in the game")
+	_continent.free()
+	var walk := WALK.instantiate()
+	walk.read_arguments = false
+	walk.world = SCRATCH.path_join("world")
+	walk.layout = SCRATCH.path_join("layout.json")
+	walk.caves_file = SCRATCH.path_join("caves.json")
+	for with: StringName in [&"with_grass", &"with_trees", &"with_rocks", &"with_wonders", &"with_meadows", &"with_fields", &"with_towns"]:
+		walk.set(with, false)
+	walk.hour = 23.0
+	add_child_autofree(walk)
+	await wait_process_frames(2)
+	assert_eq(walk.problem, "")
+	assert_almost_eq(_light_on_rock(walk.caves), in_game, 0.02)
+
+
+## How light the rock of the cave is before its share of the daylight is taken: that of its last probe.
+func _light_on_rock(caves: Caves) -> float:
+	var probes := caves.get_caves()[0].find_children("*", "ReflectionProbe", true, false)
+	return (probes.back() as ReflectionProbe).ambient_color.get_luminance()

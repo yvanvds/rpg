@@ -726,6 +726,7 @@ continent, and not yet in the village, whose shallow river they still walk throu
   skips the 7 cm on either side of the surface, so that no frame shows half of each
   (#296). That holds for every frame drawn, also those between two physics steps, and once
   through it stays on that side while the mouse turns it (#322). What it sees below is [the view under water](world-building.md#under-water).
+- **Steps out of deep water carry who swims against them** (#500): at a landing stage one holds forward, and walks out.
 - **A bank steeper than 45°** cannot be climbed out of the water, as it can't be on land: swim
   on to a place where the shore is less steep.
 

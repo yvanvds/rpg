@@ -14,6 +14,7 @@ is laid out. All 13 households of Honeywell have a plot (#495). They lie round t
 godot scenes/debug/house_look.tscn -- --house brindle --at gate      # or yard, garden, back, door: the places that the plot names
 godot scenes/debug/house_look.tscn -- --house brindle --slope 6      # on land that falls 6 degrees
 godot scenes/debug/house_look.tscn -- --house all                    # all of them, along a lane
+godot scenes/debug/house_look.tscn -- --town reedby                  # those of one town
 godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house alone
 godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
 ```
@@ -49,6 +50,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
 | `paths` | Each a `line`, `wide` metres, `of` `worn` earth, `flags`, `cobbles`, `gravel`, `mud` or `straw`. `ruts`: the track of a cart, so many metres wide. |
 | `ground` | A piece of ground `of` one of those, `at` a place with a `size`, or `around` a line. `soft`: how wide its edge is; `much`: how bare it is. `grass`: how high that is there, 1 as elsewhere, for a lawn. Its rim wavers; `wild`: how much. |
+| `decks` | Floors of planks on piles: see [over the water](#over-the-water). |
 | `beds` | Along a bent `line`, `wide` metres (or a list: how wide from its begin to its end); or `at`, `size`, `turn`. A `rim` of `boards`, `stones`, `wattle` or `none`, and its `rows`, each with a `plant`, the `gap` between two, `from` and `to` which part of the row, `sown` when it was scattered, `picked` for what is harvested already, and a `label`. `weeds`: how many, against what is usual. |
 | `rows` | A `plant` along a `line`, or `by` an edge (its number), so many metres `aside`. |
 | `patches` | A `plant` that grows as it likes, over an area or along a `line`, thicker here and thinner there; `strays`: how far some got. Or only its `grass`. |
@@ -67,6 +69,8 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   `rails`, `boards`.
 - **It only says where the garden ends**: `hoops` of barrels, a `string` between sticks, and the `rope` with knots that
   a man who can't see goes along. One steps over the first two and ducks under the last; only its posts are solid.
+- **In a town on a lake** (#500): `net` on poles, `reed` on end, `thatched` boards, low walls of `bricks`, and `parts` of
+  something that isn't there yet, which lie on the ground in a line.
 
 It follows the ground, step by step, and goes into it.
 
@@ -125,6 +129,28 @@ of two triangles each, which the shader moves, so they cost next to nothing; fro
 
 **One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. How loud it is follows
 [the volume](settings.md#sound) in the settings.
+
+## Over the water
+
+A town on a lake (#500, Reedby) has yards of planks. What is new for that is in `tools/plots/plot_lake.gd`:
+
+- **A deck** goes along a bent `line` and is so `wide` (or a list: from its begin to its end), `up` metres high against
+  where the house stands. Its planks are no two as long or as wide and lie as they were nailed; its piles stand as far
+  apart as somebody could reach, go down into the bed, and some of them stand out over it, for a boat. `rail`: at which
+  sides it has one (`left`, `right`), `from` and `to` along which part. `ramp`: at which end (`begin`, `end`) it comes
+  down to the shore.
+- **A deck is the ground** for all that stands on it.
+- **What floats** (a `boat`, a `raft`, a `mooring_post`) lies at the height of the water. The world says how high that is;
+  for the scene in which one looks at a plot, its `lake` does: `level`, `bed`, and for one at the shore `from` and `to`,
+  the places between which the ground falls to that bed.
+- **Whoever falls in gets out** over `landing_steps`: they begin at the edge of a deck and go down so far that a swimmer's
+  feet find them. Every deck has some, or a shore.
+- **The yards**: `boat` (on the water, on its keel, on its side, upside down or as ribs), `slip`, `net_rack`,
+  `net_heap`, `water_mark` (a trunk in which each spring somebody cut how high the lake stood), `eel_trap`, `fish_rack`, `reed_tent`, `reed_stack`, `rushes`, `mats`, `teaching_roof`, `hoist`, `scale`,
+  `jars`, `pond`, `nest_boxes`, `fishing_rods`, `oars`, `fog_voice` (what each house makes a noise with in fog),
+  `tray_rails`, `crane` and `covered`.
+
+A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it is a veil, so that it doesn't flicker.
 
 ## What grows
 

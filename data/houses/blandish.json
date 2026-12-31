@@ -1,0 +1,12 @@
+{
+	"_comment": "Mercy Blandish's hut of reed, that leans as if it listens. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/blandish.scn from it.",
+	"town": "reedby",
+	"household": "blandish",
+	"seed": 5012,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "leans": 0.5, "hearth": "clay", "hearth_side": "right"},
+		"room": {"deep": 4.4, "long": 5.6, "pitch": 1.4, "walls": 2.55, "eaves": 0.6, "hearth_at": "end", "ends": {"right": "hip", "left": "half_hip"}, "chimney": "leaning", "windows": 2},
+		"ivos_room": {"long": 3.2, "deep": 2.7}
+	}
+}

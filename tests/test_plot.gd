@@ -1,6 +1,6 @@
 extends GutTest
 ## A plot in the game (#495; docs/design/plots.md): its lanterns are lit at dusk, its gates open towards the house and can close by themselves, and what grows on it is drawn far less finely from afar. And each household of
-## Honeywell has its own, described, no two gardens the same.
+## a town has its own, described, no two gardens the same.
 
 const DATA := "res://data/plots/%s.json"
 
@@ -15,17 +15,20 @@ func after_each() -> void:
 	SunCycle.shown_twilight = _was
 
 
-func test_every_household_of_honeywell_has_a_plot_of_its_own() -> void:
+func test_every_household_has_a_plot_of_its_own() -> void:
 	var gardens := {}
 	var edges := {}
+	var in_town := {"honeywell": 0, "reedby": 0}
 	for file in DirAccess.get_files_at("res://assets/houses"):
 		if not file.ends_with(".scn"):
 			continue
 		var id := file.get_basename()
 		assert_true(FileAccess.file_exists(DATA % id), id)
 		var plot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA % id))
-		assert_eq(plot.household, id)
-		assert_eq(plot.town, "honeywell")
+		assert_true(in_town.has(plot.get("town")), id)
+		# Two towns can have a household of the same name.
+		assert_true(plot.household == id or "%s_%s" % [plot.household, plot.town] == id, id)
+		in_town[plot.town] += 1
 		for place: String in ["gate", "door", "yard", "garden", "back"]:
 			assert_true(plot.stands.has(place), "%s has no %s" % [id, place])
 		var grows := {}
@@ -34,10 +37,12 @@ func test_every_household_of_honeywell_has_a_plot_of_its_own() -> void:
 				grows[one.plant] = true
 		var kinds := grows.keys()
 		kinds.sort()
-		assert_false(gardens.has(kinds), "%s has the garden of %s" % [id, gardens.get(kinds, "")])
-		gardens[kinds] = id
+		if not kinds.is_empty():
+			assert_false(gardens.has(kinds), "%s has the garden of %s" % [id, gardens.get(kinds, "")])
+			gardens[kinds] = id
 		edges[str(plot.get("edge", []).map(func(edge: Dictionary) -> String: return edge.kind))] = true
-	assert_eq(gardens.size(), 13)
+	assert_eq(in_town, {"honeywell": 13, "reedby": 20})
+	assert_gt(gardens.size(), 24, "over the water some have none")
 	assert_gt(edges.size(), 9, "what stands round them differs")
 
 

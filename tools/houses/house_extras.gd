@@ -7,6 +7,7 @@ extends RefCounted
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseRoof := preload("res://tools/houses/house_roof.gd")
+const HouseShore := preload("res://tools/houses/house_shore.gd")
 const UP := Vector3.UP
 const DORMER_PITCH := 0.95
 ## A step of the stair on the outside: so many up to a floor, and how thick its treads are.
@@ -32,6 +33,7 @@ func build() -> void:
 			"dormer": _build_dormer(opening)
 			"hatch": _build_hatch(opening)
 			"counter": _build_counter(opening)
+			"cupboard": HouseShore.new(shape).build_cupboard(opening)
 	for one in plan.boarded:
 		_build_boarded(one)
 	for stair in plan.outside_stairs:

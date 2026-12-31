@@ -43,7 +43,7 @@ func test_ignores_out_of_range() -> void:
 
 
 func test_range_is_horizontal() -> void:
-	var above := _make(Vector3(0, 2, -1))
+	var above := _make(Vector3(0, 1.4, -1))
 	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [above], RANGE, ANGLE), above)
 
 

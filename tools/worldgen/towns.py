@@ -31,6 +31,8 @@ DUG_FIRST, MOST_RAISED = 1.8, 1.4
 ROUND, BANK = 1.6, 0.6
 # How near a house is to what it may not stand in, in metres: the edge of a road and of the water, what stands or lies somewhere, a field, and another house.
 OFF = {"road": 0.6, "water": 4.0, "tree": 0.6, "rock": 0.3, "field": 0.5, "path": 0.8, "house": 1.5}
+# What is on the shore of a lake stands so far over it at least; and a house over the water may be so far outside the land of its settlement.
+DRY, OVER_THE_WATER = 0.15, 80.0
 AROUND, CELL = 7.0, 0.5  # Of the ground that finish_towns.gd gets, how far round the house it goes, and how fine it is.
 
 
@@ -52,10 +54,12 @@ def read_settings(folder=SETTINGS, layout=None):
         town_plan.check(name, about)
         for one in houses:
             what = f"{name}: {one.get('house', 'a house without a name') if isinstance(one, dict) else one}"
-            if not isinstance(one, dict) or set(one) - {"id"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
-                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", and nothing else")
+            if not isinstance(one, dict) or set(one) - {"id", "over"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
+                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\" and be \"over\" the water, and nothing else")
             if not (isinstance(one["at"], list) and len(one["at"]) == 2 and all(isinstance(v, (int, float)) for v in [*one["at"], one["faces"]])):
                 raise SettingsError(f"{what}: \"at\" is x and z, and \"faces\" the degrees from north over east that its front looks")
+            if "over" in one and not (isinstance(one["over"], (int, float)) and 0.2 <= one["over"] <= 4.0):
+                raise SettingsError(f"{what}: \"over\" is how many metres it stands over its lake, on piles: 0.2 to 4")
             one["id"] = one.get("id", one["house"])
             if one["id"] in known:
                 raise SettingsError(f"{what}: there are two {one['id']}; a house that stands twice needs an \"id\" of its own")
@@ -79,6 +83,24 @@ def plan_of(id, folder=SETTINGS, plots=town_plan.PLOTS):
     return plan if plan.is_laid_out() else None
 
 
+def lake_at(world, at):
+    """How high the lake is that is at the place [at] or, at most, a hundred metres from it; None without one."""
+    level = np.load(os.path.join(world, "water_level.npy"), mmap_mode="r")
+    pixel = tiles.Tiles.built(os.path.join(world, "ground"))[0].size / level.shape[0]
+    column, row = ((np.asarray(at, float) / pixel) + level.shape[0] / 2).astype(int)
+    for far in range(int(100.0 / pixel) + 1):
+        found = np.asarray(level[max(row - far, 0):row + far + 1, max(column - far, 0):column + far + 1])
+        if np.isfinite(found).any():
+            return float(np.nanmax(found))
+    return None
+
+
+def lake_of(world, plan):
+    """How high the lake is at which the town of the [plan] stands, when that has something over the water, and otherwise None."""
+    over = [one["at"] for one, _ in plan.places if "over" in one] + [deck["line"][0] for deck in plan.about.get("decks", [])] if plan is not None else []
+    return lake_at(world, over[0]) if over else None
+
+
 class Place:
     """Where a house stands: its front looks [faces] degrees from north over east, and its middle is [at]."""
 
@@ -99,12 +121,22 @@ class Place:
         return np.stack([x * self.cos - z * self.sin, z * self.cos + x * self.sin], axis=-1)
 
 
+def on_triangles(grid, values, x, z):
+    """The [values] on [grid] at places as the mesh of the ground has them: two triangles in each square, with the edge between them from its north-west to its south-east. What lies on the ground by the mean of the four
+    corners goes through it where the square is bent (#500)."""
+    column, row = (np.clip((np.asarray(at, float) - first) / grid.pixel, 0.0, grid.count - 1.001) for at, first in ((x, grid.x0), (z, grid.z0)))
+    i, k = row.astype(int), column.astype(int)
+    south, east = row - i, column - k
+    low, high = values[i, k], values[i + 1, k + 1]
+    return np.where(east > south, low + east * (values[i, k + 1] - low) + south * (high - values[i, k + 1]), low + south * (values[i + 1, k] - low) + east * (high - values[i + 1, k]))
+
+
 def ground_seen(place, level, first, last, ground, height):
     """The finished ground as finish_towns.gd wants it, from the place [first] to the [last] as they are seen from the [place], by the height [level]."""
     count = int(np.ceil(np.max(np.asarray(last) - first) / CELL)) + 1
     x, z = np.meshgrid(first[0] + np.arange(count) * CELL, first[1] + np.arange(count) * CELL)
     there = place.out(np.stack([x, z], axis=-1))
-    heights = farmland.at_places(ground, height, there[..., 0], there[..., 1]) - level
+    heights = on_triangles(ground, height, there[..., 0], there[..., 1]) - level
     return {"x": float(first[0]), "z": float(first[1]), "cell": CELL, "count": count, "heights": np.round(heights, 3).ravel().tolist()}
 
 
@@ -131,9 +163,10 @@ def away(outlines, x, z):
 
 
 class House:
-    """One that stands somewhere: [one] of the settings, with the [facts] of finish_towns.gd, on the [height] of a [ground], a grid of whole places of it."""
+    """One that stands somewhere: [one] of the settings, with the [facts] of finish_towns.gd, on the [height] of a [ground], a grid of whole places of it. One that is "over" the [lake], which is so high, stands on
+    its own piles, and nothing is dug for it."""
 
-    def __init__(self, one, facts, ground, height):
+    def __init__(self, one, facts, ground, height, lake=None):
         self.id, self.kind, self.facts, self.place = one["id"], one["house"], facts, Place(one["at"], one["faces"])
         self.outlines = [self.place.out(polygon) for polygon in facts["outline"]]
         x, z = ground.places()
@@ -144,6 +177,14 @@ class House:
         far = away(self.outlines, *fine)
         there = farmland.at_places(ground, height, *fine)
         under, near = there[far == 0.0], there[far < 0.5]
+        self.is_over = "over" in one
+        if self.is_over:
+            if lake is None or near.max() > lake + one["over"] - AGAINST:
+                raise SettingsError(f"{self.id} would stand over the water, and there is " + ("no lake" if lake is None else f"land there, {near.max() - lake:.1f} m over it"))
+            self.level = lake + one["over"]
+            self.falls = self.level - near.min()
+            self.dug = np.zeros(ground.shape)
+            return
         self.level = max(under.max() - UNDER, near.max() - AGAINST)
         self.falls = self.level - near.min()
         too_much = max(self.falls - FALLS, 0.0)
@@ -155,6 +196,8 @@ class House:
         if raised:
             least = self.level - FALLS - np.maximum(self.away - ROUND, 0.0) * 1.5 * BANK
             self.dug += np.maximum(least - height, 0.0)
+        if lake is not None and self.level < lake + DRY and near.min() < lake:
+            raise SettingsError(f"{self.id} would stand in the lake: on land, or \"over\" it on piles")
 
     def ground_round(self, ground, height):
         """The finished ground as finish_towns.gd wants it: seen from the house, by its height."""

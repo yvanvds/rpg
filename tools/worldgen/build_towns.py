@@ -92,8 +92,8 @@ def plot_stamp(one):
     return about.hexdigest()
 
 
-def plots_of(plan, placed, ground, height):
-    """What finish_towns.gd needs for each plot of a town and each piece of its common land, with where that stands: [(place, level, what)]."""
+def plots_of(plan, placed, ground, height, lake=None):
+    """What finish_towns.gd needs for each plot of a town and each piece of its common land, with where that stands: [(place, level, what)]. [lake]: how high the water is that the town stands at."""
     found = []
     by_id = {house.id: house for house in placed}
     for id, place in plan.lots:
@@ -104,6 +104,16 @@ def plots_of(plan, placed, ground, height):
         level = float(farmland.at_places(ground, height, *middle[:, None])[0])
         own = np.array([at for some in plot.values() if isinstance(some, list) for part in some for at in ([part["at"]] if "at" in part else part.get("line", part.get("around", [])))], float)
         found.append((towns.Place(middle, 180.0), level, {"name": name, "house": "", "plot": plot}, own))
+    planks = plan.planks()
+    if planks is not None:
+        if lake is None:
+            raise stands.SettingsError(f"{plan.id} has decks, and there is no lake")
+        name, middle, plot = planks
+        own = np.array([at for one in plot["decks"] for at in one["line"]] + [one["at"] for one in plot["things"]], float)
+        found.append((towns.Place(middle, 180.0), lake + town_plan.DECK, {"name": name, "house": "", "plot": plot}, own))
+    if lake is not None:
+        for _, level, what, _ in found:
+            what["plot"] = {**what["plot"], "water": round(lake - float(level), 3)}
     return [(place, level, {**what, "ground": towns.ground_seen(place, level, own.min(axis=0) - 5.0, own.max(axis=0) + 5.0, ground, height)}) for place, level, what, own in found]
 
 
@@ -141,7 +151,7 @@ def ground_of(some, tiles, plan=None):
 
 
 def names_of_plots(standing, plans):
-    return {name for id in standing if plans[id] is not None for name in [*(f"{one}_plot" for one in plans[id].plots), *(name for name, *_ in plans[id].commons())]}
+    return {name for id in standing if plans[id] is not None for name in [*(f"{one}_plot" for one in plans[id].plots), *(name for name, *_ in plans[id].commons() + ([plans[id].planks()] if plans[id].planks() else []))]}
 
 
 def in_the_way(house, others, dug, ground, there, fields):
@@ -210,7 +220,7 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         if not ones:
             raise stands.SettingsError(f"{id}.json has no houses: a town without them needs no file")
         for one in ones:
-            if np.hypot(*(np.array(one["at"]) - there.places[id]["at"])) > there.places[id].get("radius", 100.0):
+            if np.hypot(*(np.array(one["at"]) - there.places[id]["at"])) > there.places[id].get("radius", 100.0) + (towns.OVER_THE_WATER if "over" in one else 0.0):
                 raise stands.SettingsError(f"{one['id']} stands outside the land of {id}")
         if some is None or id not in before["towns"] or some.reach(ground_of(ones, tiles, plans[id])):
             again.append(id)
@@ -224,19 +234,21 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         say(f"cut {', '.join(new)}")
 
     laid = {}
+    # Only a town that has something over the water looks for a lake.
+    lakes = {id: towns.lake_of(world, plans[id]) for id in again}
     for id in again:
         ground = ground_of(standing[id], tiles, plans[id])
         height = np.nan_to_num(tiles.read(ground), nan=-1000.0)
         placed = []
         for one in standing[id]:
             with open(os.path.join(out, f"{one['house']}.json"), encoding="utf-8") as f:
-                house = towns.House(one, json.load(f), ground, height)
+                house = towns.House(one, json.load(f), ground, height, lakes[id])
             if house.dug.min() < -towns.MOST_DUG:
                 raise stands.SettingsError(f"{house.id}: the ground falls {house.falls:.1f} m under it, and {-house.dug.min():.1f} m would have to be dug away: move it, or turn it")
             stops = in_the_way(house, placed, house.dug, ground, there, fields)
             if stops:
                 raise stands.SettingsError(f"{house.id} can't stand there: it would be in {stops}")
-            say(f"{house.id} stands in {id}, {house.level:.2f} m high; the ground falls {house.falls:.2f} m under it" + (f", and {-house.dug.min():.2f} m of it is dug away" if house.dug.min() < 0 else "") + (f", and it is raised by {house.dug.max():.2f} m" if house.dug.max() > 0 else ""))
+            say(f"{house.id} stands in {id}, {house.level:.2f} m high; the {'bed' if house.is_over else 'ground'} falls {house.falls:.2f} m under it" + (f", and {-house.dug.min():.2f} m of it is dug away" if house.dug.min() < 0 else "") + (f", and it is raised by {house.dug.max():.2f} m" if house.dug.max() > 0 else ""))
             placed.append(house)
         if plans[id] is not None:
             low, high = np.array([ground.x0, ground.z0]), np.array([ground.x0, ground.z0]) + (ground.count - 1) * ground.pixel
@@ -265,10 +277,13 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         if plans[id] is not None:
             path = os.path.join(out, f"{id}_kept.bin")
             kept = plans[id].kept(*ground.places(), 0.5 + 0.5 * fractal(*ground.places(), 1, "town", 23.0, 2))
+            if lakes[id] is not None:
+                # The bed of the lake is nobody's: sand and mud, as it was.
+                kept *= np.clip((height - lakes[id]) / 0.3, 0.0, 1.0).astype("<f4")
             changed |= not os.path.exists(path) or not np.array_equal(np.fromfile(path, "<f4"), kept.ravel())
             kept.tofile(path)
-        of_plots[id] = plots_of(plans[id], placed, ground, height + dug) if plans[id] is not None else []
-        feet += [{"name": house.id, "house": house.kind, "seed": i + 1, "ground": house.ground_round(ground, height + dug)} for i, house in enumerate(placed)]
+        of_plots[id] = plots_of(plans[id], placed, ground, height + dug, lakes[id]) if plans[id] is not None else []
+        feet += [{"name": house.id, "house": house.kind, "seed": i + 1, "ground": house.ground_round(ground, height + dug)} for i, house in enumerate(placed) if not house.is_over]
         about = {"id": id, "ground": {"x": ground.x0, "z": ground.z0, "cell": ground.pixel, "count": ground.count}, "houses": [
             {"id": house.id, "house": house.kind, "at": [float(house.place.at[0]), round(float(house.level), 3), float(house.place.at[1])], "turn": round(float(house.place.turn), 5)} for house in placed]}
         if plans[id] is not None:
@@ -278,7 +293,7 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         # The streets are painted on the ground.
         changed |= (was or {}).get("streets") != about.get("streets")
         abouts[id] = about
-    known = {one["id"] for ones in standing.values() for one in ones}
+    known = {one["id"] for ones in standing.values() for one in ones if "over" not in one}
     for name in os.listdir(out):
         if name.endswith("_foot.scn") and (name[:-9] not in known or name[:-9] in {foot["name"] for foot in feet}):
             os.remove(os.path.join(out, name))
@@ -311,7 +326,7 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
             high.tofile(os.path.join(out, f"{id}_grass.bin"))
             abouts[id]["grass"] = {"x": x, "z": z, "cell": GRASS, "count": side}
             abouts[id]["plots"] = [{"name": what["name"], "id": what["name"].removesuffix("_plot") if what["name"].endswith("_plot") else "", "house": what["name"][:-5] if what["house"] else "", "at": [float(place.at[0]), round(float(level), 3), float(place.at[1])], "turn": round(float(place.turn), 5),
-                                    "reaches": facts[what["name"]]["reaches"], "stands": facts[what["name"]]["stands"]} for place, level, what in some]
+                                    "reaches": facts[what["name"]]["reaches"], "stands": facts[what["name"]]["stands"], **({"decks": facts[what["name"]]["decks"]} if "decks" in facts[what["name"]] else {})} for place, level, what in some]
         with open(os.path.join(out, f"{id}.json"), "w", encoding="utf-8") as f:
             json.dump(abouts[id], f, indent=1)
             f.write("\n")

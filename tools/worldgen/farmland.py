@@ -30,7 +30,7 @@ PIXEL = 1.0  # metres from place to place of the map of the fields
 DUG = 2.0  # and of what is dug or raised: that of the ground
 WAY = 2.0  # and of the land on which a footpath looks for its way
 SMOOTH = 2.2  # metres over which the line between two fields is made smooth
-SETTINGS_OF_TOWN = {"seed": 1, "core": [80, 100], "reach": 400, "grows": None, "paths": [], "things": {}}
+SETTINGS_OF_TOWN = {"seed": 1, "core": [80, 100], "reach": 400, "grows": None, "paths": [], "things": {}, "edges": {}, "hedge_trees": {}, "lone": {}}
 OUTSIDE = ("road", "town", "water", "wild")  # what a field can end at, beside another field
 THINGS = ("scarecrow", "haystack", "haycock", "barn", "trough", "lone_tree")
 LIKES = ("level", "steep", "dry", "sunny", "by_water", "by_town", "far")
@@ -39,9 +39,12 @@ REGION = "farmland"  # the region of meadows.json whose parts lie in the fields
 ROUGH = 0  # the number of what is no field
 FADES = 3.2  # metres round a trunk in which nothing is dug, and as many more over which it sets in
 STILE, PLANK = 1.05, 1.0  # half of how wide a hedge or a fence is open for a stile, and a ditch for a plank
+ALONG_DITCH = 13.0  # and about so many along a ditch
+BY_PATH = 1.9  # metres that such a tree is from the middle of a footpath at least
 IN_ROW = 11.0  # metres from tree to tree in a row
 CORNER = 3.2  # metres from where two borders meet that a footpath crosses neither
 IN_GATE = 1.3  # metres from the middle of a gate at which a footpath goes through it
+BY_LAKE = 0.32  # metres that a field is over a lake at least
 BRIDGE_ENDS = 1.3  # metres that a footbridge goes on over each bank
 
 
@@ -68,6 +71,10 @@ def read_settings(path=SETTINGS):
         unknown = set(town["grows"]) - set(settings["grows"]) | set(town["things"]) - set(THINGS)
         if unknown:
             raise SettingsError(f"farmland.json: {id} has an unknown {', '.join(sorted(unknown))}")
+        # What lies between its fields and what stands in its hedges and alone, where that is not what it is elsewhere (#500).
+        unknown = set(town["edges"]) - set(settings["edges"]) | {kind for some in town["edges"].values() for kind in some} - set(settings["kinds"]) | (set(town["hedge_trees"]) | set(town["lone"])) - set(settings["trees"])
+        if unknown:
+            raise SettingsError(f"farmland.json: {id} has an unknown {', '.join(sorted(unknown))}")
         if any(len(path["through"]) < 2 for path in town["paths"]):
             raise SettingsError(f"farmland.json: a path of {id} needs a beginning and an end")
     return settings
@@ -76,12 +83,13 @@ def read_settings(path=SETTINGS):
 class Around:
     """The land round a town, as the fields need it: [grid], of PIXEL metres; the [height] on the ground's own grid that goes farther; [water] and [roads] as lines of x, z and width; [trees] and
     [rocks] as x, z and how wide each is; and where a [wood] is, on [grid], in which no field lies; how the fields of this land lie, in radians; and where a path comes to each of the other [towns]. With the [plan] of the
-    town (town_plan.Plan) its land is what that takes; without one it is a round piece of land."""
+    town (town_plan.Plan) its land is what that takes; without one it is a round piece of land. [lake]: how high the lake is that it lies at, if it does. [footpaths]: the lines of those that other towns
+    have already laid, for they can come through this land."""
 
-    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None):
+    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None, lake=None, footpaths=()):
         self.at, self.grid, self.ground, self.height = at, grid, ground, height
         self.water, self.roads, self.trees, self.rocks, self.wood, self.field_way, self.towns = water, roads, np.reshape(trees, (-1, 3)), np.reshape(rocks, (-1, 3)), wood, field_way, towns or {}
-        self.plan = plan
+        self.plan, self.lake, self.footpaths = plan, lake, footpaths
 
     def height_at(self, x, z):
         return at_places(self.ground, self.height, x, z)
@@ -171,6 +179,8 @@ class Farm:
         self.within = self.away < reach
         ragged = 1.0 + 0.6 * fractal(x, z, self.seed, "off", 23.0, 2)
         self.able = ~self.core & (self.to_road > off["road"] * ragged) & (self.to_water > off["water"] * ragged) & (self.to_wood > off["wood"] * ragged) & (self.to_rock > off["rock"])
+        if around.lake is not None:
+            self.able &= at_places(around.ground, around.height, x, z) > around.lake + BY_LAKE * ragged
         self.able &= self.slope < self.settings["fields"]["steepest"] + 2.0 * fractal(x, z, self.seed, "steep", 60.0, 2)
 
     # -- The fields ----------------------------------------------------------------
@@ -328,7 +338,7 @@ class Farm:
                 continue
             fields = [int(one) for one in (a, b) if one > 0]
             beside = self._beside(line, fields)
-            kinds = self.settings["edges"][beside]
+            kinds = self.town["edges"].get(beside) or self.settings["edges"][beside]
             kind = str(self.random.choice(list(kinds), p=np.array(list(kinds.values())) / sum(kinds.values())))
             self.edges.append({"fields": fields, "beside": beside, "kind": kind, "line": line, "open": []})
         self._hang_gates()
@@ -440,6 +450,8 @@ class Farm:
             # Another goes along it where it can.
             near = off_lines(grid, [np.column_stack([line, np.zeros(len(line))])]) < 1.6
             cost = np.where(near, np.minimum(cost, 0.45), cost)
+        # Those of other towns stay as they are, but what is between the fields is open for them, and nothing grows on them.
+        self.paths += [{"id": None, "line": np.asarray(line, float)[:, :2]} for line in around.footpaths]
 
     @staticmethod
     def _way(grid, cost, start, end):
@@ -484,6 +496,8 @@ class Farm:
                         edge["open"].append((along, half, how))
                         self.crossings.append({"kind": how, "at": point, "way": float(way + np.pi / 2), "over": edge["kind"]})
                     fixed.append((place, np.array(point), normal))
+            if path["id"] is None:
+                continue
             for line in self.around.water:
                 for along, place in crossings_of(line[:, :2], path["line"]):
                     point, way = _on(line[:, :2], along)
@@ -698,14 +712,33 @@ class Farm:
                     aside = random.normal(0.0, 0.24)
                     x, z = x - np.sin(way) * aside, z + np.cos(way) * aside
                     is_tree = since > how["trees"]["every"] * random.uniform(0.6, 1.6)
-                    name = kind_of(how["trees"]["kinds"] if is_tree else how["kinds"])
+                    name = kind_of((self.town["hedge_trees"] or how["trees"]["kinds"]) if is_tree else how["kinds"])
                     since = 0.0 if is_tree else since + how["step"]
                     size = random.uniform(*bushes[name]["size"]) * (1.0 if is_tree else how["larger"])
                     if is_tree or random.random() > how["gaps"]:
                         found.append((x, z, names.index(name), size, 0.3 * how["step"], 1.5 + random.random()))
                     at += how["step"] * random.uniform(0.75, 1.25)
+        # Along a ditch nobody plants a hedge, but in some towns they plant willows to have the twigs (#500).
+        beside = np.random.default_rng([self.seed, 78])
+        for edge in self.edges:
+            if edge["kind"] != "ditch" or not self.town["hedge_trees"]:
+                continue
+            side = beside.choice([-1.0, 1.0])
+            for line in self.pieces(edge, 1.0):
+                at = beside.uniform(1.0, ALONG_DITCH)
+                while at < _length(line):
+                    (x, z), way = _on(line, at)
+                    aside = side * beside.uniform(1.25, 1.9)
+                    kinds = self.town["hedge_trees"]
+                    name = str(beside.choice(list(kinds), p=np.array(list(kinds.values())) / sum(kinds.values())))
+                    size = beside.uniform(*bushes[name]["size"])
+                    x, z = x - np.sin(way) * aside, z + np.cos(way) * aside
+                    if all(_away_from(path["line"], (x, z)) > BY_PATH for path in self.paths):
+                        found.append((x, z, names.index(name), size, 1.0, 2.0))
+                    # Some close together, and then none for a while, where they died or somebody needed the sun.
+                    at += ALONG_DITCH * beside.uniform(0.35, 0.8) if beside.random() < 0.6 else ALONG_DITCH * beside.uniform(1.4, 3.4)
         for x, z in self.lone_trees:
-            name = kind_of(self.settings["lone"])
+            name = kind_of(self.town["lone"] or self.settings["lone"])
             found.append((x, z, names.index(name), random.uniform(*bushes[name]["size"]), 1.0, 3.0))
         return np.array(found or np.zeros((0, 6)), float)
 

@@ -1,0 +1,15 @@
+{
+	"_comment": "None of it touches the ground. He pulls the ladder up; what is left then is a plank that nobody asked him about.",
+	"household": "plum",
+	"town": "reedby",
+	"tidy": 0.8,
+	"lake": {"level": -2.9, "bed": -3.9},
+	"decks": [
+		{"line": [[12.2, 20.8], [9.5, 14.5], [5.0, 10.3], [1.6, 6.6], [0.8, 4.6]], "wide": [1.1, 0.9, 0.95, 1.3, 2.0], "up": -2.35, "ramp": ["begin"]}
+	],
+	"things": [
+		{"thing": "boat", "at": [-2.2, 5.4], "faces": -20, "how": {"lies": "floats", "long": 2.4, "wide": 0.95, "oars": false}},
+		{"thing": "mooring_post", "at": [-0.9, 7.0], "faces": 0}
+	],
+	"stands": {"gate": [11.7, 19.4], "door": [1.2, 5.4], "yard": [1.4, 6.2], "garden": [6.0, 11.2], "back": [9.0, 14.1]}
+}

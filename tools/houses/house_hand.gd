@@ -8,6 +8,8 @@ const OLD := 80.0
 ## How well people keep the wash on their walls when nothing else is said, by their means (data/towns/<town>.json): from 0, when they never do, to 1, when they chalk them every spring.
 const KEPT := {"poor": 0.0, "getting_by": 0.2, "comfortable": 0.6, "well_off": 0.9, "rich": 1.0}
 const CLEAN := 0.11
+## From when on people whose walls are of clay have lime on them in the rooms.
+const LIMED := 0.6
 ## People wash the walls of their rooms more often than the outside of the house: as a share of its age.
 const AGE_INSIDE := 0.5
 ## The fashions, by how many years ago they began at least: large panels between heavy, bent wood; uprights close to each other; small squares of thin sawn wood. What only leans on a house is
@@ -41,6 +43,10 @@ var panes := 3
 ## What it is built of (HouseStuff): "daub" between timbers, "stone" or "boards"; and "thatch", "slate" or "turf". What it is built of is not a matter of fashion, but of the land.
 var walls := "daub"
 var roof := "thatch"
+## What is on the walls of its rooms: "limewash", or "clay" as it came out of the lake. Whether its boards are tarred, and whether it stands on piles (#500).
+var inner := "limewash"
+var tar := false
+var piles := false
 ## How far the points of the straw on its ridge come down against the usual.
 var points := 1.0
 
@@ -69,6 +75,7 @@ static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array
 		hand.roof = HouseStuff.roof(builds_with.get("roof", ""))
 		if hand.fashion == "boards":
 			hand.walls = "boards"
+		hand.tar = HouseStuff.is_tarred(builds_with.get("walls", ""))
 	for i in history.size():
 		var of: Dictionary = history[i].get("built_of", {})
 		var part: RefCounted = hands[i]
@@ -85,18 +92,69 @@ static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array
 			part.walls = HouseStuff.walls(of.walls)
 		if of.has("roof"):
 			part.roof = HouseStuff.roof(of.roof)
+		if part.walls == "boards" and part.fashion != "boards":
+			part.fashion = "boards"
+			part.posts = 9.0
+			part.braces = Vector2.ZERO
+			part.rail = 0.0
+			part.rails = PackedFloat32Array()
 		if part.walls == "stone" and part.fashion != "stone":
 			part.fashion = "stone"
 			part.posts = 99.0
 			part.braces = Vector2.ZERO
 			part.rail = 0.0
 			part.rails = PackedFloat32Array()
+	var stands: bool = history.any(func(step: Dictionary) -> bool: return step.get("against", "") == history[0].rooms[0].id and HouseStuff.on_piles(step.get("built_of", {}).get("footing", "")))
+	for i in history.size():
+		if i == 0 and stands:
+			hands[0].piles = true
+			hands[0]._cover()
+			continue
+		hands[i].piles = HouseStuff.on_piles(history[i].get("built_of", {}).get("footing", "")) or i > 0 and hands[0].piles
+		hands[i]._cover()
 	return hands
+
+
+## Of clay or of reed: only the posts at its corners and round its openings show.
+func _cover() -> void:
+	if walls in ["clay", "bundles"]:
+		# No wash: only one clay a little greyer than the next.
+		wash *= 0.5
+	if walls in ["clay", "bundles", "half_brick"] and fashion != "boards":
+		fashion = "covered"
+		posts = 9.0
+		braces = Vector2.ZERO
+		rail = 0.0
+		rails = PackedFloat32Array()
+		base = 0.3
+	if walls == "brick":
+		fashion = "stone"
+		posts = 99.0
+	if piles:
+		base = 0.02
+
+
+## The same, with its outer wall clad in [param of]: "tar" or "boards", or "brick".
+func clad_in(of: String) -> RefCounted:
+	var hand: RefCounted = get_script().new()
+	for one in get_property_list():
+		if one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			hand.set(one.name, get(one.name))
+	hand.fashion = "boards" if of != "brick" else "stone"
+	hand.walls = of if of == "brick" else "boards"
+	hand.tar = of == "tar"
+	hand.posts = 9.0
+	hand.braces = Vector2.ZERO
+	hand.rail = 0.0
+	hand.rails = PackedFloat32Array()
+	return hand
 
 
 ## Its walls are kept so well [param outside] and [param inside], as KEPT; below 0 nothing is known of it.
 func keep(outside: float, inside: float) -> void:
 	wash_age = Vector2(_washed(age, outside), _washed(age * AGE_INSIDE, inside))
+	# Who can pay for lime has it in the rooms at least.
+	inner = "clay" if walls in HouseStuff.COVERS and inside < LIMED else "limewash"
 
 
 static func _washed(old: float, kept: float) -> float:

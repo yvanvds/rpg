@@ -1,0 +1,14 @@
+{
+	"_comment": "The Reeks' smokehouse, and the house that is brown of it. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/reek.scn from it.",
+	"town": "reedby",
+	"household": "reek",
+	"seed": 5006,
+	"hearths": "always",
+	"built": {
+		"house": {"kept": 0.2, "smoked": true, "hearth": "arch", "stair_side": "stones", "stair_rail": "sticks", "stair_steps": "boards", "hearth_side": "left"},
+		"kitchen": {"deep": 5.4, "long": 7.6, "pitch": 1.36, "walls": 2.6, "eaves": 0.7, "ends": {"left": "half_hip"}, "chimney": "clay"},
+		"chamber": {"long": 3.5},
+		"jabezs_loft": {"stair_up": "left"},
+		"smokehouse": {"deep": 5.2, "long": 6.0, "walls": 4.6, "pitch": 1.5, "eaves": 0.6, "hearth": "hood", "chimney": "wide", "ends": {"right": "hip"}, "from": -0.4}
+	}
+}

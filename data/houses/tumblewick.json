@@ -1,0 +1,17 @@
+{
+	"_comment": "The Tumblewicks: gnomes in a fisher's house that was built for people twice as tall. It is laid out in the sizes of a human house, and then made half as large: what is still for tall people is twice as large here. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/tumblewick.scn from it.",
+	"town": "reedby",
+	"household": "tumblewick",
+	"seed": 5006,
+	"hearths": "evening",
+	"scale": 0.5,
+	"built": {
+		"house": {"kept": 0.6, "doors": 1.4, "timbers": 1.7, "hearth": "plastered", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "painted", "hearth_side": "left"},
+		"kitchen": {"deep": 9.0, "long": 12.0, "pitch": 1.45, "eaves": 1.1, "ends": {"left": "half_hip"}, "chimney": "cowl"},
+		"middle_floor": {"landing": true, "cupboard": "front", "windows": 6},
+		"chamber": {"windows": 4},
+		"junipers_room": {"at_end": true, "long": 6.4},
+		"erasmuss_room": {"walls": 1.2, "over_all": true},
+		"boat_shed": {"deep": 8.4, "long": 10.0, "walls": 5.7, "pitch": 1.0, "eaves": 0.9, "door_size": [2.5, 4.95], "windows": 2, "window": 1.7, "sill": 1.7, "from": -0.4}
+	}
+}

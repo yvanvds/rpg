@@ -1,0 +1,14 @@
+{
+	"_comment": "The Rushworths: a small house against an enormous barn for the reed. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/rushworth.scn from it.",
+	"town": "reedby",
+	"household": "rushworth",
+	"seed": 5004,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.6, "hearth": "inglenook", "stair_side": "stones", "stair_rail": "sawn", "stair_steps": "solid", "hearth_side": "right"},
+		"kitchen": {"deep": 5.8, "long": 7.8, "pitch": 1.25, "eaves": 0.85, "ends": {"left": "hip"}, "chimney": "fat"},
+		"chamber": {"long": 4.0, "walls": 2.5, "ends": {"left": "hip"}},
+		"reed_barn": {"deep": 9.6, "long": 11.5, "walls": 3.0, "pitch": 1.32, "eaves": 1.05, "ends": {"right": "hip"}, "from": -1.8},
+		"boot_room": {"hearth": "beam", "chimney": "leaning"}
+	}
+}

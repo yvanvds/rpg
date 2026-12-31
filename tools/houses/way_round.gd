@@ -2,25 +2,36 @@ extends RefCounted
 ## How one goes round what stands in a room, for who sends the real player through a house: tools/worldgen/walk_towns.gd and tests/house_test.gd.
 
 
-## Where one turns on the way to [param point] on the same floor, when something stands between: a chimney, a stair, the end of a wall. [] when nothing does. It looks [param looks_round] metres to the side, in
-## squares of [param cell], and what is lower than [param steps_over] doesn't count. Out of doors [param on_floor] gives a place as high as the ground is there.
-static func turns(player: CollisionObject3D, point: Vector3, looks_round := 4.0, cell := 0.125, steps_over := 0.4, on_floor := Callable()) -> Array[Vector3]:
+## How high the head of the tallest is.
+const TALLEST := 2.42
+
+
+## What says of a place whether one can stand there; [method turns] tells the rest.
+static func freedom(player: CollisionObject3D, steps_over := 0.4, on_floor := Callable(), tall := TALLEST) -> Callable:
 	var space := player.get_world_3d().direct_space_state
-	var from := player.global_position
 	var body := PhysicsShapeQueryParameters3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.31
-	# From what one steps over to the head of the tallest.
-	shape.height = 2.42 - steps_over
+	# From what one steps over to the head.
+	shape.height = tall - steps_over
 	body.shape = shape
 	body.exclude = [player.get_rid()]
-	var is_free := func(there: Vector3) -> bool:
+	return func(there: Vector3) -> bool:
 		var at: Vector3 = on_floor.call(there) if on_floor.is_valid() else there
+		if is_nan(at.y):
+			return false
 		body.transform.origin = at + Vector3.UP * (steps_over + shape.height / 2.0)
 		if not space.intersect_shape(body, 1).is_empty():
 			return false
 		# And there is a floor under it: no well of a stair.
-		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.5, 1, [player.get_rid()])).is_empty()
+		return on_floor.is_valid() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.5, 1, [player.get_rid()])).is_empty()
+
+
+## Where one turns on the way to [param point] on the same floor, when something stands between: a chimney, a stair, the end of a wall. [] when nothing does. It looks [param looks_round] metres to the side, in
+## squares of [param cell], and what is lower than [param steps_over] doesn't count. Out of doors [param on_floor] gives a place as high as the ground is there, or a y of NAN where there is none to walk on.
+static func turns(player: CollisionObject3D, point: Vector3, looks_round := 4.0, cell := 0.125, steps_over := 0.4, on_floor := Callable(), tall := TALLEST) -> Array[Vector3]:
+	var from := player.global_position
+	var is_free := freedom(player, steps_over, on_floor, tall)
 	var is_clear := func(a: Vector3, b: Vector3) -> bool:
 		var parts := ceili(a.distance_to(b) / 0.15)
 		for i in range(1, parts):

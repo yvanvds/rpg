@@ -1,0 +1,49 @@
+{
+	"_comment": "Quiet until noon: who comes by on the road goes on tiptoe. The rail was chewed by those behind it, and mended where they got out, so that it goes in and out as they did.",
+	"household": "pannell",
+	"town": "reedby",
+	"tidy": 0.25,
+	"edge": [
+		{"kind": "rails", "line": [[-3.4, 13.0], [2.0, 14.2], [6.6, 14.0], [12.0, 12.4], [15.6, 8.4], [14.8, 2.0], [17.0, -5.4], [14.2, -12.0], [8.8, -13.4], [3.4, -11.4], [-3.8, -13.8], [-10.6, -12.2], [-14.2, -6.6], [-12.6, 0.6], [-14.6, 7.0], [-10.0, 12.4]], "closed": true, "gates": [{"at": [6.6, 14.0], "kind": "bars", "wide": 2.9, "high": 1.15, "open": true}, {"at": [-3.4, 13.0], "kind": "gap", "wide": 1.6}]},
+		{"kind": "wattle", "line": [[-9.4, -3.6], [-5.6, -4.4], [-2.4, -6.2], [-3.2, -10.2], [-7.6, -11.0], [-11.2, -8.6]], "closed": true, "high": 0.8, "gates": [{"at": [-2.4, -6.2], "kind": "wattle", "wide": 1.25}]}
+	],
+	"paths": [
+		{"of": "mud", "line": [[6.4, 15.6], [6.0, 11.6], [7.6, 8.2], [7.1, 5.0]], "wide": 2.4, "ruts": 1.3},
+		{"of": "worn", "line": [[-3.4, 14.4], [-2.2, 10.8], [0.9, 8.2], [1.6, 5.4]], "wide": 1.0},
+		{"of": "worn", "line": [[7.4, 7.0], [11.4, 4.6], [12.2, -1.4], [10.8, -6.6], [4.0, -7.2], [-1.6, -7.0]], "wide": 1.0}
+	],
+	"ground": [
+		{"of": "mud", "at": [9.6, 8.0], "size": [6.4, 4.2], "turn": -24, "soft": 1.1},
+		{"of": "straw", "at": [11.8, 3.0], "size": [2.6, 3.6], "turn": 20, "much": 0.7}
+	],
+	"things": [
+		{"thing": "trough", "at": [13.6, 6.2], "faces": -78, "how": {"long": 2.1}},
+		{"thing": "tie_rail", "at": [10.8, 5.7], "faces": -8, "how": {"long": 2.0}},
+		{"thing": "cart", "at": [12.2, 9.6], "faces": 226},
+		{"thing": "bales", "at": [13.0, -2.8], "faces": -82, "how": {"long": 2, "high": 2}},
+		{"thing": "basket", "groups": [{"at": [3.8, 6.0], "count": 3, "faces": 20}, {"at": [-1.7, 5.7], "count": 1, "faces": -30}, {"at": [-3.3, 6.4], "count": 1, "faces": 0}], "faces": 0, "apart": 0.66, "how": {"wide": 0.6}},
+		{"thing": "lantern_post", "at": [-4.6, 11.6], "faces": 20, "how": {"high": 1.9}},
+		{"thing": "slate", "at": [0.2, 12.3], "faces": 8, "how": {"text": "MONDAY\nIS ASLEEP", "letters": 0.06, "low": 0.55}},
+		{"thing": "label", "at": [1.5, 11.8], "faces": -6, "how": {"text": "THURSDAY"}},
+		{"thing": "label", "at": [2.6, 12.1], "faces": 14, "how": {"text": "DON'T"}},
+		{"thing": "bench", "at": [-2.4, 4.2], "faces": 6, "how": {"of": "plank", "long": 1.7}},
+		{"thing": "firewood", "at": [-7.0, -2.9], "faces": 184, "how": {"long": 2.4, "high": 1.0}},
+		{"thing": "chopping_block", "at": [-9.8, 3.6], "faces": 40, "how": {"split": 5}},
+		{"thing": "dung_heap", "at": [12.6, -8.8], "faces": -60, "how": {"wide": 2.6}},
+		{"thing": "fork", "at": [11.0, -7.4], "faces": 30},
+		{"thing": "washing", "at": [-9.2, 7.8], "faces": 28, "how": {"hangs": ["shirt", "blanket", "trousers", "stocking", "stocking", "shirt:0.7", "sheet:0.9"], "long": 4.6}},
+		{"thing": "wheelbarrow", "at": [9.4, -5.4], "faces": 140, "how": {"holds": "straw"}},
+		{"thing": "bucket", "at": [12.4, 4.4]}
+	],
+	"beds": [
+		{"line": [[-10.0, -7.4], [-7.2, -7.2], [-4.6, -7.8]], "wide": [2.2, 3.4, 2.4], "rim": "none", "rows": [{"plant": "caraway", "gap": 0.17}, {"plant": "caraway", "gap": 0.17}, {"plant": "caraway", "gap": 0.16}, {"plant": "caraway", "gap": 0.18}]}
+	],
+	"patches": [
+		{"plant": "nettle", "line": [[14.0, -10.8], [9.6, -12.0]], "wide": 1.2, "gap": 0.45},
+		{"plant": "thistle", "around": [[-12, 8], [-6, 10.6], [-5, 8.6], [-11.2, 3.2]], "gap": 1.1}
+	],
+	"trees": [
+		{"tree": "elder", "at": [-11.6, -1.6], "size": 0.7, "turn": 60}
+	],
+	"stands": {"gate": [-3.6, 15.0], "door": [1.6, 6.2], "yard": [9.0, 9.6], "garden": [-3.4, -8.6], "back": [4.0, -8.0]}
+}

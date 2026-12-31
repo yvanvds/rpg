@@ -14,6 +14,8 @@ const NAME := ^"RootBridges"
 const FLOOR := &"floor"
 ## Metres from the middle of its floor to its edge.
 const HALF_WIDE := 1.0
+## In what is not a bridge of roots: that, when it is another.
+const HALF := &"half"
 ## Metres that something may be lower than the floor and still be on it.
 const SUNK := 0.4
 
@@ -21,6 +23,7 @@ const SUNK := 0.4
 var _floors: Array[PackedVector3Array] = []
 ## And the square in which it lies.
 var _boxes: Array[Rect2] = []
+var _halves := PackedFloat32Array()
 
 
 ## The bridges of [param terrain], or null.
@@ -61,7 +64,8 @@ func put(bridge: Node3D, stands: Transform3D) -> void:
 	for place in middle:
 		box = box.expand(Vector2(place.x, place.z))
 	_floors.append(middle)
-	_boxes.append(box.grow(HALF_WIDE))
+	_halves.append(bridge.get_meta(HALF, HALF_WIDE))
+	_boxes.append(box.grow(_halves[-1]))
 
 
 ## The height of the floor of the bridge on which who is at [param place] stands, or over which they are; NAN when they are not over one, or below it.
@@ -71,7 +75,7 @@ func floor_at(place: Vector3) -> float:
 		if not _boxes[i].has_point(here):
 			continue
 		var middle := _floors[i]
-		var nearest := HALF_WIDE
+		var nearest := _halves[i]
 		var height := NAN
 		for k in range(1, middle.size()):
 			var from := Vector2(middle[k - 1].x, middle[k - 1].z)
