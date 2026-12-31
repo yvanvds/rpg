@@ -590,7 +590,7 @@
 		"res://assets/houses/dunnock.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/fairweather.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/gudgeon.scn": {"tool": "res://tools/generate_houses.gd", "status": "draft"},
-		"res://assets/houses/hobday.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
+		"res://assets/houses/hobday.scn": {"tool": "res://tools/generate_houses.gd", "status": "draft"},
 		"res://assets/houses/larkin.scn": {"tool": "res://tools/generate_houses.gd", "status": "draft"},
 		"res://assets/houses/lightbourne.scn": {"tool": "res://tools/generate_houses.gd", "status": "approved"},
 		"res://assets/houses/lovell.scn": {"tool": "res://tools/generate_houses.gd", "status": "draft"},
