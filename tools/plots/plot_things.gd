@@ -72,14 +72,15 @@ func _bees(at: Transform3D, count := 34, how := {}) -> void:
 
 
 ## Those of a hive that stands among others (#531), with its hole at [param hole]: each has its own number of them, and its own flowers. "bees" says whether anybody lives in it, as [param lived_in] when nobody said so.
-func _colony(hole: Vector3, how: Dictionary, lived_in := true) -> void:
+## They come out towards [param way], [param count] of them when it is a strong one.
+func _colony(hole: Vector3, how: Dictionary, lived_in := true, way := Vector3.BACK, count := 34) -> void:
 	if not how.get("bees", lived_in):
 		return
 	# With chances of their own, so that no hive looks otherwise because it has bees.
 	var chance := RandomNumberGenerator.new()
 	chance.seed = hash([rng.seed, moves.size(), "bees"])
 	var fans := chance.randf_range(0.45, 0.8)
-	_bees(Transform3D(Basis.IDENTITY, hole), 34, {"busy": chance.randf_range(0.4, 1.0), "reach": [3.5, 5.0, 6.5][chance.randi() % 3], "toward": chance.randf_range(-1.0, 1.0) * (1.15 - fans * 0.6), "fans": fans, "own": chance.randf_range(0.01, 1.0)})
+	_bees(Transform3D(Basis(UP, atan2(way.x, way.z)), hole), count, {"busy": chance.randf_range(0.4, 1.0), "reach": [3.5, 5.0, 6.5][chance.randi() % 3], "toward": chance.randf_range(-1.0, 1.0) * (1.15 - fans * 0.6), "fans": fans, "own": chance.randf_range(0.01, 1.0)})
 
 
 ## A hive of boxes: "boxes" of them on each other, under a roof of the kind "roof" ("boards", "gable", "slate" or "straw"), on "legs", or on stones when those are false. Nobody lives in it when "bees" is false.
@@ -845,7 +846,7 @@ func _hut(how: Dictionary) -> void:
 
 
 ## The well of a town: a ring of field stones with a small roof of thatch over it, that keeps the leaves out. Bees moved in under it, before anybody can remember (docs/towns/honeywell.md).
-func _well(_how: Dictionary) -> void:
+func _well(how: Dictionary) -> void:
 	const WIDE := 0.86
 	for course in 3:
 		for i in 11:
@@ -881,6 +882,8 @@ func _well(_how: Dictionary) -> void:
 	for i in 34:
 		var there := Vector3(-0.2 + off(0.42), 2.28 + off(0.24), rng.randf_range(0.14, 0.26) * (1.0 if i % 2 == 0 else -1.0))
 		tint(Color(0.16, 0.1, 0.03), func() -> void: lump(MATTE, there, Vector3(0.022, 0.013, 0.012), 0.005, 0.0, Basis(UP, rng.randf() * TAU)))
+	# Out under the end of the roof where nobody turns the crank, and fewer than at a hive: one has to be able to draw water.
+	_colony(Vector3(-1.12, 2.3, 0.05), how, false, Vector3(-1, 0, 0.12), 28)
 
 
 ## The oven of a town: a dome of clay on a foot of field stones, black over its mouth, with the peel against it. It is lit on Thursdays.

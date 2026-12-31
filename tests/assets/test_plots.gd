@@ -156,6 +156,14 @@ func test_a_hive_has_bees_unless_it_is_empty() -> void:
 		for name: String in lived_in.skin.surfaces:
 			assert_eq(empty.skin.surfaces[name].vertices, lived_in.skin.surfaces[name].vertices, "%s of %s" % [name, id])
 	assert_eq(of.call("skep", {"bees": true}).moves.size(), 1)
+	# Those in the roof of a well leave whoever draws water in peace (#535).
+	assert_eq(of.call("well", {}).moves, [] as Array[Dictionary])
+	var well: PlotEdges = of.call("well", {"bees": true})
+	assert_eq(well.moves.size(), 1)
+	assert_lt(well.moves[0].set.count, 34, "fewer than of a hive")
+	assert_gt(well.moves[0].at.origin.y, 2.0, "over one's head")
+	assert_lt(well.moves[0].at.basis.z.x, -0.9, "and away from the crank")
+	assert_eq(well.skin.surfaces.keys(), of.call("well", {}).skin.surfaces.keys())
 	var ways := {}
 	for i in 12:
 		var move: Dictionary = of.call("hive", {}, i).moves[0]

@@ -13,7 +13,7 @@ const STREET := [Vector2(-17, 21), Vector2(-8, 19.5), Vector2(1, 18.6)]
 const PLOT := {
 	"household": "hobday", "town": "honeywell",
 	"edge": [{"kind": "rails", "closed": true, "line": [[0.6, 15.0], [11.8, 13.6], [14.0, 1.0], [12.6, -12.4], [-3.0, -14.6], [-14.0, -11.0], [-13.0, 9.2]], "gates": [{"at": [0.6, 15.0], "kind": "bars", "wide": 1.6}]}],
-	"things": [{"thing": "label", "at": [9.0, -6.0], "how": {"text": "LEEKS"}}, {"thing": "hive", "at": [6.0, 11.0], "faces": 20}, {"thing": "hive", "at": [8.0, 10.0], "how": {"bees": false}}],
+	"things": [{"thing": "label", "at": [9.0, -6.0], "how": {"text": "LEEKS"}}, {"thing": "hive", "at": [6.0, 11.0], "faces": 20}, {"thing": "hive", "at": [8.0, 10.0], "how": {"bees": false}}, {"thing": "well", "at": [-9.0, 3.0], "how": {"bees": true}}],
 	"stands": {"gate": [0.6, 16.6], "door": [1.0, 7.0]},
 }
 const GRASS := 0.5
@@ -136,7 +136,7 @@ func test_bees_fly_at_the_hives_of_a_plot_and_one_hears_them_when_near() -> void
 	var plot := _continent.towns.plot_of("hobday")
 	await wait_until(func() -> bool: return plot.plot != null, 10.0)
 	var all := plot.plot.find_children("*", "Bees", true, false)
-	assert_eq(all.size(), 1, "a hive that is empty stays empty")
+	assert_eq(all.size(), 2, "a hive that is empty stays empty, and some live in the roof of the well (#535)")
 	var bees: Bees = all[0]
 	_continent.player.global_position = bees.global_position + bees.global_basis.z * (Bees.SEEN + 20.0)
 	await wait_seconds(0.6)
@@ -146,6 +146,7 @@ func test_bees_fly_at_the_hives_of_a_plot_and_one_hears_them_when_near() -> void
 	assert_true(bees.is_awake)
 	assert_true(bees.get_node(^"All").visible, "it is one o'clock")
 	assert_true(bees.get_node(^"Hum").playing)
+	assert_true(all[1].get_node(^"All").visible, "and at the well too")
 	var all_home := Bees.TURNS * (1.0 + Bees.SLOWER)
 	_continent.weather.fixed = "rain"
 	_continent.weather.begin()

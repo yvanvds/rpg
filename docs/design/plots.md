@@ -133,6 +133,8 @@ It takes 0.1 s to work out, so another thread does that while the world is opene
 
 **The hives in the yards have them too** (#531), in any town: every `hive`, `hive_log`, `hive_log_hung` and `hook_tree`, unless its `how` says `"bees": false`. A `skep` is empty unless it says `"bees": true`:
 those of Honeywell were made to be sold (Hal Skepper's), or are for the next swarm (the Hobdays').
+So is a `well`: only [Honeywell's](../towns/honeywell.md), on the green, has bees in its roof (#535). There are fewer than at a hive, 8 to 16 at a time, and they come and go under the end of the roof where nobody turns the crank,
+so that one can draw water.
 
 - **No two do the same.** Each has its own number of bees, its own side where the flowers are, and its own distance to them. It is busier at one time than at another, and not when its neighbour is;
   at dusk one is home sooner than the next. The museum's do what they always did.
