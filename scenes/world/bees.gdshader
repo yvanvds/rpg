@@ -7,6 +7,8 @@ render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
 global uniform float twilight;
 global uniform float wind_bends;
 instance uniform float share = 1.0;
+// So many seconds one hive is ahead of another; which way most of them go, in radians from the way out; and how wide they fan out.
+instance uniform vec3 ways = vec3(0.0, 0.0, 1.0);
 // Metres that they go, and where they come home to, seen from the hole.
 uniform float reach = 5.0;
 uniform vec3 home = vec3(0.0);
@@ -41,7 +43,7 @@ vec3 place_at(float time, vec2 lots) {
 	float far = sin(PI * p);
 	far = 1.0 - (1.0 - far) * (1.0 - far);
 	// Out on one side, and home on the other.
-	float way = mix(-1.15, 1.15, one) + (other > 0.5 ? 0.75 : -0.75) * (p - 0.5);
+	float way = ways.y + ways.z * (mix(-1.15, 1.15, one) + (other > 0.5 ? 0.75 : -0.75) * (p - 0.5));
 	vec3 out_ = vec3(sin(way), 0.0, cos(way)) * reach * mix(0.5, 1.0, other) * far;
 	out_.y = mix(0.5, 2.1, one) * smoothstep(0.0, 0.6, far) - 0.25 * smoothstep(0.7, 1.0, far) * reach * 0.2;
 	float wild = smoothstep(0.0, 0.4, far);
@@ -52,14 +54,16 @@ vec3 place_at(float time, vec2 lots) {
 
 void vertex() {
 	lot = UV2.y;
-	vec3 here = (MODEL_MATRIX * vec4(place_at(TIME, UV2), 1.0)).xyz;
-	vec3 next = (MODEL_MATRIX * vec4(place_at(TIME + 0.05, UV2), 1.0)).xyz;
+	vec3 here = (MODEL_MATRIX * vec4(place_at(TIME + ways.x, UV2), 1.0)).xyz;
+	vec3 next = (MODEL_MATRIX * vec4(place_at(TIME + ways.x + 0.05, UV2), 1.0)).xyz;
 	vec4 seen = VIEW_MATRIX * vec4(here, 1.0);
 	vec2 ahead = (VIEW_MATRIX * vec4(next - here, 0.0)).xy;
 	// One that comes straight at the camera, or hangs still, keeps its head up.
 	ahead = normalize(ahead + vec2(0.0, 0.004));
 	// Never smaller than about a pixel, or they flicker.
-	float wide = max(large * mix(0.85, 1.2, UV2.y), 0.00085 * -seen.z) * step(UV2.x, share);
+	float wide = max(large * mix(0.85, 1.2, UV2.y), 0.00085 * -seen.z);
+	// One that goes in for good, or comes out, gets smaller or larger rather than gone at once.
+	wide *= smoothstep(0.0, 0.03, share * 1.03 - UV2.x);
 	seen.xy += (ahead * UV.x + vec2(-ahead.y, ahead.x) * UV.y) * wide;
 	VERTEX = (inverse(MODELVIEW_MATRIX) * seen).xyz;
 }

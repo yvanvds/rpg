@@ -5,7 +5,6 @@ extends "res://tools/plots/plot_things.gd"
 ## They are things as all others (THINGS in plot_things.gd names them too), so any other plot can have one. What moves or flies at one is in [member moves], for PlotBuilder to put there.
 
 const TOWN := "res://data/towns/honeywell.json"
-const BEES := "res://scripts/world/bees.gd"
 const SUN_HIVE := "res://scripts/world/sun_hive.gd"
 const HIVE_GUEST := "res://scripts/world/hive_guest.gd"
 ## The green of the patent office, as on her door.
@@ -67,13 +66,6 @@ func _at_place(there: Transform3D, makes: Callable) -> void:
 		lamps[i] = there * lamps[i]
 	for i in range(counts[3], moves.size()):
 		moves[i].at = there * (moves[i].at as Transform3D)
-
-
-## Bees that come and go by the hole at [param at]; its +Z is the way out. "count" of them, that go so far ("reach"); "home": where they come back to, seen from there.
-func _bees(at: Transform3D, count := 34, how := {}) -> void:
-	var set := {"count": count}
-	set.merge(how)
-	moves.append({"script": BEES, "at": at, "set": set, "parts": []})
 
 
 ## A piece that moves by itself, to be made with the same hands.

@@ -12,7 +12,7 @@ const STREET := [Vector2(-17, 21), Vector2(-8, 19.5), Vector2(1, 18.6)]
 const PLOT := {
 	"household": "hobday", "town": "honeywell",
 	"edge": [{"kind": "rails", "closed": true, "line": [[0.6, 15.0], [11.8, 13.6], [14.0, 1.0], [12.6, -12.4], [-3.0, -14.6], [-14.0, -11.0], [-13.0, 9.2]], "gates": [{"at": [0.6, 15.0], "kind": "bars", "wide": 1.6}]}],
-	"things": [{"thing": "label", "at": [9.0, -6.0], "how": {"text": "LEEKS"}}],
+	"things": [{"thing": "label", "at": [9.0, -6.0], "how": {"text": "LEEKS"}}, {"thing": "hive", "at": [6.0, 11.0], "faces": 20}, {"thing": "hive", "at": [8.0, 10.0], "how": {"bees": false}}],
 	"stands": {"gate": [0.6, 16.6], "door": [1.0, 7.0]},
 }
 const GRASS := 0.5
@@ -118,12 +118,36 @@ func test_the_hum_of_the_bees_is_worked_out_before_one_comes_to_a_hive() -> void
 	var was := Bees._sound.data
 	Bees._sound = null
 	assert_false(Bees.is_prepared())
-	await _start("with", "honeywell_green")
+	await _start("with", "%f,%f" % [FAR.x, FAR.y])
 	await wait_until(Bees.is_prepared, 10.0)
 	assert_true(Bees.is_prepared(), "without any hive")
 	assert_eq(_continent.find_children("*", "Bees", true, false), [])
 	assert_eq(Bees.sound().data, was)
 	assert_same(Bees.sound(), Bees.sound())
+
+
+## As those of the museum: by day, near by, and only at the hive that somebody lives in (#531).
+func test_bees_fly_at_the_hives_of_a_plot_and_one_hears_them_when_near() -> void:
+	await _start("with", "honeywell_green")
+	var plot := _continent.towns.plot_of("hobday")
+	await wait_until(func() -> bool: return plot.plot != null, 10.0)
+	var all := plot.plot.find_children("*", "Bees", true, false)
+	assert_eq(all.size(), 1, "a hive that is empty stays empty")
+	var bees: Bees = all[0]
+	_continent.player.global_position = bees.global_position + bees.global_basis.z * (Bees.SEEN + 20.0)
+	await wait_seconds(0.6)
+	assert_false(bees.is_awake)
+	_continent.player.global_position = bees.global_position + bees.global_basis.z * 3.0 + Vector3.UP * 0.3
+	await wait_seconds(0.6)
+	assert_true(bees.is_awake)
+	assert_true(bees.get_node(^"All").visible, "it is one o'clock")
+	assert_true(bees.get_node(^"Hum").playing)
+	_clock.set_time(1.0)
+	await wait_seconds(0.6)
+	assert_lt(bees.wish(), 0.01, "at night they want to be in")
+	Bees.go_round(bees.global_position, Bees.TURNS * (1.0 + Bees.SLOWER))
+	assert_false(bees.get_node(^"All").visible)
+	assert_false(bees.get_node(^"Hum").playing)
 
 
 func test_it_comes_and_goes_with_the_player() -> void:

@@ -124,12 +124,23 @@ as one. What it needs and nobody else has is in `tools/plots/plot_museum.gd`: 16
 
 ### Bees
 
-`Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
-of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn. The hives of other plots can have them too.
+`Bees` ([`scripts/world/bees.gd`](../../scripts/world/bees.gd)) are at the holes of the eight hives of the museum that have a colony. They fly by day, and go home at dusk and when it rains or snows. All bees of a hive are one mesh
+of two triangles each, which the shader moves, so they cost next to nothing; from 32 m on they are not drawn.
 
 **One hears them**, up to 13 m off: the first sound of the game. The hum is made in code, two seconds that go on without a seam, a little higher or lower for each hive. How loud it is follows
 [the volume](settings.md#sound) in the settings.
 It takes 0.1 s to work out, so another thread does that while the world is opened (`Bees.prepare()`, #529), and nobody waits for it at the first hive.
+
+**The hives in the yards have them too** (#531), in any town: every `hive`, `hive_log`, `hive_log_hung` and `hook_tree`, unless its `how` says `"bees": false`. A `skep` is empty unless it says `"bees": true`:
+those of Honeywell were made to be sold (Hal Skepper's), or are for the next swarm (the Hobdays').
+
+- **No two do the same.** Each has its own number of bees, its own side where the flowers are, and its own distance to them. It is busier at one time than at another, and not when its neighbour is;
+  at dusk one is home sooner than the next. The museum's do what they always did.
+- **Many hives are no roar.** Of all that are near, only the six that one hears best hum, together at most 5 dB louder than the loudest of them would alone. As one walks on, a hum comes and goes in 0.6 s.
+- **A hive that is far off is nothing but a place**: no bees, no sound, and nothing that runs. Ten times in a second one function, `Bees.go_round()`, goes past the hives of all plots that are there, and wakes those within 33 m
+  of the camera. With 30 hives awake a round takes 0.07 ms.
+- **What they cost** is less than one can measure: on the green of Honeywell (68 hives in the world, 7 awake) and between the Hobdays' (30 awake), a frame takes the graphics card as long with them as without, within 0.2 ms, on Medium at
+  1920 x 1080 and with the owner's effects at 2560 x 1440 (RTX 5070 laptop, 2026-12-31). On Medium the card was at work for only 70 % of the time, so that is a rough guide.
 
 ## Over the water
 

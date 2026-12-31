@@ -350,6 +350,7 @@ SECONDS = {
     # The game tests.
     "tests/test_base_body.gd": 10,
     "tests/test_base_body_village.gd": 8,
+    "tests/test_bees.gd": 2,
     "tests/test_cave_shape.gd": 2,
     "tests/test_caves.gd": 29,
     "tests/test_character_creator.gd": 23,

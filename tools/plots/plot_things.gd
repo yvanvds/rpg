@@ -54,6 +54,7 @@ const SLATE := Color(0.16, 0.17, 0.18)
 const HONEY := Color(0.7, 0.38, 0.05)
 const DAUB := Color(0.56, 0.44, 0.29)
 const SOOT := Color(0.05, 0.045, 0.04)
+const BEES := "res://scripts/world/bees.gd"
 
 
 ## Makes the thing [param id], as [param how] says it is.
@@ -63,7 +64,25 @@ func make(id: String, how: Dictionary) -> void:
 
 # -- Bees ----------------------------------------------------------------------------
 
-## A hive of boxes: "boxes" of them on each other, under a roof of the kind "roof" ("boards", "gable", "slate" or "straw"), on "legs", or on stones when those are false.
+## Bees that come and go by the hole at [param at]; its +Z is the way out. "count" of them, that go so far ("reach"); "home": where they come back to, seen from there.
+func _bees(at: Transform3D, count := 34, how := {}) -> void:
+	var set := {"count": count}
+	set.merge(how)
+	moves.append({"script": BEES, "at": at, "set": set, "parts": []})
+
+
+## Those of a hive that stands among others (#531), with its hole at [param hole]: each has its own number of them, and its own flowers. "bees" says whether anybody lives in it, as [param lived_in] when nobody said so.
+func _colony(hole: Vector3, how: Dictionary, lived_in := true) -> void:
+	if not how.get("bees", lived_in):
+		return
+	# With chances of their own, so that no hive looks otherwise because it has bees.
+	var chance := RandomNumberGenerator.new()
+	chance.seed = hash([rng.seed, moves.size(), "bees"])
+	var fans := chance.randf_range(0.45, 0.8)
+	_bees(Transform3D(Basis.IDENTITY, hole), 34, {"busy": chance.randf_range(0.4, 1.0), "reach": [3.5, 5.0, 6.5][chance.randi() % 3], "toward": chance.randf_range(-1.0, 1.0) * (1.15 - fans * 0.6), "fans": fans, "own": chance.randf_range(0.01, 1.0)})
+
+
+## A hive of boxes: "boxes" of them on each other, under a roof of the kind "roof" ("boards", "gable", "slate" or "straw"), on "legs", or on stones when those are false. Nobody lives in it when "bees" is false.
 func _hive(how: Dictionary) -> void:
 	var count: int = how.get("boxes", rng.randi_range(1, 3))
 	var wide := rng.randf_range(0.39, 0.51)
@@ -110,19 +129,20 @@ func _hive(how: Dictionary) -> void:
 			if rng.randf() < 0.5:
 				lump(STONE, Vector3(off(0.08), y + 0.1, off(0.08)), Vector3(0.19, 0.12, 0.15), 0.05)
 	solid(UP * (y / 2.0 - 0.1), Vector3(wide + 0.08, y + 0.3, wide + 0.08))
+	_colony(Vector3(0, foot + 0.06, wide / 2.0 + 0.07), how)
 
 
-## One out of a trunk, with a roof of bark and the mark of who it is cut in it; "mark" is which.
+## One out of a trunk, with a roof of bark and the mark of who it is cut in it; "mark" is which. Nobody lives in it when "bees" is false.
 func _hive_log(how: Dictionary) -> void:
 	var high := rng.randf_range(0.85, 1.25)
 	var wide := rng.randf_range(0.2, 0.26)
 	var leans := Vector3(off(0.05), 0, off(0.05))
-	_log_with_bees(Vector3(0, 0.1, 0), leans, high, wide, int(how.get("mark", rng.randi_range(0, 8))))
+	_log_with_bees(Vector3(0, 0.1, 0), leans, high, wide, int(how.get("mark", rng.randi_range(0, 8))), how)
 	lump(STONE, Vector3(0, -0.12, 0), Vector3(wide * 2.7, 0.46, wide * 2.6), 0.08, 0.02)
 	solid_round(UP * -0.2, wide * 2.2, high + 0.4)
 
 
-func _log_with_bees(foot: Vector3, leans: Vector3, high: float, wide: float, mark: int) -> void:
+func _log_with_bees(foot: Vector3, leans: Vector3, high: float, wide: float, mark: int, how := {}) -> void:
 	var top := foot + UP * high + leans
 	pole(BARK, PackedVector3Array([foot, foot.lerp(top, 0.3) + off3(0.012), foot.lerp(top, 0.7) + off3(0.012), top]), [wide * 1.06, wide, wide * 0.97, wide * 0.94], 13, true, TIMBER)
 	# A board for a door, with the hole in it.
@@ -136,6 +156,7 @@ func _log_with_bees(foot: Vector3, leans: Vector3, high: float, wide: float, mar
 	for x: float in [-1.0, 1.0]:
 		box(BOARDS, top + Vector3(x * wide * 0.62, 0.07, 0.03), Vector3(wide * 1.45, 0.03, wide * 2.7), Basis(Vector3.BACK, -x * 0.36))
 	lump("outside/turf", top + Vector3(0, 0.15, 0.02), Vector3(wide * 1.5, 0.12, wide * 2.2), 0.05, 0.03)
+	_colony(middle + Vector3(0, -high * 0.14, wide + 0.06), how)
 
 
 ## The same, on two posts.
@@ -146,14 +167,14 @@ func _hive_log_hung(how: Dictionary) -> void:
 		stick(Vector3(x * 0.52, -0.5, 0), Vector3(x * 0.44, 1.95 + off(0.08), off(0.05)), 0.055, 0.04)
 		solid_round(Vector3(x * 0.48, 0, 0), 0.12, 1.9)
 	stick(Vector3(-0.66, 1.86, 0), Vector3(0.66, 1.9, 0), 0.05, 0.045)
-	_log_with_bees(Vector3(0, 0.82, 0), Vector3.ZERO, high, wide, int(how.get("mark", rng.randi_range(0, 8))))
+	_log_with_bees(Vector3(0, 0.82, 0), Vector3.ZERO, high, wide, int(how.get("mark", rng.randi_range(0, 8))), how)
 	for x: float in [-1.0, 1.0]:
 		rope(Vector3(x * wide * 0.7, 0.82 + high * 0.9, 0), Vector3(x * wide * 0.6, 1.87, 0), 0.012)
 		ring(ROPE, UP * (0.82 + high * (0.5 + 0.38 * x)), wide * 1.04, 0.012)
 	solid(UP * (0.82 + high / 2.0), Vector3(wide * 2.0, high + 0.1, wide * 2.0))
 
 
-## A hive of straw rope. "good" is how well it was sewn, 0 to 1: the first that somebody makes leans. On a "board", or on what is there.
+## A hive of straw rope. "good" is how well it was sewn, 0 to 1: the first that somebody makes leans. On a board, or on what is there when "stands" is false. It is empty, for somebody made it to sell or to catch a swarm in, unless "bees" is true.
 func _skep(how: Dictionary) -> void:
 	var good: float = how.get("good", 0.9)
 	var size: float = how.get("size", 1.0) * rng.randf_range(0.93, 1.07)
@@ -183,6 +204,7 @@ func _skep(how: Dictionary) -> void:
 	if good < 0.5:
 		tuft(STRAW, lean + UP * (y + 0.36 * size), UP, 0.14, 9, 0.06)
 	solid_round(UP * y, 0.42 * size, 0.38 * size)
+	_colony(Vector3(0, y + 0.05 * size, 0.29 * size), how, false)
 
 
 ## A low wall that hives stand on, "long" metres; it was made longer when there were more of them.
@@ -216,7 +238,7 @@ func _hive_half_done(_how: Dictionary) -> void:
 
 
 ## An old trunk that was cut back each year, with hooks in its arms, and two hives on them.
-func _hook_tree(_how: Dictionary) -> void:
+func _hook_tree(how: Dictionary) -> void:
 	var top := Vector3(0.18, 2.6, 0.05)
 	pole(BARK, PackedVector3Array([UP * -0.5, UP * 0.05, Vector3(0.05, 0.9, 0.02), Vector3(0.1, 1.8, 0.0), top]), [0.5, 0.42, 0.3, 0.3, 0.36], 13)
 	for turn: float in [0.3, 1.9, 3.1, 4.3, 5.4]:
@@ -239,7 +261,7 @@ func _hook_tree(_how: Dictionary) -> void:
 		var at := top + way * 1.12 + UP * 0.16
 		pole(IRON, PackedVector3Array([at + UP * 0.12, at + Vector3(0.05, -0.06, 0), at + Vector3(0, -0.14, 0), at + Vector3(-0.05, -0.08, 0)]), [0.012, 0.012], 5)
 		rope(at + UP * -0.13, at + UP * -0.42, 0.014)
-		_log_with_bees(at + UP * -1.15, Vector3.ZERO, 0.66, 0.16, int(turn))
+		_log_with_bees(at + UP * -1.15, Vector3.ZERO, 0.66, 0.16, int(turn), how)
 		ring(ROPE, at + UP * -0.62, 0.17, 0.012)
 	solid_round(UP * -0.2, 0.72, 2.8)
 
