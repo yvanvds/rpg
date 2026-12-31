@@ -13,7 +13,7 @@ extends Node
 ## speed and the hour the game starts at come from the project settings
 ## [constant SETTING_MINUTES_PER_DAY] and [constant SETTING_START_HOUR], and
 ## can be overridden on the command line after "--":
-## [code]godot -- --day-minutes=2 --hour=17.5[/code].
+## [code]godot -- --day-minutes=2 --hour=17.5 --day=3[/code].
 
 ## Emitted for every whole hour the clock reaches, in order, with the hour
 ## (0 to 23).
@@ -52,13 +52,15 @@ func _process(delta: float) -> void:
 		advance(delta)
 
 
-## Applies "--day-minutes=<minutes>" and "--hour=<hour>" from [param args].
+## Applies "--day-minutes=<minutes>", "--hour=<hour>" and "--day=<number>" from [param args].
 func apply_command_line(args: PackedStringArray) -> void:
 	for arg in args:
 		if arg.begins_with("--day-minutes=") and arg.get_slice("=", 1).is_valid_float():
 			real_minutes_per_day = maxf(arg.get_slice("=", 1).to_float(), 0.01)
 		elif arg.begins_with("--hour=") and arg.get_slice("=", 1).is_valid_float():
 			hour = TimeOfDay.wrap_hour(arg.get_slice("=", 1).to_float())
+		elif arg.begins_with("--day=") and arg.get_slice("=", 1).is_valid_int():
+			day = maxi(arg.get_slice("=", 1).to_int(), 1)
 
 
 ## In-game hours that pass per real second.

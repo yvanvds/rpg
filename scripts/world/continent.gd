@@ -29,9 +29,6 @@ const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 ## shaders are made and the light settles, and at most, however the player is.
 const SETTLE_FRAMES := 45
 const SETTLE_FRAMES_MAX := 240
-## Metres that a saved place may be under the ground, or above water, before the player is put down
-## there anew: the ground is another one, from a later build.
-const OFF_GROUND := 0.3
 ## What the walk's keys do, and these: how much cloud there is, the sun's colour, what the sky seldom does, and the weather.
 const SKY_KEYS := {&"continent_clouds": KEY_K, &"continent_sun": KEY_L, &"continent_sky": KEY_O, &"continent_weather": KEY_U}
 ## Hours in the game after which the sky that the water mirrors is drawn again.
@@ -99,7 +96,14 @@ func _ready() -> void:
 		return
 	player.set_controls_enabled(true)
 	await cover.lift()
+	if notes != null:
+		notes.begin(player)
 	started.emit()
+
+
+## Not behind the cover.
+func _can_note_at_once() -> bool:
+	return false
 
 
 func _exit_tree() -> void:
@@ -140,7 +144,7 @@ func save_game() -> bool:
 	return PlayerSave.save_game(player)
 
 
-## Reads "--at=PLACE" or "--at=X,Z", and "--look=DEGREES" from north over east, from [param args]: where a new game starts, to look at something in it (#463).
+## Reads "--at=PLACE", "--at=X,Z" or "--at=X,Y,Z", "--look=DEGREES" from north over east, "--fly" and the flags of exact_view.gd, from [param args]: where a new game starts, to look at something in it (#463).
 func apply_command_line(args: PackedStringArray) -> void:
 	for arg in args:
 		var value := arg.get_slice("=", 1)
@@ -148,6 +152,10 @@ func apply_command_line(args: PackedStringArray) -> void:
 			start = value
 		elif arg.begins_with("--look=") and value.is_valid_float():
 			look = value.to_float()
+		elif arg == "--fly":
+			in_flight = true
+		elif arg.get_slice("=", 0) in ExactView.FLAGS and ExactView.is_valid(arg.get_slice("=", 0), value):
+			view[arg.get_slice("=", 0)] = value
 
 
 ## Nothing in the world moves before it is there.
@@ -177,7 +185,7 @@ func _arrive() -> void:
 	if _has_place:
 		_go_on()
 	else:
-		go_to(start, look)
+		super()
 	# After the clock is as it was saved.
 	weather = Weather.new()
 	weather.who = player
@@ -233,6 +241,30 @@ func _arrive() -> void:
 		finds.player = player
 		finds.load_state(_saved_finds)
 		add_child(finds)
+
+
+func _note_clock() -> Dictionary:
+	return {"day": _clock.day, "hour": snappedf(_clock.hour, 0.01), "time": _clock.format_time()}
+
+
+func _note_weather() -> Dictionary:
+	var found := super()
+	found.merge({"kind": weather.kind(), "words": Weather.words_for(weather.now, sky.cover), "clouds": snappedf(sky.cover, 0.01), "wet": snappedf(weather.wet, 0.01), "settled": snappedf(weather.settled, 0.01), "sun": sky.sun})
+	return found
+
+
+## The weather is the one there was, for in another game the clock gives another.
+func note_command() -> Array[String]:
+	var words: Array[String] = []
+	var there := ExactView.of(player)
+	for flag in there:
+		words.append("%s=%s" % [flag, there[flag]])
+	if flying:
+		words.append("--fly")
+	words.append_array(["--day=%d" % _clock.day, "--hour=%.2f" % _clock.hour, "--weather=%s" % weather.kind(), "--clouds=%.2f" % sky.cover, "--wind=%.2f" % wind.strength,
+			"--sun=%s" % (sky.sun if sky.sun_strength > 0.5 else SkyWeather.PLAIN),
+			"--sky=%s" % (SkyWeather.REMEMBERS if sky.remembers > 0.5 else SkyWeather.VALLEYS if sky.valleys > 0.5 else SkyWeather.NOTHING)])
+	return words
 
 
 ## The middle of a settlement of the layout, as x and z, or Vector2.INF.
@@ -291,19 +323,7 @@ func _load_player(data: Dictionary) -> void:
 
 ## Goes on where the save has the player: exactly there, unless the ground has changed.
 func _go_on() -> void:
-	var at := player.global_position
-	# In a cave that is its floor, and not the hill over it.
-	var ground := GroundHeight.floor_under(terrain, at, -INF)
-	var there := player.water.at(at)
-	# Over the water one can be on a bridge, or on the planks of a town.
-	var highest := there.surface + OFF_GROUND if there != null and there.surface > ground else ground + PUT_FROM
-	if _was_flying or ground == -INF:
-		fly()
-	elif at.y < ground - OFF_GROUND or at.y > highest:
-		_put_down(at)
-	else:
-		_make_ground_solid()
-		player.set_physics_process(true)
+	stand_at(player.global_position, _was_flying)
 	_show_round_player()
 
 

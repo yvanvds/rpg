@@ -6,6 +6,7 @@ extends "res://tests/towns_test.gd"
 ## - The plot comes and goes with the player, and what is written on it is made by no other thread (#526).
 ## - The town's places are in the list, and a house is seen from before its gate.
 ## - Grass grows by the map of the town.
+## - A note that the owner writes while playing names the room, the house and the plot, and leads back upstairs (#534).
 
 ## The street, seen from the house: it passes the gate.
 const STREET := [Vector2(-17, 21), Vector2(-8, 19.5), Vector2(1, 18.6)]
@@ -205,3 +206,36 @@ func test_grass_grows_by_the_map_of_the_town() -> void:
 	assert_eq(GrassField._map_of(null, 40).get_pixel(5, 20).r, 1.0)
 	var wider := GrassField._map_of(towns.grass[0], 60)
 	assert_eq([wider.get_pixel(5, 20).r, wider.get_pixel(30, 20).r, wider.get_pixel(50, 20).r], [0.0, 1.0, 1.0], "beyond a town that is smaller than the largest too")
+
+
+func test_a_note_knows_the_room_and_leads_back_upstairs() -> void:
+	# As the common land, over the same ground.
+	var path := SCRATCH.path_join("with/towns/honeywell.json")
+	var before := FileAccess.get_file_as_string(path)
+	var town: Dictionary = JSON.parse_string(before)
+	town.plots.append(town.plots[0].merged({"name": "hobday_plot", "house": ""}, true))
+	_write(path, town)
+	await _start("with", "hobday.landing")
+	FileAccess.open(path, FileAccess.WRITE).store_string(before)
+	var player := _continent.player
+	player.rotate_camera(Vector2(400, -30))
+	await wait_physics_frames(20)
+	assert_eq(_continent.note_place(player.global_position, true), {"room": "hobday.landing", "house": "hobday", "town": "honeywell", "plot": "hobday"})
+	var door := _house().before_door(1.0)[0]
+	assert_eq(_continent.note_place(Vector3(door.x, _level, door.y), true), {"house": "hobday", "town": "honeywell", "plot": "hobday"}, "by its wall")
+	assert_eq(_continent.note_place(Vector3(AT.x + 60.0, _level, AT.y), true), {})
+	var at := player.global_position
+	var yaw := player.camera_yaw
+	var words := PackedStringArray(_continent.note_command())
+	_restart()
+	_has_started = false
+	_continent = SCENE.instantiate()
+	_continent.apply_command_line(words)
+	assert_eq(_continent.start.count(","), 2)
+	var start: String = _continent.start
+	var look: float = _continent.look
+	_continent.free()
+	await _start("with", start)
+	assert_eq(_in_room(), "landing")
+	assert_almost_eq(_continent.player.global_position, at, Vector3.ONE * 0.03)
+	assert_almost_eq(wrapf(deg_to_rad(-look), -PI, PI), yaw, 0.002)

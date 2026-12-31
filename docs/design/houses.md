@@ -23,7 +23,7 @@ godot scenes/debug/house_look.tscn -- --body tallest_elf        # or gnome, dwar
 ```
 
 It needs no built world. `--at` also takes `front`, `back`, `left` and `right`. **H** goes on to the next hour, **B** to the next body, **V** to the next wind, and **F** shows
-where the furniture has its place. **Esc** opens [the settings](settings.md), as in the game. Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
+where the furniture has its place. **Esc** opens [the settings](settings.md), as in the game, and **F2** asks what is wrong there, for a [playtest note](playtest-notes.md). Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
 
 ## How a house is described
 

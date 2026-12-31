@@ -16,9 +16,9 @@ const SCRATCH := "user://test_run_tests_py/"
 const ASSETS := "res://tests/assets"
 const CI := "res://.github/workflows/ci.yml"
 ## The scripts in tools/ that have nothing to do with assets: the gates, CI's
-## cache, the weekly run, the UI theme and the graphics settings.
+## cache, the notes of who plays, the weekly run, the UI theme and the graphics settings.
 const NOT_ASSET_TOOLS: Array[String] = ["tools/build_ui_theme.gd", "tools/check_scripts.py", "tools/ci_import_cache.py",
-	"tools/gut_script_times.gd", "tools/review_graphics_settings.gd", "tools/run_llm_tests.sh", "tools/run_tests.py", "tools/systemd/install.sh"]
+	"tools/gut_script_times.gd", "tools/playtest_notes.py", "tools/review_graphics_settings.gd", "tools/run_llm_tests.sh", "tools/run_tests.py", "tools/systemd/install.sh"]
 ## Scripts that $FAKE_GUT names in these tests.
 const VICTIM := "tests/test_run_tests_py.gd"
 

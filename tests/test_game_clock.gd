@@ -110,10 +110,12 @@ func test_set_time_jumps_and_signals_changes() -> void:
 
 
 func test_command_line_overrides() -> void:
-	_clock.apply_command_line(PackedStringArray(["--day-minutes=2", "--hour=17.5", "--other"]))
+	_clock.apply_command_line(PackedStringArray(["--day-minutes=2", "--hour=17.5", "--day=3", "--other"]))
+	assert_eq(_clock.day, 3)
 	assert_eq(_clock.real_minutes_per_day, 2.0)
 	assert_eq(_clock.hour, 17.5)
-	_clock.apply_command_line(PackedStringArray(["--day-minutes=abc", "--hour="]))
+	_clock.apply_command_line(PackedStringArray(["--day-minutes=abc", "--hour=", "--day=x"]))
+	assert_eq(_clock.day, 3)
 	assert_eq(_clock.real_minutes_per_day, 2.0, "bad values are ignored")
 	assert_eq(_clock.hour, 17.5)
 

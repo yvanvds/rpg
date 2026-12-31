@@ -39,6 +39,33 @@ func _log_error(function: String, file: String, line: int, code: String, rationa
 	_lock.unlock()
 
 
+## Each place that errors came from since [method forget], in the order in which they first came: {"times", "said", "at"}.
+func heard() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	_lock.lock()
+	for place: String in _times:
+		found.append({"times": _times[place], "said": _said[place], "at": place})
+	_lock.unlock()
+	return found
+
+
+## Whether one of them said that the memory of the graphics card was full.
+func was_card_full() -> bool:
+	_lock.lock()
+	var is_full := _is_full
+	_lock.unlock()
+	return is_full
+
+
+## Begins anew, as if there had been none.
+func forget() -> void:
+	_lock.lock()
+	_said.clear()
+	_times.clear()
+	_is_full = false
+	_lock.unlock()
+
+
 ## What went wrong, in some lines, or "".
 func problem() -> String:
 	_lock.lock()

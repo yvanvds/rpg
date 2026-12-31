@@ -3767,6 +3767,7 @@ starting the game; towns and NPCs come back later.
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
   places, **G** hides the grass, **V** sets [the wind](wind.md), and **K**, **L** and **O** set [the clouds, the sun and the rest of the sky](sky-and-weather.md#to-look-at-it), and **U** the weather. In flight a panel says so; on foot nothing of it shows.
 - **`--at=PLACE` or `--at=X,Z`, and `--look=DEGREES`** (from north over east) say where a new game starts, to look at something in it (#463): `godot scenes/world/continent.tscn -- --at=dry_company --hour=19`.
+- **F2 writes down what is wrong** there, with a picture and the command that leads back ([Playtest notes](playtest-notes.md), #534), in the walk below too. Only in a debug build.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.
@@ -3819,7 +3820,8 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
 - **V changes [the wind](wind.md#to-look-at-it)**, from calm to a storm; without it, it goes by the clock.
-- **Esc opens [the settings](settings.md)**, as in the game.
+- **Esc opens [the settings](settings.md)**, as in the game, and **F2** asks what is wrong there, for a [playtest note](playtest-notes.md).
+- **`--at X,Y,Z`** puts one exactly there, also upstairs or in a cave, and with `--fly` in the air; `--pitch`, `--zoom`, `--facing` and `--body` say how one looks ([what a note holds](playtest-notes.md#what-a-note-holds)).
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the
