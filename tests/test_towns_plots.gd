@@ -126,9 +126,12 @@ func test_the_hum_of_the_bees_is_worked_out_before_one_comes_to_a_hive() -> void
 	assert_same(Bees.sound(), Bees.sound())
 
 
-## As those of the museum: by day, near by, and only at the hive that somebody lives in (#531).
+## As those of the museum: by day, near by, when it doesn't rain, and only at the hive that somebody lives in (#531).
 func test_bees_fly_at_the_hives_of_a_plot_and_one_hears_them_when_near() -> void:
 	await _start("with", "honeywell_green")
+	# Each game has weather of its own, so at one o'clock it can rain (#536).
+	_continent.weather.fixed = "clear"
+	_continent.weather.begin()
 	var plot := _continent.towns.plot_of("hobday")
 	await wait_until(func() -> bool: return plot.plot != null, 10.0)
 	var all := plot.plot.find_children("*", "Bees", true, false)
@@ -142,10 +145,20 @@ func test_bees_fly_at_the_hives_of_a_plot_and_one_hears_them_when_near() -> void
 	assert_true(bees.is_awake)
 	assert_true(bees.get_node(^"All").visible, "it is one o'clock")
 	assert_true(bees.get_node(^"Hum").playing)
+	var all_home := Bees.TURNS * (1.0 + Bees.SLOWER)
+	_continent.weather.fixed = "rain"
+	_continent.weather.begin()
+	Bees.go_round(bees.global_position, all_home)
+	assert_false(bees.get_node(^"All").visible, "they stay in when it rains")
+	assert_false(bees.get_node(^"Hum").playing)
+	_continent.weather.fixed = "clear"
+	_continent.weather.begin()
+	Bees.go_round(bees.global_position, all_home)
+	assert_true(bees.get_node(^"All").visible, "and come out after it")
 	_clock.set_time(1.0)
 	await wait_seconds(0.6)
 	assert_lt(bees.wish(), 0.01, "at night they want to be in")
-	Bees.go_round(bees.global_position, Bees.TURNS * (1.0 + Bees.SLOWER))
+	Bees.go_round(bees.global_position, all_home)
 	assert_false(bees.get_node(^"All").visible)
 	assert_false(bees.get_node(^"Hum").playing)
 

@@ -106,6 +106,8 @@ func test_the_bees_fly_by_day_and_stay_in_at_night_and_in_the_rain() -> void:
 	assert_eq(bees.wish(), 1.0)
 	var weather: Weather = autofree(Weather.new())
 	weather.set_process(false)
+	# Not that of the game that happens to be there, in which it can snow (#536).
+	weather.fixed = "clear"
 	add_child(weather)
 	weather.now.rain = 0.5
 	assert_eq(bees.wish(), 0.0)
