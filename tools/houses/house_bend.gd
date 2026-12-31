@@ -41,6 +41,9 @@ const BOWS := 0.6
 const BOWS_OUT := 0.22
 ## From the keel to the rail of a house that was built as a boat (#500).
 const HULL_HIGH := 4.2
+## Metres up such a wall that are as good as straight; and what the leaf of a door in it has with it: how far its boards are from upright, at equal heights from its foot to its top (#540).
+const BOW_STEP := 0.3
+const LEAF_BOWS := &"bows"
 ## A house that is round all over: the radius of a wall against half the width that it has on the plan.
 const ROUND := 1.128
 
@@ -152,6 +155,18 @@ static func _turn(rng: RandomNumberGenerator) -> float:
 ## Where a place of the plan is in the house.
 func at(place: Vector3) -> Vector3:
 	return place + _off(place) * crooked + _rounded(place)
+
+
+## In how many parts what stands upright and is [param high] has to be to bend with a wall: 1 where the walls are as good as straight, more in a house of which they bow (#540).
+func parts(high: float) -> int:
+	return maxi(1, ceili(high / BOW_STEP)) if _bulge > 0.0 else 1
+
+
+## How far a leaf is from upright at the height [param up], from 0 at its foot to 1, by [param bows] of one of its edges.
+static func bowed(bows: PackedVector3Array, up: float) -> Vector3:
+	var at := clampf(up, 0.0, 1.0) * (bows.size() - 1)
+	var i := mini(int(at), bows.size() - 2)
+	return bows[i].lerp(bows[i + 1], at - i)
 
 
 ## How far a place of a round house is from where it is on the plan.

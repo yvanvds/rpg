@@ -8,6 +8,7 @@ extends GutTest
 ##   back of anything, and no thatch is in a room.
 ## - A wall has a thickness, and a window is at the same place on both sides of it.
 ## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
+## - Where the walls bow, as in a house that was built as a boat, the doors and the boards under the stair are bent with them, and nothing gapes.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
 
 const GenerateHouses := preload("res://tools/generate_houses.gd")
@@ -839,6 +840,82 @@ func _add_post(shape: HouseShape, door: Dictionary, turns: float, wide: float) -
 	var shut: Vector3 = door.along * signf((door.along as Vector3).dot(door.foot - hinge))
 	var at: Vector3 = hinge + (shut * cos(turns) + door.into * sin(turns)) * door.wide * 0.8 + Vector3.UP
 	shape.skin.box("inside/timber", shape.skin.bender.back(at), Basis.IDENTITY, Vector3(wide, 2.4, wide), HouseSkin.SEEN)
+
+
+# -- Walls that bow (#540) -------------------------------------------------------------
+
+## The house of SMALL and one with a stair, each with walls that go out and in again as those of a boat.
+func _bowed() -> Array[HouseShape]:
+	if not _shapes.has("bowed"):
+		var made: Array[HouseShape] = []
+		for history: Array in [SMALL, LARGE.slice(0, 3)]:
+			made.append(HouseShape.new(HousePlan.of(history, SEED, {"house": {"bulge": 0.42}}), SEED))
+		_shapes.bowed = made
+	return _shapes.bowed
+
+
+static func _seen(skin: HouseSkin, name: String) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for index in skin.surfaces[name].indices:
+		faces.append(skin.surfaces[name].vertices[index])
+	var mesh := TriangleMesh.new()
+	mesh.create_from_faces(faces)
+	return mesh
+
+
+func test_a_shut_door_closes_its_opening_in_a_wall_that_bows() -> void:
+	for shape in _bowed():
+		assert_eq(shape.plan.problem, "")
+		var bender := shape.skin.bender
+		var most := 0.0
+		for door in shape.doors:
+			var opening: HousePlan.Opening = door.opening
+			var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
+			var into := (Vector3.BACK if opening.along == "x" else Vector3.RIGHT) * (-1.0 if opening.into == 0 else 1.0)
+			var foot := (Vector3(0.0, 0.0, opening.at) if opening.along == "x" else Vector3(opening.at, 0.0, 0.0)) + along * opening.middle + Vector3.UP * opening.y + into * (opening.thick / 2.0 - HouseShape.LEAF / 2.0)
+			var leaf := _seen(door.skin, "inside/paint" if opening.is_outside() else "inside/boards")
+			var open := 0
+			for i in 12:
+				for side: float in [-1.0, 1.0]:
+					var at := foot + along * side * (opening.wide / 2.0 - 0.03) + Vector3.UP * opening.high * (i + 0.5) / 12.0
+					most = maxf(most, absf((bender.at(at) - bender.at(foot + along * side * (opening.wide / 2.0 - 0.03))).dot(into)))
+					if leaf.intersect_segment(bender.at(at - into * 0.06), bender.at(at + into * 0.06)).is_empty():
+						open += 1
+			assert_eq(open, 0, "the %s from %s" % [opening.kind, opening.rooms.map(func(room: HousePlan.Room) -> String: return room.id if room != null else "outside")])
+		assert_gt(most, 0.15, "its walls do bow at a door")
+		assert_eq(shape.free_doors(), "", "and each can be opened")
+
+
+func test_what_is_solid_of_a_bent_door_is_where_its_boards_are() -> void:
+	var house: House = autofree(GenerateHouses.make({"seed": SEED, "history": SMALL, "built": {"house": {"bulge": 0.42}}, "hearths": "never"}, 0)[0])
+	for door in house.doors():
+		var shape := door.get_node(^"Leaf/Shape") as CollisionShape3D
+		var solid := AABB(shape.transform * (shape.shape as ConvexPolygonShape3D).points[0], Vector3.ZERO)
+		for point in (shape.shape as ConvexPolygonShape3D).points:
+			solid = solid.expand(shape.transform * point)
+		var seen := (door.get_node(^"Leaf/Mesh") as MeshInstance3D).mesh.get_aabb()
+		assert_true(solid.grow(0.12).encloses(seen) and seen.grow(0.12).encloses(solid), "%s against %s" % [solid, seen])
+
+
+func test_nothing_is_open_under_a_stair_in_a_house_that_bows() -> void:
+	var shape := _bowed()[1]
+	var bender := shape.skin.bender
+	var stair: HousePlan.Stair = shape.plan.stairs[0]
+	var boards := _seen(shape.skin, "inside/boards")
+	var solid := TriangleMesh.new()
+	solid.create_from_faces(shape.solid())
+	var way := Vector3(stair.way.x, 0.0, stair.way.y)
+	var out := Vector3(stair.open.x, 0.0, stair.open.y)
+	var middle := Vector3(stair.rect.get_center().x, stair.from.y, stair.rect.get_center().y)
+	# The corner of its side and its high end.
+	var last := (stair.steps() - 1) * stair.tread() - absf(Vector3(stair.rect.size.x, 0.0, stair.rect.size.y).dot(way)) / 2.0
+	var corner := middle + way * last + out * absf(Vector3(stair.rect.size.x, 0.0, stair.rect.size.y).dot(out)) / 2.0
+	for i in 12:
+		var at := corner + Vector3.UP * lerpf(0.1, HousePlan.STOREY - HousePlan.BOARDS - 0.3, i / 11.0)
+		for mesh: TriangleMesh in [boards, solid]:
+			var called := "%.2f m up, %s" % [at.y - middle.y, "seen" if mesh == boards else "solid"]
+			assert_false(mesh.intersect_segment(bender.at(at - way * 0.05 + out * 0.07), bender.at(at - way * 0.05 - out * 0.07)).is_empty(), "its side, " + called)
+			assert_false(mesh.intersect_segment(bender.at(at - out * 0.05 + way * 0.07), bender.at(at - out * 0.05 - way * 0.07)).is_empty(), "its end, " + called)
 
 
 # -- A cellar (#512) --------------------------------------------------------------

@@ -485,8 +485,8 @@ func _block(middle: Vector3, basis: Basis, size: Vector3, name: String, is_what:
 
 
 ## A sawed or a cut piece round [param middle], its [param size] along the ways of [param basis]: a board, a slab, a bar. Its corners are not quite where they should be and its edges are worn. Its texture
-## goes along the longest side, or with [param grain] along that way of the basis.
-func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := ALL, soot := 0.0, grain := -1, own := Vector2.INF) -> void:
+## goes along the longest side, or with [param grain] along that way of the basis. Along the y of its basis it is in [param parts], so that it bends with a wall that bows (HouseBend.parts).
+func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := ALL, soot := 0.0, grain := -1, own := Vector2.INF, parts := 1) -> void:
 	if is_what & ~SEEN:
 		_block(middle, basis, size, name, is_what & ~SEEN)
 	if not is_what & SEEN:
@@ -507,44 +507,52 @@ func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := 
 	for i in 8:
 		offs.append(Vector3(rng.randf_range(-1.0, 1.0) * minf(half.x * 0.05, 0.012), rng.randf_range(-1.0, 1.0) * minf(half.y * 0.05, 0.012), rng.randf_range(-1.0, 1.0) * minf(half.z * 0.05, 0.012)))
 	var found: Dictionary[Vector4i, int] = {}
-	# The corner of the box at (x, y, z), each -1 or 1, as the face across [axis] has it.
+	# The corner of the box at (x, y, z), each -1 or 1 but y, which goes from -parts to parts, as the face across [axis] has it.
 	var corner := func(axis: int, sides: Vector3i) -> int:
 		var key := Vector4i(axis, sides.x, sides.y, sides.z)
 		if not found.has(key):
-			var place := offs[(sides.x + 1) / 2 + (sides.y + 1) + (sides.z + 1) * 2]
+			var below := (sides.x + 1) / 2 + (sides.z + 1) * 2
+			var up := float(sides.y) / parts
+			var place := offs[below].lerp(offs[below + 2], (up + 1.0) / 2.0)
+			var ways := Vector3(sides.x, up, sides.z)
 			for k in 3:
-				place[k] += sides[k] * (half[k] - (worn if k != axis else 0.0))
+				place[k] += ways[k] * (half[k] - (worn if k != axis else 0.0))
 			var u := along if along != axis else (axis + 1) % 3
 			var v := 3 - axis - u
 			var uv := Vector2(place[u], place[v]) / tile + starts
 			if is_board:
 				uv.y = (FIRST_BOARD + board + 0.05 + 0.9 * (place[v] / size[v] + 0.5)) / BOARDS_ACROSS
-			found[key] = on.add(bend(middle + basis * place), basis[axis] * sides[axis], basis[u], uv, soot, own, 0.0)
+			var looks := basis[axis] * signf(sides[axis])
+			found[key] = on.add(bend(middle + basis * place), looks if parts == 1 else _bent_way(middle + basis * place, looks), basis[u], uv, soot, own, 0.0)
 		return found[key]
 	for axis in 3:
 		var u := (axis + 1) % 3
 		var v := (axis + 2) % 3
 		for way: int in [-1, 1]:
-			var four := []
-			for one: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
-				var sides := Vector3i()
-				sides[axis] = way
-				sides[u] = one[0]
-				sides[v] = one[1]
-				four.append(corner.call(axis, sides))
-			_two(on, four, basis[axis] * way)
+			for part in parts if axis != 1 else 1:
+				var four := []
+				for one: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+					var sides := Vector3i()
+					sides[axis] = way
+					sides[u] = one[0]
+					sides[v] = one[1]
+					sides.y = sides.y * parts if axis == 1 else 2 * part - parts + 1 + sides.y
+					four.append(corner.call(axis, sides))
+				_two(on, four, basis[axis] * way)
 			# The edge between this face and the next, and the corner of three.
 			for other: int in [-1, 1]:
-				var a := Vector3i()
-				a[axis] = way
-				a[u] = other
-				var b := a
-				a[v] = -1
-				b[v] = 1
-				_two(on, [corner.call(axis, a), corner.call(axis, b), corner.call(u, b), corner.call(u, a)], basis[axis] * way + basis[u] * other)
-				if axis == 0:
-					for one: Vector3i in [a, b]:
-						_three(on, corner.call(0, one), corner.call(1, one), corner.call(2, one), basis * Vector3(one))
+				for part in parts if v == 1 else 1:
+					var a := Vector3i()
+					a[axis] = way
+					a[u] = other
+					a.y *= parts
+					var b := a
+					a[v] = -1 if v != 1 else 2 * part - parts
+					b[v] = 1 if v != 1 else 2 * part - parts + 2
+					_two(on, [corner.call(axis, a), corner.call(axis, b), corner.call(u, b), corner.call(u, a)], basis[axis] * way + basis[u] * other)
+					if axis == 0:
+						for one: Vector3i in [a, b]:
+							_three(on, corner.call(0, one), corner.call(1, one), corner.call(2, one), basis * Vector3(one.x, signi(one.y), one.z))
 
 
 ## A stone, or anything that was never flat, round [param middle]: its edges are as [param round] as that many metres, and it is [param rough] by so many.

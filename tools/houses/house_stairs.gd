@@ -72,9 +72,9 @@ func build(stair: HousePlan.Stair) -> void:
 		skin.face("inside/paint" if stair.steps_of == "painted" else "inside/boards", PackedVector3Array([place.call(from, high - rise, closed), place.call(from, high - rise, front), place.call(from, high, front), place.call(from, high, closed)]), -way, across, tread)
 		skin.face("inside/boards", PackedVector3Array([place.call(from, high, closed), place.call(to, high, closed), place.call(to, high, front), place.call(from, high, front)]), UP, across, tread, HouseSkin.SOLID | HouseSkin.SHADES)
 		# The boards that close it to the room.
-		skin.face("inside/boards", PackedVector3Array([place.call(from, 0.0, front), place.call(to, 0.0, front), place.call(to, high, front), place.call(from, high, front)]), open, UP, place.call(0.0, 0.0, front), HouseSkin.SOLID | HouseSkin.SHADES)
+		_close(place, Vector2(from, to), high, front, open)
 		if stair.is_free:
-			skin.face("inside/boards", PackedVector3Array([place.call(from, 0.0, closed), place.call(to, 0.0, closed), place.call(to, high, closed), place.call(from, high, closed)]), -open, UP, place.call(0.0, 0.0, closed), HouseSkin.SOLID | HouseSkin.SHADES)
+			_close(place, Vector2(from, to), high, closed, -open)
 	var last := (steps - 1) * tread_deep
 	var top := HousePlan.STOREY
 	for side: Array in [[front, open]] + ([[closed, -open]] if stair.is_free else []):
@@ -84,7 +84,7 @@ func build(stair: HousePlan.Stair) -> void:
 		while gone < last - 0.02:
 			var own := minf(skin.rng.randf_range(0.2, 0.32), last - gone)
 			var tall := (gone + own / 2.0) * top / last + 0.02
-			skin.box("inside/boards", place.call(gone + own / 2.0, tall / 2.0, side[0]) + (side[1] as Vector3) * (-0.006 + _astray(0.005)), Basis.IDENTITY if is_x else basis, Vector3(own - 0.008, tall, 0.03), HouseSkin.SEEN, 0.0, 1)
+			skin.box("inside/boards", place.call(gone + own / 2.0, tall / 2.0, side[0]) + (side[1] as Vector3) * (-0.006 + _astray(0.005)), Basis.IDENTITY if is_x else basis, Vector3(own - 0.008, tall, 0.03), HouseSkin.SEEN, 0.0, 1, Vector2.INF, skin.bender.parts(tall))
 			gone += own
 	skin.face("inside/boards", PackedVector3Array([place.call(last, top - rise, closed), place.call(last, top - rise, front), place.call(last, top, front), place.call(last, top, closed)]), -way, across, Vector3.ZERO)
 	# Where the floor above lies farther on than the walls below, its edge comes to meet the last step.
@@ -121,6 +121,15 @@ func build(stair: HousePlan.Stair) -> void:
 				a -= (how[1] as Vector3) * 0.06
 				b -= (how[1] as Vector3) * from_wall
 		shape.build_railing(a, b, into, "inside/timber", stair.rail)
+
+
+## What is solid under a step on the side at [param z], which looks along [param out], between the two ends of [param span], up to [param high]: as bent as the boards before it (#540).
+func _close(place: Callable, span: Vector2, high: float, z: float, out: Vector3) -> void:
+	var parts := skin.bender.parts(high)
+	for i in parts:
+		var low := high * i / parts
+		var top := high * (i + 1) / parts
+		skin.face("inside/boards", PackedVector3Array([place.call(span.x, low, z), place.call(span.y, low, z), place.call(span.y, top, z), place.call(span.x, top, z)]), out, UP, place.call(0.0, 0.0, z), HouseSkin.SOLID | HouseSkin.SHADES)
 
 
 ## The high end of a flight that one sees from the front door, from the wall at [param closed] to its corner in the room at [param front]: a cupboard, of upright boards on two ledges, with a post at the corner.

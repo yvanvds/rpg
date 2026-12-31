@@ -55,7 +55,8 @@ const BEFORE_OLD := 0.055
 var plan: HousePlan
 var skin: HouseSkin
 var roofs: Array[HouseRoof] = []
-## Of each door: [{"opening", "at": Transform3D of its hinge, "skin": HouseSkin with its leaf, "turns": radians, "is_outside", "middle": Vector3}].
+## Of each door: [{"opening", "at": Transform3D of its hinge, "skin": HouseSkin with its leaf, "turns": radians, "is_outside", "middle": Vector3}]. Where the walls bow, "bows" is how far the leaf is from
+## upright over its foot, at equal heights from there to its top, at each of its two edges, that at its hinge first (#540); else it is empty.
 var doors: Array[Dictionary] = []
 ## Where a fire burns on the floor of its hearth, and the way it looks.
 var fires: Array[Transform3D] = []
@@ -919,12 +920,21 @@ static func _goes_through(all: TriangleMesh, leaf: Dictionary, turns: float, hig
 	var way := shut * cos(turns) + (leaf.into as Vector3) * sin(turns)
 	# To the side where its opening is.
 	var aside := shut * sin(turns) - (leaf.into as Vector3) * cos(turns)
+	var bows: Array[PackedVector3Array] = leaf.bows
+	var turned := Basis(UP, turns * signf(leaf.turns))
 	var count := 0
 	for i in ROWS:
 		var y := lerpf(LOW, high, (i + 0.5) / ROWS)
+		var near := Vector3.ZERO
+		var far := Vector3.ZERO
+		if not bows.is_empty():
+			# As its boards are bent, and it doesn't turn round the edge of its foot.
+			var edge: Vector3 = leaf.edge - hinge
+			near = turned * (edge + HouseBend.bowed(bows[0], y / leaf.high))
+			far = turned * (edge + HouseBend.bowed(bows[1], y / leaf.high))
 		for off: float in [-0.03, 0.0, 0.03, 0.06]:
 			var from := hinge + UP * y + aside * off
-			if not all.intersect_segment(from + way * AT_HINGE, from + way * (leaf.wide - 0.02)).is_empty():
+			if not all.intersect_segment(from + near.lerp(far, AT_HINGE / leaf.wide) + way * AT_HINGE, from + far + way * (leaf.wide - 0.02)).is_empty():
 				count += 1
 	return count > MAY
 
@@ -1556,6 +1566,8 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 	var middle := foot + into * (opening.thick / 2.0 - LEAF / 2.0)
 	var basis := Basis(along, UP, along.cross(UP))
 	var wide := own_wide - 0.02
+	# Where the wall bows, its boards were bent as those of the hull.
+	var parts := skin.bender.parts(opening.high)
 	var widths := PackedFloat32Array()
 	var all := 0.0
 	for i in 5:
@@ -1564,16 +1576,30 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 	var gone := -wide / 2.0
 	for one in widths:
 		var own := wide * one / all
-		leaf.box(name, middle + along * (gone + own / 2.0) + UP * (opening.high / 2.0 + 0.004), basis, Vector3(own - 0.007, opening.high - 0.03, LEAF - 0.012 + leaf.rng.randf_range(-0.005, 0.005)), HouseSkin.SEEN, 0.0, 1)
+		leaf.box(name, middle + along * (gone + own / 2.0) + UP * (opening.high / 2.0 + 0.004), basis, Vector3(own - 0.007, opening.high - 0.03, LEAF - 0.012 + leaf.rng.randf_range(-0.005, 0.005)), HouseSkin.SEEN, 0.0, 1, Vector2.INF, parts)
 		gone += own
-	leaf.box(name, middle + UP * opening.high / 2.0, basis, Vector3(wide, opening.high - 0.012, LEAF * 0.5), HouseSkin.ALL, 0.5, 1)
+	if parts == 1:
+		leaf.box(name, middle + UP * opening.high / 2.0, basis, Vector3(wide, opening.high - 0.012, LEAF * 0.5), HouseSkin.ALL, 0.5, 1)
+	else:
+		# Behind each of them by itself, or it comes through the boards where those bend.
+		gone = -wide / 2.0
+		for one in widths:
+			var own := wide * one / all
+			leaf.box(name, middle + along * (gone + own / 2.0) + UP * opening.high / 2.0, basis, Vector3(own + 0.01, opening.high - 0.012, LEAF * 0.3), HouseSkin.SEEN, 0.5, 1, Vector2.INF, parts)
+			gone += own
+	# What lies across them goes along with that too.
+	var across := func(on: String, at: Vector3, turned: float, size: Vector3) -> void:
+		if parts == 1:
+			leaf.box(on, at, basis * Basis(Vector3.BACK, turned), size, HouseSkin.SEEN)
+		else:
+			leaf.box(on, at, basis * Basis(Vector3.BACK, turned + PI / 2.0), Vector3(size.y, size.x, size.z), HouseSkin.SEEN, 0.0, 1, Vector2.INF, widths.size())
 	# On the side of the room, also when it opens out of that.
 	var inner := into if opening.rooms[opening.into] != null else -into
 	# Ledges on the side of the room, straps of iron on the hinges, and a ring to pull it by.
 	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3]:
-		leaf.box(name, middle + inner * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), basis * Basis(Vector3.BACK, leaf.rng.randf_range(-0.012, 0.012)), Vector3(wide - 0.08, 0.16, 0.034), HouseSkin.SEEN)
+		across.call(name, middle + inner * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), leaf.rng.randf_range(-0.012, 0.012), Vector3(wide - 0.08, 0.16, 0.034))
 	for y: float in [0.45, opening.high - 0.45]:
-		leaf.box("inside/iron", middle - inner * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, basis, Vector3(wide * 0.72, 0.055, 0.014), HouseSkin.SEEN)
+		across.call("inside/iron", middle - inner * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, 0.0, Vector3(wide * 0.72, 0.055, 0.014))
 	for side: float in [-1.0, 1.0]:
 		var at := middle + inner * side * (LEAF / 2.0 + (0.035 if side > 0.0 else 0.012)) - along * hinge_way * (half - 0.13) + UP * HANDLE
 		leaf.box("inside/iron", at, basis, Vector3(0.09, 0.2, 0.012), HouseSkin.SEEN)
@@ -1591,7 +1617,22 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 	var along_there := skin.bend(foot + along * half) - skin.bend(foot - along * half)
 	along_there = Vector3(along_there.x, 0.0, along_there.z).normalized()
 	var into_there := along_there.cross(UP) * signf(along.cross(UP).dot(into))
-	return {"at": Transform3D(Basis.IDENTITY, skin.bend(hinge)), "skin": leaf, "turns": turns, "along": along_there, "into": into_there, "foot": skin.bend(foot), "wide": own_wide}
+	var edge_at := skin.bend(hinge)
+	var at := edge_at
+	var bows: Array[PackedVector3Array] = []
+	if parts > 1:
+		var around := AABB()
+		for way: float in [hinge_way, -hinge_way]:
+			var edge := PackedVector3Array()
+			for i in parts + 1:
+				var off := skin.bend(middle + along * way * half + UP * opening.high * i / parts) - skin.bend(middle + along * way * half)
+				edge.append(Vector3(off.x, 0.0, off.z))
+				if way == hinge_way:
+					around = around.expand(edge[-1])
+			bows.append(edge)
+		# It turns round the middle of how far it bows, so that open it stands no farther into its opening than it goes behind the post.
+		at += around.get_center()
+	return {"at": Transform3D(Basis.IDENTITY, at), "skin": leaf, "turns": turns, "along": along_there, "into": into_there, "foot": skin.bend(foot), "wide": own_wide, "high": opening.high, "edge": edge_at, "bows": bows}
 
 
 ## The head of a door, cut round: two pieces in the corners of its frame, on the side to which it does not open.

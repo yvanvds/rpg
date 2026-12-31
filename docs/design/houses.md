@@ -193,6 +193,8 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 
 A stair to a room in the roof, to a turret and to a cellar can each have their own: they are named by the room that they lead to. The stairs on the outside are all of oak.
 
+In a house of which the walls bow, the boards under the stair are bent with them, so that they meet its high end (#540).
+
 #### Where a stair goes
 
 The owner, after playing Reedby (#532): "A lot of staircases are in the middle of the main room. That's very odd and it really gets in the way. Normally you'd place them on the side, or in a hallway." So
@@ -398,6 +400,8 @@ corner or through a door. Only for something narrow, such as a post or a tree, d
 - **An open door goes through nothing** (#542): not through a hearth, a stair or a wall. The generator tries each leaf in the finished house, turns it back a few degrees where a wall leans over or bulges, as at the Strakes', and refuses a
   house where a door can't open at least 70 degrees (`free_doors()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)). It doesn't look over 2 m: under a low thatch the corner of a leaf may touch the slope. The places for the
   furniture are kept clear of the doors by the plan.
+- **In a wall that bows it is bent as the wall is** (#540): the Strakes built theirs as they did the hull. So it closes its opening at every height, and what is solid of it is bent too. It turns round the middle of how far it bows,
+  so that open it stands no farther into the doorway than it goes behind the post. Only a house with a `bulge` has such doors (`parts()` in [`house_bend.gd`](../../tools/houses/house_bend.gd)); in all others the boards are straight.
 - **It pushes nobody.** While it turns one can walk through it, and it is only solid again when nobody stands in its way.
 - **Only what is on one's own floor is offered**: since houses have two, the player isn't offered what is more than 2.2 m higher or
   lower ([`Interactable`](../../scripts/interaction/interactable.gd)).

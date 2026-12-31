@@ -8,6 +8,7 @@ extends RefCounted
 ## It goes by the scene alone, so any house can be cut. [method measure] says what the world has to know of it, and [method foot] makes the stones under its walls and the steps before its doors, where the
 ## ground lies lower than it was built for.
 
+const HouseBend := preload("res://tools/houses/house_bend.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseStones := preload("res://tools/houses/house_stones.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
@@ -589,6 +590,7 @@ static func _sides(door: HouseDoor, leaf: Node3D) -> Array[ArrayMesh]:
 	var mesh := (leaf.get_node(^"Mesh") as MeshInstance3D).mesh
 	var out := (door.basis * leaf.basis).inverse() * _out_of(door)
 	var middle := (leaf.get_node(^"Shape") as Node3D).position.dot(out)
+	var bows: PackedVector3Array = leaf.get_meta(HouseBend.LEAF_BOWS, PackedVector3Array())
 	var sides: Array[Dictionary] = [{}, {}]
 	for surface in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(surface)
@@ -599,7 +601,10 @@ static func _sides(door: HouseDoor, leaf: Node3D) -> Array[ArrayMesh]:
 		for i in range(0, indices.size(), 3):
 			var three := indices.slice(i, i + 3)
 			var faces := (normals[three[0]] + normals[three[1]] + normals[three[2]]).dot(out) / 3.0
-			var lies := (corners[three[0]] + corners[three[1]] + corners[three[2]]).dot(out) / 3.0 - middle
+			var at := (corners[three[0]] + corners[three[1]] + corners[three[2]]) / 3.0
+			var lies := at.dot(out) - middle
+			if not bows.is_empty():
+				lies -= HouseBend.bowed(bows, at.y / door.size.y).dot(out)
 			kept[int(faces > 0.0 if absf(faces) > ASIDE else lies > 0.0)].append_array(three)
 		var material := mesh.surface_get_material(surface)
 		for side in 2:
