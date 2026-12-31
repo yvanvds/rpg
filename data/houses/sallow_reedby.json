@@ -6,8 +6,9 @@
 	"hearths": "evening",
 	"built": {
 		"house": {"kept": 0.3, "hearth": "skep", "stair_side": "boards", "stair_rail": "sticks", "stair_steps": "painted"},
-		"kitchen": {"deep": 4.9, "long": 6.8, "pitch": 1.42, "walls": 2.65, "eaves": 0.6, "ends": {"left": "hip", "right": "half_hip"}, "chimney": "narrow", "porch": "stage", "lid": [0.6, 0.9], "clad": {"back": "tar"}},
+		"kitchen": {"deep": 4.9, "long": 6.8, "pitch": 1.5, "walls": 2.65, "eaves": 0.6, "ends": {"left": "hip", "right": "half_hip"}, "chimney": "narrow", "porch": "stage", "lid": [0.6, 0.9], "clad": {"back": "tar"}},
 		"chamber": {"long": 3.2},
+		"jems_loft": {"stair_at": "left", "stair_up": "back"},
 		"kezias_room": {"long": 3.6, "deep": 2.9}
 	}
 }

@@ -32,6 +32,8 @@ const STAIR_WIDE := 1.3
 const STEPS := 16
 const TREAD := 0.25
 const PASSAGE := 1.6
+## Beside a stair at least so much of the room is left to walk past it.
+const BESIDE := 1.2
 ## Free floor before a door, a stair and a hearth.
 const BEFORE := 1.0
 ## How deep a house is, and how long at least; a bay, a wing (wide, and how far it comes forward), and a lean-to (deep, how high its low wall is, and how steep).
@@ -100,6 +102,10 @@ const LANDING_WIDE := 1.25
 const ROOF_LOW := -0.1
 const ROOF_KNEE := 1.0
 const HEADROOM := 2.62
+## A steep one along the end wall of a house comes up right under the ridge, and one turns there to where the room is. So much free floor does before its foot and beyond its last step, and so high has the
+## roof to be over the corners of that: in the middle of it, where the tallest has their head, that is some 0.4 more.
+## The hole over it has to begin at least so far before its foot, or the tallest hits their head on the edge of the floor above while they step up.
+const TURN := Vector4(0.85, 0.7, 2.2, 0.1)
 ## A window in the slope of a roof: how wide it is, how high its head is over the floor, and how far out of the low wall it stands.
 const DORMER := Vector2(1.05, 2.15)
 const DORMER_OUT := 0.55
@@ -291,9 +297,11 @@ class Hearth:
 class Stair:
 	var rect := Rect2()  # The flight, up to where the floor above begins.
 	var well := Rect2()  # What is open over it in that floor.
+	var top := Rect2()  # Where one stands beyond its last step.
 	var way := Vector2.RIGHT  # In which it rises.
 	var open := Vector2.DOWN  # And the side of it that is open to the room.
 	var is_free := false  # Or both are.
+	var is_turned := false  # Whether it stands with its high end in the room and one turns at its top (TURN).
 	var kind := "inside"  # A key of STAIRS.
 	var side_of := "boards"  # One of STAIR_SIDES, of RAILS and of STAIR_STEPS.
 	var rail := "sticks"
@@ -629,6 +637,7 @@ func _make() -> void:
 	if not problem.is_empty():
 		return
 	_lift_roofs()
+	_look_at_stairs()
 	_add_windows()
 	_place_furniture()
 	_put_in_place()
@@ -722,6 +731,7 @@ func _lay_first() -> void:
 	var stair := Stair.new()
 	stair.rect = flight
 	stair.well = flight
+	stair.top = Rect2(flight.end.x, 0.0, PASSAGE, _stair_wide)
 	if _wider > 1.0:
 		# Who is half as tall still lifts a foot as high as others: the head needs more room at the first step.
 		stair.well = flight.grow_side(SIDE_LEFT, 0.32)
@@ -731,7 +741,7 @@ func _lay_first() -> void:
 	first.taken.append(flight)
 	first.free.append(Rect2(_approach.x, 0.0, PASSAGE, _stair_wide + BEFORE))
 	landing.taken.append(stair.well)
-	landing.free.append(Rect2(flight.end.x, 0.0, PASSAGE, _stair_wide))
+	landing.free.append(stair.top)
 	if breast.has_area():
 		_go_on_up(first.hearth)
 
@@ -1200,12 +1210,37 @@ func _add_stairs() -> void:
 			before = one
 
 
-## Finds a place for a stair between two rooms, one over the other: against a wall, where one can stand before it and at its top, and in nobody's way.
+## Finds a place for a stair between two rooms, one over the other: against a wall, where one can stand before it and at its top, and in nobody's way. Nobody puts one in the
+## middle of a room (#532): that is only for who asks for it, with "stair_at": "middle".
 func _find_flight(lower: Room, upper: Room, kind: String) -> void:
-	var run: float = (STAIRS[kind][0] - 1) * STAIRS[kind][1]
-	var wide: float = STAIRS[kind][2] * _wider
 	# Whoever turns round there is as wide as anybody (see "doors").
 	var before := 0.95 if _wider == 1.0 else 1.6
+	var best := _best_flight(lower, upper, kind, Vector4(before, before, HEADROOM, 0.0))
+	if best == null and kind != "inside" and _wider == 1.0:
+		before = TURN.x
+		best = _best_flight(lower, upper, kind, TURN)
+		if best != null:
+			best.is_turned = true
+	if best == null:
+		problem = "there is no place along a wall for a stair between %s and %s" % [lower.id, upper.id]
+		return
+	best.kind = kind
+	best.from = lower
+	best.to = upper
+	# On a steep one one's head comes over its foot sooner.
+	best.well = best.rect.merge(_beyond(best.rect, -best.way, WELL_BEFORE)) if kind != "inside" else best.rect
+	best.well = best.well.intersection(upper.rect)
+	stairs.append(best)
+	lower.taken.append(best.rect)
+	lower.free.append(_beyond(best.rect, -best.way, before))
+	upper.taken.append(best.well)
+	upper.free.append(best.top)
+
+
+## The best place for such a flight, or null. [param needs] is how much is free before its foot and beyond its top, how high it is there, and how far the hole over it goes on before its foot, as TURN has it.
+func _best_flight(lower: Room, upper: Room, kind: String, needs: Vector4) -> Stair:
+	var run: float = (STAIRS[kind][0] - 1) * STAIRS[kind][1]
+	var wide: float = STAIRS[kind][2] * _wider
 	var best: Stair
 	var most := -INF
 	var both := lower.rect.intersection(upper.rect.grow(0.01))
@@ -1223,21 +1258,26 @@ func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 		for i in steps.x + 1:
 			for j in steps.y + 1:
 				var rect := Rect2(both.position + Vector2(room_for.x * i / maxi(steps.x, 1), room_for.y * j / maxi(steps.y, 1)), size)
-				var foot := _beyond(rect, -way, before)
-				var top := _beyond(rect, way, before)
+				var foot := _beyond(rect, -way, needs.x)
+				var top := _beyond(rect, way, needs.y)
 				if not lower.rect.grow(0.01).encloses(foot) or not upper.rect.grow(0.01).encloses(top):
+					continue
+				if needs.w > 0.0 and not upper.rect.grow(0.01).encloses(_beyond(rect, -way, needs.w)):
 					continue
 				if (lower.taken + lower.free).any(func(other: Rect2) -> bool: return other.intersects(rect.grow(-0.01))) or lower.taken.any(func(other: Rect2) -> bool: return other.intersects(foot.grow(-0.01))):
 					continue
 				var over := rect if kind == "inside" else rect.merge(_beyond(rect, -way, WELL_BEFORE))
 				if (upper.taken + upper.free).any(func(other: Rect2) -> bool: return other.intersects(over.grow(-0.01))) or upper.taken.any(func(other: Rect2) -> bool: return other.intersects(top.grow(-0.01))):
 					continue
-				if [top.position, top.end, Vector2(top.position.x, top.end.y), Vector2(top.end.x, top.position.y)].any(func(at: Vector2) -> bool: return ceiling(upper, at.move_toward(top.get_center(), 0.12)) < upper.y + HEADROOM):
+				if [top.position, top.end, Vector2(top.position.x, top.end.y), Vector2(top.end.x, top.position.y)].any(func(at: Vector2) -> bool: return ceiling(upper, at.move_toward(top.get_center(), 0.12)) < upper.y + needs.z):
 					continue
 				var closed := ""
 				for side: String in (["back", "front"] if way.x != 0.0 else ["left", "right"]):
 					if absf(_edge(rect, side) - _edge(lower.rect, side)) < 0.02:
 						closed = side
+				if closed.is_empty() and wish != "middle":
+					# Nobody puts one in the middle of a room (#532).
+					continue
 				var worth := 0.0 if closed.is_empty() else 3.0
 				if closed == wish and not wish.is_empty():
 					worth += 9.0
@@ -1251,29 +1291,54 @@ func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 					worth += 0.25 * minf(here.size.dot(way.abs()) / 2.0, absf((zone.get_center() - here.get_center()).dot(way)) * -1.0 + 2.0)
 				if lower.hearth != null:
 					worth += 0.12 * rect.get_center().distance_to(lower.hearth.rect.get_center())
-				if not goes.is_empty() and way == (WAYS[OPPOSITE[goes] if _flips else goes] as Vector2):
+				if not goes.is_empty() and way == (WAYS[OPPOSITE[goes] if _flips and goes in ["left", "right"] else goes] as Vector2):
 					worth += 6.0
 				if worth > most + 0.001:
 					most = worth
 					best = Stair.new()
 					best.rect = rect
 					best.way = way
+					best.top = top
 					best.is_free = closed.is_empty()
 					best.open = -WAYS[closed] if not closed.is_empty() else Vector2(absf(way.y), absf(way.x))
-	if best == null:
-		problem = "there is no place for a stair between %s and %s" % [lower.id, upper.id]
-		return
-	best.kind = kind
-	best.from = lower
-	best.to = upper
-	# On a steep one one's head comes over its foot sooner.
-	best.well = best.rect.merge(_beyond(best.rect, -best.way, WELL_BEFORE)) if kind != "inside" else best.rect
-	best.well = best.well.intersection(upper.rect)
-	stairs.append(best)
-	lower.taken.append(best.rect)
-	lower.free.append(_beyond(best.rect, -best.way, before))
-	upper.taken.append(best.well)
-	upper.free.append(_beyond(best.rect, best.way, before))
+	return best
+
+
+## How far [param stair] is from the nearest wall along it, and how wide the free way beside it is, up to the next wall, chimney or stair: the narrower one, when it has one on both sides.
+func beside(stair: Stair) -> Vector2:
+	var to_wall := INF
+	var free_way := INF
+	for side: String in ["back", "front"] if stair.way.x != 0.0 else ["left", "right"]:
+		var gap := absf(_edge(stair.rect, side) - _edge(stair.from.rect, side))
+		to_wall = minf(to_wall, gap)
+		if gap < 0.02:
+			continue
+		var way := gap
+		for other in stair.from.taken:
+			var between := absf(_edge(other, OPPOSITE[side]) - _edge(stair.rect, side))
+			if other != stair.rect and between < way and other.intersects(_beyond(stair.rect, WAYS[side], gap)):
+				way = between
+		free_way = minf(free_way, way)
+	return Vector2(to_wall, free_way)
+
+
+## Whether [param stair] was asked to stand in the middle of its room.
+func _is_meant(stair: Stair) -> bool:
+	return how(stair.to.id if stair.to.floor_number > 0 else stair.from.id, "stair_at", "") == "middle"
+
+
+## A stair is where whoever builds a house would put it: along a wall, with a free way beside it, and not right before the front door (#532).
+func _look_at_stairs() -> void:
+	for stair in stairs:
+		if _is_meant(stair):
+			continue
+		var there := beside(stair)
+		if there.x > 0.02:
+			problem = "the stair to %s stands %.1f m from the nearest wall, in the middle of %s" % [stair.to.id, there.x, stair.from.id]
+		elif there.y < BESIDE:
+			problem = "beside the stair to %s there is only %.1f m of %s left" % [stair.to.id, there.y, stair.from.id]
+		elif stair.from in front_door.rooms and stair.rect.intersects(_beyond(front_door.rect(), WAYS["back"], PASSAGE + WALL)):
+			problem = "the stair to %s stands right before the front door" % stair.to.id
 
 
 ## What each stair is of, by the room that it was made for.
@@ -1900,6 +1965,7 @@ func _put_in_place() -> void:
 	for stair in stairs:
 		stair.rect = move.call(stair.rect)
 		stair.well = move.call(stair.well)
+		stair.top = move.call(stair.top)
 		stair.way = turn.call(stair.way)
 		stair.open = turn.call(stair.open)
 	for stair in outside_stairs:
@@ -1943,4 +2009,7 @@ func describe() -> String:
 		lines.append("%s (%s): floor %d, %.1f x %.1f m, %d doors, %d windows%s; %s" % [one.id, one.use, one.floor_number, one.rect.size.x, one.rect.size.y,
 				ways.filter(func(way: Opening) -> bool: return way.kind == "door").size(), ways.filter(func(way: Opening) -> bool: return way.kind == "window").size(),
 				", a hearth" if one.hearth != null else "", ", ".join(one.furniture.map(func(thing: Dictionary) -> String: return thing.for))])
+	for stair in stairs:
+		var there := beside(stair)
+		lines.append("stair from %s to %s: %.2f m from the nearest wall, %.2f m free beside it" % [stair.from.id, stair.to.id, there.x, there.y])
 	return "\n".join(lines)

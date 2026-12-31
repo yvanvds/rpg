@@ -92,7 +92,10 @@ func build(stair: HousePlan.Stair) -> void:
 	if goes > 0.02:
 		skin.box("inside/boards", place.call(last - (goes + 0.01) / 2.0, top - 0.02, (closed + front) / 2.0), basis, Vector3(goes + 0.03, 0.044, wide), HouseSkin.ALL, 0.0, 2)
 	# Its high end, down to the floor.
-	skin.wall("inside/boards", foot + UP * y + way * last, across, way, Vector2(minf(closed, front), maxf(closed, front)), 0.0, func(_s: float) -> float: return top - HousePlan.BOARDS)
+	if stair.is_turned:
+		_build_end(place, closed, front, way, last)
+	else:
+		skin.wall("inside/boards", foot + UP * y + way * last, across, way, Vector2(minf(closed, front), maxf(closed, front)), 0.0, func(_s: float) -> float: return top - HousePlan.BOARDS)
 	for side: Array in [[front, open]] + ([[closed, -open]] if stair.is_free else []):
 		_build_stair_rail(stair, place, side[0], side[1], way, last)
 	# Round the well upstairs.
@@ -118,6 +121,33 @@ func build(stair: HousePlan.Stair) -> void:
 				a -= (how[1] as Vector3) * 0.06
 				b -= (how[1] as Vector3) * from_wall
 		shape.build_railing(a, b, into, "inside/timber", stair.rail)
+
+
+## The high end of a flight that one sees from the front door, from the wall at [param closed] to its corner in the room at [param front]: a cupboard, of upright boards on two ledges, with a post at the corner.
+func _build_end(place: Callable, closed: float, front: float, way: Vector3, last: float) -> void:
+	var high := HousePlan.STOREY - HousePlan.BOARDS
+	var side := signf(front - closed)
+	var across: Vector3 = (place.call(last, 0.0, front) - place.call(last, 0.0, closed)).normalized()
+	var upright := Basis(across, UP, across.cross(UP))
+	skin.face("inside/boards", PackedVector3Array([place.call(last, 0.0, closed), place.call(last, 0.0, front), place.call(last, high, front), place.call(last, high, closed)]), way, across, Vector3.ZERO)
+	var gone := 0.0
+	var wide := absf(front - closed) - 0.05
+	while gone < wide - 0.02:
+		var own := skin.rng.randf_range(0.13, 0.25)
+		if wide - gone - own < 0.1:
+			own = wide - gone
+		# None goes quite to the floor, nor as far as the next.
+		var foot := skin.rng.randf_range(0.012, 0.05)
+		var middle := closed + side * (gone + own / 2.0)
+		skin.box("inside/boards", place.call(last, (high + foot) / 2.0, middle) + way * (0.013 + _astray(0.006)), upright.rotated(way, _astray(0.004)), Vector3(own - 0.009, high - foot, 0.026), HouseSkin.SEEN, 0.0, 1)
+		gone += own
+	for at: float in [0.42, 1.66]:
+		var from: Vector3 = place.call(last, at + _astray(0.05), closed + side * 0.09)
+		var to: Vector3 = place.call(last, at + _astray(0.05), front - side * 0.12)
+		skin.timber("inside/timber", PackedVector3Array([from + way * 0.04, to + way * 0.04]), 0.12, 0.034, way)
+	skin.lathe("inside/iron", place.call(last, 1.04, front - side * 0.24) + way * 0.03, [Vector2(0.012, 0.0), Vector2(0.012, 0.03), Vector2(0.026, 0.04), Vector2(0.022, 0.062), Vector2(0.0, 0.068)], 8, way)
+	# As thick as it grew; it carries the beam at the well.
+	skin.timber("inside/timber", PackedVector3Array([place.call(last - 0.02, 0.0, front - side * 0.02), place.call(last - 0.02, high, front - side * 0.02)]), 0.15, 0.15, way, 0.0, HouseSkin.SEEN, 1.5)
 
 
 ## The string board on a side of a flight, and the rail over it, up to the floor above.
