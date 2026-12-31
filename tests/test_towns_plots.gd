@@ -107,8 +107,23 @@ func test_the_letters_are_drawn_before_one_comes_to_a_plot() -> void:
 	for label: Label3D in labels:
 		for letter in "LEEKS":
 			assert_string_contains(label.text, letter)
+	assert_not_null((_continent.towns.get_children().back() as Node).get_node_or_null(^"All"), "and so are the bees")
 	await wait_process_frames(Towns.WARM_FRAMES + 2)
 	assert_eq(_continent.towns.find_children("WarmsUp*", "", false, false), [], "and then they are gone")
+
+
+## It takes 0.1 s, so nobody may have to wait for it when the first hive comes into the world (#529).
+func test_the_hum_of_the_bees_is_worked_out_before_one_comes_to_a_hive() -> void:
+	Bees.sound()
+	var was := Bees._sound.data
+	Bees._sound = null
+	assert_false(Bees.is_prepared())
+	await _start("with", "honeywell_green")
+	await wait_until(Bees.is_prepared, 10.0)
+	assert_true(Bees.is_prepared(), "without any hive")
+	assert_eq(_continent.find_children("*", "Bees", true, false), [])
+	assert_eq(Bees.sound().data, was)
+	assert_same(Bees.sound(), Bees.sound())
 
 
 func test_it_comes_and_goes_with_the_player() -> void:

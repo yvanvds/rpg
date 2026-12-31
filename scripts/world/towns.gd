@@ -81,6 +81,8 @@ static func open(world: String) -> Towns:
 			one.towns = towns
 			towns.houses.append(one)
 			towns.add_child(one)
+	if not towns.plots.is_empty():
+		Bees.prepare()
 	return towns
 
 
@@ -97,7 +99,7 @@ func begin(who: Node3D, light_: WorldEnvironment) -> void:
 
 
 ## Draws one house for some frames where [param camera] can't see it, so that what the graphics card has to be made ready for is done before anybody comes to the first. That took a quarter of a second. And so
-## did the letters and the shader of what is written on the plots, when one came to the first plot with many words (#526).
+## did the letters and the shader of what is written on the plots, when one came to the first plot with many words (#526). The bees have a shader of their own too (#529).
 func warm_up(camera: Camera3D) -> void:
 	if _kinds.is_empty():
 		return
@@ -120,6 +122,9 @@ func warm_up(camera: Camera3D) -> void:
 		for bold: bool in [false, true]:
 			written.words.append({"text": WARM_LETTERS, "at": Transform3D.IDENTITY, "high": 0.05, "color": Color.BLACK, "bold": bold})
 		there.add_child(written)
+		var bees := Bees.new()
+		there.add_child(bees.swarm())
+		bees.free()
 	for frame in WARM_FRAMES:
 		await get_tree().process_frame
 		if not is_inside_tree():

@@ -37,21 +37,13 @@ var _hum: AudioStreamPlayer3D
 var _began := false
 
 static var _sound: AudioStreamWAV
+## The task that works out the hum, or -1, and what it makes: only that task touches it until it is done.
+static var _making := -1
+static var _made := PackedByteArray()
 
 
 func _ready() -> void:
-	_mesh = MeshInstance3D.new()
-	_mesh.name = "All"
-	_mesh.mesh = _cards()
-	var looks := ShaderMaterial.new()
-	looks.shader = SHADER
-	looks.set_shader_parameter(&"reach", reach)
-	looks.set_shader_parameter(&"home", home)
-	_mesh.material_override = looks
-	_mesh.custom_aabb = AABB(Vector3.ONE * -reach * 1.3, Vector3.ONE * reach * 2.6)
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	_mesh.visibility_range_end = SEEN
+	_mesh = swarm()
 	add_child(_mesh)
 	_hum = AudioStreamPlayer3D.new()
 	_hum.name = "Hum"
@@ -87,6 +79,23 @@ func _process(delta: float) -> void:
 	_hum.volume_db = LOUD + linear_to_db(maxf(out, 0.001))
 
 
+## All of them, as they are drawn.
+func swarm() -> MeshInstance3D:
+	var all := MeshInstance3D.new()
+	all.name = "All"
+	all.mesh = _cards()
+	var looks := ShaderMaterial.new()
+	looks.shader = SHADER
+	looks.set_shader_parameter(&"reach", reach)
+	looks.set_shader_parameter(&"home", home)
+	all.material_override = looks
+	all.custom_aabb = AABB(Vector3.ONE * -reach * 1.3, Vector3.ONE * reach * 2.6)
+	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	all.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	all.visibility_range_end = SEEN
+	return all
+
+
 ## A card for each, with two numbers of chance.
 func _cards() -> ArrayMesh:
 	var chance := RandomNumberGenerator.new()
@@ -114,10 +123,35 @@ func _cards() -> ArrayMesh:
 	return mesh
 
 
-## The hum of a hive, that goes on and on: a few pairs of wings, each louder and softer as it comes and goes. Whatever is in it goes round a whole number of times, so that one doesn't hear where it begins.
+## Has another thread work out the hum, which takes 0.1 s, so that nobody waits for it at the first hive (#529). [Towns] asks for it when the world is opened.
+static func prepare() -> void:
+	if _making < 0 and _sound == null:
+		_making = WorkerThreadPool.add_task(_make_hum, false, "the hum of the bees")
+
+
+## Whether the hum is there, so that [method sound] doesn't take a moment.
+static func is_prepared() -> bool:
+	return _sound != null if _making < 0 else WorkerThreadPool.is_task_completed(_making)
+
+
+## The hum of a hive, that goes on and on.
 static func sound() -> AudioStreamWAV:
-	if _sound != null:
-		return _sound
+	prepare()
+	if _making >= 0:
+		WorkerThreadPool.wait_for_task_completion(_making)
+		_making = -1
+		_sound = AudioStreamWAV.new()
+		_sound.format = AudioStreamWAV.FORMAT_16_BITS
+		_sound.mix_rate = RATE
+		_sound.data = _made
+		_sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		_sound.loop_end = RATE * SECONDS
+		_made = PackedByteArray()
+	return _sound
+
+
+## On another thread, so it only fills bytes. A few pairs of wings, each louder and softer as it comes and goes. Whatever is in it goes round a whole number of times, so that one doesn't hear where it begins.
+static func _make_hum() -> void:
 	var length := RATE * SECONDS
 	var data := PackedByteArray()
 	data.resize(length * 2)
@@ -128,10 +162,4 @@ static func sound() -> AudioStreamWAV:
 			var beat := TAU * WINGS[k] * t + 1.6 * sin(TAU * (0.5 + 0.5 * (k % 3)) * t + k)
 			sum += (sin(beat) + 0.55 * sin(2.0 * beat + k) + 0.3 * sin(3.0 * beat) + 0.14 * sin(5.0 * beat)) * (0.6 + 0.4 * sin(TAU * (0.5 * (k + 1)) * t + 1.7 * k))
 		data.encode_s16(i * 2, int(clampf(sum / 6.0, -1.0, 1.0) * 30000.0))
-	_sound = AudioStreamWAV.new()
-	_sound.format = AudioStreamWAV.FORMAT_16_BITS
-	_sound.mix_rate = RATE
-	_sound.data = data
-	_sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_sound.loop_end = length
-	return _sound
+	_made = data
