@@ -50,6 +50,8 @@ const PAPER := Color(0.85, 0.79, 0.62)
 const COPPER := Color(0.68, 0.36, 0.2)
 const GLASS := Color(0.17, 0.27, 0.1)
 const EGG := Color(0.86, 0.74, 0.58)
+const APPLE := Color(0.62, 0.2, 0.1)
+const ONION := Color(0.7, 0.42, 0.18)
 const SLATE := Color(0.16, 0.17, 0.18)
 const HONEY := Color(0.7, 0.38, 0.05)
 const DAUB := Color(0.56, 0.44, 0.29)
@@ -269,9 +271,13 @@ func _hook_tree(how: Dictionary) -> void:
 
 # -- To keep things in ------------------------------------------------------------------
 
-## Of staves and hoops, its belly out; [param color] is that of what is chalked on it.
-func _staves(foot: Vector3, high: float, wide: float, up := UP, bulge := 0.13, name := TIMBER, metal := false, lid := 0.93, taper := 0.0) -> void:
+## Of staves and hoops, its belly out. Without a [param lid] it is open, and one sees the staves from within, down to its floor, or to what fills it up to the share [param filled] of its height. Returns how wide it is
+## within to each side, there: up to the middle of its staves, so that nothing is open at the edge of what lies in it.
+func _staves(foot: Vector3, high: float, wide: float, up := UP, bulge := 0.13, name := TIMBER, metal := false, lid := 0.93, taper := 0.0, filled := 0.0) -> float:
 	var count := 15
+	if lid > 0.0:
+		filled = lid
+	var thick := clampf(wide * 0.045, 0.012, 0.024)
 	var profile := func(t: float) -> float: return wide / 2.0 * (1.0 - bulge * pow(t * 2.0 - 1.0, 2.0)) * (1.0 + taper * t)
 	var aside := up.cross(Vector3(0.12, 0.2, 0.97)).normalized()
 	var ahead := aside.cross(up)
@@ -291,8 +297,36 @@ func _staves(foot: Vector3, high: float, wide: float, up := UP, bulge := 0.13, n
 			rows.append(row)
 		for i in 6:
 			skin._two(on, [rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]], on.normals[rows[i][0]])
-	# It is dark between the staves.
-	pole(DARK, PackedVector3Array([foot + up * high * 0.02, foot + up * high * 0.5, foot + up * high * minf(lid, 0.97)]), [profile.call(0.0) - 0.008, profile.call(0.5) - 0.008, profile.call(1.0) - 0.008], count, false)
+		# The same stave from within, and its end. It is dim down there.
+		var steps := 1 if filled > 0.0 else 4 if bulge > 0.0 else 2
+		var before := PackedInt32Array()
+		for i in steps + 1:
+			var t := lerpf(maxf(filled - 0.12, 0.03), 1.0, float(i) / steps)
+			var row := PackedInt32Array()
+			for edge: float in [0.02, 0.98]:
+				var turn := TAU * (k + edge) / count
+				var out := aside * cos(turn) + ahead * sin(turn)
+				row.append(on.add(foot + up * (high * t + ends) + out * (profile.call(t) - thick), -out, up.cross(out), starts + Vector2(wide * PI * edge / count, high * t) / 0.8, 0.0, own, 0.75 - 0.5 * t))
+				on.colors[row[-1]].r = lerpf(0.5, 0.95, t * t)
+			if i > 0:
+				skin._two(on, [before[0], before[1], row[1], row[0]], -aside * cos(TAU * (k + 0.5) / count) - ahead * sin(TAU * (k + 0.5) / count))
+			before = row
+		var rim := PackedInt32Array()
+		for corner: Array in [[rows[6][0], 0.0], [rows[6][1], 0.0], [before[1], 0.03], [before[0], 0.03]]:
+			rim.append(on.add(on.vertices[corner[0]], up, up.cross(aside), on.uvs[corner[0]] + Vector2(0.0, corner[1]), 0.0, own, 0.3))
+		skin._two(on, [rim[0], rim[1], rim[2], rim[3]], up)
+	# It is dark between the staves: in a skin within them, its corners where theirs are, or it would come out between those.
+	var dark_on := skin.surface(DARK)
+	var dark_own := skin.piece()
+	var last := PackedInt32Array()
+	for t: float in [0.02, 0.5, 0.97]:
+		var row := PackedInt32Array()
+		for k in count + 1:
+			var out := aside * cos(TAU * k / count) + ahead * sin(TAU * k / count)
+			row.append(dark_on.add(foot + up * high * t + out * (profile.call(t) - minf(0.008, thick / 2.0)), out, up.cross(out), Vector2(wide * PI * k / count, high * t) / 0.8, 0.0, dark_own))
+		for k in count if not last.is_empty() else 0:
+			skin._two(dark_on, [last[k], last[k + 1], row[k + 1], row[k]], dark_on.normals[last[k]] + dark_on.normals[last[k + 1]])
+		last = row
 	for t: float in [0.06, 0.24, 0.76, 0.94]:
 		var radius: float = profile.call(t) + 0.004
 		if metal:
@@ -302,7 +336,15 @@ func _staves(foot: Vector3, high: float, wide: float, up := UP, bulge := 0.13, n
 			ring(WICKER, foot + up * (high * t + 0.02), radius + 0.003, 0.01, up)
 	if lid > 0.0:
 		for one: Array in [[0.035, -1.0], [lid, 1.0]]:
-			_disc(BOARDS, foot + up * high * one[0], profile.call(one[0]) - 0.005, up * one[1])
+			_disc(BOARDS, foot + up * high * one[0], profile.call(one[0]) - thick / 2.0, up * one[1])
+	elif filled <= 0.0:
+		_disc(BOARDS, foot + up * high * 0.03, profile.call(0.03) - thick / 2.0, -up)
+		var floor_on := skin.surface(BOARDS)
+		var first := floor_on.vertices.size()
+		_disc(BOARDS, foot + up * high * 0.07, profile.call(0.07) - thick / 2.0, up)
+		for i in range(first, floor_on.vertices.size()):
+			floor_on.colors[i].r = 0.6
+	return profile.call(filled) - thick / 2.0
 
 
 func _hoop(middle: Vector3, radius: float, high: float, up: Vector3, name := IRON) -> void:
@@ -340,9 +382,10 @@ func _barrel(how: Dictionary) -> void:
 		solid(middle, Vector3(wide * 0.9, wide, high))
 		return
 	var is_open: bool = how.get("open", false)
-	_staves(UP * -0.01, high, wide, UP, 0.13, TIMBER, metal, 0.0 if is_open else 0.94)
+	var holds: String = how.get("holds", "nothing")
+	var within := _staves(UP * -0.01, high, wide, UP, 0.13, TIMBER, metal, 0.0 if is_open else 0.94, 0.0, _full(holds, 0.86))
 	if is_open:
-		_fill(how.get("holds", "nothing"), UP * high * 0.86, wide * 0.42)
+		_fill(holds, UP * high * 0.86, within)
 	_chalk(Vector3(0, high * 0.6, wide / 2.0 + 0.004), int(how.get("years", 0)), 0.15 * size)
 	solid_round(UP * -0.1, wide * 0.97, high + 0.1)
 
@@ -354,8 +397,30 @@ func _chalk(middle: Vector3, count: int, high: float) -> void:
 			box(MATTE, middle + Vector3((i - (count - 1) / 2.0) * high * 0.4, off(0.01), 0), Vector3(0.017, high * rng.randf_range(0.85, 1.1), 0.006), Basis(Vector3.BACK, off(0.12))))
 
 
-## Whatever is in something round, up to [param middle].
+## Up to what share of its height something is full that holds [param what] up to [param share]: 0 when it is empty.
+func _full(what: String, share: float) -> float:
+	return share if what != "nothing" else 0.0
+
+
+## Whatever is in something round, up to [param middle], and [param radius] wide to each side: into its wall. What lies loose lies on more of the same, or one would look past it to the ground under all of it.
 func _fill(what: String, middle: Vector3, radius: float) -> void:
+	var below := middle - UP * 0.045
+	var bed := func(color: Color) -> void: tint(color, func() -> void: _disc(MATTE, below, radius, UP))
+	match what:
+		"soil":
+			_disc(SOIL, below, radius, UP)
+		"eggs", "fish":
+			_disc(STRAW, below, radius, UP)
+		"sand", "daub", "honey", "wax":
+			bed.call({"sand": SAND, "daub": DAUB, "honey": HONEY, "wax": WAX}[what].darkened(0.15))
+		"glass":
+			bed.call(GLASS.darkened(0.6))
+		"apples":
+			bed.call(APPLE.darkened(0.4))
+		"onions":
+			bed.call(ONION.darkened(0.45))
+		"cobs":
+			bed.call(PAPER.darkened(0.45))
 	match what:
 		"water":
 			_disc(WATER, middle, radius, UP)
@@ -369,18 +434,19 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			_balls(middle, radius * 0.6, 7, Vector3(0.05, 0.062, 0.05), EGG)
 		"glass":
 			tint(GLASS, func() -> void:
-				for i in 26:
-					box(SHINY, middle + Vector3(off(radius * 0.7), off(0.03), off(radius * 0.7)), Vector3(rng.randf_range(0.03, 0.08), rng.randf_range(0.03, 0.07), 0.005), Basis.from_euler(off3(1.6))), 0.4)
+				for i in 44:
+					box(SHINY, middle + Vector3(off(radius * 0.72), off(0.03), off(radius * 0.72)), Vector3(rng.randf_range(0.03, 0.08), rng.randf_range(0.03, 0.07), 0.005), Basis.from_euler(off3(1.6))), 0.4)
 		"apples":
-			_balls(middle, radius * 0.75, 16, Vector3.ONE * 0.075, Color(0.62, 0.2, 0.1))
+			_balls(middle, radius * 0.75, 16, Vector3.ONE * 0.075, APPLE)
 		"onions":
-			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), Color(0.7, 0.42, 0.18))
+			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), ONION)
 		"fish":
-			call("_fish_heap", middle, radius)
+			heap(STRAW, middle - UP * 0.05, [Vector2(radius * 0.97, 0.0), Vector2(radius * 0.55, 0.035), Vector2(0.0, 0.03)] as Array[Vector2], 0.2, 10)
+			call("_fish_heap", middle, radius * 0.93)
 		"cobs":
 			tint(PAPER, func() -> void:
 				for i in 9:
-					box(MATTE, middle + Vector3(off(radius * 0.6), 0.02 * (i % 3), off(radius * 0.6)), Vector3(0.18, 0.07, 0.06), Basis.from_euler(off3(1.0))), 0.15)
+					box(MATTE, middle + Vector3(off(radius * 0.45), 0.02 * (i % 3), off(radius * 0.45)), Vector3(0.18, 0.07, 0.06), Basis.from_euler(off3(1.0))), 0.15)
 
 
 func _balls(middle: Vector3, radius: float, count: int, size: Vector3, color: Color) -> void:
@@ -396,7 +462,8 @@ func _tub(how: Dictionary) -> void:
 	var size: float = how.get("size", 1.0) * rng.randf_range(0.94, 1.06)
 	var wide := 0.62 * size
 	var high := 0.46 * size
-	_staves(UP * -0.01, high, wide, UP, 0.0, TIMBER, how.get("iron", false), 0.0, 0.1)
+	var holds: String = how.get("holds", "nothing")
+	var within := _staves(UP * -0.01, high, wide, UP, 0.0, TIMBER, how.get("iron", false), 0.0, 0.1, 0.9 if how.get("cloth", false) else _full(holds, 0.84))
 	if how.get("cloth", false):
 		var color: Color = LINEN.darkened(rng.randf() * 0.12)
 		var chance := rng.randf() * 9.0
@@ -404,12 +471,13 @@ func _tub(how: Dictionary) -> void:
 			var at := Vector2(u - 0.5, v - 0.5) * 1.05 * size
 			var away := at.length()
 			var rim := wide * 0.55
-			var falls := maxf(away - rim, 0.0)
-			var held := at if away < rim else at.normalized() * (rim + 0.012 + 0.012 * sin(at.angle() * 9.0 + chance))
-			return Vector4(held.x, high + 0.012 - 0.02 * (1.0 - away / rim) * float(away < rim) - falls * 0.9, held.y, 0.02 * falls), 12, 12, color)
-		ring(ROPE, UP * (high - 0.06), wide * 0.575, 0.008)
+			# It goes over the ends of the staves before it falls, or they would come through it between two of its corners.
+			var falls := maxf(away - rim - 0.05, 0.0)
+			var held := at if away < rim else at.normalized() * (rim + 0.042 + 0.012 * sin(at.angle() * 9.0 + chance))
+			return Vector4(held.x, high + 0.024 - 0.03 * (1.0 - away / rim) * float(away < rim) - falls * 0.9, held.y, 0.02 * falls), 12, 12, color)
+		ring(ROPE, UP * (high - 0.06), wide * 0.55 + 0.05, 0.008)
 	else:
-		_fill(how.get("holds", "nothing"), UP * high * 0.84, wide * 0.5)
+		_fill(holds, UP * high * 0.84, within)
 	solid_round(UP * -0.1, wide * 1.05, high + 0.1)
 
 
@@ -418,7 +486,8 @@ func _bucket(how: Dictionary) -> void:
 	var size: float = how.get("size", 1.0)
 	var wide := 0.27 * size
 	var high := 0.29 * size
-	_staves(UP * 0.0, high, wide, UP, 0.0, TIMBER, how.get("iron", true), 0.0, 0.14)
+	var holds: String = how.get("holds", "nothing")
+	var within := _staves(UP * 0.0, high, wide, UP, 0.0, TIMBER, how.get("iron", true), 0.0, 0.14, _full(holds, 0.8))
 	for x: float in [-1.0, 1.0]:
 		box(TIMBER, Vector3(x * wide * 0.56, high + 0.02, 0), Vector3(0.022, 0.09, 0.05))
 	var tilt := 1.25 if rng.randf() < 0.5 else -1.25
@@ -427,11 +496,10 @@ func _bucket(how: Dictionary) -> void:
 		var turn := PI * i / 8.0
 		path.append(Vector3(cos(turn) * wide * 0.56, high + 0.03, 0) + Basis(Vector3.RIGHT, tilt) * Vector3(0, sin(turn) * wide * 0.62, 0))
 	pole(IRON, path, [0.006, 0.006], 5, false)
-	var holds: String = how.get("holds", "nothing")
 	if holds == "paint":
-		tint(Color(how.get("color", "#3a5f8a")), func() -> void: _disc(SHINY, UP * high * 0.8, wide * 0.52, UP), 0.0)
+		tint(Color(how.get("color", "#3a5f8a")), func() -> void: _disc(SHINY, UP * high * 0.8, within, UP), 0.0)
 	else:
-		_fill(holds if holds != "flowers" else "water", UP * high * 0.8, wide * 0.52)
+		_fill(holds if holds != "flowers" else "water", UP * high * 0.8, within)
 	solid_round(Vector3.ZERO, wide * 1.1, high)
 
 
@@ -439,20 +507,51 @@ func _bucket(how: Dictionary) -> void:
 func _basket(how: Dictionary) -> void:
 	var wide: float = how.get("wide", 0.42)
 	var high := wide * rng.randf_range(0.55, 0.7)
-	_woven(Vector3.ZERO, wide, high)
+	var holds: String = how.get("holds", "nothing")
+	_woven(Vector3.ZERO, wide, high, holds == "nothing")
 	ring(WICKER, UP * high, wide * 0.52, 0.018, UP, 1.0, 6)
 	if how.get("handle", true):
 		var path := PackedVector3Array()
 		for i in 9:
 			path.append(Vector3(cos(PI * i / 8.0) * wide * 0.5, high * 0.9 + sin(PI * i / 8.0) * wide * 0.55, 0))
 		pole(WICKER, path, [0.016, 0.016], 6, false)
-	_fill(how.get("holds", "nothing"), UP * high * 0.85, wide * 0.45)
+	_fill(holds, UP * high * 0.85, wide * 0.485)
 	solid_round(Vector3.ZERO, wide, high)
 
 
-func _woven(foot: Vector3, wide: float, high: float) -> void:
+## Rods round each other, up to [param high]. When it [param is_empty] one sees the rods of its floor too.
+func _woven(foot: Vector3, wide: float, high: float, is_empty := false) -> void:
 	var rows := ceili(high / 0.035)
-	pole(DARK, PackedVector3Array([foot + UP * 0.01, foot + UP * high * 0.9]), [wide * 0.4, wide * 0.47], 12, true)
+	# It is dark between the rods, in a skin through the middle of them.
+	var on := skin.surface(DARK)
+	var own := skin.piece()
+	var last := PackedInt32Array()
+	for i in 4:
+		var t := i / 3.0
+		var row := PackedInt32Array()
+		for k in 17:
+			var out := Vector3(cos(TAU * k / 16.0), 0, sin(TAU * k / 16.0))
+			row.append(on.add(foot + out * wide * lerpf(0.43, 0.5, sin(t * PI / 2.0)) + UP * lerpf(0.012, high, t), out, UP.cross(out), Vector2(wide * PI * k / 16.0, high * t) / 0.8, 0.0, own))
+		for k in 16 if i > 0 else 0:
+			skin._two(on, [last[k], last[k + 1], row[k + 1], row[k]], on.normals[last[k]] + on.normals[last[k + 1]])
+		last = row
+	if is_empty:
+		_disc(DARK, foot + UP * 0.012, wide * 0.43, UP)
+		var of := skin.surface(WICKER)
+		var first := of.vertices.size()
+		for i in 4:
+			var out := Vector3(cos(PI * i / 4.0 + 0.2), 0, sin(PI * i / 4.0 + 0.2)) * wide * 0.42
+			pole(WICKER, PackedVector3Array([foot + out + UP * 0.03, foot + UP * 0.036, foot - out + UP * 0.03]), [0.012, 0.012, 0.012], 4, false)
+		var away := wide * 0.41
+		while away > 0.03:
+			var path := PackedVector3Array()
+			for k in 13:
+				var turn := TAU * k / 12.0 + away * 40.0
+				path.append(foot + Vector3(cos(turn), 0, sin(turn)) * away + UP * (0.026 + (0.007 if k % 2 == 0 else -0.004)))
+			pole(WICKER, path, [0.016, 0.016], 4, false)
+			away -= 0.03
+		for i in range(first, of.vertices.size()):
+			of.colors[i].r = 0.75
 	for row in rows:
 		var t := float(row) / rows
 		var path := PackedVector3Array()
@@ -544,8 +643,8 @@ func _dried_daub(half: Vector2, high: float) -> void:
 func _planter(how: Dictionary) -> void:
 	var size: float = how.get("size", 1.0)
 	var y := 0.17 if how.get("wheels", false) else 0.0
-	_staves(UP * y, 0.4 * size, 0.72 * size, UP, 0.0, TIMBER, true, 0.0, 0.08)
-	_fill("soil", UP * (y + 0.38 * size), 0.37 * size)
+	var within := _staves(UP * y, 0.4 * size, 0.72 * size, UP, 0.0, TIMBER, true, 0.0, 0.08, 0.9)
+	_fill("soil", UP * (y + 0.37 * size), within)
 	if how.get("wheels", false):
 		for z: float in [-1.0, 1.0]:
 			beam(Vector3(-0.36 * size, 0.13, z * 0.2 * size), Vector3(0.36 * size, 0.13, z * 0.2 * size), 0.06, 0.05)
@@ -1045,8 +1144,7 @@ func _press(_how: Dictionary) -> void:
 	pole(TIMBER, PackedVector3Array([Vector3(-0.55, 1.13, 0.4), Vector3(0.6, 1.16, -0.42)]), [0.03, 0.026], 7)
 	# The spout, and the pail under it with what came out.
 	board(TIMBER, Vector3(0, 0.5, 0.22), Vector3(0, 0.44, 0.52), 0.13, 0.03, Vector3.RIGHT)
-	_staves(Vector3(0, 0, 0.6), 0.3, 0.32, UP, 0.0, TIMBER, true, 0.0, 0.1)
-	_fill("honey", Vector3(0, 0.25, 0.6), 0.15)
+	_fill("honey", Vector3(0, 0.25, 0.6), _staves(Vector3(0, 0, 0.6), 0.3, 0.32, UP, 0.0, TIMBER, true, 0.0, 0.1, 0.82))
 	solid(UP * 1.0, Vector3(1.45, 2.2, 0.55))
 	solid_round(Vector3(0, 0, 0.6), 0.34, 0.3)
 

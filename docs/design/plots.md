@@ -98,6 +98,8 @@ and what may be said in `how` is written above the function of that thing.
 - **Washing** is a list of what hangs there, `"hangs": ["sheet", "shirt:0.6", "stocking"]`, with the size after it: that of
   the people who live there.
 - **On each other**: `bears` is what stands on or in a thing, or under its roof; `grows` is a plant in a tub.
+- **What is open has an inside** (#544): the staves or the weave down to its floor, or to what is in it, and what lies loose in it lies on more of the same. Between two staves or rods it is dark, by a skin (`plot/dark`) that stays within them.
+  The shader of that skin is one for plants, which moves a place in the wind by its second UV: `PlotBuilder` sets that to 0 for whatever is dark.
 - **Not twice the same**: each is made anew, with its own warp, wear and boards. So the same bench in two
   gardens is not the same bench.
 

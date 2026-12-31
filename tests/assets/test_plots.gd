@@ -397,3 +397,54 @@ func test_a_fish_is_known_by_its_tail_its_dark_back_and_its_pale_belly() -> void
 	for one: Array in [["tub", {}], ["basket", {"wide": 0.5}], ["boat", {}]]:
 		var full: PlotEdges = of.call(one[0], one[1].merged({"holds": "fish"}))
 		assert_gt(full.skin.surface(PlotEdges.MATTE).colors.size(), 200, one[0])
+
+## One looks into what is open, from any side (#544): each ray from above its rim meets something that is seen from there, its wall, its floor or what it holds, and not the ground under it.
+func test_what_is_open_has_an_inside_all_round_and_a_floor() -> void:
+	for one: Array in [["bucket", {}], ["tub", {}], ["tub", {"holds": "water"}], ["tub", {"holds": "fish"}], ["barrel", {"open": true}], ["barrel", {"open": true, "holds": "water"}], ["barrel", {}], ["planter", {}], ["basket", {"wide": 0.5}],
+			["basket", {"wide": 0.5, "holds": "fish"}], ["basket", {"holds": "apples"}], ["basket", {"holds": "glass", "wide": 0.6}]]:
+		var stuff := PlotEdges.new(5)
+		stuff.make(one[0], one[1])
+		var faces := PackedVector3Array()
+		for name: String in stuff.skin.surfaces:
+			var on: RefCounted = stuff.skin.surfaces[name]
+			for i: int in on.indices if name != PlotEdges.DARK else PackedInt32Array():
+				faces.append(on.vertices[i])
+		var solid: Dictionary = stuff.solids[0]
+		var rim: float = (solid.at as Transform3D).origin.y + solid.size.y / 2.0
+		var half: float = solid.size.x / 2.0
+		var missed := 0
+		for k in 24:
+			var out := Vector3(cos(TAU * k / 24.0), 0, sin(TAU * k / 24.0))
+			# From over the rim on this side: at the other side just under its rim, half way down, and at the floor.
+			var from := -out * half + Vector3.UP * (rim + 0.4 * half)
+			for to: Vector3 in [out * half * 0.95 + Vector3.UP * rim * 0.93, out * half * 0.9 + Vector3.UP * rim * 0.5, out * half * 0.2]:
+				missed += int(not _is_seen(faces, from, from + (to - from) * 1.5))
+		# Of 72; here and there one looks into the crack between two staves or rods.
+		assert_lt(missed, 5, "%s: one looks through it" % [one])
+
+
+## Whether one sees any of the triangles [param faces] from [param from] to [param to]: only from the side from which its corners go round clockwise, as Godot draws it.
+func _is_seen(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).dot(to - from) > 0.0 and Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
+## The shader of what is dark moves a place by as much as its second UV says, as a plant in the wind; nothing in a tub is one (#544).
+func test_what_is_dark_inside_something_stands_still_in_the_wind() -> void:
+	var things := []
+	for id: String in ["basket", "bucket", "tub", "barrel", "planter", "well", "goose_house", "hive_log"]:
+		things.append({"thing": id, "at": [things.size() * 3.0, 0], "faces": 0})
+	var made := _build({"household": "nobody", "town": "nowhere", "house": "sallow", "things": things.map(func(one: Dictionary) -> Dictionary: return one.merged({"at": [one.at[0] - 12.0, 14.0]}, true)), "stands": {"gate": [0, 20]}})
+	assert_eq(made[1].problems, PackedStringArray())
+	var seen := 0
+	for node: MeshInstance3D in (made[0] as Plot).find_children("*", "MeshInstance3D", true, false):
+		for i in node.mesh.get_surface_count():
+			if node.mesh.surface_get_material(i) == load("res://assets/plots/dark.tres"):
+				for moves: Vector2 in node.mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV2]:
+					seen += 1
+					if moves.x > 0.0:
+						fail_test("it moves %.2f m" % moves.x)
+						return
+	assert_gt(seen, 100)

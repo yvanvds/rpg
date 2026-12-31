@@ -931,11 +931,12 @@ func _gather(groups: Dictionary, stuff: PlotStuff, there: Transform3D, group: St
 				# It is dim close to the ground, and under what hangs over it.
 				color.r *= lerpf(0.78, 1.0, smoothstep(-0.02, 0.22, on.vertices[i].y)) * lerpf(1.0, 0.72, smoothstep(0.3, 0.95, -normal.y))
 			to.colors.append(color)
+			# Dirt is there where a plant says how far the wind moves it, and what is dark stands still (#544).
+			to.others.append(Vector2(0.0, on.others[i].y) if key == PlotStuff.DARK else on.others[i])
 			var along := there.basis * Vector3(on.tangents[i * 4], on.tangents[i * 4 + 1], on.tangents[i * 4 + 2])
 			to.tangents.append_array([along.x, along.y, along.z, on.tangents[i * 4 + 3]])
 		to.vertices.append_array(there * on.vertices)
 		to.uvs.append_array(on.uvs)
-		to.others.append_array(on.others)
 		for i in on.indices:
 			to.indices.append(first + i)
 
