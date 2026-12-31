@@ -718,3 +718,72 @@ func test_no_daylight_comes_through_the_walls_of_a_cellar() -> void:
 		lightest = maxf(lightest, walls.colors[i].r * walls.colors[i].r)
 	assert_gt(count, 50)
 	assert_lt(lightest, 0.2, "away from the stair it is dark, also in the corners")
+
+
+# -- On the lake, and for gnomes (#500) -----------------------------------------------
+
+func test_a_house_of_the_lake_is_of_clay_and_reed_and_stands_on_piles() -> void:
+	var clay := {"walls": "daub, and clay from the lake, tarred", "roof": "their own reed"}
+	var lake: Array[Dictionary] = [
+		{"kind": "first_room", "years_ago": 60, "built_of": {"footing": "piles in the shallows"}, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+		{"kind": "upper_floor", "years_ago": 30, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]},
+		{"kind": "shed", "years_ago": 10, "side": "right", "against": "hall", "built_of": {"walls": "reed bundles"}, "rooms": [{"id": "nets", "name": "the nets", "floor": 0, "use": "store"}]},
+	]
+	var plan: HousePlan = HousePlan.of(lake, SEED, {"hall": {"clad": {"back": "tar"}}}, clay)
+	assert_eq(_wrong(plan), PackedStringArray())
+	assert_eq(HouseShape.gap_in(plan), "")
+	assert_eq(plan.hands.map(func(hand: HouseHand) -> String: return hand.walls), ["clay", "clay", "bundles"])
+	assert_true(plan.hands.all(func(hand: HouseHand) -> bool: return hand.piles), "what is built on to a house over water stands in it too")
+	var shape: HouseShape = HouseShape.new(plan, SEED)
+	assert_eq(shape.skin.bender.jetty, 0.0, "the floor above doesn't come out over the front")
+	for name: String in ["outside/clay", "outside/reed", "outside/tar", "inside/reed"]:
+		assert_true(shape.skin.surfaces.has(name), name)
+	var lowest: float = Array(shape.skin.surfaces["outside/timber"].vertices).map(func(at: Vector3) -> float: return at.y).min()
+	assert_lt(lowest, -4.0, "down to the bed of the lake, and into that")
+	# No two piles are as far from the next: not one line of them is a comb.
+	var feet: Array[float] = []
+	for at: Vector3 in shape.skin.surfaces["outside/timber"].vertices:
+		if at.y < -4.0 and at.z > plan.room("hall").rect.end.y - 0.4 and not feet.any(func(other: float) -> bool: return absf(other - at.x) < 0.45):
+			feet.append(at.x)
+	feet.sort()
+	var apart := range(1, feet.size()).map(func(i: int) -> float: return feet[i] - feet[i - 1])
+	assert_gt(apart.size(), 2)
+	assert_gt(float(apart.max()) / float(apart.min()), 1.15)
+
+
+func test_a_hull_for_a_roof_is_round() -> void:
+	var history: Array[Dictionary] = [{"kind": "first_room", "years_ago": 2, "rooms": [{"id": "hold", "name": "the hold", "floor": 0, "use": "living", "hearth": true}]}]
+	var plan: HousePlan = HousePlan.of(history, SEED, {"hold": {"deep": 5.4, "long": 6.0, "walls": 1.15, "pitch": 1.0, "eaves": 0.2}}, {"walls": "lake clay", "roof": "the hull of a barge"})
+	var block := plan.room("hold").block
+	assert_true(block.is_hull)
+	var middle := block.rect.get_center()
+	var high := func(share: float) -> float: return block.slope(middle + Vector2(0.0, block.rect.size.y / 2.0 * share))
+	assert_almost_eq(high.call(1.0), block.plate, 0.01, "it rests on the wall")
+	assert_gt(high.call(0.5), lerpf(block.plate, high.call(0.0), 0.75), "and is much higher than a slope would be halfway")
+	assert_almost_eq(high.call(0.5), high.call(-0.5), 0.01)
+
+
+func test_a_house_for_gnomes_is_smaller_as_a_whole() -> void:
+	var data := {"seed": SEED, "history": SMALL, "hearths": "never"}
+	var human: House = autofree(GenerateHouses.make(data, 0)[0])
+	var gnome: House = autofree(GenerateHouses.make(data.merged({"scale": 0.5}), 0)[0])
+	for i in human.rooms.size():
+		assert_almost_eq((gnome.rooms[i].box as AABB).size, (human.rooms[i].box as AABB).size * 0.5, Vector3.ONE * 0.001)
+	assert_almost_eq((gnome.get_node(^"Outside") as MeshInstance3D).mesh.get_aabb().size, (human.get_node(^"Outside") as MeshInstance3D).mesh.get_aabb().size * 0.5, Vector3.ONE * 0.01)
+	for i in human.doors().size():
+		assert_almost_eq(gnome.doors()[i].size, human.doors()[i].size * 0.5, Vector3.ONE * 0.001)
+		assert_almost_eq(gnome.doors()[i].position, human.doors()[i].position * 0.5, Vector3.ONE * 0.001)
+	assert_true(gnome.find_children("*", "Node3D", true, false).all(func(node: Node3D) -> bool: return not node is CollisionObject3D or node.scale.is_equal_approx(Vector3.ONE)), "what is solid can't be scaled")
+
+
+func test_rooms_in_the_roof_can_lie_on_two_floors() -> void:
+	var history: Array[Dictionary] = [
+		{"kind": "first_room", "years_ago": 60, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+		{"kind": "roof_room", "years_ago": 10, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [
+			{"id": "low", "name": "the floor between", "floor": 1, "use": "work"},
+			{"id": "high", "name": "the loft", "floor": 2, "use": "bedroom", "sleeps": ["a"]}]},
+	]
+	var plan: HousePlan = HousePlan.of(history, SEED, {"hall": {"deep": 8.0, "long": 9.5, "pitch": 1.4}, "low": {"landing": true}, "high": {"over_all": true, "walls": 1.0}})
+	assert_eq(_wrong(plan), PackedStringArray())
+	assert_eq([plan.room("low").floor_number, plan.room("high").floor_number], [1, 2])
+	assert_eq(plan.stairs.size(), 2, "each has its own")

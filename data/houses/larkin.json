@@ -1,0 +1,13 @@
+{
+	"_comment": "The Larkins' bakery: a chimney with a floor built round it for the warmth. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/larkin.scn from it.",
+	"town": "reedby",
+	"household": "larkin",
+	"seed": 5017,
+	"hearths": "always",
+	"built": {
+		"house": {"kept": 0.7, "hearth": "inglenook", "stair_side": "plaster", "stair_rail": "turned", "stair_steps": "boards", "hearth_side": "right"},
+		"bakehouse": {"deep": 6.0, "long": 8.0, "pitch": 1.2, "eaves": 0.7, "chimney": "fat", "clad": {"right": "brick"}},
+		"pie_shop": {"long": 4.0, "walls": 2.55, "ends": {"left": "hip"}},
+		"flour_store": {"deep": 3.0, "long": 4.6}
+	}
+}

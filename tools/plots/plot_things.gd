@@ -24,6 +24,10 @@ const THINGS := {
 	"ladder": "up", "spade": "lies", "fork": "lies", "rake": "lies", "broom": "lies", "watering_can": "lies", "wheelbarrow": "lies", "adze": "lies", "swing": "up", "label": "up", "scarecrow_hat": "up",
 	# On a line, and on a wall.
 	"washing": "up", "pan_board": "wall", "wall_shelf": "wall",
+	# A town on a lake (plot_lake.gd). What "floats" lies on the water, where there is any.
+	"boat": "floats", "raft": "floats", "mooring_post": "floats", "water_mark": "floats", "landing_steps": "up", "slip": "up", "oars": "up",
+	"net_rack": "up", "net_heap": "lies", "eel_trap": "lies", "fish_rack": "up", "fishing_rods": "up", "reed_tent": "lies", "reed_stack": "lies", "rushes": "lies", "mats": "up",
+	"teaching_roof": "up", "scale": "up", "jars": "up", "pond": "lies", "nest_boxes": "up", "hoist": "up", "fog_voice": "up", "tray_rails": "lies", "crane": "lies", "covered": "lies",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
@@ -348,6 +352,9 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			_balls(middle, radius * 0.75, 16, Vector3.ONE * 0.075, Color(0.62, 0.2, 0.1))
 		"onions":
 			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), Color(0.7, 0.42, 0.18))
+		"fish":
+			for i in 9:
+				call("_fish", middle + Vector3(off(radius * 0.4), 0.02 + 0.012 * i, off(radius * 0.4)), Vector3(off(1.0), off(0.12), off(1.0)).normalized(), rng.randf_range(0.16, 0.3), [Color(0.5, 0.52, 0.46), Color(0.42, 0.44, 0.34), Color(0.58, 0.56, 0.5)][rng.randi() % 3])
 		"cobs":
 			tint(PAPER, func() -> void:
 				for i in 9:

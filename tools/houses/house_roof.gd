@@ -5,7 +5,7 @@ extends RefCounted
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 ## Slates are thinner than reed, and turf is thicker; both straight up.
-const THICKS := {"thatch": 0.44, "slate": 0.17, "turf": 0.5}
+const THICKS := {"thatch": 0.44, "reed": 0.62, "slate": 0.17, "turf": 0.5, "hull": 0.12}
 ## How thick it is, straight up, and so far its underside is over the slope that the rooms' ceilings have.
 const THICK := 0.44
 const CLEAR := 0.2
@@ -106,7 +106,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.crowns = Vector2(verges.x + HousePlan.WALL + part.half if one.hips.x == 1.0 else 0.0, verges.y + HousePlan.WALL + part.half if one.hips.y == 1.0 else 0.0)
 		part.is_patched = plan.how(one.id, "patched", false)
 		part.stuff = plan.builder(one).roof
-		if part.stuff == "slate":
+		if part.stuff in ["slate", "hull"]:
 			part.sharp = 0.004
 		if one.parent != null and not one.joins:
 			var whole := part.ground
@@ -123,7 +123,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		else:
 			# A new roof is still straight.
 			part.sags = SAGS * clampf(plan.builder(one).age / 0.9, 0.12, 1.0) if one.parent == null else SAGS_NEW
-			if one.host != null or one.is_round or part.stuff == "slate":
+			if one.host != null or one.is_round or part.stuff in ["slate", "hull"]:
 				part.sags = 0.02
 			elif one.parent == null:
 				var joins := plan.blocks.filter(func(other: HousePlan.Block) -> bool: return HousePlan.joined(other, one))
@@ -190,7 +190,7 @@ static func over_dormer(rect: Rect2, plate: float, pitch: float, seed_number: in
 	part.age = age
 	roof.parts.append(part)
 	roof.stuff = stuff_there
-	roof.thick = 0.24 if stuff_there == "thatch" else 0.14
+	roof.thick = 0.24 if stuff_there in ["thatch", "reed"] else 0.14
 	return roof
 
 
@@ -210,6 +210,25 @@ static func over_porch(ground: Rect2, plate: float, pitch: float, seed_number: i
 	part.age = age
 	roof.parts.append(part)
 	roof.thick = 0.3
+	return roof
+
+
+## The roof along a whole front, which comes down from its wall (#500).
+static func over_along(ground: Rect2, plate: float, pitch: float, seed_number: int, age: float, stuff_there: String) -> RefCounted:
+	var roof: RefCounted = load("res://tools/houses/house_roof.gd").new(seed_number)
+	var part := Part.new()
+	part.ridge = "x"
+	part.pitch = pitch
+	part.half = ground.size.y
+	part.middle = ground.position.y
+	part.slope = func(at: Vector2) -> float: return plate - CLEAR + pitch * (ground.end.y - at.y)
+	part.ground = ground.grow_individual(0.25, 0.1, 0.25, 0.4)
+	part.reach = part.ground
+	part.ends = Vector2(ground.position.x, ground.end.x)
+	part.age = age
+	roof.parts.append(part)
+	roof.stuff = stuff_there
+	roof.thick = 0.26
 	return roof
 
 
@@ -342,19 +361,59 @@ func build(skin: HouseSkin) -> void:
 	var is_open := is_out if outs.is_empty() and not hides.is_valid() else func(at: Vector2) -> bool: return is_out.call(at) or outs.any(func(out: Rect2) -> bool: return out.has_point(at)) or hides.is_valid() and hides.call(at)
 	for one in _stuffs():
 		var is_other := func(at: Vector2) -> bool: return is_open.call(at) or _stuff_at(at) != one
-		skin.sheet("outside/" + one, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT, _lay if one == "slate" else Callable())
-		skin.sheet("outside/" + one, across, deep, under, false, func(at: Vector2) -> bool:
+		var made_of := one if one != "hull" else "tar"
+		skin.sheet("outside/" + made_of, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT if one != "hull" or parts[0].ridge == "x" else Vector3.BACK, _lay if one == "slate" else Callable())
+		skin.sheet("outside/" + made_of, across, deep, under, false, func(at: Vector2) -> bool:
 			return is_other.call(at) or walls.any(func(wall: Rect2) -> bool: return wall.has_point(at)))
 	_close_edges(skin, across, deep, is_out)
 	for part in parts:
 		if part.sags > 0.0:
 			skin.ages = func(_at: Vector3) -> float: return part.age
 			var one := part.stuff if not part.stuff.is_empty() else stuff
-			if one == "thatch":
-				_cap(skin, part)
+			if one in ["thatch", "reed"]:
+				_cap(skin, part, one)
 			elif one == "slate":
 				_ridge_stones(skin, part)
+			elif one == "hull":
+				_plank(skin, part)
 	skin.ages = Callable()
+
+
+## The planks of a hull, each a little over the next, and the keel along its ridge: a barge that lies upside down (#500).
+func _plank(skin: HouseSkin, part: Part) -> void:
+	var from := part.ground.position.x if part.ridge == "x" else part.ground.position.y
+	var to := part.ground.end.x if part.ridge == "x" else part.ground.end.y
+	var half := (part.ground.size.y if part.ridge == "x" else part.ground.size.x) / 2.0
+	var place := func(s: float, a: float, lift: float) -> Vector3:
+		var at := Vector2(s, part.middle + a) if part.ridge == "x" else Vector2(part.middle + a, s)
+		return Vector3(at.x, top(at.clamp(part.ground.position, part.ground.end)) + lift, at.y)
+	for side: float in [-1.0, 1.0]:
+		var a := 0.13
+		while a < half - 0.02:
+			var here: Vector3 = place.call((from + to) / 2.0, a * side, 0.0)
+			var next: Vector3 = place.call((from + to) / 2.0, minf(a + 0.05, half) * side, 0.0)
+			var down := (next - here).normalized()
+			var out := down.cross(Vector3.RIGHT if part.ridge == "x" else Vector3.BACK)
+			out *= signf(out.y + 0.001)
+			var wide := skin.rng.randf_range(0.2, 0.27)
+			var step := wide * maxf(Vector2(down.x, down.z).length(), 0.12)
+			var s := from
+			while s < to - 0.05:
+				# No tree was as long as a barge.
+				var end := minf(s + skin.rng.randf_range(1.8, 3.6), to)
+				if to - end < 0.8:
+					end = to
+				var path := PackedVector3Array()
+				for i in 5:
+					path.append((place.call(lerpf(s, end, i / 4.0), minf(a + step / 2.0, half) * side, 0.0) as Vector3) + out * 0.02)
+				skin.timber("outside/tar", path, wide + 0.025, 0.04, (out - down * 0.09).normalized(), 0.0, HouseSkin.SEEN, 0.2)
+				s = end
+			a += step
+	var keel := PackedVector3Array()
+	for i in 8:
+		var t := i / 7.0
+		keel.append(place.call(lerpf(from - 0.12, to + 0.12, t), 0.0, 0.07))
+	skin.timber("outside/tar", keel, 0.17, 0.22, Vector3.UP, 0.0, HouseSkin.SEEN, 0.5)
 
 
 ## What it is made of, each once.
@@ -454,6 +513,8 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 				looks = straight
 			var inside := (Vector2(xs[edge[1].x] + xs[edge[2].x], zs[edge[1].y] + zs[edge[2].y]) / 2.0) - Vector2(edge[0]) * 0.03
 			var made_of := _stuff_at(inside)
+			if made_of == "hull":
+				made_of = "tar"
 			var laid := PackedVector2Array()
 			if made_of == "slate":
 				# The cut sides of one row of them.
@@ -463,14 +524,14 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 
 
 ## The bundle in which the reed ends on a pointed roof.
-func _topknot(skin: HouseSkin, at: Vector2) -> void:
+func _topknot(skin: HouseSkin, at: Vector2, of: String) -> void:
 	var foot := Vector3(at.x, top(at) - 0.55, at.y)
-	skin.lathe("outside/thatch", foot, [Vector2(0.62, 0.0), Vector2(0.5, 0.22), Vector2(0.27, 0.62), Vector2(0.15, 0.86), Vector2(0.2, 1.0), Vector2(0.17, 1.14), Vector2(0.05, 1.24), Vector2(0.0, 1.25)], 14)
+	skin.lathe("outside/" + of, foot, [Vector2(0.62, 0.0), Vector2(0.5, 0.22), Vector2(0.27, 0.62), Vector2(0.15, 0.86), Vector2(0.2, 1.0), Vector2(0.17, 1.14), Vector2(0.05, 1.24), Vector2(0.0, 1.25)], 14)
 	skin.lathe("outside/timber", foot + Vector3.UP * 0.83, [Vector2(0.15, 0.0), Vector2(0.19, 0.02), Vector2(0.19, 0.07), Vector2(0.15, 0.09)], 14)
 
 
 ## A second layer over the ridge, cut in points below.
-func _cap(skin: HouseSkin, part: Part) -> void:
+func _cap(skin: HouseSkin, part: Part, of: String) -> void:
 	var from := part.ground.position.x if part.ridge == "x" else part.ground.position.y
 	var to := part.ground.end.x if part.ridge == "x" else part.ground.end.y
 	# Not in a room that stands on it.
@@ -482,13 +543,16 @@ func _cap(skin: HouseSkin, part: Part) -> void:
 		if to - from < 1.0:
 			var peak := Vector2((from + to) / 2.0, part.middle) if part.ridge == "x" else Vector2(part.middle, (from + to) / 2.0)
 			if is_free.call(peak):
-				_topknot(skin, peak)
+				_topknot(skin, peak, of)
 			return
 	var place := func(s: float, a: float) -> Vector2: return Vector2(s, part.middle + a) if part.ridge == "x" else Vector2(part.middle + a, s)
 	var stations := HouseSkin.lines(from - 0.03, to + 0.03, CAP_EVERY / 4.0)
 	var profile := [-1.0, -0.72, -0.4, -0.14, 0.14, 0.4, 0.72, 1.0]
 	var scale := minf(part.half / 2.8, 1.0)
 	var half_wide := func(s: float) -> float: return scale * (CAP + CAP_POINTS * part.points * (absf(fposmod(s / CAP_EVERY, 1.0) * 2.0 - 1.0) * 2.0 - 1.0)) / sqrt(1.0 + part.pitch * part.pitch) * 1.35
+	if of == "reed":
+		# No points: bundles laid over it, and cut off where that came out.
+		half_wide = func(s: float) -> float: return scale * (CAP + 0.09 * sin(s * 1.9 + part.middle) + 0.05 * sin(s * 5.3)) / sqrt(1.0 + part.pitch * part.pitch) * 1.5
 	var height := func(at: Vector2) -> float: return top(at.clamp(part.ground.position, part.ground.end))
 	var up := func(s: float, share: float, lift: float) -> Vector3:
 		var at: Vector2 = place.call(s, half_wide.call(s) * share)
@@ -507,15 +571,40 @@ func _cap(skin: HouseSkin, part: Part) -> void:
 				normals.append(Vector3(0.0, 1.0, lean).normalized() if part.ridge == "x" else Vector3(lean, 1.0, 0.0).normalized())
 			var looks := (normals[0] + normals[2]).normalized()
 			var along := Vector3.RIGHT if part.ridge == "x" else Vector3.BACK
-			skin.face("outside/thatch", points, looks, along, Vector3.ZERO, HouseSkin.SEEN, 0.12, normals)
+			skin.face("outside/" + of, points, looks, along, Vector3.ZERO, HouseSkin.SEEN, 0.12, normals)
 		for side: float in [-1.0, 1.0]:
 			var looks := Vector3(0.0, -0.3, side) if part.ridge == "x" else Vector3(side, -0.3, 0.0)
-			skin.face("outside/thatch", PackedVector3Array([up.call(stations[i], side, CAP_THICK), up.call(stations[i + 1], side, CAP_THICK), up.call(stations[i + 1], side * 0.97, -0.02), up.call(stations[i], side * 0.97, -0.02)]),
+			skin.face("outside/" + of, PackedVector3Array([up.call(stations[i], side, CAP_THICK), up.call(stations[i + 1], side, CAP_THICK), up.call(stations[i + 1], side * 0.97, -0.02), up.call(stations[i], side * 0.97, -0.02)]),
 					looks.normalized(), Vector3.RIGHT if part.ridge == "x" else Vector3.BACK, Vector3.ZERO, HouseSkin.SEEN, 0.5)
 	for end: float in [stations[0], stations[-1]]:
 		if not is_free.call(place.call(end, 0.0)):
 			continue
 		var looks := (Vector3.RIGHT if part.ridge == "x" else Vector3.BACK) * (-1.0 if end == stations[0] else 1.0)
 		for j in profile.size() - 1:
-			skin.face("outside/thatch", PackedVector3Array([up.call(end, profile[j], CAP_THICK), up.call(end, profile[j + 1], CAP_THICK), up.call(end, profile[j + 1], -0.1), up.call(end, profile[j], -0.1)]),
+			skin.face("outside/" + of, PackedVector3Array([up.call(end, profile[j], CAP_THICK), up.call(end, profile[j + 1], CAP_THICK), up.call(end, profile[j + 1], -0.1), up.call(end, profile[j], -0.1)]),
 					looks, Vector3(looks.z, 0.0, looks.x), Vector3.ZERO, HouseSkin.SEEN, 0.35)
+	if of == "reed":
+		_cross_ridge(skin, part, Vector2(stations[0], stations[-1]), place, half_wide, is_free)
+
+
+## What holds that down: pairs of split alder that ride on it, crossed over it, each where one was needed, over a rod along each side (#500).
+func _cross_ridge(skin: HouseSkin, part: Part, span: Vector2, place: Callable, half_wide: Callable, is_free: Callable) -> void:
+	var s := span.x + skin.rng.randf_range(0.2, 0.5)
+	var on := func(at_s: float, a: float, lift: float) -> Vector3:
+		var at: Vector2 = place.call(at_s, a)
+		return Vector3(at.x, top(at.clamp(part.ground.position, part.ground.end)) + CAP_THICK + lift, at.y)
+	var is_hidden := func(at_s: float) -> bool:
+		var at: Vector2 = place.call(at_s, 0.0)
+		return not is_free.call(at) or parts.any(func(other: Part) -> bool: return other != part and _top_of(other, at) > _top_of(part, at) - 0.05)
+	var along := Vector3.RIGHT if part.ridge == "x" else Vector3.BACK
+	while s < span.y - 0.15:
+		if not is_hidden.call(s):
+			for side: float in [-1.0, 1.0]:
+				var wide: float = half_wide.call(s)
+				var aside := 0.06 * side + skin.rng.randf_range(-0.07, 0.07)
+				var foot: Vector3 = on.call(s + aside * 1.6, wide * side * skin.rng.randf_range(1.15, 1.7), 0.02)
+				var middle: Vector3 = on.call(s + aside * 1.2, wide * side * 0.5, 0.05)
+				var head: Vector3 = on.call(s + aside * 0.6, 0.0, 0.1)
+				var way := (head - middle).normalized()
+				skin.timber("outside/timber", PackedVector3Array([foot, middle, head, head + way * skin.rng.randf_range(0.14, 0.34)]), skin.rng.randf_range(0.1, 0.15), 0.07, way.cross(along) * side, 0.0, HouseSkin.SEEN, 0.6)
+		s += skin.rng.randf_range(0.8, 1.9)

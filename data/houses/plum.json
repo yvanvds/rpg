@@ -1,0 +1,12 @@
+{
+	"_comment": "Bodkin Plum's crate, on one leg of brass over the shallows. It is laid out in the sizes of a human house, and then made half as large. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/plum.scn from it.",
+	"town": "reedby",
+	"household": "plum",
+	"seed": 5007,
+	"hearths": "evening",
+	"scale": 0.5,
+	"built": {
+		"house": {"kept": 0.0, "doors": 1.28, "leg": 9.4, "ladder": 4.4, "words": "THIS SIDE UP", "hearth": "slabs"},
+		"crate": {"deep": 4.8, "long": 5.6, "pitch": 1.5, "walls": 2.6, "eaves": 0.7, "ends": {"left": "hip", "right": "hip"}, "hearth_at": "end", "chimney": "teacup", "windows": 3, "window": 0.9}
+	}
+}

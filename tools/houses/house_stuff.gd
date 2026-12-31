@@ -1,22 +1,40 @@
 extends RefCounted
 ## What a part of a house is built of (#494; docs/design/houses.md, "What of, and in what shape"): the land decides that, and the town's records say it in words. The shape of a house knows nothing of it.
 
-## The words by which the records name each, in the order in which they are looked for; the first is what there is without a word.
-const WALLS := {"daub": ["daub", "limewash", "plaster"], "stone": ["stone"], "boards": ["board", "plank"]}
-const ROOFS := {"thatch": ["thatch", "reed", "straw"], "slate": ["slate"], "turf": ["turf", "sod"]}
+## The words by which the records name each, in the order in which they are looked for.
+const WALLS := {
+	"bundles": ["reed bundle"], "half_brick": ["up to the windows"], "clay": ["lake clay", "and clay"], "brick": ["brick"],
+	"daub": ["daub", "limewash", "plaster"], "stone": ["stone"], "boards": ["board", "plank"],
+}
+const ROOFS := {"hull": ["hull of"], "reed": ["their own reed"], "thatch": ["thatch", "reed", "straw"], "slate": ["slate"], "turf": ["turf", "sod"]}
+## What there is without a word.
+const USUAL_WALLS := "daub"
+const USUAL_ROOF := "thatch"
+## Walls of grey clay and of reed cover the posts in them, and are the same on the side of the rooms.
+const COVERS: PackedStringArray = ["clay", "bundles"]
 
 
 static func walls(words: String) -> String:
-	return _find(WALLS, words)
+	return _find(WALLS, words, USUAL_WALLS)
 
 
 static func roof(words: String) -> String:
-	return _find(ROOFS, words)
+	return _find(ROOFS, words, USUAL_ROOF)
 
 
-static func _find(kinds: Dictionary, words: String) -> String:
+## Whether what stands on [param words] has nothing but air under its floor, or water: piles, one leg, or blocks.
+static func on_piles(words: String) -> bool:
+	return words.begins_with("piles") or "leg" in words or "keel" in words
+
+
+## Whether boards are tarred there.
+static func is_tarred(words: String) -> bool:
+	return "tarred" in words
+
+
+static func _find(kinds: Dictionary, words: String, usual: String) -> String:
 	for kind: String in kinds:
 		for word: String in kinds[kind]:
 			if word in words.to_lower():
 				return kind
-	return kinds.keys()[0]
+	return usual

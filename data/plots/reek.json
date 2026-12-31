@@ -1,0 +1,47 @@
+{
+	"_comment": "Slippery. The alder is stacked as high as a man, with gaps for the cats, who were there first.",
+	"household": "reek",
+	"town": "reedby",
+	"tidy": 0.25,
+	"lake": {"level": -0.8, "bed": -1.9, "from": [0, -9], "to": [0, -18]},
+	"paths": [
+		{"of": "mud", "line": [[0.6, 14.4], [1.0, 10.6], [0.2, 7.6], [1.0, 5.0]], "wide": 1.9},
+		{"of": "worn", "line": [[1.0, 7.0], [5.4, 7.4], [7.8, 5.6]], "wide": 1.4},
+		{"of": "worn", "line": [[-0.4, 7.2], [-6.6, 6.6], [-10.0, 2.0], [-9.6, -4.0], [-4.0, -7.2], [3.4, -7.4]], "wide": 1.1}
+	],
+	"ground": [
+		{"of": "mud", "at": [3.0, 7.2], "size": [6.0, 3.0], "turn": 6, "soft": 1.2}
+	],
+	"things": [
+		{"thing": "firewood", "at": [-10.4, 8.0], "faces": -34, "how": {"long": 2.6, "high": 1.7}},
+		{"thing": "firewood", "at": [-5.6, 9.6], "faces": -6, "how": {"long": 2.2, "high": 1.6}},
+		{"thing": "firewood", "at": [4.6, 11.8], "faces": -9, "how": {"long": 2.9, "high": 1.75}},
+		{"thing": "firewood", "at": [8.4, 10.2], "faces": 30, "how": {"long": 2.3, "high": 1.5}},
+		{"thing": "firewood", "at": [13.0, 8.0], "faces": 48, "how": {"long": 2.6, "high": 1.7}},
+		{"thing": "firewood", "at": [12.6, 2.6], "faces": 88, "how": {"long": 2.2, "high": 1.6}},
+		{"thing": "firewood", "at": [-11.0, 4.4], "faces": -80, "how": {"long": 2.2, "high": 1.6}},
+		{"thing": "fish_rack", "at": [-5.6, -8.4], "faces": 8, "how": {"long": 4.0, "rows": 2}},
+		{"thing": "fish_rack", "at": [0.4, -9.8], "faces": -14, "how": {"long": 3.2, "rows": 3}},
+		{"thing": "fish_rack", "at": [6.4, -8.8], "faces": 24, "how": {"long": 3.6, "rows": 2, "full": 0.4}},
+		{"thing": "fish_rack", "at": [12.0, -2.6], "faces": 76, "how": {"long": 3.0, "rows": 2, "smoked": true}},
+		{"thing": "table", "at": [-3.6, 4.8], "faces": 4, "how": {"long": 3.2, "wide": 0.7}},
+		{"thing": "tub", "at": [-5.8, 5.0], "faces": 0, "how": {"holds": "fish"}},
+		{"thing": "tub", "at": [-1.4, 5.4], "faces": 50, "how": {"holds": "fish", "size": 0.8}},
+		{"thing": "chopping_block", "at": [9.6, 7.4], "faces": 40, "how": {"split": 8}},
+		{"thing": "splitting_block", "at": [10.8, 6.0], "faces": 10},
+		{"thing": "barrel", "groups": [{"at": [4.9, 5.2], "count": 2, "faces": 20}, {"at": [-8.8, 3.4], "count": 2, "faces": 80}], "apart": 0.82, "how": {"open": true, "holds": "water"}},
+		{"thing": "bench", "at": [-7.2, 4.3], "faces": 4, "how": {"of": "log", "long": 1.6}},
+		{"thing": "boat", "at": [-1.6, -14.4], "faces": 186, "how": {"lies": "keel", "long": 4.6, "wide": 1.5}},
+		{"thing": "net_rack", "at": [8.6, -13.2], "faces": -20, "how": {"long": 4.4}}
+	],
+	"beds": [
+		{"line": [[-12.6, 0.6], [-13.4, -3.0], [-12.2, -6.0]], "wide": [1.2, 1.8, 1.2], "rim": "none", "rows": [{"plant": "leek", "gap": 0.28}, {"plant": "borage", "gap": 0.4}]}
+	],
+	"trees": [
+		{"tree": "juniper", "at": [-13.6, 8.6], "size": 0.7, "turn": 30},
+		{"tree": "juniper_low", "at": [-14.8, 4.6], "size": 0.8, "turn": 100},
+		{"tree": "juniper", "at": [13.4, -7.4], "size": 0.6, "turn": 200},
+		{"tree": "juniper_low", "at": [14.6, -10.0], "size": 0.9, "turn": 300}
+	],
+	"stands": {"gate": [0.6, 14.6], "door": [1.0, 6.4], "yard": [3.8, 7.4], "garden": [-11.0, -2.4], "back": [2.6, -7.0]}
+}

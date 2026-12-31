@@ -2,16 +2,20 @@ extends RefCounted
 ## How one goes round what stands in a room, for who sends the real player through a house: tools/worldgen/walk_towns.gd and tests/house_test.gd.
 
 
+## How high the head of the tallest is.
+const TALLEST := 2.42
+
+
 ## Where one turns on the way to [param point] on the same floor, when something stands between: a chimney, a stair, the end of a wall. [] when nothing does. It looks [param looks_round] metres to the side, in
 ## squares of [param cell], and what is lower than [param steps_over] doesn't count. Out of doors [param on_floor] gives a place as high as the ground is there.
-static func turns(player: CollisionObject3D, point: Vector3, looks_round := 4.0, cell := 0.125, steps_over := 0.4, on_floor := Callable()) -> Array[Vector3]:
+static func turns(player: CollisionObject3D, point: Vector3, looks_round := 4.0, cell := 0.125, steps_over := 0.4, on_floor := Callable(), tall := TALLEST) -> Array[Vector3]:
 	var space := player.get_world_3d().direct_space_state
 	var from := player.global_position
 	var body := PhysicsShapeQueryParameters3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.31
-	# From what one steps over to the head of the tallest.
-	shape.height = 2.42 - steps_over
+	# From what one steps over to the head.
+	shape.height = tall - steps_over
 	body.shape = shape
 	body.exclude = [player.get_rid()]
 	var is_free := func(there: Vector3) -> bool:

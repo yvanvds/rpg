@@ -1,0 +1,11 @@
+{
+	"_comment": "Isaac Thole's one room at the end of the last plank. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/thole.scn from it.",
+	"town": "reedby",
+	"household": "thole",
+	"seed": 5009,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "hearth": "hood", "hearth_side": "left"},
+		"room": {"deep": 4.0, "long": 5.6, "pitch": 1.45, "walls": 2.55, "eaves": 0.55, "hearth_at": "end", "ends": {"left": "hip", "right": "hip"}, "chimney": "teacup", "porch": "stage", "windows": 2, "clad": {"back": "tar"}}
+	}
+}

@@ -1,0 +1,41 @@
+{
+	"_comment": "Very neat, seen from the road. The fence is his sample: it was built to be looked at, and where nobody looks it is a string.",
+	"household": "reddaway",
+	"town": "reedby",
+	"tidy": 0.7,
+	"edge": [
+		{"kind": "thatched", "line": [[16.1, 19.9], [9.2, 19.9], [2.5, 16.4], [-4.0, 13.3], [-11.0, 10.1], [-14.7, 5.0], [-14.9, -1.8]], "gates": [{"at": [2.5, 16.4], "kind": "boards", "wide": 1.5, "high": 1.15, "open": true}]},
+		{"kind": "string", "line": [[-11.5, -5.1], [-4.9, -8.5], [1.8, -9.3], [8.7, -9.5], [14.6, -5.0], [15.1, 1.8], [17.0, 7.8], [16.5, 14.0]]}
+	],
+	"paths": [
+		{"of": "flags", "line": [[3.3, 17.9], [2.4, 13.6], [1.0, 9.8], [1.4, 5.4]], "wide": 1.2},
+		{"of": "worn", "line": [[1.4, 8.6], [5.2, 7.8], [6.4, 5.4]], "wide": 1.0},
+		{"of": "worn", "line": [[6.6, 6.8], [10.6, 6.6], [12.4, 2.0], [11.4, -4.0], [4.0, -5.6]], "wide": 0.9}
+	],
+	"things": [
+		{"thing": "teaching_roof", "at": [-5.4, 9.4], "faces": 24},
+		{"thing": "ladder", "at": [10.4, -1.7], "faces": 97},
+		{"thing": "ladder", "at": [10.4, -1.0], "faces": 85},
+		{"thing": "ladder", "at": [10.4, -0.3], "faces": 94},
+		{"thing": "reed_stack", "at": [-11.6, 1.6], "faces": 82, "how": {"long": 2.0, "wide": 3.4, "high": 1.5}},
+		{"thing": "reed_stack", "at": [-8.4, -5.4], "faces": 8, "how": {"long": 2.2, "wide": 2.8, "high": 1.1}},
+		{"thing": "reed_tent", "at": [-10.8, 6.2], "faces": 0, "how": {"count": 6, "high": 2.0}},
+		{"thing": "rods", "at": [9.2, 8.6], "faces": 40, "how": {"count": 3}},
+		{"thing": "sticks_sorted", "at": [3.9, 5.0], "faces": 8},
+		{"thing": "splitting_block", "at": [7.8, 8.4], "faces": 20},
+		{"thing": "bench", "at": [-1.8, 5.1], "faces": 4, "how": {"of": "plank", "long": 1.5}},
+		{"thing": "bucket", "at": [3.0, 4.9]},
+		{"thing": "sweepings", "at": [-7.6, 6.6], "faces": 0, "how": {"wide": 0.9}}
+	],
+	"beds": [
+		{"line": [[13.4, 8.4], [14.4, 3.6], [13.8, -2.4]], "wide": [1.8, 2.4, 1.7], "rim": "boards", "rows": [{"plant": "beans", "gap": 0.36}, {"plant": "beans", "gap": 0.34}, {"plant": "leek", "gap": 0.22}]}
+	],
+	"patches": [
+		{"plant": "daisy", "around": [[-1.6, 12.6], [-8.2, 12.4], [-9.0, 8.2], [-2.4, 6.8]], "gap": 0.7, "grass": 0.5}
+	],
+	"trees": [
+		{"tree": "hazel_young", "at": [13.0, -6.6], "size": 0.55, "turn": 20},
+		{"tree": "hazel", "at": [6.6, -8.0], "size": 0.45, "turn": 140}
+	],
+	"stands": {"gate": [3.8, 19.0], "door": [1.4, 6.6], "yard": [-2.6, 8.4], "garden": [11.9, 3.6], "back": [2.0, -6.6]}
+}

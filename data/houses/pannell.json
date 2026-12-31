@@ -1,0 +1,14 @@
+{
+	"_comment": "The Pannells: a small house and a stable for donkeys, under one roof. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/pannell.scn from it.",
+	"town": "reedby",
+	"household": "pannell",
+	"seed": 5010,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.3, "hearth": "cobbles", "stair_side": "boards", "stair_rail": "bars", "stair_steps": "boards", "hearth_side": "left"},
+		"kitchen": {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6, "eaves": 0.7, "chimney": "leaning"},
+		"jethros_room": {"long": 3.4, "ends": {"left": "hip"}},
+		"stable": {"deep": 5.4, "long": 5.0, "walls": 2.6, "pitch": 1.2, "ends": {"right": "hip"}, "from": 0.0},
+		"dark_room": {"windows": 0, "stair_up": "left"}
+	}
+}

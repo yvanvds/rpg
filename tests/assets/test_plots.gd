@@ -204,11 +204,49 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
 		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(5, 0), Vector2(5, 3)]), {})
-		assert_true(stuff.solids.size() > 0 or kind == "hoops", "%s, but for what one steps over" % kind)
+		assert_true(stuff.solids.size() > 0 or kind in ["hoops", "parts"], "%s, but for what one steps over" % kind)
 	for kind: String in PlotEdges.GATES:
 		var plot := DYER.duplicate(true)
 		plot.edge[0].gates[0].kind = kind
 		assert_eq((_build(plot)[0] as Plot).find_children("*", "HouseDoor", true, false).size(), 0 if kind == "gap" else 1, kind)
+
+
+## Over the water (#500): a deck is the floor for what stands on it, what floats lies on the water, and the piles and the steps go down into the lake.
+func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> void:
+	var fisher := {"household": "madder", "house": "sallow", "water": -0.55,
+		"decks": [{"line": [[-7, 6.4], [0, 6], [6.95, 6.6]], "wide": [2.0, 3.0, 2.4], "up": 0.0}, {"line": [[0, 6.6], [0.8, 13], [-0.4, 20]], "wide": 1.6, "up": 0.0, "ramp": ["end"], "rail": ["left"]}],
+		"things": [{"thing": "barrel", "at": [-3, 6.4]}, {"thing": "boat", "at": [4, 10], "faces": 80}, {"thing": "mooring_post", "at": [-3, 9]}, {"thing": "landing_steps", "at": [7, 6.6], "faces": 88}, {"thing": "net_rack", "at": [4, 5.4], "how": {"long": 3.0}}]}
+	# The bed of a lake, and a shore from z = 17 on.
+	var bed := func(at: Vector2) -> float: return lerpf(-2.0, -0.2, smoothstep(14.0, 19.0, at.y))
+	var made := _build(fisher, bed)
+	assert_eq(made[1].problems, PackedStringArray())
+	var up := {}
+	for one: Dictionary in made[1].placed:
+		up[one.thing] = one.at.origin.y
+	assert_almost_eq(up.barrel, 0.0, 0.08, "it stands on the planks")
+	assert_almost_eq(up.net_rack, 0.0, 0.08)
+	assert_almost_eq(up.boat, -0.55, 0.05, "it floats")
+	assert_almost_eq(up.landing_steps, 0.0, 0.05)
+	var plot: Plot = made[0]
+	await wait_physics_frames(2)
+	var space := plot.get_world_3d().direct_space_state
+	var floor_at := func(at: Vector2) -> float:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 1.2, at.y), Vector3(at.x, -5, at.y)))
+		return hit.position.y if hit else -INF
+	for at: Vector2 in [Vector2(-5, 6.4), Vector2(1, 6.1), Vector2(0.6, 11)]:
+		assert_almost_eq(floor_at.call(at), 0.0, 0.07, "one walks on it at %s" % at)
+	assert_between(floor_at.call(Vector2(-0.3, 19.6)), -0.25, 0.0, "its end lies on the shore")
+	# One climbs out over the steps, from where one still swims.
+	var before := 0.0
+	for i in range(1, 7):
+		var now: float = floor_at.call(Vector2(7.0 + 0.29 * (i - 0.5), 6.6))
+		assert_lt(before - now, 0.36, "no step of them is higher than a step")
+		before = now
+	# And the piles stand on the bed.
+	var lowest := INF
+	for mesh: MeshInstance3D in plot.find_children("*", "MeshInstance3D", true, false):
+		lowest = minf(lowest, (mesh.global_transform * mesh.get_aabb()).position.y)
+	assert_lt(lowest, -2.05)
 
 
 ## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.

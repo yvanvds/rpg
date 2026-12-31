@@ -39,6 +39,7 @@ no more: the generator finds where everything goes, and how large it is.
 | `seed` | Another number gives another house of the same history: other proportions, crooked in another way, other washes on its walls. |
 | `hearths` | When its hearths burn: `evening` (17:00 to 7:30), `always` or `never`. They do so although nobody is home. |
 | `built` | How the builder read the history: for a room, by its id, how large it is and what is special about it. See [What makes a house its own](#what-makes-a-house-its-own). |
+| `scale` | Only for [gnomes](#for-gnomes): how much smaller all of the house is made once it is laid out. |
 
 The same file gives the same house. Its front door and its shutters are painted by the first word in `door` that
 the generator knows as a colour (`PAINTS`); `bare` is a door that nobody painted.
@@ -91,10 +92,13 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
 | | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
-| | `stair_at`, `door_at`, `second_door`, `out` | Where the stair begins and where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `stair_at`, `stair_up`, `door_at`, `second_door`, `out` | Where the stair begins, and to which end, `left` or `right`, it goes up; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
 | | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
 | | `hatch`, `counter`, `boarded` | A telling hatch to the bees; an open front to sell from, with its flap up; a door that was nailed shut. Each at a side. |
+| | `gallery` | `all` when the gallery that one comes to from this room goes along all of the house. |
+| | `ridge`, `over`, `over_all`, `landing`, `at_end` | Which way the ridge of the first part goes (`x` or `z`); which room downstairs one upstairs also lies over, or that a room under the roof lies over all of the house; that one comes up in this room instead of on a landing; at which end of the house it is. |
+| | `clad`, `base`, `inner`, `limed` | The side that somebody tarred, such as `{"back": "tar"}`; how high the wet comes up a wall, from 0 to 1; `limewash` or `clay` on the inside; and lime over the clay, as in other towns. |
 | | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with words, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
 
 What a house should look like is written in `looks` in the town's file. From before its front door one should be able to tell something about who lives there.
@@ -106,14 +110,40 @@ What a house should look like is written in `looks` in the town's file. From bef
 The two are apart, since [the land decides the material and the people decide the shape](towns.md#a-town). `builds_with` of the town, or `built_of` of one step, says in words what the `walls` and the
 `roof` are of, and [`house_stuff.gd`](../../tools/houses/house_stuff.gd) finds the stuff in them:
 
-- **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`.
-- **Roofs**: `thatch`, `slate` (with stones along the ridge to hold it down), `turf`.
+- **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`. And [on the lake](#on-the-lake): `clay`, `brick`, `half_brick` (up to the windows, clay above that) and `bundles`.
+- **Roofs**: `thatch`, `slate` (with stones along the ridge to hold it down), `turf`. And on the lake: `reed` and `hull`.
 
 Nothing in the plan looks at it: the same history gives the same rooms in stone and slate. A roof can be partly of the one and partly of the other. Honeywell only has slate and turf where its records say so; for a town that is all of slate, look at it first: it was only tried on small parts.
 
 **Slates lie in rows along the eaves**, and go up and down with a wave in the roof. The generator says where in its row each place of the roof is (`_lay()` in [`house_roof.gd`](../../tools/houses/house_roof.gd)); a shader that finds that from how steep the roof is there breaks them at every wave. Reed hides a step in the roof and slates don't, so a low wing under slates doesn't come forward with [the floor above](#nothing-is-straight) of the house beside it.
 
 **A part that stands out past the older one** (deeper than that, or farther to the front) has a corner of its own there, with a wall round it and the roof a little over that. The generator refuses a house whose walls are open anywhere (`gap_in()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+
+### On the lake
+
+Reedby (#500) builds with what the lake gives, and from far away one should see that it isn't Honeywell: grey clay without timbers in it, roofs of reed as thick as an arm is long, black tar on what
+looks at the water, and half of it on piles. What only this has is in [`house_shore.gd`](../../tools/houses/house_shore.gd):
+
+- **`clay`** goes over the whole wall, timbers and all; only the posts at the corners show. Nobody puts a floor there that comes out over the front. Who can afford it limes the inside; the others have the clay there too, and where a hearth smokes it is brown (`smoked`).
+- **`reed`** is a thatch twice as thick, with no points; along its ridge crossed sticks hold down the last bundle. From inside one sees the reed.
+- **`bundles`** are walls of reed, bound to rails: a shed. **`brick`** came by boat, so it is whole houses of who is rich and the lower half of who is less so.
+- **A house on piles** has a `footing` that begins with "piles", in the records. The piles go 4.4 m down, so that they stand in the bed wherever the house is put, and no two are as thick, as straight or as far from the next. The underside of its floor is tarred. `lid` is a hatch in the floor over the water, `[x, z]` from the middle of the room; it is shut.
+- **`stage`** as the `porch` of a room is only the door to a landing stage: that itself belongs to the plot. A porch `along` goes along the whole front, with a roof of its own on posts.
+
+Some of it only one house has: `leans` (the Blandishes', by half a metre), `pillars` of brick before a door, a `hood` over a door, `straw_birds` on the ridge, how many. Four houses are more than that:
+
+| | |
+|---|---|
+| **The Strakes'** | By people who only knew how to build a boat: `bulge` makes the walls go out and in again as the sides of one, `keel` puts it on a keel with a stem at its end, on blocks, and `sail` hangs a sail where the wall of the shed was never built. |
+| **The Wadlows'** | A roof of `hull`: the barge that they lived on, upside down on walls as high as a table. Its cross-section is round, its planks lie over each other, and the keel is the ridge. |
+| **Bodkin Plum's** | A crate with `words` on it that would be right if it lay on its other side, on one `leg` of brass that goes down so far, with a floor before the door and a `ladder` down from it. |
+| **The Tumblewicks'** | A fisher's house in which gnomes put floors of their own: see below. |
+
+### For gnomes
+
+A gnome is about half as tall as a human, and so is what they build ([how large](peoples-and-settlements.md)). A house of theirs is laid out in the sizes of a human one, because everything in it goes with everything else, and then made
+smaller as a whole by `scale`: its doors are 1.2 m high and its ceilings 1.4 to 1.6 m. What was built for tall people is twice as large on that plan, so that it is as it should be afterwards: `door_size` for a door, `doors` for how much wider its own doors and stairs are against how high (whoever walks is 60 cm wide, also a gnome), `timbers` for how thick
+they are, `walls` for a shed of human height. `cupboard` is the front door of such a house: its upper half opens as that of a cupboard does, onto the floor that gnomes put in, so who is too tall for the small door below it can still look in.
 
 ### How well the walls are kept
 

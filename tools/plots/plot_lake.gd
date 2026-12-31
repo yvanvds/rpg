@@ -1,0 +1,888 @@
+extends "res://tools/plots/plot_museum.gd"
+## What stands in the yards of a town on a lake and over the water (#500; docs/design/plots.md, "Over the water"): decks on piles, boats, nets, reed and fish.
+##
+## The things are things as all others (THINGS in plot_things.gd names them too). A deck is not one: it goes along a line, as an edge does, and what stands on it stands on its planks.
+
+const NET := "plot/net"
+const TAR := "outside/tar"
+const REED := "outside/reed"
+const CLAY_WALL := "outside/clay"
+const NET_BROWN := Color(0.27, 0.19, 0.12)
+const FISH := Color(0.5, 0.42, 0.27)
+const SMOKED := Color(0.42, 0.24, 0.08)
+const RUSH_GREEN := Color(0.43, 0.46, 0.24)
+const RUSH_GOLD := Color(0.62, 0.52, 0.28)
+const REED_STALK := Color(0.66, 0.57, 0.37)
+## Metres from one pile of a deck to the next, and how far they go into the bed.
+const PILES := Vector2(1.5, 2.7)
+const DRIVEN := 0.6
+## Where the bed is no deeper than this under the deck it lies on stones.
+const ON_LAND := 0.34
+const RAMP := 2.2
+const DECK_RAIL := 0.95
+## How far down the steps into the water go, under the deck, and how deep each is: a swimmer finds the lowest with his feet.
+const STEPS_DOWN := 2.45
+const STEP := Vector2(0.27, 0.29)
+
+
+## Where a deck is: how far along its middle, how wide to each side, and how high. PlotBuilder asks it for the floor under what stands there.
+class Deck:
+	var track: PlotHand.Track
+	var up := 0.0
+	var wides := PackedFloat32Array()
+	## At its begin and at its end: whether it comes down to the ground there.
+	var ramps := Vector2i.ZERO
+	var ground: Callable
+	var _noise := FastNoiseLite.new()
+
+	func half(s: float) -> float:
+		var t := clampf(s / track.long, 0.0, 1.0) * (wides.size() - 1)
+		return lerpf(wides[floori(t)], wides[ceili(t)], t - floorf(t)) / 2.0 * (1.0 + 0.09 * _noise.get_noise_1d(s * 3.0))
+
+	## It has sunk here and there, by a few centimetres.
+	func top(s: float) -> float:
+		var high := up + 0.022 * _noise.get_noise_1d(s * 1.6 + 90.0) * smoothstep(0.0, 1.5, minf(s, track.long - s))
+		for end in 2:
+			if ramps[end] != 0:
+				var far := s if end == 0 else track.long - s
+				var at := track.at(0.0 if end == 0 else track.long)
+				high = lerpf(float(ground.call(at)) + 0.04, high, smoothstep(0.0, 1.0, clampf(far / RAMP, 0.0, 1.0)))
+		return high
+
+	## How high it is at [param at], or -INF beside it. It counts as going on for [param more] metres, where what stands on its edge has a foot.
+	func floor_at(at: Vector2, more := 0.0) -> float:
+		var s := track.nearest(at)
+		return top(s) if at.distance_to(track.at(s)) <= half(s) + more else -INF
+
+
+## How a deck on [param line] lies, by what a plot says of it: "wide" metres, or a list of that from its begin to its end; "up", its height; and "ramp", at which ends it comes down to the ground ("begin", "end").
+static func deck_of(line: PackedVector2Array, how: Dictionary, on: Callable, seed_number: int) -> Deck:
+	var deck := Deck.new()
+	deck.track = PlotHand.Track.new(line)
+	deck.up = how.get("up", 0.0)
+	deck.wides = PackedFloat32Array(how.wide if how.wide is Array else [how.wide])
+	deck.ground = on
+	deck.ramps = Vector2i(int("begin" in how.get("ramp", [])), int("end" in how.get("ramp", [])))
+	deck._noise.seed = seed_number
+	deck._noise.frequency = 0.31
+	return deck
+
+
+## The planks of [param deck], what carries them, and its piles: some are as high as a table still, for a boat. "rail": at which sides it has one ("left", "right", as one goes along it), and "from" and "to" which part.
+func lay_deck(deck: Deck, how: Dictionary) -> void:
+	var track := deck.track
+	# The planks: what there was, sawn by hand, and each nailed down where the last one ended.
+	var s := 0.0
+	while s < track.long:
+		var deep := rng.randf_range(0.15, 0.27)
+		var middle := minf(s + deep / 2.0, track.long)
+		var half := deck.half(middle)
+		var far: Array[float] = [half + off(0.09), half + off(0.09)]
+		if _is_off(16.0):
+			# One that was too long, and nobody had a saw with them.
+			far[rng.randi() % 2] += rng.randf_range(0.08, 0.3)
+		var aside := track.aside(middle).rotated(off(0.035))
+		var way := track.way(middle)
+		var at := track.at(middle) + aside * (far[0] - far[1]) / 2.0
+		var slope := atan2(deck.top(middle + 0.1) - deck.top(middle - 0.1), 0.2)
+		var out := _up_of(way, slope)
+		if not _is_off(46.0):
+			board(BOARDS, _deck3(at - aside * (far[0] + far[1]) / 2.0, deck.top(middle) - 0.026 + off(0.006)), _deck3(at + aside * (far[0] + far[1]) / 2.0, deck.top(middle) - 0.026 + off(0.006)),
+					deep - rng.randf_range(0.012, 0.03), 0.05, Vector3(way.x, 0, way.y).slide(out))
+		s += deep
+	# Two beams under them, or three, that go along bit by bit.
+	var widest := Array(deck.wides).max() as float
+	for a: float in ([-0.72, 0.72] if widest < 2.7 else [-0.8, 0.03, 0.8]):
+		var marks := track.marks(2.2, 3.7, rng)
+		for i in marks.size() - 1:
+			var path := PackedVector3Array()
+			for k in 5:
+				var there := lerpf(marks[i] - 0.12, marks[i + 1] + 0.12, k / 4.0)
+				there = clampf(there, 0.03, track.long - 0.03)
+				path.append(_deck3(track.at(there) + track.aside(there) * deck.half(there) * (a + 0.05 * (i % 2)), deck.top(there) - 0.125))
+			skin.timber(TIMBER, path, 0.13 + off(0.02), 0.15, UP, 0.0, HouseSkin.SEEN, 0.5)
+	# The piles: driven where the raft lay, each as thick as the tree was.
+	for mark in track.marks(PILES.x, PILES.y, rng):
+		var there := clampf(mark, 0.12, track.long - 0.12)
+		var tops: Array[Vector3] = []
+		for side: float in [-1.0, 1.0]:
+			var along := clampf(there + off(0.24), 0.08, track.long - 0.08)
+			var half := deck.half(along)
+			var stands := rng.randf() < float(how.get("posts", 0.26))
+			var out := half + 0.03 if stands else half * rng.randf_range(0.62, 0.86)
+			var at := track.at(along) + track.aside(along) * side * out
+			var bed: float = deck.ground.call(at)
+			var high := deck.top(along)
+			tops.append(_deck3(track.at(along) + track.aside(along) * side * (half - 0.04), high - 0.26))
+			if bed > high - ON_LAND:
+				if bed < high - 0.12:
+					lump(STONE, _deck3(at.lerp(track.at(along), 0.2), (bed + high) / 2.0 - 0.12), Vector3(0.36, high - bed + 0.14, 0.4) * rng.randf_range(0.85, 1.2), 0.08, 0.02, Basis(UP, off(1.5)))
+				continue
+			var leans := Vector3(off(0.045), 0.0, off(0.045)) * (high - bed)
+			var thick := rng.randf_range(0.075, 0.125)
+			var ends := high - 0.17
+			if stands:
+				ends = high + (rng.randf_range(0.35, 0.62) if rng.randf() < 0.6 else rng.randf_range(0.75, 1.15))
+				solid_round(_deck3(at, high - 0.2), thick * 2.0, ends - high + 0.2)
+				if rng.randf() < 0.6:
+					for k in 3:
+						ring(ROPE, _deck3(at, high + (ends - high) * 0.62 + 0.028 * k), thick + 0.012, 0.014, UP + off3(0.12))
+			stick(_deck3(at, bed - DRIVEN) - leans, _deck3(at, ends), thick * 1.1, thick * 0.94, BARK, 8, 0.8)
+			if not stands and high - bed > 1.0 and rng.randf() < 0.3:
+				# One that gave way has got a friend.
+				var by := at + Vector2.from_angle(rng.randf() * TAU) * 0.24
+				stick(_deck3(by, bed - DRIVEN) - leans * 3.0, _deck3(by, high - 0.2), thick * 0.9, thick * 0.8, BARK, 7)
+		if (tops[0] - tops[1]).length() > 0.3 and deck.ground.call(track.at(there)) < deck.top(there) - ON_LAND:
+			skin.timber(TIMBER, PackedVector3Array([tops[0], tops[1]]), 0.14, 0.15, UP, 0.0, HouseSkin.SEEN, 0.6)
+	# What one walks on.
+	var from := 0.0
+	while from < track.long - 0.01:
+		var to := minf(from + 0.9, track.long)
+		if track.long - to < 0.3:
+			to = track.long
+		var a := _deck3(track.at(from), deck.top(from))
+		var b := _deck3(track.at(to), deck.top(to))
+		var ahead := (b - a).normalized()
+		var side := Vector3(-ahead.z, 0, ahead.x).normalized()
+		var out := side.cross(ahead) if side.cross(ahead).y > 0.0 else -side.cross(ahead)
+		var half := maxf(deck.half(from), deck.half(to))
+		solid((a + b) / 2.0 - out * 0.15, Vector3(half * 2.0 + 0.04, 0.3, a.distance_to(b) + 0.16), Basis(ahead.cross(out).normalized() * -1.0, out, ahead) if ahead.cross(out).dot(side) > 0.0 else Basis(out.cross(ahead).normalized(), out, ahead))
+		from = to
+	for side: String in how.get("rail", []):
+		_rail_deck(deck, -1.0 if side == "left" else 1.0, track.long * float(how.get("from", 0.0)), track.long * float(how.get("to", 1.0)))
+
+
+static func _deck3(at: Vector2, high: float) -> Vector3:
+	return Vector3(at.x, high, at.y)
+
+
+static func _up_of(way: Vector2, slope: float) -> Vector3:
+	return Vector3(-way.x * sin(slope), cos(slope), -way.y * sin(slope))
+
+
+## A rail along [param side] of a deck: posts as they came, and two poles that sag.
+func _rail_deck(deck: Deck, side: float, from: float, to: float) -> void:
+	var place := func(s: float, up: float) -> Vector3: return _deck3(deck.track.at(s) + deck.track.aside(s) * side * (deck.half(s) - 0.05), deck.top(s) + up)
+	var posts := [from]
+	while to - float(posts[-1]) > 2.3:
+		posts.append(float(posts[-1]) + rng.randf_range(1.2, 2.1))
+	posts.append(to)
+	for i in posts.size():
+		var high := DECK_RAIL + rng.randf_range(0.0, 0.13)
+		var there: Vector3 = place.call(posts[i], 0.0)
+		stick(there - UP * 0.3, there + UP * high + off3(0.03), 0.042, 0.036, BARK, 7)
+		if i == 0:
+			continue
+		for up: float in [DECK_RAIL - 0.05, 0.47]:
+			if up < 0.6 and _is_off(9.0):
+				continue
+			stick(place.call(posts[i - 1] - 0.1, up + off(0.035)), place.call(posts[i] + 0.12, up + off(0.035)), 0.034, 0.028, BARK, 6)
+		var a: Vector3 = place.call(posts[i - 1], 0.0)
+		var b: Vector3 = place.call(posts[i], 0.0)
+		var ahead := (b - a).normalized()
+		solid((a + b) / 2.0 + UP * 0.5, Vector3(0.07, 1.0, a.distance_to(b)), Basis(UP.cross(ahead).normalized(), ahead.cross(UP.cross(ahead)).normalized(), ahead))
+
+
+# -- Into the water and out of it ---------------------------------------------------------------
+
+## Steps from the edge of a deck down into the water, for who fell in or washes something: its front is where they go. "wide" metres, "down" how deep.
+func _landing_steps(how: Dictionary) -> void:
+	var wide: float = how.get("wide", 1.2)
+	var down: float = how.get("down", STEPS_DOWN)
+	var count := ceili(down / STEP.x)
+	for i in count:
+		var y := -STEP.x * (i + 1)
+		var z := STEP.y * (i + 0.5)
+		board(BOARDS if i > 1 else TIMBER, Vector3(-wide / 2.0 + off(0.03), y - 0.03, z), Vector3(wide / 2.0 + off(0.03), y - 0.03 + off(0.012), z), STEP.y + 0.03, 0.055, Vector3.BACK)
+		solid(Vector3(0, y - 0.2, z), Vector3(wide, 0.4, STEP.y + 0.02))
+	for x: float in [-1.0, 1.0]:
+		var path := PackedVector3Array()
+		for i in 4:
+			path.append(Vector3(x * (wide / 2.0 - 0.02), lerpf(-0.12, -down - 0.12, i / 3.0), lerpf(-0.12, STEP.y * count, i / 3.0)))
+		skin.timber(TIMBER, path, 0.2, 0.07, Vector3.RIGHT, 0.0, HouseSkin.SEEN, 0.4)
+	# A post to hold on to, and one that has gone.
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	stick(Vector3(side * (wide / 2.0 + 0.08), -down, STEP.y * 2.4), Vector3(side * (wide / 2.0 + 0.1), 0.85, STEP.y * 2.1), 0.06, 0.05, BARK, 8)
+	stick(Vector3(side * (wide / 2.0 + 0.1), 0.76, STEP.y * 2.1), Vector3(side * (wide / 2.0 + 0.04), 0.83, -0.35), 0.03, 0.026, BARK, 6)
+	stick(Vector3(side * (wide / 2.0 + 0.04), -0.2, -0.35), Vector3(side * (wide / 2.0 + 0.04), 0.9, -0.35), 0.045, 0.04, BARK, 7)
+
+
+## A slip: two greased beams over sleepers, from the yard down into the water. "long" metres, "falls" by so much over that.
+func _slip(how: Dictionary) -> void:
+	var long: float = how.get("long", 9.0)
+	var falls: float = how.get("falls", 1.9)
+	var place := func(x: float, s: float, up: float) -> Vector3: return Vector3(x, 0.1 - falls * smoothstep(-0.1, 1.0, s) + up, long * s)
+	var s := 0.02
+	while s < 0.99:
+		var turn := off(0.09)
+		pole(BARK, PackedVector3Array([(place.call(-0.95 + off(0.12), s, 0.0) as Vector3) - Vector3(0, 0, turn), (place.call(0.95 + off(0.12), s, 0.0) as Vector3) + Vector3(0, 0, turn)]), [0.1, 0.085], 8, true, TIMBER)
+		s += rng.randf_range(0.6, 1.05) / long
+	for x: float in [-0.42, 0.4]:
+		var path := PackedVector3Array()
+		for i in 7:
+			path.append(place.call(x + 0.05 * sin(i * 1.3 + x), i / 6.0, 0.13))
+		skin.timber(TIMBER, path, 0.17, 0.13, UP, 0.35, HouseSkin.SEEN, 0.5)
+	for i in 8:
+		var a: Vector3 = place.call(0.0, i / 8.0, 0.05)
+		var b: Vector3 = place.call(0.0, (i + 1) / 8.0, 0.05)
+		solid((a + b) / 2.0 - UP * 0.15, Vector3(1.9, 0.3, a.distance_to(b) + 0.06), Basis(Vector3.RIGHT, -asin((b.y - a.y) / a.distance_to(b))))
+
+
+## One pile that stands alone in the water, or two that lean together, with a rope on it.
+func _mooring_post(how: Dictionary) -> void:
+	var high: float = how.get("high", 0.7)
+	for i in int(how.get("count", 1)):
+		var x := 0.2 * i
+		stick(Vector3(x * 2.2, -3.4, off(0.2)), Vector3(x * 0.4, high - 0.13 * i, 0.02), 0.115, 0.095, BARK, 9, 0.7)
+	for k in 4:
+		ring(ROPE, Vector3(0.0, high * 0.55 + 0.03 * k, 0.01), 0.12, 0.016, UP + off3(0.15))
+	rope(Vector3(0.1, high * 0.58, 0.05), Vector3(0.24, high * 0.1, 0.2), 0.015, 0.1)
+	solid_round(UP * -1.4, 0.24, high + 1.4)
+
+
+## The trunk of an oak in the water, in which each spring somebody cut how high that stood: the years that anybody still speaks of have a board. "years": [[metres over the water today, what it says]].
+func _water_mark(how: Dictionary) -> void:
+	var high: float = how.get("high", 2.5)
+	var leans := Vector3(off(0.08), 0.0, off(0.08))
+	stick(Vector3(0, -3.4, 0), leans + UP * high, 0.27, 0.21, BARK, 13, 0.5)
+	lump(TIMBER, leans + UP * high, Vector3(0.4, 0.1, 0.4), 0.05)
+	var y := -0.3
+	while y < high - 0.25:
+		var middle := leans * y / high
+		var turn := off(0.34)
+		var out := Vector3(sin(turn), 0, cos(turn))
+		var wide := rng.randf_range(0.1, 0.24)
+		tint(CHALK if rng.randf() < 0.3 else SOOT, func() -> void: beam(middle + out * 0.225 - out.cross(UP) * wide / 2.0 + UP * off(0.012), middle + out * 0.225 + out.cross(UP) * wide / 2.0, 0.03, 0.035, out))
+		y += rng.randf_range(0.035, 0.15)
+	for year: Array in how.get("years", []):
+		var at := leans * float(year[0]) / high + Vector3(0.02, year[0], 0.265)
+		board(BOARDS, at - Vector3(0.21, off(0.02), 0), at + Vector3(0.22, off(0.02), 0), 0.13, 0.025)
+		say(year[1], Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 0.022)), 0.045, CHALK)
+	solid_round(UP * -1.4, 0.5, high + 1.4)
+
+
+# -- Boats ----------------------------------------------------------------------------------
+
+## A boat of planks that lie over each other, "long" metres and "wide". "lies": "floats" on its water line, "keel" upright on two blocks, "side", "over" (upside down on two trestles) or "ribs", when it was only begun.
+## "holds": "net", "straw", "cushion", "earth" (a garden), "fish" or "nothing". "stern": "round", or "flat" for one that was sawn off. "oars": false when somebody took them. "tar": whether it is black.
+func _boat(how: Dictionary) -> void:
+	var lies: String = how.get("lies", "floats")
+	var long: float = how.get("long", 4.4)
+	var wide: float = how.get("wide", 1.4)
+	var deep := 0.3 + wide * 0.22
+	match lies:
+		"side":
+			_at_place(Transform3D(Basis(Vector3.BACK, rng.randf_range(0.62, 0.8)), Vector3(0, wide * 0.22, 0)), func() -> void: _hull(long, wide, deep, how))
+			stick(Vector3(-wide * 0.72, -0.05, long * 0.12), Vector3(-wide * 0.34, wide * 0.5, long * 0.1), 0.05, 0.04)
+		"over":
+			_at_place(Transform3D(Basis(Vector3.BACK, PI + off(0.05)), Vector3(0, deep + 0.5, 0)), func() -> void: _hull(long, wide, deep, how))
+			for z: float in [-0.29, 0.26]:
+				_at_place(Transform3D(Basis(UP, PI / 2.0 + off(0.1)), Vector3(0, 0, z * long)), func() -> void: _trestles(0.5, wide * 1.1, 0.5))
+		"keel", "ribs":
+			for z: float in [-0.27, 0.0, 0.24]:
+				beam(Vector3(-0.35, 0.08, z * long + off(0.1)), Vector3(0.36, 0.08, z * long + off(0.1)), 0.2, 0.22, UP)
+			_at_place(Transform3D(Basis(Vector3.BACK, off(0.03)), UP * 0.2), func() -> void: _hull(long, wide, deep, how))
+			for x: float in [-1.0, 1.0]:
+				for z: float in [-0.2, 0.17]:
+					stick(Vector3(x * wide * 0.78, -0.05, z * long + off(0.2)), Vector3(x * wide * 0.42, 0.2 + deep * 0.72, z * long), 0.045, 0.035)
+		_:
+			# As deep in the water as what it carries is heavy.
+			_at_place(Transform3D(Basis.from_euler(Vector3(off(0.012), 0, off(0.035))), UP * -(0.17 + (0.06 if how.get("holds", "") in ["net", "earth", "fish"] else 0.0))), func() -> void: _hull(long, wide, deep, how))
+	var high: float = {"side": wide * 0.85, "over": deep + 0.55, "keel": deep + 0.2, "ribs": deep + 0.2}.get(lies, 0.16)
+	solid(UP * (high / 2.0 - 0.15), Vector3(wide * 0.82, high + 0.3, long * 0.52))
+	for z: float in [-1.0, 1.0]:
+		solid(Vector3(0, high / 2.0 - 0.15, z * long * 0.34), Vector3(wide * 0.46, high + 0.3, long * 0.24))
+
+
+## The hull itself, its keel at 0 and its bow to the front.
+func _hull(long: float, wide: float, deep: float, how: Dictionary) -> void:
+	var is_flat: bool = how.get("stern", "round") == "flat"
+	var is_begun: bool = how.get("lies", "") == "ribs"
+	var skew := off(0.02)
+	# How wide it is along it, how high its rail and its keel are.
+	var beam_at := func(t: float) -> float:
+		var end := absf(2.0 * t - 1.0)
+		if t < 0.5 and is_flat:
+			end *= 0.72
+		return wide / 2.0 * pow(maxf(1.0 - pow(end, 2.3), 0.0), 0.72)
+	var rail_at := func(t: float) -> float: return deep * (1.0 + (0.62 if t > 0.5 else 0.34) * pow(absf(2.0 * t - 1.0), 2.4))
+	var keel_at := func(t: float) -> float: return 0.09 * pow(absf(2.0 * t - 1.0), 3.0)
+	# A place on its skin: along it, up its side from the keel, and which side.
+	var place := func(t: float, v: float, side: float, out: float) -> Vector3:
+		var turn := v * PI / 2.0
+		var low: float = keel_at.call(t)
+		var x: float = float(beam_at.call(t)) * pow(sin(turn), 0.74) + out * 0.9
+		return Vector3(side * x + skew * sin(t * 3.0), lerpf(low, rail_at.call(t), pow(1.0 - cos(turn), 0.82)) - out * 0.35, (t - 0.5) * long * (1.0 + 0.05 * v * signf(t - 0.5) * absf(2.0 * t - 1.0)))
+	const STRAKES := 6
+	const PARTS := 14
+	var name: String = TAR if how.get("tar", true) else BOARDS
+	for side: float in [-1.0, 1.0]:
+		for i in STRAKES:
+			if is_begun and i > 1 + int(side > 0.0):
+				continue
+			for inner: bool in [false, true]:
+				var on := skin.surface(name if not inner else BOARDS)
+				var tile: float = HouseSkin.TILES[(name if not inner else BOARDS).get_file()]
+				var own := skin.piece()
+				var starts := Vector2(rng.randf(), (rng.randi() % 10) / 12.0)
+				var rows: Array[PackedInt32Array] = []
+				for k in PARTS + 1:
+					var t := float(k) / PARTS
+					var row := PackedInt32Array()
+					for edge in 2:
+						var v := (i + edge * 1.12) / STRAKES if i < STRAKES - 1 else (i + edge) / float(STRAKES)
+						var out := (0.03 if not inner else 0.006) + (0.014 if edge == 0 else 0.0)
+						var at: Vector3 = place.call(t, minf(v, 1.0), side, out)
+						var along: Vector3 = (place.call(minf(t + 0.03, 1.0), minf(v, 1.0), side, out) as Vector3) - (place.call(maxf(t - 0.03, 0.0), minf(v, 1.0), side, out) as Vector3)
+						var up: Vector3 = (place.call(t, minf(v + 0.06, 1.0), side, out) as Vector3) - (place.call(t, maxf(v - 0.06, 0.0), side, out) as Vector3)
+						var normal := along.cross(up).normalized() if along.cross(up).length() > 1e-6 else Vector3(side, 0, 0)
+						normal *= signf(normal.dot(Vector3(side, -0.4, 0)) + 0.0001) * (-1.0 if inner else 1.0)
+						row.append(on.add(at, normal, along.normalized(), starts + Vector2(t * long / tile, edge * 0.075), 0.15 if inner else 0.0, own, 0.3 if inner else 0.1))
+					rows.append(row)
+				for k in PARTS:
+					skin._two(on, [rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]], on.normals[rows[k][0]] + on.normals[rows[k + 1][1]])
+	# Its rail, its ribs and its keel.
+	for side: float in [-1.0, 1.0]:
+		var rail := PackedVector3Array()
+		for k in 11:
+			rail.append(place.call(clampf(k / 10.0, 0.015, 0.985), 1.0, side, 0.02))
+		if not is_begun:
+			skin.timber(TIMBER, rail, 0.05, 0.045, UP, 0.0, HouseSkin.SEEN, 0.0)
+		for k in 6 if not is_begun else 9:
+			var t := (k + 1.0) / (7.0 if not is_begun else 10.0) + off(0.012)
+			var rib := PackedVector3Array()
+			for j in 5:
+				rib.append(place.call(t, j / 4.0 * (0.97 if not is_begun else rng.randf_range(0.99, 1.0)), side, -0.02))
+			pole(TIMBER, rib, [0.021, 0.018], 5, false)
+	var stem := PackedVector3Array()
+	for k in 5:
+		stem.append((place.call(1.0, k / 4.0, 1.0, 0.0) as Vector3) * Vector3(0, 1, 1) + Vector3(0, 0.12 * float(k == 4), 0.02))
+	skin.timber(TIMBER, stem, 0.07, 0.09, Vector3.BACK, 0.0, HouseSkin.SEEN, 0.0)
+	skin.timber(TIMBER, PackedVector3Array([Vector3(0, -0.02, -long * 0.46), Vector3(0, -0.035, 0), Vector3(0, -0.02, long * 0.46)]), 0.07, 0.09, UP, 0.0, HouseSkin.SEEN, 0.0)
+	if is_flat:
+		var over: float = rail_at.call(0.0)
+		for i in 3:
+			var share := (i + 0.5) / 3.0
+			board(BOARDS, Vector3(-float(beam_at.call(0.0)) * sqrt(share) * 1.02, over * share + 0.05, -long * 0.5), Vector3(float(beam_at.call(0.0)) * sqrt(share) * 1.02, over * share + 0.05, -long * 0.5), over / 3.0 + 0.02, 0.035, UP)
+	if is_begun:
+		return
+	# To sit on.
+	for t: float in ([0.3, 0.55, 0.76] if long > 3.6 else [0.34, 0.68]):
+		var there := t + off(0.02)
+		var half: float = float(beam_at.call(there)) * 0.93
+		board(BOARDS, Vector3(-half, deep * 0.66, (there - 0.5) * long), Vector3(half, deep * 0.66 + off(0.01), (there - 0.5) * long), 0.23, 0.035, Vector3.BACK)
+	for x: float in [-0.16, 0.0, 0.15]:
+		board(BOARDS, Vector3(x * wide, 0.09, -long * 0.3), Vector3(x * wide, 0.09, long * 0.3), 0.15 * wide, 0.02, Vector3.RIGHT)
+	if how.get("oars", true) and how.get("lies", "floats") in ["floats", "keel"]:
+		for side: float in [-1.0, 1.0]:
+			_oar(Vector3(side * wide * 0.2, deep * 0.72, long * (0.2 + off(0.05))), Vector3(side * wide * 0.12 + off(0.1), deep * 0.76, -long * 0.38), 1.0)
+	var middle := Vector3(0, deep * 0.3, -long * 0.08)
+	match how.get("holds", "nothing"):
+		"net":
+			_net_lies(middle, wide * 0.36, 0.3)
+		"straw":
+			heap(STRAW, middle - UP * 0.1, [Vector2(wide * 0.36, 0.0), Vector2(wide * 0.3, 0.14), Vector2(0.1, 0.22), Vector2(0.0, 0.22)], 0.2, 14, Vector3(1.0, 1.0, 1.5))
+		"fish":
+			for i in 14:
+				_fish(middle + Vector3(off(wide * 0.26), 0.04 * (i % 3), off(0.34)), Vector3(off(1.0), 0.0, 1.0).normalized(), rng.randf_range(0.2, 0.34), FISH)
+		"cushion":
+			tint(Color(0.45, 0.16, 0.13), func() -> void: lump(MATTE, Vector3(0, deep * 0.66 + 0.07, 0.05 * long), Vector3(0.44, 0.12, 0.38), 0.05, 0.01, Basis(UP, 0.2)))
+		"earth":
+			heap(SOIL, Vector3(0, deep * 0.35, 0), [Vector2(wide * 0.44, 0.0), Vector2(wide * 0.4, 0.12), Vector2(wide * 0.2, 0.2), Vector2(0.0, 0.22)], 0.1, 16, Vector3(0.84, 1.0, long / wide * 0.72))
+
+
+## An oar, its blade at [param blade].
+func _oar(blade: Vector3, grip: Vector3, size: float) -> void:
+	var way := (blade - grip).normalized()
+	stick(grip, blade - way * 0.5 * size, 0.024, 0.026, TIMBER, 7, 0.4)
+	board(BOARDS, blade - way * 0.62 * size, blade, 0.13 * size, 0.022, UP if absf(way.y) < 0.7 else Vector3.RIGHT)
+
+
+## Oars that were taken from people, stuck in the ground: "count" of them.
+func _oars(how: Dictionary) -> void:
+	var x := 0.0
+	for i in int(how.get("count", 4)):
+		var high := rng.randf_range(1.5, 2.0)
+		_oar(Vector3(x + off(0.17), high, off(0.24)), Vector3(x, -0.35, off(0.05)), rng.randf_range(0.9, 1.15))
+		solid_round(Vector3(x, 0, 0), 0.08, high)
+		x += rng.randf_range(0.42, 0.95)
+
+
+## A raft of trunks with what the Stoops drive piles with: three legs, a wheel, a rope and a stone.
+func _raft(_how: Dictionary) -> void:
+	var x := -1.25
+	while x < 1.25:
+		var thick := rng.randf_range(0.11, 0.17)
+		pole(BARK, PackedVector3Array([Vector3(x + thick, 0.02, -1.9 + off(0.25)), Vector3(x + thick + off(0.03), 0.03, 0), Vector3(x + thick, 0.02, 1.9 + off(0.25))]), [thick, thick * 0.85], 9, true, TIMBER)
+		x += thick * 1.92
+	for z: float in [-1.2, 1.1]:
+		stick(Vector3(-1.4, 0.2, z), Vector3(1.4, 0.21, z + off(0.1)), 0.06, 0.05)
+	var top := Vector3(0.1, 3.5, 0.5)
+	for foot: Vector3 in [Vector3(-0.95, 0.16, -0.2), Vector3(1.05, 0.16, -0.1), Vector3(0.1, 0.16, 1.75)]:
+		stick(foot, top + (foot - top).normalized() * -0.2 + off3(0.04), 0.07, 0.055)
+	for k in 5:
+		ring(ROPE, top - UP * (0.05 + 0.03 * k), 0.11, 0.016, UP + off3(0.2))
+	_solid_wheel(top - UP * 0.42, 0.15, 0.07)
+	rope(top - UP * 0.3 + Vector3(0, 0, 0.1), Vector3(0.12, 1.5, 0.62), 0.016)
+	rope(top - UP * 0.35 + Vector3(0, 0, -0.1), Vector3(-0.2, 0.24, -0.9), 0.016, 0.12)
+	lump(STONE, Vector3(0.12, 1.25, 0.62), Vector3(0.44, 0.56, 0.42), 0.09, 0.02, Basis(UP, 0.3))
+	for k in 3:
+		ring(ROPE, Vector3(-0.35, 0.22 + 0.03 * k, -1.0), 0.2 - 0.02 * k, 0.016)
+	solid(UP * 0.02, Vector3(2.7, 0.36, 3.9))
+	for foot: Vector3 in [Vector3(-0.8, 0.2, 0.0), Vector3(0.9, 0.2, 0.05), Vector3(0.1, 0.2, 1.6)]:
+		solid_round(foot, 0.16, 1.5)
+	solid_round(Vector3(0.12, 0.95, 0.62), 0.45, 0.6)
+
+
+# -- Nets and fish --------------------------------------------------------------------------------
+
+## A net that lies in a heap, with its corks.
+func _net_lies(middle: Vector3, wide: float, high: float) -> void:
+	tint(NET_BROWN, func() -> void: heap(MATTE, middle - UP * 0.04, [Vector2(wide * 0.9, 0.0), Vector2(wide * 0.76, high * 0.34), Vector2(wide * 0.46, high * 0.66), Vector2(wide * 0.16, high * 0.8), Vector2(0.0, high * 0.8)], 0.14, 18), 0.1)
+	# The folds on top of it, through which one sees the rest.
+	var chance := rng.randf() * TAU
+	for lies in 2:
+		var over := 1.06 + 0.1 * lies
+		cloth(func(u: float, v: float) -> Vector4:
+			var turn := u * TAU + chance * (lies + 1.0)
+			var far := wide * v * over * (1.0 + 0.2 * sin(turn * 3.0 + chance) + 0.1 * sin(turn * 7.0))
+			var y := high * over * (1.0 - pow(v, 2.2)) * (1.0 + 0.16 * sin(turn * 5.0 + 6.0 * v + chance)) + 0.02
+			return Vector4(middle.x + cos(turn) * far, middle.y + y, middle.z + sin(turn) * far, 0.0), 26, 7, NET_BROWN.lerp(Color(0.62, 0.52, 0.36), 0.45 + 0.35 * lies), NET)
+	for i in 5:
+		# The rope of its edge goes in and out of it.
+		var turn := rng.randf() * TAU
+		var from := middle + Vector3(cos(turn), 0, sin(turn)) * wide * 0.9 + UP * 0.05
+		var to := middle + Vector3(cos(turn + 1.9), 0, sin(turn + 1.9)) * wide * 0.55 + UP * high * 0.85
+		pole(ROPE, PackedVector3Array([from, from.lerp(to, 0.5) + UP * high * 0.36 + off3(0.05), to]), [0.012, 0.012], 5, false)
+	for i in 9:
+		var turn := rng.randf() * TAU
+		var far := sqrt(rng.randf()) * wide * 0.85
+		lathe(BARK, middle + Vector3(cos(turn) * far, high * (1.0 - 0.75 * far / wide), sin(turn) * far), [Vector2(0.0, 0.0), Vector2(0.045, 0.0), Vector2(0.045, 0.05), Vector2(0.0, 0.05)], 7, (UP + off3(0.8)).normalized())
+
+
+## The same on the ground: "wide" metres.
+func _net_heap(how: Dictionary) -> void:
+	var wide: float = how.get("wide", 1.0) / 2.0
+	_net_lies(Vector3.ZERO, wide, wide * 0.62)
+	solid_round(UP * -0.05, wide * 1.6, wide * 0.55)
+
+
+## Posts with a net on them to dry, or to be mended: "long" metres, about, "high", and the net hangs from post to post as it was thrown. "corks" along its foot. "color": when the bark has not been at it yet.
+func _net_rack(how: Dictionary) -> void:
+	var long: float = how.get("long", 5.0)
+	var high: float = how.get("high", 1.75)
+	var posts: Array[Vector3] = []
+	var bows := off(0.05) * long
+	var at := 0.0
+	while true:
+		posts.append(Vector3(at - long / 2.0, high + off(0.13), bows * sin(PI * at / long) + off(0.09)))
+		if at >= long - 0.01:
+			break
+		at = long if long - at < 2.5 else at + rng.randf_range(1.3, 2.1)
+	for post in posts:
+		stick(Vector3(post.x + off(0.06), -0.5, post.z + off(0.06)), post + UP * 0.12, 0.05, 0.036)
+		if rng.randf() < 0.5:
+			# With what is left of a branch, to hang something on.
+			stick(post - UP * 0.1, post + Vector3(off(0.05), 0.1, 0.17), 0.018, 0.012, BARK, 5)
+		solid_round(Vector3(post.x, 0, post.z), 0.12, high)
+	var top := func(u: float) -> Vector3:
+		var x := (u - 0.5) * long
+		var i := 0
+		while i < posts.size() - 2 and x > posts[i + 1].x:
+			i += 1
+		var share := clampf(inverse_lerp(posts[i].x, posts[i + 1].x, x), 0.0, 1.0)
+		var apart := posts[i].distance_to(posts[i + 1])
+		return posts[i].lerp(posts[i + 1], share) - UP * 0.13 * apart * 4.0 * share * (1.0 - share)
+	var path := PackedVector3Array()
+	for i in 4 * posts.size():
+		path.append(top.call(i / (4.0 * posts.size() - 1.0)))
+	pole(ROPE, path, [0.012, 0.012], 5, false)
+	var chance := rng.randf() * 9.0
+	var hem := func(u: float) -> float: return 0.16 + 0.12 * sin(u * 9.0 + chance) + 0.1 * sin(u * 21.0 + chance * 2.0) + float(how.get("lifts", 0.0)) * smoothstep(0.55, 1.0, u)
+	var color := Color(how.get("color", "#" + NET_BROWN.to_html(false)))
+	cloth(func(u: float, v: float) -> Vector4:
+		var from: Vector3 = top.call(u)
+		var folds := (0.09 * sin(u * long * 3.1 + chance) + 0.05 * sin(u * long * 7.7 + 2.0 * v)) * v
+		return Vector4(from.x + 0.05 * sin(v * 5.0 + u * 11.0), lerpf(from.y, hem.call(u), v), from.z + folds + 0.12 * v * v, 0.09 * v), maxi(12, ceili(long / 0.28)), 9, color, NET)
+	if how.get("corks", true):
+		var x := 0.03
+		while x < 0.98:
+			var there: Vector3 = top.call(x)
+			var y: float = hem.call(x)
+			lathe(BARK, Vector3(there.x, y, there.z + 0.12 + 0.09 * sin(x * long * 3.1 + chance)), [Vector2(0.0, 0.0), Vector2(0.036, 0.0), Vector2(0.036, 0.05), Vector2(0.0, 0.05)], 6, (Vector3.RIGHT + off3(0.5)).normalized())
+			x += rng.randf_range(0.22, 0.42) / long
+
+
+## A trap for eels: willow, woven to the shape of a bottle that lies down, its mouth to the front. "long" metres.
+func _eel_trap(how: Dictionary) -> void:
+	var long: float = how.get("long", 0.95) * rng.randf_range(0.9, 1.1)
+	var wide := long * 0.17
+	var up := Vector3(0, 0, 1)
+	lathe(WICKER, Vector3(0, wide * 0.95, -long / 2.0), [Vector2(0.0, 0.0), Vector2(wide * 0.35, 0.0), Vector2(wide * 0.4, long * 0.14), Vector2(wide * 0.92, long * 0.32), Vector2(wide, long * 0.6), Vector2(wide * 0.9, long * 0.86), Vector2(wide * 1.12, long),
+			Vector2(wide * 1.02, long), Vector2(wide * 0.3, long * 0.74), Vector2(0.0, long * 0.74)], 14, up)
+	for s: float in [0.16, 0.36, 0.62, 0.86, 0.98]:
+		ring(WICKER, Vector3(0, wide * 0.95, (s - 0.5) * long), wide * ({0.16: 0.43, 0.36: 0.97, 0.98: 1.12}.get(s, 1.0) as float) + 0.006, 0.011, up)
+	rope(Vector3(0, wide * 1.9, 0.1), Vector3(wide * 1.6, 0.02, 0.26), 0.009, 0.0)
+	solid(UP * wide, Vector3(wide * 1.9, wide * 2.0, long * 0.9))
+
+
+## A fish from [param at] along [param way], as it lies or hangs.
+func _fish(at: Vector3, way: Vector3, long: float, color: Color) -> void:
+	tint(color, func() -> void:
+		var side := way.cross(UP).normalized() if absf(way.y) < 0.9 else Vector3.RIGHT
+		pole(SHINY, PackedVector3Array([at, at + way * long * 0.12, at + way * long * 0.36, at + way * long * 0.68, at + way * long * 0.86]), [0.012, long * 0.085, long * 0.115, long * 0.075, long * 0.022], 6, true)
+		board(MATTE, at + way * long * 0.84, at + way * long, long * 0.16, 0.006, side), 0.16)
+
+
+## Poles with fish on them to dry in the wind, or brown from the smoke: "long" metres, "rows" of them, "smoked", and how "full".
+func _fish_rack(how: Dictionary) -> void:
+	var long: float = how.get("long", 3.0)
+	var rows: int = how.get("rows", 2)
+	var full: float = how.get("full", 0.8)
+	var color := SMOKED if how.get("smoked", false) else FISH
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			stick(Vector3(x * long / 2.0 + off(0.05), -0.4, z * 0.62), Vector3(x * long / 2.0 + off(0.05), 1.86, z * -0.12), 0.042, 0.032)
+		solid(Vector3(x * long / 2.0, 0.8, 0), Vector3(0.12, 1.7, 0.7))
+	stick(Vector3(-long / 2.0 - 0.18, 1.72, 0), Vector3(long / 2.0 + 0.2, 1.76, 0), 0.04, 0.034)
+	for row in rows:
+		var high := 1.68 - 0.62 * row
+		var z := (0.0 if row == 0 else 0.16 * (1.0 if row % 2 == 0 else -1.0) + 0.02)
+		if row > 0:
+			stick(Vector3(-long / 2.0 - 0.1, high, z), Vector3(long / 2.0 + 0.1, high + off(0.04), z), 0.028, 0.024)
+		var x := -long / 2.0 + 0.16
+		while x < long / 2.0 - 0.1:
+			if rng.randf() < full:
+				# Two tied by their tails, one at each side.
+				for side: float in [-1.0, 1.0]:
+					var large := rng.randf_range(0.22, 0.36)
+					_fish(Vector3(x + off(0.02), high - 0.03, z + side * 0.045) - UP * large, Vector3(off(0.06), 1.0, off(0.05)).normalized(), large, color)
+				ring(ROPE, Vector3(x, high, z), 0.042, 0.006, Vector3.RIGHT)
+			x += rng.randf_range(0.09, 0.19)
+
+
+# -- Reed and rushes --------------------------------------------------------------------------------
+
+## A sheaf of reed from [param foot] to [param top], bound twice, with its plumes.
+func _sheaf(foot: Vector3, top: Vector3, thick: float, plumes := true, name := HAY, sides := 9) -> void:
+	var way := (top - foot).normalized()
+	var long := foot.distance_to(top)
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for one: Vector2 in [Vector2(0.0, 1.1), Vector2(0.16, 0.92), Vector2(0.22, 0.86), Vector2(0.45, 0.98), Vector2(0.62, 0.8), Vector2(0.8, 0.86), Vector2(0.97, 0.7)]:
+		# In a heap one sees less of it.
+		if sides < 9 and one.x in [0.16, 0.45, 0.8]:
+			continue
+		path.append(foot + way * long * one.x + off3(thick * 0.12))
+		radii.append(thick * one.y * rng.randf_range(0.93, 1.07))
+	pole(name, path, Array(radii), sides, true)
+	for t: float in [0.2, 0.62] if sides >= 9 else [0.2]:
+		ring(ROPE, foot.lerp(top, t) + off3(0.01), thick * 0.88, 0.012, way + off3(0.1))
+	if plumes:
+		tuft(name, foot.lerp(top, 0.93), way, long * 0.2, 16, thick * 0.9)
+
+
+## Sheaves on end that lean together, as they stand to dry: "count" of them, "high" metres.
+func _reed_tent(how: Dictionary) -> void:
+	var count: int = how.get("count", rng.randi_range(5, 8))
+	var high: float = how.get("high", 2.1)
+	var turn := rng.randf() * TAU
+	var wide := 0.36 + 0.05 * count
+	for i in count:
+		turn += TAU / count * rng.randf_range(0.72, 1.26)
+		var foot := Vector3(cos(turn), 0, sin(turn)) * wide * rng.randf_range(0.86, 1.2)
+		_sheaf(foot - UP * 0.03, Vector3(foot.x * 0.12, high * rng.randf_range(0.9, 1.08), foot.z * 0.12) + off3(0.08), rng.randf_range(0.11, 0.165))
+	if _is_off(2.0):
+		# One has had enough.
+		var way := Vector2.from_angle(rng.randf() * TAU)
+		_sheaf(Vector3(way.x, 0.12, way.y) * (wide + 0.35), Vector3(way.x + way.y * 1.4, 0.12, way.y - way.x * 1.4) * (wide + 0.5), 0.13)
+	solid_round(UP * -0.05, wide * 1.7, high * 0.8)
+
+
+## Sheaves on a heap, all one way: "long" as they are, "wide" and "high" the heap.
+func _reed_stack(how: Dictionary) -> void:
+	var long: float = how.get("long", 2.1)
+	var wide: float = how.get("wide", 2.4)
+	var high: float = how.get("high", 1.0)
+	for z: float in [-0.3, 0.32]:
+		stick(Vector3(-wide / 2.0, 0.06, z * long), Vector3(wide / 2.0, 0.07, z * long), 0.07)
+	var y := 0.24
+	var row := 0
+	while y < high + 0.1:
+		var half := wide / 2.0 * (1.0 - 0.32 * y / maxf(high, 0.1))
+		var x := -half + 0.1 * (row % 2)
+		while x < half:
+			var thick := rng.randf_range(0.11, 0.15)
+			var turned := 1.0 if row % 2 == 0 else -1.0
+			_sheaf(Vector3(x + off(0.03), y + off(0.025), -turned * long / 2.0 + off(0.14)), Vector3(x + off(0.06), y + off(0.04), turned * long / 2.0 + off(0.14)), thick, rng.randf() < 0.3, HAY, 6)
+			x += thick * 1.85
+		y += 0.215
+		row += 1
+	solid(UP * high * 0.45, Vector3(wide * 0.96, high + 0.2, long * 0.92))
+
+
+## Rushes spread out to dry, green on one side and gold on the other.
+func _rushes(how: Dictionary) -> void:
+	var long: float = how.get("long", 2.6)
+	var x := -long / 2.0
+	var green := RUSH_GREEN
+	while x < long / 2.0:
+		var deep := rng.randf_range(0.85, 1.15)
+		var share := smoothstep(-0.4, 0.4, x / long + off(0.06))
+		var foot := Vector3(x, 0.02, -deep / 2.0 + off(0.1))
+		tint(green.lerp(RUSH_GOLD, share), func() -> void:
+			for i in 5:
+				pole(MATTE, PackedVector3Array([foot + Vector3(off(0.05), 0.006 * i, 0), foot + Vector3(off(0.07), 0.02 + 0.006 * i, deep * 0.5), foot + Vector3(off(0.11), 0.004 * i, deep)]), [0.009, 0.005], 4, false), 0.2)
+		x += rng.randf_range(0.05, 0.1)
+
+
+# -- What only one household has --------------------------------------------------------------------
+
+## A roof on four posts, as high as one's waist, for learning on: half of it is thatched, and one sees with whose hands.
+func _teaching_roof(_how: Dictionary) -> void:
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			stick(Vector3(x * 1.15 + off(0.05), -0.45, z * 0.85), Vector3(x * 1.1, 0.72 + off(0.03), z * 0.82), 0.05, 0.045)
+		for z: float in [-1.0, 1.0]:
+			stick(Vector3(x * 1.12, 0.62, z * 1.02), Vector3(x * 1.12, 1.5, -z * 0.03), 0.035, 0.03)
+	stick(Vector3(-1.32, 1.47, 0), Vector3(1.32, 1.5, 0), 0.04, 0.035)
+	for z: float in [-1.0, 1.0]:
+		for i in 4:
+			var t := i / 3.6 + off(0.03)
+			stick(Vector3(-1.32, lerpf(0.7, 1.4, t), z * lerpf(0.95, 0.1, t)), Vector3(1.32, lerpf(0.71, 1.42, t), z * lerpf(0.95, 0.1, t)), 0.02, 0.017)
+	_at_place(Transform3D(Basis.IDENTITY, Vector3(-0.35, 0, 0)), func() -> void: thatch(Vector2(1.0, 1.12), func(at: Vector2) -> float: return 1.68 - 0.84 * sqrt(at.y * at.y + 0.01) + 0.03 * sin(at.x * 7.0) + 0.03 * sin(at.y * 11.0 + at.x * 4.0), 0.2))
+	for i in 3:
+		_sheaf(Vector3(0.84 + 0.13 * i, 1.0, 0.98), Vector3(0.84 + 0.13 * i, 1.62, 0.12), 0.07, false)
+	solid(UP * 0.75, Vector3(2.5, 1.7, 1.9))
+
+
+## A pair of scales on which one could weigh a cow.
+func _scale(_how: Dictionary) -> void:
+	beam(Vector3(0, -0.5, 0), Vector3(0, 2.35, 0), 0.2, 0.2)
+	for x: float in [-1.0, 1.0]:
+		beam(Vector3(x * 0.75, 0.06, 0), Vector3(x * 0.06, 0.8, 0), 0.12, 0.12)
+	beam(Vector3(-0.95, 0.06, 0), Vector3(0.95, 0.06, 0), 0.18, 0.16, UP)
+	var tilt := 0.07
+	beam(Vector3(-1.35, 2.2 + tilt * 1.35, 0.14), Vector3(1.35, 2.2 - tilt * 1.35, 0.14), 0.13, 0.09)
+	lathe(IRON, Vector3(0, 2.2, 0.05), [Vector2(0.06, 0.0), Vector2(0.06, 0.2), Vector2(0.0, 0.2)], 10, Vector3.BACK)
+	for x: float in [-1.0, 1.0]:
+		var hook := Vector3(x * 1.3, 2.14 - x * tilt * 1.3, 0.14)
+		var down := 0.34 - x * tilt * 1.3
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			rope(hook, Vector3(hook.x + corner.x * 0.42, down, 0.14 + corner.y * 0.4), 0.011, 0.0, IRON)
+		for i in 4:
+			board(BOARDS, Vector3(hook.x - 0.46, down, 0.14 + (i - 1.5) * 0.22), Vector3(hook.x + 0.46, down, 0.14 + (i - 1.5) * 0.22), 0.21, 0.04, Vector3.BACK)
+		solid(Vector3(hook.x, down - 0.1, 0.14), Vector3(0.95, 0.3, 0.9))
+	for i in 3:
+		lathe(IRON, Vector3(1.12 + 0.2 * i, 0.27, 0.05 + 0.17 * (i % 2)), [Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.075, 0.15), Vector2(0.03, 0.18), Vector2(0.0, 0.2)], 9)
+	solid(UP * 1.1, Vector3(0.26, 2.4, 0.26))
+	solid(UP * 0.1, Vector3(1.9, 0.3, 0.24))
+
+
+## Jars with a cloth over them, on a shelf in the shade: one knows what is in them by how nobody asks. "count".
+func _jars(how: Dictionary) -> void:
+	var count: int = how.get("count", 7)
+	var long := count * 0.13 + 0.3
+	board(BOARDS, Vector3(-long / 2.0, 0.55, 0), Vector3(long / 2.0, 0.55, 0), 0.28, 0.035, Vector3.BACK)
+	board(BOARDS, Vector3(-long / 2.0, 0.2, 0), Vector3(long / 2.0, 0.21, 0), 0.28, 0.035, Vector3.BACK)
+	for x: float in [-1.0, 1.0]:
+		beam(Vector3(x * long * 0.44, -0.3, 0), Vector3(x * long * 0.44, 0.55, 0), 0.24, 0.045, Vector3.RIGHT)
+	var x := -long / 2.0 + 0.14
+	for i in count:
+		var size := rng.randf_range(0.8, 1.25)
+		var foot := Vector3(x, 0.57 if i % 3 != 2 else 0.225, off(0.05))
+		tint(GLASS.lightened(0.25), func() -> void: lathe(SHINY, foot, [Vector2(0.0, 0.0), Vector2(0.055 * size, 0.0), Vector2(0.058 * size, 0.13 * size), Vector2(0.042 * size, 0.165 * size), Vector2(0.045 * size, 0.18 * size), Vector2(0.0, 0.18 * size)], 10))
+		tint(LINEN, func() -> void: lathe(MATTE, foot + UP * 0.165 * size, [Vector2(0.07 * size, -0.025), Vector2(0.05 * size, 0.012), Vector2(0.0, 0.022)], 9))
+		x += rng.randf_range(0.1, 0.15)
+	solid(UP * 0.3, Vector3(long, 0.65, 0.3))
+
+
+## A pond: still water in a rim of mud, "wide" metres and "deep" the other way, with a "ramp" for who has short legs. It lies in the ground, and one wades through it.
+func _pond(how: Dictionary) -> void:
+	var half := Vector2(how.get("wide", 4.0), how.get("deep", 3.0)) / 2.0
+	var chance := rng.randf() * 9.0
+	var rim := func(turn: float) -> float: return 1.0 + 0.09 * sin(turn * 2.0 + chance) + 0.06 * sin(turn * 3.0 + chance * 2.0) + 0.03 * sin(turn * 7.0)
+	var on := skin.surface(WATER)
+	var middle := on.add(UP * 0.035, UP, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	var around := PackedInt32Array()
+	const SIDES := 30
+	for i in SIDES:
+		var turn := TAU * i / SIDES
+		around.append(on.add(Vector3(cos(turn) * half.x, 0, sin(turn) * half.y) * float(rim.call(turn)) + UP * 0.035, UP, Vector3.RIGHT, Vector2(cos(turn), sin(turn)), 0.0))
+	for i in SIDES:
+		skin._three(on, middle, around[i], around[(i + 1) % SIDES], UP)
+	var turn := 0.0
+	while turn < TAU:
+		var at := Vector3(cos(turn) * half.x, 0, sin(turn) * half.y) * float(rim.call(turn))
+		if rng.randf() < 0.75:
+			lump(SOIL if rng.randf() < 0.7 else STONE, at + UP * 0.02, Vector3(rng.randf_range(0.3, 0.6), rng.randf_range(0.12, 0.2), rng.randf_range(0.22, 0.4)), 0.06, 0.03, Basis(UP, -turn + PI / 2.0 + off(0.4)))
+		turn += rng.randf_range(0.3, 0.55) / maxf(half.x, half.y)
+	if how.get("ramp", false):
+		board(BOARDS, Vector3(0, 0.05, half.y * 0.6), Vector3(0.1, 0.16, half.y + 0.75), 0.42, 0.04, Vector3.RIGHT)
+		for i in 5:
+			board(BOARDS, Vector3(-0.17, 0.09 + 0.02 * i, half.y * 0.68 + 0.2 * i), Vector3(0.24, 0.09 + 0.02 * i, half.y * 0.68 + 0.2 * i), 0.03, 0.03, Vector3.BACK)
+
+
+## Boxes for ducks to lay in, in rows, with a number on each: "count" next to each other, "rows" on each other.
+func _nest_boxes(how: Dictionary) -> void:
+	var count: int = how.get("count", 4)
+	var rows: int = how.get("rows", 2)
+	var number: int = how.get("first", 1)
+	for row in rows:
+		var x := -count * 0.21
+		for i in count:
+			var foot := Vector3(x + 0.21, 0.16 + 0.42 * row, off(0.02))
+			var turned := Basis(UP, off(0.03))
+			for side: Array in [[Vector3(-0.19, 0.19, 0), Vector3(0.022, 0.38, 0.42)], [Vector3(0.19, 0.19, 0), Vector3(0.022, 0.38, 0.42)], [Vector3(0, 0.19, -0.2), Vector3(0.38, 0.38, 0.022)], [Vector3(0, 0.01, 0), Vector3(0.38, 0.022, 0.42)], [Vector3(0, 0.4, 0.02), Vector3(0.44, 0.024, 0.5)]]:
+				box(BOARDS, foot + turned * (side[0] as Vector3), side[1], turned)
+			box(BOARDS, foot + Vector3(0, 0.07, 0.2), Vector3(0.38, 0.12, 0.022), turned)
+			dark(foot + UP * 0.2, Vector3(0.34, 0.33, 0.34))
+			heap(STRAW, foot + Vector3(0, 0.03, 0.05), [Vector2(0.17, 0.0), Vector2(0.15, 0.09), Vector2(0.05, 0.12), Vector2(0.0, 0.11)], 0.2, 10)
+			say(str(number), Transform3D(turned, foot + Vector3(0, 0.07, 0.215)), 0.07)
+			number += 1
+			x += 0.43
+	for x: float in [-1.0, 1.0]:
+		beam(Vector3(x * count * 0.19, -0.3, 0), Vector3(x * count * 0.19, 0.16, 0), 0.08, 0.34, Vector3.BACK)
+	solid(UP * (0.05 + 0.21 * rows), Vector3(count * 0.44, 0.45 * rows + 0.3, 0.5))
+
+
+## Fishing rods that lean in a fork, of which one is used: "count".
+func _fishing_rods(how: Dictionary) -> void:
+	var count: int = how.get("count", 9)
+	var wide := count * 0.085
+	for x: float in [-1.0, 1.0]:
+		stick(Vector3(x * wide, -0.2, 0), Vector3(x * wide, 1.12, 0), 0.03, 0.025)
+		solid_round(Vector3(x * wide, 0, 0), 0.07, 1.1)
+	stick(Vector3(-wide - 0.06, 1.06, 0.02), Vector3(wide + 0.06, 1.1, 0.02), 0.022, 0.02)
+	for i in count:
+		var x := -wide + (i + 0.7) * 2.0 * wide / count + off(0.03)
+		var long := rng.randf_range(2.5, 3.6)
+		stick(Vector3(x + off(0.03), 0.01, 0.42 + off(0.05)), Vector3(x + off(0.16), long * 0.93, 0.42 - long * 0.37), 0.014, 0.004, TIMBER, 5, 1.4)
+
+
+## A post with an arm, for barrels: over the water, or over a cart.
+func _hoist(how: Dictionary) -> void:
+	var high: float = how.get("high", 3.0)
+	var out: float = how.get("out", 1.5)
+	beam(Vector3(0, -0.4, 0), Vector3(0, high, 0), 0.2, 0.19)
+	beam(Vector3(0, high - 0.12, -0.5), Vector3(0, high - 0.02, out + 0.15), 0.17, 0.15, UP)
+	beam(Vector3(0, high - 1.0, 0.06), Vector3(0, high - 0.16, out * 0.62), 0.12, 0.12, Vector3.RIGHT)
+	_solid_wheel(Vector3(0, high - 0.24, out), 0.13, 0.06)
+	rope(Vector3(0, high - 0.24, out + 0.13), Vector3(0.02, 1.0, out + 0.12), 0.015)
+	rope(Vector3(0, high - 0.24, out - 0.13), Vector3(0.06, 1.15, 0.12), 0.015, 0.06)
+	for k in 3:
+		ring(ROPE, Vector3(0, 1.08 + 0.03 * k, 0), 0.14, 0.015, UP + off3(0.2))
+	pole(IRON, PackedVector3Array([Vector3(0.02, 1.0, out + 0.12), Vector3(0.02, 0.9, out + 0.12), Vector3(0.05, 0.84, out + 0.15), Vector3(0.02, 0.8, out + 0.19), Vector3(-0.02, 0.85, out + 0.2)]), [0.012, 0.008], 6)
+	solid(UP * (high / 2.0 - 0.1), Vector3(0.24, high, 0.24))
+
+
+## What one makes a noise with when the fog is in, each house its own (docs/towns/reedby.md): "of" "bell", "horn", "pans" or "drum", on a post.
+func _fog_voice(how: Dictionary) -> void:
+	stick(Vector3(0, -0.5, 0), Vector3(off(0.04), 1.9, off(0.04)), 0.06, 0.05, BARK, 8)
+	stick(Vector3(0, 1.72, -0.08), Vector3(0.02, 1.78, 0.52), 0.032, 0.026)
+	stick(Vector3(0, 1.3, 0.03), Vector3(0.01, 1.72, 0.3), 0.022, 0.02)
+	var at := Vector3(0.02, 1.7, 0.44)
+	match how.get("of", "bell"):
+		"horn":
+			var path := PackedVector3Array()
+			for i in 7:
+				path.append(at + Vector3(0.28 * sin(i * 0.36), -0.12 - 0.05 * i + 0.012 * i * i, -0.1 + 0.02 * i))
+			tint(Color(0.62, 0.52, 0.36), func() -> void: pole(SHINY, path, [0.014, 0.02, 0.026, 0.034, 0.042, 0.05, 0.06], 9))
+			rope(at, path[2], 0.007)
+			rope(at, path[5], 0.007)
+		"pans":
+			for i in 3:
+				rope(at - Vector3(0, 0, 0.13 * i), at - Vector3(off(0.03), 0.2 + 0.09 * i, 0.13 * i), 0.006)
+				lathe(IRON, at - Vector3(0, 0.36 + 0.09 * i, 0.13 * i - 0.01), [Vector2(0.0, 0.0), Vector2(0.09 + 0.02 * i, 0.0), Vector2(0.12 + 0.02 * i, 0.05), Vector2(0.1, 0.03), Vector2(0.0, 0.015)], 12, (Vector3.BACK + off3(0.3)).normalized())
+		"drum":
+			_staves(at - UP * 0.62, 0.36, 0.42, UP, 0.03, TIMBER, false, 0.0)
+			tint(Color(0.7, 0.6, 0.44), func() -> void: _disc(MATTE, at - UP * 0.25, 0.21, UP))
+			for side: float in [-1.0, 1.0]:
+				rope(at, at + Vector3(side * 0.2, -0.28, 0), 0.008)
+		_:
+			rope(at, at - UP * 0.1, 0.01)
+			lathe(BRASS, at - UP * 0.4, [Vector2(0.0, 0.05), Vector2(0.13, 0.0), Vector2(0.17, 0.0), Vector2(0.125, 0.09), Vector2(0.1, 0.2), Vector2(0.07, 0.28), Vector2(0.03, 0.31), Vector2(0.0, 0.31)], 14)
+			rope(at - UP * 0.36, at - UP * 0.72, 0.008)
+	solid_round(UP * -0.05, 0.14, 1.95)
+
+
+## Radishes in trays of brass, on rails that can be driven into the sun: "count" trays, of a size for who is half as tall as a human. What grows in them the plot says.
+func _tray_rails(how: Dictionary) -> void:
+	var count: int = how.get("count", 3)
+	var long := 1.0 + count * 0.72
+	for z: float in [-0.17, 0.17]:
+		var path := PackedVector3Array()
+		for i in 7:
+			path.append(Vector3((i / 6.0 - 0.5) * long * 1.5, 0.1, z + 0.12 * pow((i / 6.0 - 0.3), 2.0) * long * 0.5))
+		pole(BRASS, path, [0.014, 0.014], 6)
+		for at: Vector3 in [path[0], path[2], path[4], path[6]]:
+			box(TIMBER, Vector3(at.x + off(0.05), 0.03, at.z), Vector3(0.09, 0.13, 0.16), Basis(UP, off(0.2)))
+	for i in count:
+		var x := (i - (count - 1) / 2.0) * 0.66 + off(0.07)
+		for side: Array in [[Vector3(0, 0.2, -0.2), Vector3(0.52, 0.12, 0.015)], [Vector3(0, 0.2, 0.2), Vector3(0.52, 0.12, 0.015)], [Vector3(-0.26, 0.2, 0), Vector3(0.015, 0.12, 0.4)], [Vector3(0.26, 0.2, 0), Vector3(0.015, 0.12, 0.4)]]:
+			skin.box(BRASS, Vector3(x, 0, 0) + side[0], Basis.IDENTITY, side[1], HouseSkin.SEEN)
+		skin.box(SOIL, Vector3(x, 0.2, 0), Basis.IDENTITY, Vector3(0.5, 0.08, 0.38), HouseSkin.SEEN)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			lathe(IRON, Vector3(x + corner.x * 0.18, 0.135, corner.y * 0.17 - 0.015), [Vector2(0.0, 0.0), Vector2(0.045, 0.0), Vector2(0.045, 0.03), Vector2(0.0, 0.03)], 10, Vector3.BACK)
+	solid(UP * 0.12, Vector3(count * 0.66, 0.3, 0.42))
+
+
+## A crane with a seat, for who is as tall as a table: a pole, an arm of trusses, and a hook with something on it.
+func _crane(_how: Dictionary) -> void:
+	for x: float in [-1.0, 1.0]:
+		beam(Vector3(x * 0.7, 0.05, -0.75), Vector3(x * 0.12, 0.07, 0.75), 0.14, 0.12, UP)
+		beam(Vector3(-x * 0.7, 0.05, 0.75), Vector3(-x * 0.3, 0.05, -0.2), 0.12, 0.1, UP)
+	var top := Vector3(0, 2.7, 0)
+	beam(Vector3(0, 0.0, 0), top, 0.17, 0.17)
+	lathe(BRASS, UP * 0.62, [Vector2(0.09, 0.0), Vector2(0.3, 0.0), Vector2(0.32, 0.05), Vector2(0.3, 0.1), Vector2(0.09, 0.1)], 18)
+	var tip := Vector3(0.5, 3.5, 2.5)
+	for x: float in [-0.13, 0.13]:
+		beam(Vector3(x, 0.95, 0.08), tip + Vector3(x * 0.3, 0, 0), 0.08, 0.07)
+	for i in 7:
+		var t := (i + 0.7) / 7.6
+		var at := Vector3(0, 0.95, 0.08).lerp(tip, t)
+		beam(at + Vector3(-0.13 * (1.0 - 0.7 * t), 0, 0), at + Vector3(0.13 * (1.0 - 0.7 * t), 0.02, 0.05), 0.04, 0.035)
+	rope(top, tip, 0.014, 0.0, IRON)
+	rope(top, Vector3(0, 0.75, -0.6), 0.014, 0.0, IRON)
+	rope(tip, Vector3(tip.x, 1.25, tip.z), 0.012)
+	pole(IRON, PackedVector3Array([Vector3(tip.x, 1.25, tip.z), Vector3(tip.x, 1.14, tip.z), Vector3(tip.x + 0.05, 1.08, tip.z), Vector3(tip.x + 0.09, 1.14, tip.z)]), [0.014, 0.01], 6)
+	board(BOARDS, Vector3(-0.2, 0.86, -0.38), Vector3(0.2, 0.86, -0.38), 0.26, 0.04, Vector3.BACK)
+	board(BOARDS, Vector3(-0.18, 1.02, -0.52), Vector3(0.18, 1.02, -0.54), 0.22, 0.03, UP)
+	for x: float in [-0.16, 0.16]:
+		stick(Vector3(x, 0.7, -0.02), Vector3(x * 1.2, 1.18, -0.14), 0.012, 0.012, BRASS, 6, 0.2)
+	solid(UP * 1.3, Vector3(0.36, 2.8, 0.36))
+	solid(UP * 0.1, Vector3(1.4, 0.24, 1.5))
+	solid(Vector3(0, 0.8, -0.38), Vector3(0.42, 0.5, 0.3))
+
+
+## Something as tall as a man under a tarpaulin, tied down. One sees a knee in it when one knows: "size".
+func _covered(how: Dictionary) -> void:
+	var size: float = how.get("size", 1.0)
+	var chance := rng.randf() * 9.0
+	cloth(func(u: float, v: float) -> Vector4:
+		var turn := TAU * u
+		var wide := lerpf(0.12, 0.62, pow(v, 0.7)) * (1.0 + 0.2 * exp(-pow((v - 0.42) / 0.12, 2.0)) * (1.0 + cos(turn)))
+		wide *= 1.0 + 0.05 * sin(turn * 5.0 + chance) * v + 0.04 * sin(turn * 11.0 + chance) * v
+		return Vector4(cos(turn) * wide * size + 0.24 * size * sin(PI * v), (1.72 - 1.7 * v + 0.03 * sin(turn * 6.0 + chance) * v) * size, sin(turn) * wide * size * 0.85, 0.02 * v), 36, 16, Color(how.get("color", "#8d8166")))
+	for y: float in [0.5, 1.02]:
+		ring(ROPE, Vector3(0.2, y, 0) * size, 0.6 * size * (1.0 if y < 0.7 else 0.84), 0.012, UP + off3(0.12))
+	solid_round(Vector3(0.1 * size, 0, 0), 1.0 * size, 1.6 * size)
+
+
+## Mats of rushes on a line: a wall with a gap to talk through. "long" metres.
+func _mats(how: Dictionary) -> void:
+	var long: float = how.get("long", 4.4)
+	for x: float in [-1.0, 1.0]:
+		stick(Vector3(x * long / 2.0, -0.45, 0), Vector3(x * long / 2.0, 1.7, off(0.05)), 0.05, 0.04)
+		solid_round(Vector3(x * long / 2.0, 0, 0), 0.11, 1.7)
+	rope(Vector3(-long / 2.0, 1.62, 0), Vector3(long / 2.0, 1.6, 0), 0.012, 0.07)
+	var x := -long / 2.0 + 0.15
+	var gap := rng.randi_range(1, 2)
+	var i := 0
+	while x < long / 2.0 - 0.7:
+		var wide := rng.randf_range(0.72, 1.15)
+		var down := rng.randf_range(1.0, 1.4)
+		var chance := rng.randf() * 9.0
+		cloth(func(u: float, v: float) -> Vector4: return Vector4(x + u * wide, 1.62 - 0.05 * sin(PI * (x + u * wide + long / 2.0) / long) - down * v, 0.03 * sin(u * 4.0 + chance) + 0.05 * v * v, 0.02 * v), 8, 7, RUSH_GOLD.lerp(RUSH_GREEN, rng.randf() * 0.7))
+		x += wide + (0.62 if i == gap else rng.randf_range(0.03, 0.1))
+		i += 1

@@ -1,0 +1,14 @@
+{
+	"_comment": "The Daces: the largest house on piles, with the net room at its side. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/dace.scn from it.",
+	"town": "reedby",
+	"household": "dace",
+	"seed": 5003,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.6, "hearth": "slabs", "stair_side": "plaster", "stair_rail": "rope", "stair_steps": "painted", "hearth_side": "right"},
+		"kitchen": {"deep": 6.2, "long": 8.6, "pitch": 1.18, "eaves": 0.65, "ends": {"right": "hip"}, "chimney": "tall", "porch": "stage", "lid": [-0.7, 1.4], "clad": {"back": "tar"}},
+		"landing": {"walls": 2.0},
+		"net_room": {"deep": 5.6, "hearth": "cobbles", "chimney": "round", "walls": 2.6, "ends": {"left": "half_hip"}, "clad": {"back": "tar", "left": "tar"}},
+		"girls_room": {"long": 4.4, "deep": 3.0}
+	}
+}

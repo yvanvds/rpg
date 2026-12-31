@@ -1,0 +1,16 @@
+{
+	"_comment": "The Mallorys' farmhouse on its bank of clay, with the long shed for the ducks. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/mallory.scn from it.",
+	"town": "reedby",
+	"household": "mallory",
+	"seed": 5011,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.3, "hearth": "plastered", "stair_side": "stones", "stair_rail": "rope", "stair_steps": "painted", "hearth_side": "left"},
+		"kitchen": {"deep": 6.2, "long": 8.2, "pitch": 1.12, "eaves": 0.75, "ends": {"left": "half_hip"}, "chimney": "round", "base": 0.5},
+		"landing": {"walls": 1.95},
+		"chamber": {"over": "feather_room", "windows": 2},
+		"feather_room": {"long": 3.8, "walls": 2.5, "ends": {"left": "half_hip"}},
+		"duck_shed": {"deep": 10.0, "long": 4.6, "walls": 2.5, "pitch": 0.95, "eaves": 0.6, "ends": {"right": "hip"}, "from": 0.6},
+		"boys_room": {"deep": 4.6, "long": 4.4}
+	}
+}

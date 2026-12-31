@@ -1,0 +1,13 @@
+{
+	"_comment": "The Lovells' house at the shore, that a net maker built round her net room. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/lovell.scn from it.",
+	"town": "reedby",
+	"household": "lovell",
+	"seed": 5005,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.4, "hearth": "clay", "stair_side": "boards", "stair_rail": "rope", "stair_steps": "boards"},
+		"kitchen": {"deep": 5.2, "long": 7.0, "pitch": 1.28, "walls": 2.6, "eaves": 0.75, "ends": {"right": "half_hip", "left": "hip"}, "chimney": "clay"},
+		"chamber": {"long": 3.4},
+		"net_room": {"clad": {"back": "tar"}}
+	}
+}

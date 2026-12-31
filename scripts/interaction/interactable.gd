@@ -18,8 +18,8 @@ extends Node3D
 ## Every Interactable in the tree is in this group; the player looks there.
 const GROUP := &"interactable"
 ## One that is more than so many metres higher or lower than the player is on another floor, which is
-## 3.1 m off (#492); on the steepest slope that one can walk up it is still less.
-const REACH_UP := 2.2
+## 3.1 m off (#492), and 1.65 in the house of a gnome (#500).
+const REACH_UP := 1.5
 
 ## Emitted when [param player] uses this interactable.
 signal interacted(player: Node)

@@ -21,7 +21,7 @@ const MATERIAL := "res://assets/houses/%s.tres"
 ## The colours that a front door and the shutters are painted in, by the word that the town's file has for it.
 const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
-	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED,
+	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2),
 }
 const UNPAINTED := Color(0.42, 0.31, 0.21)
 ## How large the flames of a candle are against those of a hearth, and how strong its light.
@@ -95,7 +95,56 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 		return [null, gap]
 	var shape := HouseShape.new(plan, number)
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
-	return [_scene_of(shape, light, house, data), "%s\n%s" % [plan.describe(), _count(shape)]]
+	var root := _scene_of(shape, light, house, data)
+	if data.has("scale"):
+		_shrink(root, data.scale)
+	return [root, "%s\n%s" % [plan.describe(), _count(shape)]]
+
+
+## Makes all of a house [param by] as large, for people who are smaller: as it was laid out in the sizes of a human one, it fits them as such a house fits humans (#500). Not by a scale on its root: what is
+## solid can't have one.
+static func _shrink(root: House, by: float) -> void:
+	for node in root.find_children("*", "", true, false):
+		if node is Node3D:
+			node.position *= by
+		if node is MeshInstance3D and node.get_parent() is HearthFire:
+			node.scale *= by
+		elif node is MeshInstance3D and node.mesh is ArrayMesh and node.get_parent().name != &"Smoke":
+			var smaller := ArrayMesh.new()
+			for i in node.mesh.get_surface_count():
+				var arrays: Array = node.mesh.surface_get_arrays(i)
+				arrays[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+				smaller.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				smaller.surface_set_material(i, node.mesh.surface_get_material(i))
+			node.mesh = smaller
+		elif node is CollisionShape3D and node.shape is ConcavePolygonShape3D:
+			node.shape.set_faces(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (node.shape.get_faces() as PackedVector3Array))
+		elif node is CollisionShape3D and node.shape is BoxShape3D:
+			node.shape.size *= by
+		elif node is HouseDoor:
+			node.size *= by
+		elif node is Label3D:
+			node.pixel_size *= by
+		elif node is HearthFire:
+			node.strength *= by
+	for room in root.rooms:
+		room.box = AABB(room.box.position * by, room.box.size * by)
+		room.stands *= by
+		var outline := PackedVector2Array()
+		for at: Vector2 in room.outline:
+			outline.append(at * by)
+		room.outline = outline
+		for thing: Dictionary in room.furniture:
+			thing.box = AABB(thing.box.position * by, thing.box.size * by)
+	for stair in root.stairs + root.outside_stairs:
+		stair.foot *= by
+		stair.top *= by
+		# One stands as far before the first step as in any house: whoever walks is as wide.
+		var back := Vector3(stair.foot.x - stair.top.x, 0.0, stair.foot.z - stair.top.z).normalized() * 0.25
+		stair.foot += back
+		stair.top -= back
+	for view in root.views:
+		view.from *= by
 
 
 ## The colour that is named first.

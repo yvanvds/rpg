@@ -1,0 +1,25 @@
+{
+	"_comment": "Wet, and under repair. Each year they are a little further behind the alehouse, because the piles that are left are always the next ones.",
+	"household": "stoop",
+	"town": "reedby",
+	"tidy": 0.15,
+	"lake": {"level": -0.55, "bed": -1.7},
+	"decks": [
+		{"line": [[-9.0, 4.4], [-5.6, 5.0], [-1.6, 5.2], [2.0, 5.3], [6.0, 5.4], [9.8, 5.2]], "wide": [1.8, 2.6, 2.7, 2.8, 2.5, 1.9], "up": 0.0}
+	],
+	"things": [
+		{"thing": "raft", "at": [-4.4, 9.4], "faces": 12},
+		{"thing": "boat", "at": [5.6, 8.8], "faces": 72, "how": {"lies": "floats", "long": 4.4, "wide": 1.5, "tar": true}},
+		{"thing": "mooring_post", "groups": [{"at": [-9.4, -1.6], "count": 1, "faces": 10}, {"at": [-10.6, 1.4], "count": 1, "faces": 40}, {"at": [-8.8, -4.2], "count": 1, "faces": 0}, {"at": [-5.2, -5.6], "count": 1, "faces": 70}, {"at": [-1.4, -4.9], "count": 1, "faces": 0}, {"at": [2.6, -5.9], "count": 1, "faces": 20}, {"at": [9.6, -3.6], "count": 1, "faces": 0}, {"at": [10.6, 0.4], "count": 1, "faces": 30}], "apart": 0.6, "with": [{"high": 0.3}, {"high": 0.9, "count": 2}, {"high": 0.15}, {"high": 0.55}, {"high": 0.05}, {"high": 0.7}, {"high": 1.0}, {"high": 0.35}]},
+		{"thing": "mooring_post", "at": [8.4, 8.4], "faces": 20, "how": {"high": 0.9}},
+		{"thing": "beam_stack", "at": [-6.0, 4.6], "faces": 4},
+		{"thing": "washing", "at": [4.7, 4.9], "faces": 3, "how": {"hangs": ["shirt:0.5", "trousers:0.5", "stocking:0.6", "stocking:0.6", "shirt:0.6", "apron:0.6"], "long": 3.0}},
+		{"thing": "landing_steps", "at": [-9.0, 4.4], "faces": -98, "how": {"wide": 1.1}},
+		{"thing": "bucket", "groups": [{"at": [-2.9, 4.3], "count": 2, "faces": 10}], "apart": 0.5},
+		{"thing": "sweepings", "at": [-3.2, 5.9], "faces": 0, "how": {"wide": 0.9}},
+		{"thing": "adze", "at": [-1.8, 5.8], "faces": 30},
+		{"thing": "fog_voice", "at": [9.0, 4.7], "faces": 20, "how": {"of": "drum"}},
+		{"thing": "slate", "at": [-0.7, 4.6], "faces": -10, "how": {"text": "THIS ONE\nSINGS FLAT", "letters": 0.06, "wide": 0.5, "high": 0.3, "low": 0.5}}
+	],
+	"stands": {"gate": [1.8, 6.3], "door": [1.8, 5.6], "yard": [-4.6, 5.9], "garden": [7.4, 5.8], "back": [-8.0, 4.8]}
+}

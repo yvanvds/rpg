@@ -39,6 +39,8 @@ const GIVES_WAY_WIDE := 2.9
 ## How round a round end is, from 0, square, to 1, half a circle; and how much farther it comes out in its middle, as a share of half the width of the house, so that its room is no smaller.
 const BOWS := 0.6
 const BOWS_OUT := 0.22
+## From the keel to the rail of a house that was built as a boat (#500).
+const HULL_HIGH := 4.2
 ## A house that is round all over: the radius of a wall against half the width that it has on the plan.
 const ROUND := 1.128
 
@@ -70,6 +72,8 @@ var _corners: Array[Vector3] = []
 var _hinges: Array[Dictionary] = []
 var _lean := Vector2.ZERO
 var _phases := PackedFloat32Array()
+## How far the walls of the first part go out and in again, as those of a boat do.
+var _bulge := 0.0
 var _noise := FastNoiseLite.new()
 
 
@@ -83,6 +87,10 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 	for i in 8:
 		_phases.append(rng.randf() * TAU)
 	_lean = Vector2.from_angle(rng.randf() * TAU) * LEANS * rng.randf_range(0.6, 1.0)
+	if plan.how("house", "leans", 0.0) != 0.0:
+		# To the right, or the left: more than any other, for as long as anybody remembers.
+		_lean = Vector2(float(plan.how("house", "leans", 0.0)), 0.03)
+	_bulge = plan.how("house", "bulge", 0.0)
 	_first = plan.blocks[0].rect.grow(HousePlan.WALL)
 	var middle := Vector3.ZERO
 	var lowest := rng.randi() % 4
@@ -113,13 +121,13 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		if is_x and block.floors > 1:
 			_free[1 if way > 0.0 else 0] = false
 			_wing_at[1 if way > 0.0 else 0] = edge
-		elif is_x and block.parent == plan.blocks[0] and plan.builder(block).roof == "slate":
+		elif is_x and block.parent == plan.blocks[0] and plan.builder(block).roof in ["slate", "reed"]:
 			_slates_at[1 if way > 0.0 else 0] = edge
 			_over = func(place: Vector2) -> float: return plan.blocks[0].slope(place) - 0.25
 	if not plan.blocks[0].raised or _round > 0.0:
 		return
 	levels = Vector2(HousePlan.floor_y(1) - HousePlan.BOARDS, HousePlan.floor_y(1) - 0.01)
-	var front_is_free := not plan.blocks.any(func(block: HousePlan.Block) -> bool: return block.side == "front") and plan.galleries.is_empty()
+	var front_is_free := not plan.blocks.any(func(block: HousePlan.Block) -> bool: return block.side == "front") and plan.galleries.is_empty() and plan.hands[0].fashion != "covered"
 	if front_is_free:
 		jetty = rng.randf_range(JETTY.x, JETTY.y)
 		_turned = rng.randf_range(JETTY_TURNS.x, JETTY_TURNS.y) * _either(rng)
@@ -209,6 +217,11 @@ func _off(place: Vector3) -> Vector3:
 	off.x += high * (_lean.x + WAVES * sin(0.5 * place.z + _phases[0]) + WAVES * 0.8 * sin(0.36 * place.x + _phases[1]))
 	off.z += high * (_lean.y + WAVES * sin(0.45 * place.x + _phases[4]) + WAVES * 0.6 * sin(0.6 * place.z + _phases[5]))
 	off.y += smoothstep(0.0, 0.5, up) * (0.014 + 0.04 * high) * sin(0.55 * place.x + _phases[2]) * cos(0.62 * place.z + _phases[3])
+	if _bulge > 0.0:
+		# The sides of a boat: narrow over the keel, widest where one's shoulders are, and in again to the rail.
+		var out := _bulge * (sin(PI * clampf(place.y / HULL_HIGH, 0.0, 1.0)) - 0.55)
+		off.z += out * clampf((place.z - _first.get_center().y) / _first.size.y * 2.0, -1.15, 1.15)
+		off.x += out * clampf((place.x - _first.get_center().x) / _first.size.x * 2.0, -1.15, 1.15)
 	off.x += ROUGH * _noise.get_noise_3d(place.x, place.y, place.z)
 	off.z += ROUGH * _noise.get_noise_3d(place.x + 71.0, place.y, place.z)
 	off.y += ROUGH * 0.4 * smoothstep(0.0, 0.3, up) * _noise.get_noise_3d(place.x, place.y + 71.0, place.z)

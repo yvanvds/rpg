@@ -1,0 +1,14 @@
+{
+	"_comment": "The Bracks, who sell salt: the only house with brick in it, and the only white one. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/brack.scn from it.",
+	"town": "reedby",
+	"household": "brack",
+	"seed": 5013,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 1.0, "limed": true, "hearth": "dressed", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "painted", "hearth_side": "right"},
+		"counting_room": {"deep": 6.2, "long": 8.6, "pitch": 1.15, "eaves": 0.6, "ends": {"right": "half_hip"}, "chimney": "narrow", "pillars": true, "counter": ""},
+		"great_chamber": {"hearth": "slabs", "chimney": "narrow"},
+		"salt_store": {"deep": 5.0, "long": 5.4, "walls": 2.7, "pitch": 1.0, "eaves": 0.5, "ends": {"right": "half_hip"}},
+		"dining_room": {"deep": 5.4, "hearth": "blocks", "chimney": "narrow", "hearth_at": "left"}
+	}
+}

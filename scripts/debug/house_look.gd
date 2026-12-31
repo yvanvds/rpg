@@ -17,6 +17,8 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle --plot none    # without it
 ##     godot scenes/debug/house_look.tscn -- --house beehive_museum --at 9 --look 90   # a plot that has no house (#498), from one of its places, looking east: 0 is north
 ##
+## A house of a town on a lake (#500) has the lake round it, or at its back, as its plot says.
+##
 ## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door, and Esc the settings (#520).
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
@@ -50,6 +52,23 @@ const LEVELLED := 0.15
 const DUG_ROUND := 1.6
 const BANK := 5.0
 const SLOPE_FAR := 90.0
+const WATER := "res://assets/plots/water.tres"
+
+
+## The water of a house in a lake.
+class Lake:
+	extends WaterLevel
+	var level := 0.0
+	var bed: Callable
+
+	func at(where: Vector3) -> Water:
+		var here := Water.new()
+		here.kind = LAKE
+		here.level = level
+		here.surface = level
+		here.ground = bed.call(Vector2(where.x, where.z))
+		return here if here.ground < level else null
+
 
 ## What it is started with, as USAGE has it.
 var arguments := OS.get_cmdline_user_args()
@@ -67,6 +86,8 @@ var _wind: Wind
 var _places: Node3D
 var _nearest: House
 var _slope := 0.0
+## The lake, or {}: "level", "bed", and where there is a shore, "from", the place where the land begins to fall, and "to", where it is as deep as that.
+var _lake := {}
 var _stands_on := Rect2()
 
 @onready var _player: Player = $Player
@@ -192,6 +213,9 @@ func _build_lane(with_plots: bool) -> void:
 ## Lays out the plot [param id] round [param one], if there is one.
 func _lay_plot(one: House, id: String) -> void:
 	var how := PlotBuilder.read(id)
+	_lake = how.get("lake", {})
+	if not _lake.is_empty():
+		how.water = _lake.level
 	if how.is_empty():
 		if id != "none" and id != one.name and id in arguments:
 			problem = "there is no plot %s" % id
@@ -225,6 +249,14 @@ func _lay_plots(ids: Array[String]) -> void:
 
 ## How high the ground is at [param at], x and z seen from the house, against where that stands.
 func ground_at(at: Vector2) -> float:
+	if not _lake.is_empty():
+		var deep: float = _lake.bed + 0.12 * sin(at.x * 0.4 + 1.0) * sin(at.y * 0.33)
+		if not _lake.has("from"):
+			return deep
+		var from := Vector2(_lake.from[0], _lake.from[1])
+		var falls := Vector2(_lake.to[0], _lake.to[1]) - from
+		var share := (at - from).dot(falls) / falls.length_squared() + 0.05 * sin((at - from).dot(falls.orthogonal().normalized()) * 0.45)
+		return lerpf(0.0, deep, smoothstep(0.0, 1.0, share))
 	if _slope == 0.0:
 		return 0.0
 	var box := _stands_on
@@ -352,7 +384,7 @@ func _sow() -> void:
 		for cellar in one.cellars():
 			var box := one.transform * cellar
 			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(House.INTO_CELLAR_WALLS))
-	grass.height = func(at: Vector2) -> float: return NAN if holes.any(func(hole: Rect2) -> bool: return hole.has_point(at)) else ground_at(at)
+	grass.height = func(at: Vector2) -> float: return NAN if holes.any(func(hole: Rect2) -> bool: return hole.has_point(at)) or not _lake.is_empty() and ground_at(at) < float(_lake.level) else ground_at(at)
 	grass.grows = func(at: Vector2) -> float:
 		for one in houses:
 			var here := one.transform.affine_inverse() * Vector3(at.x, 0.0, at.y)
@@ -381,6 +413,10 @@ func _lay_ground() -> void:
 		for cellar in one.cellars():
 			var box := one.transform * cellar
 			holes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(House.INTO_CELLAR_WALLS))
+	if not _lake.is_empty():
+		_lay_slope(material, holes)
+		_fill_lake()
+		return
 	if _slope > 0.0:
 		_lay_slope(material, holes)
 		return
@@ -415,6 +451,22 @@ func _lay_ground() -> void:
 			piece.material_override = material
 			piece.position = Vector3(middle.x, 0.0, middle.y)
 			$Ground.add_child(piece)
+
+
+## Still water, in which one swims.
+func _fill_lake() -> void:
+	var water := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2.ONE * 2.0 * SLOPE_FAR
+	water.mesh = mesh
+	water.material_override = load(WATER)
+	water.position.y = _lake.level
+	add_child(water)
+	var lake := Lake.new()
+	lake.level = _lake.level
+	lake.bed = ground_at
+	add_child(lake)
+	_player.water = lake
 
 
 ## The same as a slope, with a height for each metre and a half; and nothing where a cellar is.

@@ -1,0 +1,13 @@
+{
+	"_comment": "The Stannards' house, the oldest, on a wall as high as a table. (#500; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/stannard.scn from it.",
+	"town": "reedby",
+	"household": "stannard",
+	"seed": 5001,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.7, "hearth": "dressed", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "solid", "hearth_side": "right"},
+		"hall": {"deep": 6.0, "long": 8.4, "pitch": 1.22, "eaves": 0.8, "base": 0.62, "ends": {"left": "half_hip", "right": "half_hip"}, "chimney": "wide"},
+		"landing": {"walls": 1.95},
+		"chest_room": {"long": 4.2, "deep": 3.0, "clad": {"right": "tar"}}
+	}
+}

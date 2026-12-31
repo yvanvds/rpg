@@ -15,7 +15,8 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
+	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
 	"edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
@@ -35,6 +36,8 @@ const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plo
 ## No thing stands closer to a wall of the house than this, unless it is one that hangs on it.
 const FROM_WALL := 0.05
 const STAMP := 0.12
+## Metres beside a deck that are still its floor, for the foot of what stands on its edge.
+const DECK_MORE := 0.5
 
 var problems: PackedStringArray = []
 ## What was put where: {"thing", "at": Transform3D, "solids": Array[Dictionary], "foot": Rect2 of what of it stands on the ground, "seen": AABB of all of it; both seen from itself}.
@@ -59,6 +62,9 @@ var _tidy := 0.35
 ## Each {"line": as it was bent, "edge"}.
 var _edges: Array[Dictionary] = []
 var _keeps_free: Array[Dictionary] = []
+var _decks: Array[PlotEdges.Deck] = []
+## How high the water is, or NAN where there is none.
+var _water := NAN
 ## What work() leaves for finish().
 var _made: Array[Dictionary] = []
 var _grass := []
@@ -100,11 +106,13 @@ func begin(plot: Dictionary, house: House, ground: Callable) -> bool:
 	_paint = _color(plot.get("paint", ""), _paint_of(house))
 	_tidy = plot.get("tidy", 0.35)
 	laid = PlotGround.new(ground, hash(plot.household))
+	_water = plot.get("water", NAN)
 	return true
 
 
 func work() -> void:
 	_lay_ground()
+	_lay_decks()
 	for edge: Dictionary in _plot.get("edge", []):
 		_put_edge(edge)
 	for tree: Dictionary in _plot.get("trees", []):
@@ -149,6 +157,10 @@ func check(plot: Dictionary) -> void:
 				problems.append("there is no gate '%s': %s" % [gate.kind, ", ".join(PlotEdges.GATES.keys())])
 			if float(gate.get("wide", 1.3)) < PlotEdges.NARROWEST:
 				problems.append("a gate of %s m is too narrow: at least %s" % [gate.wide, PlotEdges.NARROWEST])
+	for deck: Dictionary in plot.get("decks", []):
+		_known("deck", deck, "a deck")
+		if deck.get("line", []).size() < 2 or not deck.has("wide"):
+			problems.append("a deck needs a line of two points or more, and how wide it is")
 	for path: Dictionary in plot.get("paths", []):
 		_known("path", path, "a path")
 		if not path.get("of", "worn") in PlotGround.KINDS + PackedStringArray(["flags"]):
@@ -297,6 +309,42 @@ func _lay_ground() -> void:
 			var box: AABB = room.box
 			if box.position.y < 1.5 and box.end.y > 0.5:
 				_mow({"at": Vector2(box.get_center().x, box.get_center().z), "half": Vector2(box.size.x, box.size.z) / 2.0 + Vector2.ONE * 0.25, "grass": 0.0})
+
+
+## The decks, before all that stands on them: from then on they are the ground there.
+func _lay_decks() -> void:
+	var bed := _ground
+	for how: Dictionary in _plot.get("decks", []):
+		var deck := PlotEdges.deck_of(_bent(how.line, false, 0.8), how, bed, hash([_plot.household, _count, "deck"]))
+		_decks.append(deck)
+		var stuff := _new_stuff()
+		stuff.lay_deck(deck, how)
+		_take(stuff, Transform3D.IDENTITY, true, _paint)
+		var line := _coarse(deck.track.points)
+		_mow({"line": line, "half": Array(deck.wides).max() / 2.0 + 0.1, "grass": 0.0})
+		placed.append({"thing": "deck", "at": Transform3D.IDENTITY, "solids": stuff.solids, "line": deck.track.points})
+	if not _decks.is_empty():
+		_ground = func(at: Vector2) -> float:
+			var high: float = bed.call(at)
+			for deck in _decks:
+				high = maxf(high, deck.floor_at(at, DECK_MORE if deck.up - high > 0.8 else 0.0))
+			return high
+
+
+## Of each deck the middle of its planks from end to end, about every two metres, and how far it goes to each side of that: [{"line", "half"}], for who asks what is under somebody.
+func decks() -> Array:
+	var found := []
+	for deck in _decks:
+		var line := PackedVector3Array()
+		var count := maxi(1, ceili(deck.track.long / 2.0))
+		var half := 0.0
+		for i in count + 1:
+			var s: float = deck.track.long * i / count
+			var at: Vector2 = deck.track.at(s)
+			line.append(Vector3(at.x, deck.top(s), at.y))
+			half += deck.half(s) / (count + 1.0)
+		found.append({"line": line, "half": half})
+	return found
 
 
 func _shape(one: Dictionary) -> Dictionary:
@@ -525,6 +573,8 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		there = on * Transform3D(turned, Vector3(at.x, up, at.y))
 	elif PlotEdges.THINGS[thing.thing] == "wall":
 		there = Transform3D(turned, Vector3(at.x, up, at.y))
+	elif PlotEdges.THINGS[thing.thing] == "floats" and _water > float(_ground.call(at)) and how.get("lies", "floats") == "floats":
+		there = Transform3D(turned, Vector3(at.x, _water + up, at.y))
 	else:
 		there = _stand(at, turned, foot, 0.0 if PlotEdges.THINGS[thing.thing] == "lies" else _how_deep(stuff))
 		there.origin.y += up
@@ -535,7 +585,7 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	var paint := _paint.lerp(_paint.darkened(0.3), (_rng.randi() % 4) * 0.27)
 	paint = _color(thing.get("paint", ""), paint)
 	var seen := _take(stuff, there, false, paint, true)
-	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "borne": is_borne or up > 0.0 or PlotEdges.THINGS[thing.thing] == "wall"})
+	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "borne": is_borne or up > 0.0 or PlotEdges.THINGS[thing.thing] in ["wall", "floats"]})
 	if not is_borne and PlotEdges.THINGS[thing.thing] != "wall":
 		_mow({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * STAMP, "turn": -faces, "grass": 0.25, "soft": 0.2})
 		_keep_free({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * 0.1, "turn": -faces})

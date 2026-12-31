@@ -66,6 +66,11 @@ const CAMERA_GOES_ASIDE := 6.0
 const CAMERA_CUT := 0.07
 ## The room that the camera's eye needs beside it, in metres: more than its near plane's corners are away.
 const CAMERA_EYE := 0.15
+## How thick the camera's arm is, in metres, and how thick right under a ceiling, such as in a gnome's room (#500): there the thick one would be in it from the start, and then nothing holds it. It is right under
+## one that is no more than CAMERA_UNDER over the arm, for the arm goes up behind the player.
+const CAMERA_ARM := 0.3
+const CAMERA_THIN_ARMS: Array[float] = [0.15, 0.09, 0.04]
+const CAMERA_UNDER := 0.2
 ## Metres that the player goes onto a step at once, at least: the rim of their shape is a bit round for Jolt, and
 ## on less of it the step's edge would seem too steep to stand on.
 const STEP_ONTO := 0.06
@@ -253,6 +258,8 @@ func _ready() -> void:
 	_show_gear()
 	hud.watch_inventory(inventory)
 	_spring_arm.add_excluded_object(get_rid())
+	# It changes, and not for every other player.
+	_spring_arm.shape = _spring_arm.shape.duplicate()
 	_zoom = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_spring_arm.spring_length = _zoom
 	_highest_pivot = _camera_pivot.position.y
@@ -329,6 +336,7 @@ func _physics_process(delta: float) -> void:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y,
 				PlayerMovement.yaw_facing(_turns_to), 1.0 - exp(-turn_speed * TALK_TURN * delta))
 	_update_animation(here)
+	_fit_camera_arm()
 	if water != null:
 		here = water.at(global_position)
 		_pose_in_water(here, delta)
@@ -630,6 +638,27 @@ func _forget_steps() -> void:
 ## [param reach] metres behind [param pivot].
 func _eye_at(pivot: Vector3, turned: Basis, reach: float) -> Vector3:
 	return pivot + turned * Vector3(_camera.h_offset, _camera.v_offset, reach)
+
+
+## Makes the camera's arm thinner where there is little room over the player's head.
+func _fit_camera_arm() -> void:
+	var arm := _spring_arm.shape as SphereShape3D
+	arm.radius = CAMERA_ARM
+	_eye_shape.radius = CAMERA_EYE
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = arm
+	query.transform.origin = global_position + Vector3.UP * (_camera_pivot.position.y + _camera_lift + CAMERA_UNDER)
+	query.collision_mask = _spring_arm.collision_mask
+	query.exclude = [get_rid()]
+	var space := get_world_3d().direct_space_state
+	if space.intersect_shape(query, 1).is_empty():
+		return
+	query.transform.origin.y -= CAMERA_UNDER
+	for thin in CAMERA_THIN_ARMS:
+		arm.radius = thin
+		_eye_shape.radius = minf(CAMERA_EYE, thin)
+		if space.intersect_shape(query, 1).is_empty():
+			return
 
 
 ## How far the camera can go back from [param from], up to [param length] metres, before
@@ -1106,8 +1135,10 @@ func _step_up(delta: float) -> void:
 	if hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
 		return  # A slope: move_and_slide() walks up it.
 	var lift := Vector3.UP * max_step_height
-	if test_move(global_transform, lift):
-		return  # No headroom.
+	var over := KinematicCollision3D.new()
+	if test_move(global_transform, lift, over):
+		# As high as there is room for: over a doorstep under a low lintel, or up a gnome's stair (#500).
+		lift = over.get_travel()
 	var raised := global_transform.translated(lift)
 	if test_move(raised, motion):
 		return  # Still blocked when raised: a wall, not a step.

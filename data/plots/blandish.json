@@ -1,0 +1,32 @@
+{
+	"_comment": "Tidy. Visitors look where they put their feet. Nobody jumps over the ditch, although it is no wider than a step.",
+	"household": "blandish",
+	"town": "reedby",
+	"tidy": 0.85,
+	"paths": [
+		{"of": "mud", "line": [[-11.4, 11.0], [-6.8, 9.2], [-3.0, 10.2], [2.4, 8.8], [6.6, 9.8], [9.6, 6.0], [8.2, 1.4], [10.2, -3.8], [7.0, -8.4], [1.4, -7.8]], "wide": 1.3},
+		{"of": "gravel", "line": [[-0.4, 13.4], [-0.9, 10.0], [-0.4, 6.8], [-0.7, 4.6]], "wide": 1.2},
+		{"of": "worn", "line": [[-0.6, 6.4], [-5.4, 5.6], [-8.0, 2.0], [-7.4, -3.6], [-1.4, -5.0]], "wide": 0.9}
+	],
+	"things": [
+		{"thing": "pond", "at": [5.4, 5.8], "faces": -30, "how": {"wide": 2.6, "deep": 1.9}},
+		{"thing": "stump", "at": [5.0, 5.6]},
+		{"thing": "jars", "at": [-3.6, 3.8], "faces": 2, "how": {"count": 7}},
+		{"thing": "jars", "at": [-7.6, 0.0], "faces": -84, "how": {"count": 9}},
+		{"thing": "slate", "at": [1.9, 4.6], "faces": 12, "how": {"text": "ELEVEN\nAND ELEVEN\nIS TWENTY-TWO.\n(IVO)", "letters": 0.055, "low": 0.55}},
+		{"thing": "washing", "at": [4.6, -5.0], "faces": 174, "how": {"hangs": ["stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "apron", "shirt:0.6"], "long": 4.4}},
+		{"thing": "bench", "at": [2.4, 3.8], "faces": 4, "how": {"of": "plank", "long": 1.4}},
+		{"thing": "firewood", "at": [-1.4, -3.9], "faces": 182, "how": {"long": 2.4, "high": 1.0}},
+		{"thing": "bucket", "at": [-2.5, 4.4]}
+	],
+	"patches": [
+		{"plant": "mint", "around": [[6.6, 5.4], [7.4, 2.0], [5.8, 1.4], [4.9, 3.6]], "gap": 0.26},
+		{"plant": "blue_flag", "line": [[-9, 10.4], [-5, 9.9], [1.6, 9.8], [6.4, 10.6]], "wide": 0.8, "gap": 0.5},
+		{"plant": "yellow_iris", "line": [[9.4, 4.6], [8.9, 0.4], [10.4, -4.6]], "wide": 0.8, "gap": 0.45}
+	],
+	"trees": [
+		{"tree": "osier", "at": [-9.4, -5.4], "size": 0.65, "turn": 70},
+		{"tree": "willow_pollard", "at": [10.8, 8.8], "size": 0.7, "turn": 10}
+	],
+	"stands": {"gate": [-0.2, 14.0], "door": [-0.7, 5.4], "yard": [-2.8, 6.4], "garden": [6.6, 3.4], "back": [0.6, -5.6]}
+}
