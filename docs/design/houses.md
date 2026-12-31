@@ -236,6 +236,8 @@ round a house sees **in how many steps it was built, and in what order**. Each s
 - **An upper floor was put on the old walls.** It came down askew: over the front it comes out 0.3 to 0.4 m, more at one end than at the other, on the ends of its beams, and it is
   0.1 m aside of the walls. Under it still lies the beam that carried the roof. The gable over it is as old as the ground floor, for the roof was only lifted. The chimney
   is newer from there up, and bends.
+  What stands beside that floor and has walls of one piece, such as a wing with a room in its roof, goes aside with it. Where such a wall comes out, the beam goes on along it, and each post outside
+  follows the wall over the step, or it would be cut off in the plaster there (#517).
 - **It sags at a corner**, by up to 0.36 m, when the history names one (`sags`). Without that it does so a little, at any corner.
 - **A porch knows what it looks at** (`view`). The house passes that on (`House.views`), for who lays out the yard.
 

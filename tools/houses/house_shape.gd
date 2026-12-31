@@ -391,7 +391,11 @@ func _put_up(frame: Frame, name: String, origin: Vector3, along: Vector3, out: V
 		var path := PackedVector3Array()
 		for at: Vector2 in one.path:
 			path.append(origin + along * at.x + UP * at.y + out * (proud + one.off - one.deep / 2.0))
+		var dice := skin.rng.state
 		skin.timber(name, path, one.wide, one.deep, out, 0.0, HouseSkin.SEEN, one.bow)
+		if one.get("is_extra", false):
+			# The dice fall for the rest of the house as if it were not there.
+			skin.rng.state = dice
 
 
 static func _is_on(opening: HousePlan.Opening, room: HousePlan.Room, side: String) -> bool:
@@ -1131,7 +1135,22 @@ func _frame_outside(block: HousePlan.Block, side: String, origin: Vector3, along
 					continue
 				var y := lerpf(low, high, share) + _astray(0.05) * hand.astray
 				frame.add(PackedVector2Array([Vector2(gap.x, y), Vector2(gap.y, y + _astray(0.05) * hand.astray)]), rng.randf_range(0.12, 0.17) * hand.wide, 0.12, -0.01)
+	if not is_put_on and not is_end_of_lean and _comes_out(origin + along * (span.x + span.y) / 2.0, out, low, high):
+		# A wall of one piece beside a floor that was put on: over the beam that carries that floor it comes out too, so the beam goes on here (#517).
+		var dice := rng.state
+		var before := frame.timbers.size()
+		_rail(frame, block, side, span, skin.bender.levels.y + 0.07, 0.27, 0.17, [], 0.02)
+		rng.state = dice
+		for one in frame.timbers.slice(before):
+			one.is_extra = true
 	return frame
+
+
+## Whether a wall from [param low] to [param high] at [param foot] comes out farther over the floor that was put on the old walls, so that one sees it.
+func _comes_out(foot: Vector3, out: Vector3, low: float, high: float) -> bool:
+	const SEEN_FROM := 0.05
+	var levels := skin.bender.levels
+	return levels.y > 0.0 and low < levels.x - 0.5 and high > levels.y + 0.5 and (skin.bend(foot + UP * levels.y) - skin.bend(foot + UP * levels.x)).dot(out) > SEEN_FROM
 
 
 ## Takes the timbers of a gable out of the way of the windows of a room under the roof, and puts a frame round those.
