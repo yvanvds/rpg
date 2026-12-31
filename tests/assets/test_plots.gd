@@ -193,3 +193,79 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		var plot := DYER.duplicate(true)
 		plot.edge[0].gates[0].kind = kind
 		assert_eq((_build(plot)[0] as Plot).find_children("*", "HouseDoor", true, false).size(), 0 if kind == "gap" else 1, kind)
+
+
+## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.
+func test_a_shed_is_closed_where_its_roof_and_walls_meet() -> void:
+	var walls := ["back", "left", "right"]
+	for one: Array in [["hut", {}, 0.01], ["shelter", {"roof": "boards", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "ridge": true, "walls": walls}, 0.03],
+			["shelter", {"roof": "thatch", "walls": walls}, 0.03]]:
+		for seed_number: int in [3, 7]:
+			var stuff := PlotEdges.new(seed_number)
+			stuff.make(one[0], one[1])
+			var all := _triangles_of(stuff)
+			var open := 0
+			var count := 0
+			for turn in 72:
+				for up in range(20, 90, 3):
+					var way := Vector3.BACK.rotated(Vector3.LEFT, deg_to_rad(up)).rotated(Vector3.UP, TAU * turn / 72.0)
+					# The front of a shed is open.
+					if one[0] == "shelter" and way.z > 0.35 * absf(way.x) and up < 65:
+						continue
+					count += 1
+					open += int(all.intersect_ray(Vector3(0, 1.5, 0), way).is_empty())
+			assert_lt(float(open) / count, one[2], "%s %s: %d of %d" % [one[0], one[1], open, count])
+
+
+## Every piece of a thing touches another, down to the ground. Rough: it goes by the boxes round them, and leaves out single straws.
+func test_no_part_of_a_thing_floats() -> void:
+	for id: String in PlotEdges.THINGS:
+		if PlotEdges.THINGS[id] == "wall":
+			continue
+		var stuff := PlotEdges.new(7)
+		stuff.make(id, {})
+		var left := _pieces_of(stuff)
+		var held := left.filter(func(piece: AABB) -> bool: return piece.position.y < 0.03)
+		left = left.filter(func(piece: AABB) -> bool: return piece.position.y >= 0.03)
+		while not held.is_empty() and not left.is_empty():
+			var by: AABB = held.pop_back()
+			for i in range(left.size() - 1, -1, -1):
+				if by.intersects(left[i]):
+					held.append(left[i])
+					left.remove_at(i)
+		assert_eq(left.size(), 0, "%s: %s" % [id, left.slice(0, 6).map(func(piece: AABB) -> String: return "%.2v, %.2v large" % [piece.get_center(), piece.size])])
+
+
+func _triangles_of(stuff: PlotEdges) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for name: String in stuff.skin.surfaces:
+		for i: int in stuff.skin.surfaces[name].indices:
+			faces.append(stuff.skin.surfaces[name].vertices[i])
+	var all := TriangleMesh.new()
+	all.create_from_faces(faces)
+	return all
+
+
+## The box round each piece that hangs together by its corners, a little larger than it is.
+func _pieces_of(stuff: PlotEdges) -> Array:
+	var boxes := []
+	for name: String in stuff.skin.surfaces:
+		var on: Variant = stuff.skin.surfaces[name]
+		var of := {}
+		var root := func(at: Vector3) -> Vector3:
+			while of.get(at, at) != at:
+				at = of[at]
+			return at
+		for i in range(0, on.indices.size(), 3):
+			var a: Vector3 = root.call(on.vertices[on.indices[i]].snappedf(0.001))
+			for k: int in [1, 2]:
+				of[root.call(on.vertices[on.indices[i + k]].snappedf(0.001))] = a
+		var found := {}
+		for i: int in on.indices:
+			var at: Vector3 = root.call(on.vertices[i].snappedf(0.001))
+			found[at] = found[at].expand(on.vertices[i]) if found.has(at) else AABB(on.vertices[i], Vector3.ZERO)
+		for at: Vector3 in found:
+			var piece: AABB = found[at]
+			if name not in [PlotEdges.STRAW, PlotEdges.HAY] or piece.get_longest_axis_size() > 0.4:
+				boxes.append(piece.grow(0.012))
+	return boxes

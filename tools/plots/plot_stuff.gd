@@ -115,7 +115,7 @@ func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: 
 	var own := skin.piece()
 	var starts := Vector2(rng.randf(), rng.randf())
 	var which := rng.randi() % 12
-	var parts := clampi(ceili(long / 0.42), 2, 9)
+	var parts := clampi(ceili(long / 0.7), 2, 6)
 	var bows := Vector2(off(0.007), off(0.009)) * minf(long, 2.6)
 	var twists := off(0.045) * minf(long, 2.0)
 	var narrows := off(0.05)
@@ -410,6 +410,39 @@ func thatch(half: Vector2, height: Callable, thick := 0.24) -> void:
 					var at := Vector2(one[0], half.y * side) if is_x else Vector2(half.x * side, one[0])
 					four.append(Vector3(at.x, height.call(at) - one[1], at.y))
 				skin.face("outside/thatch", four, Vector3(0, 0, side) if is_x else Vector3(side, 0, 0), Vector3.RIGHT if is_x else Vector3.BACK, Vector3.ZERO, HouseSkin.SEEN, 0.5)
+
+
+## A roof with two sides over something small, which it rests on: its ridge along [param long] metres of x, over what is [param half] deep to each side, [param low] high there and [param high] in the middle. It goes on
+## [param over] metres past that. The sides meet under a ridge piece, whatever chance does to them. Every small roof is this one, or thatch.
+func gable_roof(name: String, long: float, half: float, low: float, high: float, over: float, rows := 1, there := Transform3D.IDENTITY) -> void:
+	var falls := (high - low) / half
+	var is_slate := name.get_file() == "slate"
+	var thick := 0.025
+	for side: float in [-1.0, 1.0]:
+		var down := Vector3(0, -falls, side).normalized()
+		var out := Vector3(0, 1, side * falls).normalized()
+		var far := (half + over) * sqrt(1.0 + falls * falls)
+		var row := far / rows
+		for i in rows:
+			# Each lies with its foot on the one below it.
+			var from := maxf(row * i - 0.05, 0.0)
+			var to := row * (i + 1)
+			var lies := down if rows == 1 else (down + out * thick * 0.7 / row).normalized()
+			var middle := Vector3(0, high, 0) + out * thick * 0.55 + lies * (to - from) / 2.0 + down * from
+			var x := -long / 2.0
+			while x < long / 2.0 - 0.02:
+				var wide := long
+				if is_slate:
+					wide = rng.randf_range(0.3, 0.52)
+					if long / 2.0 - x - wide < 0.2:
+						wide = long / 2.0 - x
+				var turned := Basis(Vector3.RIGHT, lies, Vector3.RIGHT.cross(lies))
+				box(name, there * (middle + Vector3(x + wide / 2.0, 0, 0)), Vector3(wide - 0.006, to - from, thick), there.basis * turned, 0)
+				x += wide
+	var ridge := PackedVector3Array()
+	for i in 4:
+		ridge.append(there * Vector3(long * (i / 3.0 - 0.5) * 1.01, high + 0.025 + off(0.006), off(0.006)))
+	pole(name if is_slate else TIMBER, ridge, [0.05, 0.046], 6)
 
 
 ## Words on something, their middle at [param at], seen from where that looks along +Z.

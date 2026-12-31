@@ -403,6 +403,13 @@ put down**: houses, fences, gardens, streets, fields, market stalls, and what st
   too: a wavy rectangle is still a rectangle. Look at each layout from straight above and at eye level before
   the owner sees it. For plots, `tools/plots/plot_hand.gd` does the bending, and
   `tools/plots/check_plots.gd` says what is too straight or too neat ([Plots](plots.md#nothing-is-straight)).
+- **Messy, but whole** (the owner on 2026-12-31, about sheds). What is built from parts holds together, a prop as much as a house: the sides
+  of a roof meet under a ridge, the roof lies on its walls or posts, walls reach the roof and the ground, corners close,
+  and nothing floats. A slit between old boards is fine; one that looks like a missing piece is not. The shared code
+  does it (`gable_roof()` and `_board_wall()` for plots), never the one place where it was seen.
+- **No closer than a player**: judge that from where the game's camera can be, and leave what looks fine from there.
+- **Triangles are a trade-off.** Close a gap by placing the parts better, not by adding any, and give a small thing few:
+  what counts is how large it is on the screen.
 
 ## The skin
 

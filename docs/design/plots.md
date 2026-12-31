@@ -105,6 +105,12 @@ Besides the wild flowers and the crops there are thirteen plants for gardens, by
 `tools/generate_garden_plants.gd`: onion, leek, borage, marrow, thyme, marjoram, mint, sage, strawberry, chives,
 sweet pea, caraway and garden rose. Each has a light form for farther away than 13 m, and is gone at 75 m.
 
+**No two plants are quite the same green** (asked for by the owner on 2026-12-31). `Plot.tone_at()` gives each a tone by its place: neighbours,
+which share soil and water, are much alike, each differs a little from the next, and one in twenty is drying up. It is the 4th
+number of the plant's custom data, and [`plant.gdshader`](../../scenes/world/plant.gdshader) colours the leaves by it, not the
+flowers: up to 1 lighter and yellower, down to -1 darker and bluer, 1 to 2 drying up. At 0 a plant is exactly as its kind
+is; so are those of the woods, the meadows and the fields until they give a number too.
+
 No plant stands in a path, a thing or a wall. The grass of the land is short or gone where people walk, work and
 dig; `Plot.grass_at()` says how high it may be.
 
@@ -116,7 +122,7 @@ down into the lower; where they are too short for the slope, it leans with that.
 
 ## What it costs
 
-11,000 to 340,000 triangles for a whole plot, most of them in walls and rows of barrels, with coarser meshes for farther away. All that
+11,000 to 339,000 triangles for a whole plot, most of them in walls and rows of barrels, with coarser meshes for farther away. All that
 is of one kind is one mesh, so a plot takes 10 to 30 draws, and one for each kind of plant in each square of 7 m.
 Low things are gone from 62 m on, and what is thinner than a pixel from 34 m: from there it would only flicker.
 

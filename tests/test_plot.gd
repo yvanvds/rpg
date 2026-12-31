@@ -95,3 +95,24 @@ func test_a_gate_closes_by_itself_when_nobody_stands_in_it() -> void:
 	await wait_seconds(HouseDoor.SECONDS + 0.2)
 	assert_eq(leaf.rotation.y, 0.0)
 	assert_false(shape.disabled, "and it is solid again")
+
+
+## One bed is one crop: neighbours are much alike, and yet no two of them quite. By its place alone, so it is the same near by and from afar.
+func test_the_leaves_differ_a_little_from_plant_to_plant() -> void:
+	var tones := PackedFloat32Array()
+	var dry := 0
+	for i in 400:
+		var tone := Plot.tone_at(Vector2(0.4 * (i % 20), 0.37 * (i / 20)))
+		tones.append(tone)
+		dry += int(tone > 1.0)
+	assert_between(dry, 4, 40)
+	assert_gt(Array(tones).max(), 1.0)
+	assert_lt(Array(tones).min(), -0.4)
+	assert_between(Array(tones).reduce(func(sum: float, tone: float) -> float: return sum + tone, 0.0) / 400.0, -0.25, 0.35)
+	var plot: Plot = autofree(Plot.new())
+	plot.plants = [{"plant": "leek", "places": PackedFloat32Array([0.5, 0, 0.5, 0, 1])}]
+	add_child(plot)
+	var drawn := plot.find_children("*", "MultiMeshInstance3D", true, false)
+	assert_eq(drawn.size(), 2)
+	for one: MultiMeshInstance3D in drawn:
+		assert_true(one.multimesh.use_custom_data)

@@ -11,6 +11,9 @@ const FAR_PLANT := "res://assets/plants/%s_far.res"
 const SQUARE := 7.0
 const NEAR := 13.0
 const FAR := 75.0
+## How much the leaves differ in tone from one part of a garden to the next, which have other soil and water, and from plant to plant; and how many are drying up.
+const TONES := Vector2(0.6, 0.55)
+const DRY := 0.05
 ## What a lantern gives at dusk.
 const LAMP := {"color": Color(1.0, 0.68, 0.36), "strength": 1.6, "reach": 7.0, "gone": 60.0}
 const FLAME := Vector2(0.035, 0.085)
@@ -52,6 +55,15 @@ func grass_at(at: Vector2) -> float:
 	return grass[int(cell.y) * grass_wide + int(cell.x)] / 255.0
 
 
+## The tone of the leaves of what grows at [param at], as scenes/world/plant.gdshader has it. It goes by the place alone, so a plant has the same near by and from afar.
+static func tone_at(at: Vector2) -> float:
+	var soil := 0.6 * sin(at.x * 0.83 + 1.7 * sin(at.y * 0.47)) + 0.4 * sin(at.y * 1.19 + 1.3 * sin(at.x * 0.61) + 2.0)
+	var own := fposmod(sin(at.x * 12.9898 + at.y * 78.233) * 43758.5453, 1.0)
+	if own > 1.0 - DRY:
+		return 1.3 + 0.7 * (own - 1.0 + DRY) / DRY
+	return clampf(TONES.x * soil + TONES.y * (2.0 * own / (1.0 - DRY) - 1.0), -1.0, 1.0)
+
+
 func _plant(id: String, places: PackedFloat32Array) -> void:
 	var squares: Dictionary[Vector2i, PackedInt32Array] = {}
 	for i in places.size() / 5:
@@ -72,7 +84,7 @@ func _plant(id: String, places: PackedFloat32Array) -> void:
 				var i := squares[square][k] * 5
 				var chance := fposmod(places[i] * 7.13 + places[i + 2] * 3.71, 1.0)
 				all.set_instance_transform(k, Transform3D(Basis(Vector3.UP, places[i + 3]).scaled(Vector3.ONE * places[i + 4]), Vector3(places[i], places[i + 1], places[i + 2]) - middle))
-				all.set_instance_custom_data(k, Color(0.2 * chance - 0.12, 1.0, chance, 0.0))
+				all.set_instance_custom_data(k, Color(0.2 * chance - 0.12, 1.0, chance, tone_at(Vector2(places[i], places[i + 2]))))
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = all
 			node.position = middle

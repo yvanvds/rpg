@@ -199,6 +199,7 @@ func _hive_half_done(_how: Dictionary) -> void:
 		for i in 2:
 			box(PAINT, Vector3(side * 0.32, 0.17 + 0.17 * i, 0), Vector3(0.02, 0.16, 0.56))
 	# A stair to the second floor, for bees.
+	board(BOARDS, Vector3(-0.24, 0.05, 0.31), Vector3(0.18, 0.41, 0.31), 0.05, 0.02, Vector3.UP)
 	for i in 6:
 		box(BOARDS, Vector3(-0.2 + 0.07 * i, 0.09 + 0.06 * i, 0.36), Vector3(0.07, 0.015, 0.12))
 	_wheel_at(Vector3(0.12, 1.08, 0.0), 0.24, 0.05, Basis(UP, 0.4), 6, "outside/brass")
@@ -353,7 +354,7 @@ func _balls(middle: Vector3, radius: float, count: int, size: Vector3, color: Co
 		for i in count:
 			var away := radius * sqrt((i + 0.5) / count)
 			var turn := i * 2.39996
-			lathe(SHINY, middle + Vector3(cos(turn) * away, 0.03 * (1.0 - float(i) / count) - size.y * 0.3, sin(turn) * away), [Vector2(0.0, 0.0), Vector2(size.x * 0.4, size.y * 0.15), Vector2(size.x * 0.5, size.y * 0.5), Vector2(size.x * 0.33, size.y * 0.88), Vector2(0.0, size.y)], 8), 0.16)
+			lathe(SHINY, middle + Vector3(cos(turn) * away, 0.03 * (1.0 - float(i) / count) - size.y * 0.3, sin(turn) * away), [Vector2(0.0, 0.0), Vector2(size.x * 0.4, size.y * 0.15), Vector2(size.x * 0.5, size.y * 0.5), Vector2(size.x * 0.33, size.y * 0.88), Vector2(0.0, size.y)], 7), 0.16)
 
 
 ## A low, open tub: "holds" something, with a "cloth" over it when there is one.
@@ -422,10 +423,10 @@ func _woven(foot: Vector3, wide: float, high: float) -> void:
 		var t := float(row) / rows
 		var path := PackedVector3Array()
 		var radius := wide * lerpf(0.43, 0.5, sin(t * PI / 2.0))
-		for k in 25:
-			var turn := TAU * k / 24.0
+		for k in 17:
+			var turn := TAU * k / 16.0
 			path.append(foot + Vector3(cos(turn), 0, sin(turn)) * (radius + (0.007 if (k + row) % 2 == 0 else -0.004)) + UP * (high * t + 0.015))
-		pole(WICKER, path, [0.016, 0.016], 5, false)
+		pole(WICKER, path, [0.017, 0.017], 4, false)
 
 
 ## "text" is burned in its side.
@@ -633,7 +634,7 @@ func _cork_bench(_how: Dictionary) -> void:
 
 func _bottle(at: Vector3, up: Vector3, size := 1.0) -> void:
 	tint(GLASS.lerp(Color(0.3, 0.33, 0.12), rng.randf() * 0.7), func() -> void:
-		lathe(SHINY, at, _sized([Vector2(0.0, 0.0), Vector2(0.036, 0.0), Vector2(0.041, 0.01), Vector2(0.041, 0.17), Vector2(0.035, 0.2), Vector2(0.015, 0.235), Vector2(0.013, 0.3), Vector2(0.017, 0.31), Vector2(0.0, 0.32)], size), 8, up))
+		lathe(SHINY, at, _sized([Vector2(0.0, 0.0), Vector2(0.036, 0.0), Vector2(0.041, 0.01), Vector2(0.041, 0.17), Vector2(0.035, 0.2), Vector2(0.015, 0.235), Vector2(0.013, 0.3), Vector2(0.017, 0.31), Vector2(0.0, 0.32)], size), 6, up))
 
 
 static func _sized(profile: Array, size: float) -> Array[Vector2]:
@@ -724,8 +725,8 @@ func _shelter(how: Dictionary) -> void:
 			for side: float in [-1.0, 1.0] if is_ridge else [1.0]:
 				for row in rows:
 					var z0: float = over.y * (1.0 - float(row) / rows) * side if is_ridge else lerpf(-over.y, over.y, float(row) / rows)
-					var z1: float = over.y * (1.0 - (row + 1.12) / rows) * side if is_ridge else lerpf(-over.y, over.y, (row + 1.12) / rows)
-					var a := Vector3(0, under.call(Vector2(0, z0)) + 0.13, z0)
+					var z1: float = over.y * (1.0 - (row + 1.12) / rows) * side if is_ridge else lerpf(-over.y, over.y, minf((row + 1.3) / rows, 1.02))
+					var a := Vector3(0, under.call(Vector2(0, z0)) + (0.13 if is_ridge else 0.122), z0)
 					var b := Vector3(0, under.call(Vector2(0, z1)) + 0.1, z1)
 					var x := -over.x + off(0.04)
 					while x < over.x - 0.1:
@@ -734,6 +735,8 @@ func _shelter(how: Dictionary) -> void:
 						var up := (b - a).normalized()
 						box("outside/slate" if of == "slate" else BOARDS, (a + b) / 2.0 + aside, Vector3(wide - 0.008, a.distance_to(b), 0.026), Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up)), 0)
 						x += wide
+			if is_ridge:
+				stick(Vector3(-over.x, under.call(Vector2.ZERO) + 0.15, 0), Vector3(over.x, under.call(Vector2.ZERO) + 0.15, 0), 0.06, 0.055, "outside/slate" if of == "slate" else TIMBER, 6)
 	# So that the rain stays out and nobody falls through.
 	if is_ridge:
 		for side: float in [-1.0, 1.0]:
@@ -742,19 +745,27 @@ func _shelter(how: Dictionary) -> void:
 	else:
 		solid(Vector3(0, high - drop / 2.0 + 0.12, 0), Vector3(over.x * 2.0, 0.12, over.y * 2.0), Basis(Vector3.RIGHT, -atan(drop / (2.0 * half.y))))
 	for side: String in how.get("walls", []):
-		_board_wall(side, half, high - (drop if side == "back" and not is_ridge else 0.1) - 0.12, float(how.get("walls_high", 3.0)))
+		# Up between the rafters, to what lies on them.
+		_board_wall(side, half, func(at: Vector2) -> float: return under.call(at) + 0.07, float(how.get("walls_high", INF)))
 
 
-func _board_wall(side: String, half: Vector2, high: float, most: float) -> void:
-	high = minf(high, most)
+## Boards side by side up to what is over them: [param top] says how high that is, at a place seen from above. Not higher than [param most]; what ends there does so unevenly. In an old shed one is gone here and there.
+func _board_wall(side: String, half: Vector2, top: Callable, most := INF, is_old := true) -> void:
 	var long := half.x if side == "back" else half.y
 	var s := -long
 	while s < long - 0.02:
 		var wide := minf(rng.randf_range(0.16, 0.28), long - s)
-		if rng.randf() > 0.04:
-			var foot := Vector3(s + wide / 2.0, 0, -half.y) if side == "back" else Vector3(half.x * (1.0 if side == "right" else -1.0), 0, s + wide / 2.0)
-			board(BOARDS, foot + UP * -0.35, foot + UP * (high + off(0.05)), wide - 0.01, 0.025, Vector3.RIGHT if side == "back" else Vector3.BACK)
+		if long - s - wide < 0.08:
+			wide = long - s
+		var is_corner := s == -long or s + wide > long - 0.02
+		if is_corner or not is_old or rng.randf() > 0.04:
+			var at := Vector2(s + wide / 2.0, -half.y) if side == "back" else Vector2(half.x * (1.0 if side == "right" else -1.0), s + wide / 2.0)
+			var high: float = top.call(at)
+			if high > most:
+				high = most + off(0.05)
+			board(BOARDS, Vector3(at.x, -0.35, at.y), Vector3(at.x, high, at.y), wide - 0.004, 0.025, Vector3.RIGHT if side == "back" else Vector3.BACK)
 		s += wide
+	var high := minf(top.call(Vector2(0, -half.y) if side == "back" else Vector2(half.x, 0)), most)
 	if side == "back":
 		solid(Vector3(0, high / 2.0, -half.y), Vector3(half.x * 2.0, high + 0.6, 0.08))
 	else:
@@ -767,31 +778,36 @@ func _hut(how: Dictionary) -> void:
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			beam(Vector3(x * half.x, -0.7, z * half.y), Vector3(x * half.x, 2.0, z * half.y), 0.12, 0.12)
+	var eaves := 1.98
+	var top := 2.62
 	for side: String in ["back", "left", "right"]:
-		_board_wall(side, half, 2.0, 3.0)
+		_board_wall(side, half, func(_at: Vector2) -> float: return eaves, INF, false)
+	# The way in, at the back, and shut.
+	for i in 3:
+		board(PAINT, Vector3(0.21 * (i - 1), 0.03, -half.y - 0.03), Vector3(0.21 * (i - 1), 1.78, -half.y - 0.03), 0.206, 0.025, Vector3.RIGHT)
+	for y: float in [0.35, 1.45]:
+		box(IRON, Vector3(-0.08, y, -half.y - 0.047), Vector3(0.46, 0.045, 0.01))
+	ring(IRON, Vector3(0.23, 0.95, -half.y - 0.055), 0.04, 0.008, Vector3.FORWARD)
 	var s := -half.x
 	while s < half.x - 0.02:
 		var wide := minf(rng.randf_range(0.18, 0.26), half.x - s)
 		board(PAINT, Vector3(s + wide / 2.0, -0.35, half.y), Vector3(s + wide / 2.0, 0.95, half.y), wide - 0.01, 0.025, Vector3.RIGHT)
 		s += wide
 	board(TIMBER, Vector3(-half.x - 0.1, 1.0, half.y + 0.05), Vector3(half.x + 0.1, 1.0, half.y + 0.05), 0.4, 0.05, Vector3.BACK)
-	board(PAINT, Vector3(-half.x, 1.86, half.y), Vector3(half.x, 1.86, half.y), 0.3, 0.025)
+	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025)
 	solid(Vector3(0, 0.95, 0), Vector3(half.x * 2.0 + 0.1, 2.3, half.y * 2.0 + 0.1))
 	# The book for the opinions, the pen, and the basket for the eggs.
 	box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12))
 	tint(PAPER, func() -> void: box(MATTE, Vector3(0.28, 1.06, half.y + 0.06), Vector3(0.34, 0.035, 0.24), Basis(UP, -0.12)))
 	_woven(Vector3(-0.42, 1.02, half.y + 0.05), 0.3, 0.13)
 	_fill("eggs", Vector3(-0.42, 1.14, half.y + 0.05), 0.13)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			var flat := Basis(Vector3.BACK, -x * 0.62)
-			for i in 3:
-				box("outside/slate", Vector3(x * (0.24 + 0.34 * i), 2.62 - 0.235 * i, z * 0.52), Vector3(0.44, 0.025, 1.02), flat, 2)
+	gable_roof("outside/slate", half.y * 2.0 + 0.4, half.x, eaves, top, 0.16, 3, Transform3D(Basis(UP, PI / 2.0), Vector3.ZERO))
+	# The boards of its gables hang over the tops of the walls.
 	for z: float in [-1.0, 1.0]:
-		var one := PackedVector3Array([Vector3(-half.x, 1.98, z * half.y), Vector3(half.x, 1.98, z * half.y), Vector3(0, 2.62, z * half.y)])
+		var one := PackedVector3Array([Vector3(-half.x, eaves, z * (half.y + 0.02)), Vector3(half.x, eaves, z * (half.y + 0.02)), Vector3(0, top, z * (half.y + 0.02))])
 		for turned: float in [-1.0, 1.0]:
 			skin.face(BOARDS, one, Vector3(0, 0, turned), Vector3.RIGHT, Vector3.ZERO, HouseSkin.SEEN)
-	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.86, half.y + 0.02)), 0.075, Color(0.88, 0.85, 0.72))
+	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.87, half.y + 0.056)), 0.075, Color(0.88, 0.85, 0.72))
 
 
 # -- Fire --------------------------------------------------------------------------------
@@ -1089,8 +1105,8 @@ func _stave_tower(how: Dictionary) -> void:
 			var turned := Basis(UP, turn + off(0.075))
 			var ends := off(0.06)
 			board(TIMBER, at + turned * (side * s - way * (0.48 + ends)) + UP * (0.05 + 0.045 * row + (0.0 if row > 0 else -0.05)), at + turned * (side * s + way * (0.48 - ends + off(0.03))) + UP * (0.05 + 0.045 * row), rng.randf_range(0.1, 0.145), 0.035 if row > 0 else 0.12, side)
-	board(BOARDS, at + Vector3(-0.55, 0.08 + 0.045 * rows, off(0.05)), at + Vector3(0.55, 0.1 + 0.045 * rows, off(0.05)), 0.7, 0.02, Vector3.BACK)
-	lump(STONE, at + Vector3(0.1, 0.16 + 0.045 * rows, 0.05), Vector3(0.24, 0.14, 0.2), 0.06, 0.025)
+	board(BOARDS, at + Vector3(-0.55, 0.025 + 0.045 * rows, off(0.05)), at + Vector3(0.55, 0.045 + 0.045 * rows, off(0.05)), 0.7, 0.02, Vector3.BACK)
+	lump(STONE, at + Vector3(0.1, 0.105 + 0.045 * rows, 0.05), Vector3(0.24, 0.14, 0.2), 0.06, 0.025)
 	for i in 3:
 		var there := Vector3(rng.randf_range(0.55, 0.8) * (1.0 if i % 2 else -1.0), 0.02 + 0.01 * i, off(0.4))
 		board(TIMBER, there, there + Vector3(off(0.4), 0.0, 0.85), 0.12, 0.035, Vector3.RIGHT)
@@ -1129,11 +1145,11 @@ func _hoops(_how: Dictionary) -> void:
 func _sweepings(how: Dictionary) -> void:
 	var wide: float = how.get("wide", 0.8)
 	tint(Color(0.66, 0.5, 0.32), func() -> void: heap(MATTE, UP * -0.03, [Vector2(wide / 2.0, 0.0), Vector2(wide * 0.36, wide * 0.13), Vector2(wide * 0.16, wide * 0.23), Vector2(0.0, wide * 0.26)] as Array[Vector2], 0.42, 18, Vector3(rng.randf_range(0.9, 1.3), 0.9, rng.randf_range(0.75, 1.0)), 0.32))
-	for i in 95:
+	for i in 44:
 		var t := rng.randf() * rng.randf_range(1.0, 1.7)
 		var turn := rng.randf() * TAU
 		var at := Vector3(cos(turn), 0, sin(turn)) * wide * 0.5 * t + UP * maxf(wide * 0.26 * (1.0 - t * 1.02), 0.01)
-		tint(Color(0.82, 0.66, 0.44), func() -> void: ring(MATTE, at, rng.randf_range(0.014, 0.032), 0.006, off3(1.0).normalized(), rng.randf_range(0.5, 0.95), 3), 0.2)
+		tint(Color(0.82, 0.66, 0.44), func() -> void: ring(MATTE, at, rng.randf_range(0.018, 0.04), 0.008, off3(1.0).normalized(), rng.randf_range(0.5, 0.95), 3), 0.2)
 	solid_round(UP * -0.05, wide * 0.6, wide * 0.2)
 
 
@@ -1288,12 +1304,11 @@ func _cart(_how: Dictionary) -> void:
 ## Collars, bridles and traces on pegs, under a small roof.
 func _harness_rack(_how: Dictionary) -> void:
 	for x: float in [-1.0, 1.0]:
-		beam(Vector3(x * 0.85, -0.5, 0), Vector3(x * 0.85, 1.75, 0), 0.1, 0.1)
+		beam(Vector3(x * 0.85, -0.5, 0), Vector3(x * 0.85, 1.92, 0), 0.1, 0.1)
 		solid(Vector3(x * 0.85, 0.8, 0), Vector3(0.12, 2.0, 0.12))
 	for y: float in [1.1, 1.55]:
 		beam(Vector3(-0.95, y, 0), Vector3(0.95, y, 0), 0.1, 0.05)
-	for z: float in [-1.0, 1.0]:
-		board(BOARDS, Vector3(-1.1, 1.86, z * 0.17), Vector3(1.1, 1.86, z * 0.17), 0.4, 0.025, Vector3(0, -0.5 * z, 1))
+	gable_roof(BOARDS, 2.2, 0.3, 1.78, 1.92, 0.05)
 	for i in 5:
 		pole(TIMBER, PackedVector3Array([Vector3(-0.7 + 0.35 * i, 1.54, 0), Vector3(-0.7 + 0.35 * i, 1.58, 0.17)]), [0.018, 0.014], 6)
 	var leather := Color(0.24, 0.13, 0.07)
@@ -1432,8 +1447,7 @@ func _cheese_cage(_how: Dictionary) -> void:
 			if rng.randf() < 0.86:
 				tint(Color(0.82, 0.68, 0.38).lerp(Color(0.7, 0.58, 0.42), rng.randf()), func() -> void:
 					lathe(MATTE, Vector3(-0.35 + 0.35 * i, y + 0.013, off(0.06)), [Vector2(0.13, 0.0), Vector2(0.145, 0.02), Vector2(0.145, 0.1), Vector2(0.13, 0.12), Vector2(0.0, 0.122)], 16), 0.1)
-	for z: float in [-1.0, 1.0]:
-		board(BOARDS, Vector3(-0.72, 1.74, z * 0.2), Vector3(0.72, 1.74, z * 0.2), 0.48, 0.025, Vector3(0, -0.45 * z, 1))
+	gable_roof(BOARDS, 1.44, 0.35, 1.6, 1.76, 0.1)
 	# Withies, so close that nothing gets through but the wind.
 	for i in 14:
 		var x := -0.52 + 0.08 * i
@@ -1449,7 +1463,7 @@ func _cheese_cage(_how: Dictionary) -> void:
 func _goose_house(_how: Dictionary) -> void:
 	var half := Vector2(0.95, 0.7)
 	for side: String in ["back", "left", "right"]:
-		_board_wall(side, half, 0.95, 3.0)
+		_board_wall(side, half, func(_at: Vector2) -> float: return 0.95, INF, false)
 	for x: float in [-0.72, 0.72]:
 		board(BOARDS, Vector3(x, -0.3, half.y), Vector3(x, 0.92, half.y), 0.48, 0.025, Vector3.RIGHT)
 	board(BOARDS, Vector3(-0.5, 0.84, half.y), Vector3(0.5, 0.84, half.y), 0.2, 0.025)
