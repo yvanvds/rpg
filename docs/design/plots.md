@@ -14,6 +14,7 @@ is laid out. All 13 households of Honeywell have a plot (#495). They lie round t
 godot scenes/debug/house_look.tscn -- --house brindle --at gate      # or yard, garden, back, door: the places that the plot names
 godot scenes/debug/house_look.tscn -- --house brindle --slope 6      # on land that falls 6 degrees
 godot scenes/debug/house_look.tscn -- --house all                    # all of them, along a lane
+godot scenes/debug/house_look.tscn -- --town reedby                  # those of one town
 godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house alone
 godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
 ```

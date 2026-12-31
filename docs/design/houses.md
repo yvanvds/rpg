@@ -17,6 +17,7 @@ godot scenes/debug/house_look.tscn -- --house brindle           # another one, b
 godot scenes/debug/house_look.tscn -- --house brindle --at -4,9   # from a place before it: metres to the right of its middle, and to the front
 godot scenes/debug/house_look.tscn -- --house all               # all of them side by side along a lane, and one can go into each
 godot scenes/debug/house_look.tscn -- --house all --at quillwort   # the same, from before one of them
+godot scenes/debug/house_look.tscn -- --town reedby             # only the houses of one town, along the same lane; --at goes with it
 godot scenes/debug/house_look.tscn -- --at landing --hour 22    # in a room, by its id, at night
 godot scenes/debug/house_look.tscn -- --body tallest_elf        # or gnome, dwarf, human
 ```
@@ -321,7 +322,8 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **The sun itself** shines in through the windows as everywhere, with its shadows.
 - **Who stands in a room** gets the light of that room, by a probe for each.
 - **Godot has room for 64 of those probes**, counting every one that was drawn and is still in the world, and crashes when more are needed. Hiding one doesn't give its place back, only taking it out of the world does.
-  Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms (`House.lights_who_is_in`); the others keep the one that lights their rooms as seen through the windows.
+  Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms (`House.lights_who_is_in`); of the others only the 20 nearest (`Towns.MOST_SHOWN`) keep the one that lights their rooms as seen through the windows.
+  `house_look` does the same with all houses along its lane, so it never has more than about 30, however many towns there are (#523).
 - **What no roof stops**, such as the lights that fill in the shadows outside, goes out while the player is inside, so far as the
   room is darker than outside.
 - **A fire** ([`HearthFire`](../../scripts/world/hearth_fire.gd)) flickers and throws moving shadows, and its chimney smokes.

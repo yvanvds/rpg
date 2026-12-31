@@ -114,16 +114,43 @@ func test_all_houses_stand_along_a_lane() -> void:
 	assert_lt(absf(player.global_position.x - sallow.position.x), 12.0)
 
 
-## Godot crashes with more than 64 of them, also when they are hidden.
-func test_only_the_house_that_one_is_at_has_the_probes_of_its_rooms() -> void:
+func test_a_town_has_its_own_houses_along_the_lane() -> void:
+	var of := {}
+	for town: String in ["honeywell", "reedby"]:
+		var look := _open("--town %s" % town)
+		assert_eq(look.problem, "", town)
+		of[town] = look.houses.map(func(house: House) -> String: return house.name)
+	assert_has(of.honeywell, "hobday")
+	assert_does_not_have(of.honeywell, "plum")
+	assert_has(of.reedby, "plum")
+	assert_does_not_have(of.reedby, "hobday")
+	assert_eq(_open("--house all --town reedby --at plum").problem, "", "with the rest of what one can ask")
+	assert_ne(_open("--town reedby --at hobday").problem, "", "who is not of that town")
+
+
+## Godot crashes with more than 64 of them, also when they are hidden. With twice as many houses as there are, there are no more of them.
+func test_the_probes_do_not_grow_with_the_number_of_houses() -> void:
 	var look := _open("--house all")
 	var player: Player = look.get_node(^"Player")
-	for one: House in look.houses:
+	var built: Array[House] = look.houses.duplicate()
+	for one in built:
+		var more: House = (load("res://assets/houses/%s.scn" % one.name) as PackedScene).instantiate()
+		more.transform = one.transform.translated(Vector3(0.0, 0.0, 80.0))
+		look.add_child(more)
+		look.houses.append(more)
+	assert_gt(look.houses.size(), 64)
+	for one in built:
 		player.global_position = one.middle_of(one.rooms[0].id)
 		look._process(0.0)
 		var there: Array = look.houses.map(func(house: House) -> int: return house.find_children("*", "ReflectionProbe", true, false).size())
-		assert_eq(there[look.houses.find(one)], one.rooms.size() + 1, one.name)
-		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 60, "in all, at %s: Godot has room for 64" % one.name)
+		assert_eq(there[look.houses.find(one)], one.rooms.size() + 1, "the rooms light who is in them: %s" % one.name)
+		assert_eq(there.count(0), look.houses.size() - Towns.MOST_SHOWN, "only the nearest have any")
+		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 40, "in all, at %s: Godot has room for 64" % one.name)
+
+
+func test_no_more_probes_come_before_the_first_frame() -> void:
+	var look := _open("--house all")
+	assert_lt(look.find_children("*", "ReflectionProbe", true, false).size(), 40)
 
 
 func test_the_ground_is_dug_out_for_a_cellar() -> void:
@@ -138,6 +165,6 @@ func test_the_ground_is_dug_out_for_a_cellar() -> void:
 
 
 func test_it_says_what_it_does_not_know() -> void:
-	for arguments: String in ["--house nobody", "--house all --at nobody", "--at attic", "--body giant", "--wind storm_of_the_century", "--hour noon", "--sing loud"]:
+	for arguments: String in ["--house nobody", "--house all --at nobody", "--town nowhere", "--house brindle --town honeywell", "--at attic", "--body giant", "--wind storm_of_the_century", "--hour noon", "--sing loud"]:
 		var look := _open(arguments)
 		assert_ne(look.problem, "", arguments)
