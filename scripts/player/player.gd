@@ -54,8 +54,13 @@ const CAMERA_RISES_AT := 0.3
 const CAMERA_DIVE_SEC := 0.6
 ## How fast the camera goes back when what held it is gone: in a second to all but e^-this of it.
 const CAMERA_GOES_BACK := 2.5
-## When the player has been behind something for so long, such as the wall beside a door, the camera's eye comes from over the shoulder to where it sees them. Not at once: one passes many trees.
+## When the player has been behind something narrow for so long, the camera's eye comes from over the shoulder to where it sees them. Not at once: one passes many trees.
 const CAMERA_LOSES_SEC := 0.15
+## What hides them from there and also from this far to the side, in metres, is no tree but a wall: the eye keeps clear of its edge before that hides them (#514).
+const CAMERA_WALL: Array[float] = [1.3, 2.0]
+## How fast the eye comes from over the shoulder, and how fast it goes back there, as CAMERA_GOES_BACK. The edge of a wall comes nearer evenly, and at a walk the eye stays ahead of it.
+const CAMERA_COMES_ASIDE := 12.0
+const CAMERA_GOES_ASIDE := 6.0
 ## On its way through it skips this much on either side of the surface, in metres. Nearer, the
 ## surface would cut through the near plane, and one would see half of each side (#296).
 const CAMERA_CUT := 0.07
@@ -229,7 +234,7 @@ var _put_in_frame := -1
 @onready var _shoulder := _camera.h_offset
 ## How much nearer the camera is than it would be in the open, for what is behind the player; and how far away it is then.
 var _held_back := 0.0
-## For how long something is between them and the camera's eye.
+## For how long something is between them and where the camera's eye is over the shoulder.
 var _hidden_for := 0.0
 @onready var _drawn_reach := _spring_arm.spring_length
 @onready var _eye_shape := SphereShape3D.new()
@@ -604,8 +609,9 @@ func _place_camera(delta: float) -> void:
 	_camera.global_transform = Transform3D(turned, pivot + Vector3.UP * lift + turned.z * reach)
 	# Over the shoulder, but not in the wall beside them (#383). Away from it, it goes back slowly.
 	var aside := _free_aside(_camera.global_position, turned) if walks else _shoulder
-	var wanted := _seen_aside(pivot + Vector3.UP * lift, aside, delta) if walks else _shoulder
-	_camera.h_offset = minf(aside, lerpf(_camera.h_offset, wanted, 1.0 - exp(-6.0 * delta)) if delta > 0.0 else wanted)
+	var wanted := _seen_aside(pivot + Vector3.UP * lift, delta) if walks else _shoulder
+	var pace := CAMERA_COMES_ASIDE if wanted < _camera.h_offset else CAMERA_GOES_ASIDE
+	_camera.h_offset = minf(aside, lerpf(_camera.h_offset, wanted, 1.0 - exp(-pace * delta)) if delta > 0.0 else wanted)
 
 
 func _camera_step() -> Vector4:
@@ -668,22 +674,31 @@ func _free_aside(from: Vector3, turned: Basis) -> float:
 	return _shoulder * get_world_3d().direct_space_state.cast_motion(query)[0]
 
 
-## How far to the side the camera's eye should be, up to [param aside] or else all of [member _shoulder], to see the player's head at [param head]: less when they have been hidden for a while.
-func _seen_aside(head: Vector3, aside: float, delta: float) -> float:
+## How far to the side the camera's eye should be, up to [member _shoulder], to see the player's head at [param head]. The edge of a wall it keeps [constant CAMERA_EYE] clear of, always, so it comes in evenly
+## as they walk past a corner (#514); something narrow only counts when it has hidden them for a while.
+func _seen_aside(head: Vector3, delta: float) -> float:
 	var space := get_world_3d().direct_space_state
-	var sees := func(share: float) -> bool:
-		var eye := _camera.global_position + _camera.global_basis.x * aside * share
+	var sees := func(aside: float) -> bool:
+		var eye := _camera.global_position + _camera.global_basis.x * aside
 		return space.intersect_ray(PhysicsRayQueryParameters3D.create(head, eye, _spring_arm.collision_mask, [get_rid()])).is_empty()
-	if sees.call(1.0):
-		_hidden_for = 0.0
+	var is_hidden: bool = not sees.call(_shoulder)
+	var clear := _shoulder + CAMERA_EYE
+	var is_wall: bool = not sees.call(clear) and not CAMERA_WALL.any(sees)
+	_hidden_for = _hidden_for + delta if is_hidden else 0.0
+	if not is_wall and _hidden_for < CAMERA_LOSES_SEC:
 		return _shoulder
-	_hidden_for += delta
-	if _hidden_for < CAMERA_LOSES_SEC:
-		return _shoulder
-	for share: float in [0.7, 0.4]:
-		if sees.call(share):
-			return aside * share
-	return 0.0
+	if not sees.call(0.0):
+		return 0.0
+	# Where its edge is, to a few millimetres.
+	var free := 0.0
+	var blocked := _shoulder if is_hidden else clear
+	for i in 8:
+		var middle := (free + blocked) * 0.5
+		if sees.call(middle):
+			free = middle
+		else:
+			blocked = middle
+	return clampf(free - CAMERA_EYE, 0.0, _shoulder)
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them

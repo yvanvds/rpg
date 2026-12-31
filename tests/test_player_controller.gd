@@ -221,6 +221,38 @@ func test_the_camera_leaves_the_shoulder_when_it_does_not_see_the_player() -> vo
 	assert_almost_eq(camera.h_offset, shoulder, 0.02)
 
 
+## Close along the wall of a house and past its corner, which comes in between from the side (#514).
+func test_the_corner_of_a_wall_that_one_walks_past_never_hides_the_player() -> void:
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	var pivot: Node3D = _scene.get_node("%Player/CameraPivot")
+	var space := _player.get_world_3d().direct_space_state
+	# A lane of its own, beside the scene.
+	_put_block(Vector3(100.0, 0.0, 0.0), Vector3(20.0, 1.0, 40.0))
+	_put_block(Vector3(102.4, 2.0, -4.0), Vector3(4.0, 5.0, 8.0))
+	await _teleport(Vector3(99.95, 0.5, 4.0))
+	await wait_seconds(0.5)
+	assert_almost_eq(camera.h_offset, 0.6, 0.01, "over the shoulder at first")
+	var hidden := 0
+	var least := INF
+	var widest := 0.0
+	var was := camera.h_offset
+	var frame := Engine.get_physics_frames()
+	Input.action_press(&"move_forward")
+	while _player.global_position.z > -4.0 and Engine.get_physics_frames() - frame < 600:
+		var before := Engine.get_physics_frames()
+		await wait_process_frames(1)
+		var head := _player.get_drawn_place() + Vector3.UP * pivot.position.y
+		var query := PhysicsRayQueryParameters3D.create(head, camera.get_camera_transform().origin, 1, [_player.get_rid()])
+		hidden += 0 if space.intersect_ray(query).is_empty() else 1
+		least = minf(least, camera.h_offset)
+		widest = maxf(widest, (was - camera.h_offset) / maxi(Engine.get_physics_frames() - before, 1))
+		was = camera.h_offset
+	assert_lt(_player.global_position.z, -3.9, "it went past the corner")
+	assert_lt(least, 0.45, "the wall is where the eye would be")
+	assert_eq(hidden, 0, "frames in which the corner hid the player")
+	assert_lt(widest, 0.05, "and the eye did not jump aside")
+
+
 func test_camera_pitch_is_clamped() -> void:
 	_player.rotate_camera(Vector2(0, 100000))
 	assert_almost_eq(_player.camera_pitch, deg_to_rad(_player.min_pitch_deg), 0.0001)

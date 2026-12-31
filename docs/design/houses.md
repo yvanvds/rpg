@@ -323,8 +323,9 @@ the generator knows nothing of it.
 ## The camera
 
 In a narrow room the camera of the player, 3.5 m behind them, always has a wall, a post or a door frame in its way. It goes nearer at once, or it would be in the wall. Since
-#492 it **goes back slowly** (2.5 in a second), because in a passage it jumped to and fro all the time; and when a wall beside a door hides the player for longer than 0.15 s, its
-eye **comes from over the shoulder** to where it sees them. Both are in [`player.gd`](../../scripts/player/player.gd), so it does this everywhere.
+#492 it **goes back slowly** (2.5 in a second), because in a passage it jumped to and fro all the time; and its
+eye **comes from over the shoulder** to where it sees the player. Since #514 it does so **before the edge of a wall hides them**: it stays 15 cm clear of that edge, so it moves aside evenly while they walk past a
+corner or through a door. Only for something narrow, such as a post or a tree, does it wait until that has hidden them for 0.15 s, or it would sway all the way through a wood. All of it is in [`player.gd`](../../scripts/player/player.gd), so it does this everywhere.
 
 ## Doors
 
