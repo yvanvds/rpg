@@ -14,6 +14,8 @@ const SOLID_NOW := 12.0
 ## Where a house is drawn before one sees any, from the camera: under the ground, for so many frames.
 const WARMS_UP := Vector3(0.0, -34.0, -75.0)
 const WARM_FRAMES := 4
+## What may stand on the plots, of which the letters are drawn then.
+const WARM_LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?'\"()&+-–—’‘“”…"
 ## Of so many houses the rooms are shown at once, those of the nearest. Each lights them by a probe, and the rooms of the nearest one have one each for who is in them. Godot has room for 64 in a frame, of which
 ## caves and the water take some, and it crashes past that.
 const MOST_SHOWN := 20
@@ -94,7 +96,8 @@ func begin(who: Node3D, light_: WorldEnvironment) -> void:
 	_undimmed = House.undimmed(light_)
 
 
-## Draws one house for some frames where [param camera] can't see it, so that what the graphics card has to be made ready for is done before anybody comes to the first. That took a quarter of a second.
+## Draws one house for some frames where [param camera] can't see it, so that what the graphics card has to be made ready for is done before anybody comes to the first. That took a quarter of a second. And so
+## did the letters and the shader of what is written on the plots, when one came to the first plot with many words (#526).
 func warm_up(camera: Camera3D) -> void:
 	if _kinds.is_empty():
 		return
@@ -112,6 +115,11 @@ func warm_up(camera: Camera3D) -> void:
 		node.set_process(true)
 		(node as HearthFire).burns = 1.0
 	house.set_process(false)
+	if not plots.is_empty():
+		var written := Plot.new()
+		for bold: bool in [false, true]:
+			written.words.append({"text": WARM_LETTERS, "at": Transform3D.IDENTITY, "high": 0.05, "color": Color.BLACK, "bold": bold})
+		there.add_child(written)
 	for frame in WARM_FRAMES:
 		await get_tree().process_frame
 		if not is_inside_tree():

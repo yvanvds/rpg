@@ -3,7 +3,8 @@ extends Node3D
 ## What lies round a house (#495; docs/design/plots.md): its garden, its yard, and what stands round those. It stands where its [House] does and turned as that is, and tools/plots/plot_builder.gd makes it from
 ## data/plots/<household>.json and the ground that it is on.
 ##
-## What grows on it is kept as places, and drawn from here, because a MultiMesh that was made without a screen keeps nothing.
+## What grows on it is kept as places, and drawn from here, because a MultiMesh that was made without a screen keeps nothing. What is written on it is kept as words, and written from here, because [TownPlot] has a plot
+## made by another thread, and that must never make a Label3D (#526; docs/design/plots.md, "In the world").
 
 const PLANT := "res://assets/plants/%s.res"
 const FAR_PLANT := "res://assets/plants/%s_far.res"
@@ -17,11 +18,16 @@ const DRY := 0.05
 ## What a lantern gives at dusk.
 const LAMP := {"color": Color(1.0, 0.68, 0.36), "strength": 1.6, "reach": 7.0, "gone": 60.0}
 const FLAME := Vector2(0.035, 0.085)
+## What is written is in these letters, that are read with this script and so not while one walks; the words go at so many metres.
+const LETTERS: Font = preload(SignTree.FONT)
+const FAR_WORDS := 22.0
 
 @export var household := ""
 ## Each {"plant": its id, "places": five numbers for each: x, y, z, how it is turned, and how large it is}.
 @export var plants: Array[Dictionary] = []
 @export var lamps := PackedVector3Array()
+## Each {"text", "at": Transform3D, "high": metres of a capital, "color", "bold": whether they are [CutWords]}.
+@export var words: Array[Dictionary] = []
 ## Where one can stand on it, by what is there: "gate", "door", "yard", "garden"…
 @export var stands: Dictionary[String, Vector3] = {}
 ## All that people did there, the house included, seen from that: x and z.
@@ -41,6 +47,8 @@ func _ready() -> void:
 		_plant(kind.plant, kind.places)
 	for at in lamps:
 		_hang(at)
+	for word in words:
+		_write(word)
 	set_process(not lamps.is_empty())
 	_process(0.0)
 
@@ -94,6 +102,28 @@ func _plant(id: String, places: PackedFloat32Array) -> void:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			add_child(node)
+
+
+func _write(word: Dictionary) -> void:
+	var label: Label3D = CutWords.new() if word.get("bold", false) else Label3D.new()
+	label.text = word.text
+	if label is CutWords:
+		label.high = word.high
+	else:
+		label.font = LETTERS
+		label.font_size = 64
+		label.outline_size = 0
+		label.pixel_size = float(word.high) / 45.0
+	label.modulate = word.color
+	label.transform = word.at
+	label.double_sided = false
+	label.shaded = true
+	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	label.visibility_range_end = FAR_WORDS
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	label.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(label)
 
 
 func _hang(at: Vector3) -> void:

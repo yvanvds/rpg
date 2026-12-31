@@ -3,7 +3,7 @@ extends "res://tests/towns_test.gd"
 ## house in a fence of its own and a street that leads to it.
 ##
 ## - One walks along the street, opens the gate with the key, and stands before the front door.
-## - The plot comes and goes with the player.
+## - The plot comes and goes with the player, and what is written on it is made by no other thread (#526).
 ## - The town's places are in the list, and a house is seen from before its gate.
 ## - Grass grows by the map of the town.
 
@@ -12,6 +12,7 @@ const STREET := [Vector2(-17, 21), Vector2(-8, 19.5), Vector2(1, 18.6)]
 const PLOT := {
 	"household": "hobday", "town": "honeywell",
 	"edge": [{"kind": "rails", "closed": true, "line": [[0.6, 15.0], [11.8, 13.6], [14.0, 1.0], [12.6, -12.4], [-3.0, -14.6], [-14.0, -11.0], [-13.0, 9.2]], "gates": [{"at": [0.6, 15.0], "kind": "bars", "wide": 1.6}]}],
+	"things": [{"thing": "label", "at": [9.0, -6.0], "how": {"text": "LEEKS"}}],
 	"stands": {"gate": [0.6, 16.6], "door": [1.0, 7.0]},
 }
 const GRASS := 0.5
@@ -77,6 +78,37 @@ func test_one_comes_along_the_street_and_in_by_the_gate() -> void:
 	assert_true(gate.is_open, "the key opens it")
 	assert_eq(await _walk_to(plot.stands.door), "", "and one stands before the front door")
 	assert_lt(house.away_from(player.global_position.x, player.global_position.z, 8.0), 4.0)
+
+
+## A Label3D that is set outside the tree has the main thread draw it, also while another thread is still making it. Both then wrote in it, and now and then that gave an error or a crash.
+func test_what_is_written_on_it_is_made_when_it_comes_into_the_world() -> void:
+	await _start("with", "honeywell_green")
+	var plot := _continent.towns.plot_of("hobday")
+	await wait_until(func() -> bool: return plot._made != null or plot.plot != null, 10.0)
+	var by_a_thread: Plot = autofree((load(plot._path) as PackedScene).instantiate())
+	assert_eq(by_a_thread.find_children("*", "Label3D", true, false), [], "a thread makes no words")
+	await wait_until(func() -> bool: return plot.plot != null, 10.0)
+	var written := plot.plot.find_children("*", "Label3D", true, false)
+	assert_eq(written.map(func(label: Label3D) -> String: return label.text), ["LEEKS"])
+	assert_gt(written[0].get_aabb().size.x, 0.01, "and one can read them")
+
+	var with_words := Node3D.new()
+	with_words.add_child(Label3D.new())
+	assert_string_contains(Finish.problem_of(with_words), "Label3D")
+	with_words.free()
+	assert_eq(Finish.problem_of(by_a_thread), "")
+
+
+func test_the_letters_are_drawn_before_one_comes_to_a_plot() -> void:
+	await _start("with", "honeywell_green")
+	_continent.towns.warm_up(_continent.player.get_node(^"%Camera3D"))
+	var labels := (_continent.towns.get_children().back() as Node).find_children("*", "Label3D", true, false)
+	assert_eq(labels.map(func(label: Label3D) -> bool: return label is CutWords), [false, true], "the plain ones and the bold ones")
+	for label: Label3D in labels:
+		for letter in "LEEKS":
+			assert_string_contains(label.text, letter)
+	await wait_process_frames(Towns.WARM_FRAMES + 2)
+	assert_eq(_continent.towns.find_children("WarmsUp*", "", false, false), [], "and then they are gone")
 
 
 func test_it_comes_and_goes_with_the_player() -> void:

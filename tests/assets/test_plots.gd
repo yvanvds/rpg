@@ -118,6 +118,11 @@ func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file(
 	assert_eq(kept.stands, first.stands)
 	assert_eq(kept.find_children("*", "CollisionShape3D", true, false).size(), first.find_children("*", "CollisionShape3D", true, false).size())
 	assert_eq(kept.find_children("*", "HouseDoor", true, false).size(), 1)
+	# What is written is not in it: another thread makes a plot from its file, and may make no Label3D (#526).
+	assert_true(kept.words.any(func(word: Dictionary) -> bool: return word.text == "LEEKS"))
+	assert_eq(kept.words, first.words)
+	assert_eq(kept.find_children("*", "Label3D", true, false), [])
+	assert_eq(first.find_children("*", "Label3D", true, false).size(), first.words.size())
 
 
 ## A plot may have no house, and something on it may move by itself (#498): that is there again when it comes out of a file, with its parts and what was said of them.
