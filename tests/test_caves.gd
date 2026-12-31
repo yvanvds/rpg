@@ -296,3 +296,17 @@ func test_the_light_from_outside_ends_in_the_cave() -> void:
 	assert_almost_eq(chamber.ambient_color.get_luminance(), Cave.LEAST_LIGHT.get_luminance(), 0.01, "nor on what stands in it")
 	assert_gt((probes.front() as ReflectionProbe).ambient_color.get_luminance(), 1.5 * chamber.ambient_color.get_luminance(), "and some near the mouth")
 	assert_eq(caves.daylight_at(Vector3(START.x, 20, START.y)), 1.0)
+
+
+## A light with shadows has the whole world's trees drawn once more, from however far (#522).
+func test_the_lamps_cost_nothing_from_afar() -> void:
+	await _start(CharacterAppearance.preset("human"))
+	var with_shadows := _cave().find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.shadow_enabled)
+	assert_eq(with_shadows.size(), Shape.data().lamps.size(), "the lamps")
+	assert_gt(with_shadows.size(), 0)
+	for lamp: OmniLight3D in with_shadows:
+		assert_true(lamp.distance_fade_enabled)
+		var gone := lamp.distance_fade_begin + lamp.distance_fade_length
+		assert_lt(gone, Cave.FAR, "it is out before the mouth is painted dark")
+		assert_gt(lamp.distance_fade_begin, 80.0, "but not where one sees its light")
+		assert_gte(lamp.distance_fade_shadow, gone, "and till then it does not shine through the rock")

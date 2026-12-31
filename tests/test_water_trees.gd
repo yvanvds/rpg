@@ -113,6 +113,21 @@ func test_the_fire_lights_the_ground_at_night_and_is_never_still() -> void:
 	assert_lt(fire.light_energy, 0.5 * FireLight.STRENGTH, "by day the sun leaves little of it")
 
 
+## They have all that grows drawn once more (#522).
+func test_its_shadows_are_gone_from_afar_and_its_light_is_not() -> void:
+	var fire := _field.fire
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.make_current()
+	for at: Array in [[10.0, 1.0], [FireLight.SHADOWS.x - 2.0, 1.0], [lerpf(FireLight.SHADOWS.x, FireLight.SHADOWS.y, 0.5), 0.5], [FireLight.SHADOWS.y + 2.0, 0.0], [10.0, 1.0]]:
+		camera.global_position = BUSH + Vector3(at[0], FireLight.HIGH, 0.0)
+		await wait_process_frames(2)
+		assert_almost_eq(fire.shadow_opacity, at[1] as float, 0.02, "from %.0f m" % at[0])
+		assert_eq(fire.shadow_enabled, at[1] > 0.0, "and it draws none that one can't see, from %.0f m" % at[0])
+		assert_true(fire.visible)
+	assert_gt(fire.distance_fade_begin, 2.0 * FireLight.SHADOWS.y)
+
+
 func test_the_flames_and_their_light_rise_and_sink_together() -> void:
 	var fire := _field.fire
 	var flames := fire._flames
