@@ -20,6 +20,8 @@ var terrain: Terrain3D
 var _meshes: Array[Mesh] = []
 var _lists: Array[RID] = []
 var _instances: Array[RID] = []
+## The kinds that a light in the open has in its shadows ([method let_lights_have]).
+var _in_light: Dictionary[int, bool] = {}
 ## How many surfaces each has.
 var _surfaces := PackedInt32Array()
 var _before_draw := BeforeDraw.new()
@@ -51,6 +53,8 @@ func add(mesh: Mesh, room: int, scenario: RID, is_shadow: bool) -> void:
 	RenderingServer.instance_set_custom_aabb(instance, AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5))
 	RenderingServer.instance_geometry_set_cast_shadows_setting(instance,
 			RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_shadow else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+	if is_shadow:
+		RenderingServer.instance_set_layer_mask(instance, ListShadows.LAYER)
 	_meshes.append(mesh)
 	_lists.append(list)
 	_instances.append(instance)
@@ -71,8 +75,25 @@ func free_all() -> void:
 	_lists.clear()
 	_meshes.clear()
 	_surfaces.clear()
+	_in_light.clear()
 	_before_draw.forget()
 	RenderingServer.call_on_render_thread(_take_down)
+
+
+## Has the lights in the open ([method ListShadows.have_near]) throw the shadows of these kinds, by their numbers, and of the pictures when there are any; and of no others.
+func let_lights_have(kinds: Dictionary[int, bool]) -> void:
+	if _lists.is_empty():
+		return
+	for kind: int in _in_light.merged(kinds):
+		if (kind in kinds) != (kind in _in_light):
+			_have_shadow(OF_KIND * kind + OF_KIND - 1, kind in kinds)
+	if shared > 0 and kinds.is_empty() != _in_light.is_empty():
+		_have_shadow(_lists.size() - 1, not kinds.is_empty())
+	_in_light = kinds
+
+
+func _have_shadow(list: int, near: bool) -> void:
+	RenderingServer.instance_set_layer_mask(_instances[list], ListShadows.LAYER | (ListShadows.NEAR_LAYER if near else 0))
 
 
 ## Fills the lists anew, for the next frame that is drawn: [param numbers] are those of the Field, and [param kinds] has the

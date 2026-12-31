@@ -66,6 +66,7 @@ func _init(piece: GearPiece = null) -> void:
 	light.shadow_enabled = true
 	light.shadow_bias = 0.05
 	light.shadow_caster_mask = 0xFFFFFFFF & ~RENDER_LAYER
+	ListShadows.have_near(light)
 	# Global illumination follows a light only after a while: it would leave a trail.
 	light.light_bake_mode = Light3D.BAKE_DISABLED
 	light.light_volumetric_fog_energy = 0.4

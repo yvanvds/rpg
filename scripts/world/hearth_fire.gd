@@ -45,6 +45,7 @@ func _ready() -> void:
 	_light.light_size = 0.12
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.05
+	ListShadows.leave_out(_light)
 	_light.distance_fade_enabled = true
 	_light.distance_fade_begin = gone - fades
 	_light.distance_fade_length = fades

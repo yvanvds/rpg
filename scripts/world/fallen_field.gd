@@ -38,6 +38,8 @@ var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
 var _pieces := PackedFloat32Array()
 var _lists := TreeLists.new()
 var _constants: Array[PackedByteArray] = []
+## The lights in which their shadows are, but for the sun.
+var _shadow_lights := ListShadows.new()
 ## Of each kind: its meshes, from the most to the least detail, the shapes that are solid of it, which all its pieces share, and the middle and the reach of all of it.
 var _levels: Array[Array] = []
 var _shapes: Array[Array] = []
@@ -227,8 +229,27 @@ func _load() -> void:
 
 ## Lists anew what the camera sees: [param numbers] are those of the Field in trees.glsl.
 func fill(numbers: PackedByteArray) -> void:
-	if not _lists.is_empty():
-		_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+	if _lists.is_empty():
+		return
+	_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+	if _shadow_lights.look(get_tree()):
+		_lists.let_lights_have(kinds_in_light(_shadow_lights.lights))
+
+
+## The kinds, by their numbers, of which a piece can be in one of these [param lights], as [member ListShadows.lights] has them. Not those that draw themselves.
+func kinds_in_light(lights: Array[Vector4]) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
+	for light in lights:
+		var here := Vector2(light.x, light.z)
+		for piece in _reaching(Vector3(light.x, light.y, light.z), light.w):
+			var kind := _number_of_kind(piece)
+			if kind in found:
+				continue
+			var at := piece * NUMBERS
+			var reach := light.w + (_middles[kind].length() + _reaches[kind]) * _pieces[at + 3] * maxf(_pieces[at + 8], 1.0)
+			if here.distance_to(Vector2(_pieces[at], _pieces[at + 2])) < reach and _share(kind) > 0.0:
+				found[kind] = true
+	return found
 
 
 ## How many were drawn in the last frame: [with each level of detail, shadows]. It waits for the GPU: for tools and tests.
@@ -250,6 +271,7 @@ func _enter_tree() -> void:
 
 func _set_quality() -> void:
 	_lists.free_all()
+	_shadow_lights.forget()
 	if not _begun or not is_inside_tree() or not is_visible_in_tree() or RenderingServer.get_rendering_device() == null:
 		return
 	_constants.clear()

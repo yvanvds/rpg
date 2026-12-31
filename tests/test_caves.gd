@@ -299,7 +299,7 @@ func test_the_light_from_outside_ends_in_the_cave() -> void:
 	assert_eq(caves.daylight_at(Vector3(START.x, 20, START.y)), 1.0)
 
 
-## A light with shadows has the whole world's trees drawn once more, from however far (#522).
+## A light with shadows costs from however far (#522), and by itself it has all the trees of the world drawn six times more (#524).
 func test_the_lamps_cost_nothing_from_afar() -> void:
 	await _start(CharacterAppearance.preset("human"))
 	var with_shadows := _cave().find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.shadow_enabled)
@@ -311,6 +311,8 @@ func test_the_lamps_cost_nothing_from_afar() -> void:
 		assert_lt(gone, Cave.FAR, "it is out before the mouth is painted dark")
 		assert_gt(lamp.distance_fade_begin, 80.0, "but not where one sees its light")
 		assert_gte(lamp.distance_fade_shadow, gone, "and till then it does not shine through the rock")
+		assert_eq(lamp.shadow_caster_mask & (ListShadows.LAYER | ListShadows.NEAR_LAYER), 0, "and from near by it has none of the trees drawn (#524)")
+		assert_ne(lamp.shadow_caster_mask & Cave.RENDER_LAYER, 0, "but the rock")
 
 
 ## The walk on the continent (scenes/debug/world_walk.tscn) at an hour that one asks for (#525).

@@ -3674,6 +3674,44 @@ other effects on, before → after:
 | The southern shore at a slant, from 50 m up | 9.1 → 9.3 |
 | Mirrormere, at eye level | 7.5 → 7.6 |
 
+### The shadows of lamps and fires
+
+The trees, the rocks and the plants are drawn in lists, one for each kind and level of detail, as [the trees](#the-trees) are. To the renderer each list is one thing, as large as the world, so it was within reach of every light. A light with
+shadows draws what is within its reach once for each of six sides, and so each lamp and each fire had all kinds of the world drawn six times more: about 5,500 draw calls, whatever stood round it (#524).
+
+Now every light with shadows, but for the sun, says where it is ([`ListShadows`](../../scripts/world/list_shadows.gd)):
+
+| | What it has in its shadows | Which do |
+|---|---|---|
+| `leave_out(light)`, in a house or in a cave | nothing of the lists: none of that stands there | the fires in [the hearths](houses.md#the-light-in-the-rooms), the lamps of [a cave](#a-cave) |
+| `have_near(light)`, out in the open | the plants, and the kinds of trees, bushes, dead wood, rocks and wonders of which one stands within its reach | the player's [lantern](day-and-night.md#the-lantern), the light of the burning bush |
+
+- **A new light with shadows has to call one of the two.** [`tests/test_list_shadows.gd`](../../tests/test_list_shadows.gd) fails on a script or a scene that turns shadows on and doesn't. A light without shadows needs neither.
+- **All else** (walls, furniture, people, the ground, the plants of a garden) is left out by the renderer itself where it is out of reach, so it needs nothing.
+- **Which kinds are near** is looked up on the CPU, by each field for its own, when a light has gone a metre, comes on or goes out. That takes about 0.1 ms, for all fields together. It looks a metre farther than the light reaches, and to the end of
+  the widest crown, so a shadow is there before the light gets to it.
+- **It works by render layers**: what is listed and throws a shadow is on `ListShadows.LAYER` (16), and what a light in the open has also on `NEAR_LAYER` (15). A light leaves out the first or both with its `shadow_caster_mask`. The other layers in
+  use are 17 (what is outside on a house), 18 (who carries a lantern), 19 (the inside of a cave or a house) and 20 (the water); a camera sees 20.
+
+**The shadows are the same as before.** The same frame, drawn both ways, differs in no pixel on Medium before the cave, in the mead house, by the burning bush and in two woods at night with the lantern. With the owner's effects it differs in
+0.002 to 0.022 % of the pixels, and the same frame drawn twice in as many. While the player walked (with the lantern through two woods and into the cave to its chamber, without it into the cave again and past the burning bush, and in and round the houses), 3 of
+269 frames had a spot that differed, too small to see: the end of a beam, a window and the edge of the player.
+
+**What it costs**: draw calls, and the time of a whole frame in ms, as it was, as it is, and with the shadows of these lights switched off. The player stands still; in the cave, somebody who walks adds up to 350 calls. The middle one of 3 turns, on an
+RTX 5070 Laptop on 2026-12-31, with other work on the machine (a load of 3 to 17 on 24 cores):
+
+| Where | Draw calls | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+|---|---|---|---|
+| Before the cave, by day, 3 lamps | 23,617 → 6,845; 6,845 | 17.2 → 9.2; 9.1 | 28.6 → 27.5; 27.4 |
+| In the mead house by the hearth, 21:00, 4 fires | 31,261 → 9,061; 7,753 | 26.6 → 13.5; 7.5 | 33.2 → 21.5; 17.0 |
+| By the burning bush, at night | 12,578 → 7,322; 7,036 | 10.1 → 8.5; 7.8 | 24.1 → 23.7; 22.6 |
+| In a wood with the lantern (`-1100,-980`) | 12,312 → 7,134; 6,762 | 9.6 → 9.4; 8.4 | 24.4 → 24.1; 22.8 |
+| In a dense wood with the lantern (`-878,-2052`) | 12,361 → 7,261; 6,782 | 10.5 → 10.2; 8.9 | 26.3 → 26.2; 24.4 |
+
+So it helps most where the frame waited for the CPU: in the houses and at the cave. In the woods it waits for the GPU, and there only the CPU has less to do. The GPU's own time saves little: 17.2 → 16.3 ms by the hearth, with the owner's effects and a
+frame every 60 ms for both. Compare it only so: at full speed, where the frames come faster than before, the same measurement gave 17.2 → 20.7. Most of the 7,000 draw calls that are left are lists too, for the camera and the sun, of kinds that
+stand nowhere near (#527).
+
 ### The game on the continent
 
 **Decided by the owner on 2026-12-26 (#378): the game starts on the continent**, and
@@ -4119,9 +4157,9 @@ mine entrances and the like. Why this cave was made is a story still to be writt
   - the sun's shadows get whole and the fill lights go out by where the player is.
 
   By day and at night it looks nearly the same with SDFGI as without. A little light is left where there is none (`LEAST_LIGHT`), or one would see nothing at all.
-- **A lamp with shadows costs from everywhere** (#522): each has the trees and the grass of the whole world drawn once more, about 5,600 draw calls, as soon as it is in the
-  direction one looks, however far away. So it needs a distance at which it goes out. The [lamps of a cave](../../scenes/world/cave_lamp.tscn) go out from 90 to 120 m from the eye; from the
-  land before the mouth one sees nothing of their light anyway. They have their shadows until they are out, or they would shine through the rock.
+- **A lamp with shadows needs a distance at which it goes out** (#522), or it costs as soon as it is in the direction one looks, however far away. The [lamps of a cave](../../scenes/world/cave_lamp.tscn) go
+  out from 90 to 120 m from the eye; from the land before the mouth one sees nothing of their light anyway. They have their shadows until they are out, or they would shine through the rock. What they have in
+  those is under [The shadows of lamps and fires](#the-shadows-of-lamps-and-fires).
 - **The camera** looks 60 cm past the player's shoulder, and in a passage 2 m wide that was inside the wall. It now
   keeps clear of what is beside it, everywhere ([Camera and controls](player-character.md#camera-and-controls)). With that a dwarf and the tallest elf
   walk through without the camera ever in the rock.
