@@ -18,13 +18,16 @@ extends Node3D
 ##     godot scenes/debug/house_look.tscn -- --house brindle --plot none    # without it
 ##     godot scenes/debug/house_look.tscn -- --house beehive_museum --at 9 --look 90   # a plot that has no house (#498), from one of its places, looking east: 0 is north
 ##
+##     godot scenes/debug/house_look.tscn -- --at 2.1,3.05,-1.4 --look 80 --pitch -10 --zoom 2 --body elf,1.02   # exactly there, and so (exact_view.gd)
+##
 ## A house of a town on a lake (#500) has the lake round it, or at its back, as its plot says.
 ##
-## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door, and Esc the settings (#520).
+## H goes on to the next hour, B to the next body, V to the next wind, and F shows where the furniture has its place. The usual key opens a door, and Esc the settings (#520). F2 writes down what is wrong there ([PlaytestNotes], #534).
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
-const USAGE := "-- [--house ID|all] [--town TOWN] [--at ROOM|PLACE|front|back|left|right|X,Z|HOUSE] [--hour HOUR]... [--body BODY] [--wind LEVEL] [--slope DEGREES] [--plot ID|none] [--look DEGREES]"
+const ExactView := preload("res://scripts/debug/exact_view.gd")
+const USAGE := "-- [--house ID|all] [--town TOWN] [--at ROOM|PLACE|front|back|left|right|X,Z|X,Y,Z|HOUSE] [--hour HOUR]... [--body BODY|RACE[,HEIGHT]] [--pitch DEGREES] [--zoom METRES] [--facing DEGREES] [--wind LEVEL] [--slope DEGREES] [--plot ID|none] [--look DEGREES]"
 const HOUSE := "res://assets/houses/%s.scn"
 ## What says of which town a house is.
 const ABOUT := "res://data/houses/%s.json"
@@ -83,6 +86,8 @@ var houses: Array[House] = []
 var plots: Dictionary[House, Plot] = {}
 ## What is wrong with the arguments, or "".
 var problem := ""
+## What the owner writes down while playing (#534), or null in a release.
+var notes: PlaytestNotes
 
 var _hours: Array[float] = []
 var _body := "human"
@@ -97,9 +102,10 @@ var _stands_on := Rect2()
 
 
 func _ready() -> void:
-	var asked := {"--house": [""], "--town": [""], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""], "--look": [""]}
+	notes = PlaytestNotes.add_to(self)
+	var asked := {"--house": [""], "--town": [""], "--at": ["front"], "--hour": [], "--body": ["human"], "--wind": ["breeze"], "--slope": ["0"], "--plot": [""], "--look": [""], "--pitch": [], "--zoom": [], "--facing": []}
 	for i in range(0, arguments.size(), 2):
-		if i + 1 >= arguments.size() or not asked.has(arguments[i]) or arguments[i] == "--hour" and not arguments[i + 1].is_valid_float():
+		if i + 1 >= arguments.size() or not asked.has(arguments[i]) or arguments[i] in ["--hour", "--pitch", "--zoom", "--facing"] and not arguments[i + 1].is_valid_float():
 			problem = "it does not know %s" % " ".join(arguments.slice(i, i + 2))
 		elif arguments[i] == "--hour":
 			asked["--hour"].append(arguments[i + 1])
@@ -117,7 +123,7 @@ func _ready() -> void:
 		problem = "--town shows all houses of a town, not only %s" % id
 	elif problem.is_empty() and not ResourceLoader.exists(HOUSE % id) and PlotBuilder.read(id).get("house", "") != "none":
 		problem = "there is no house %s" % id
-	if not BODIES.has(asked["--body"][0]):
+	if not BODIES.has(asked["--body"][0]) and ExactView.body_of(asked["--body"][0]) == null:
 		problem = "there is no body %s" % asked["--body"][0]
 	if not Wind.LEVELS.has(asked["--wind"][0]):
 		problem = "there is no wind %s" % asked["--wind"][0]
@@ -173,11 +179,21 @@ func _ready() -> void:
 	_process(0.0)
 	if asked["--body"][0] != "human":
 		be(asked["--body"][0])
+	var view := {}
+	for flag: String in ["--pitch", "--zoom", "--facing"]:
+		if not asked[flag].is_empty():
+			view[flag] = asked[flag][0]
+	ExactView.set_view(_player, view)
+	if notes != null:
+		notes.begin(_player)
 
 
-## Gives the player that [param body], one of [constant BODIES].
+## Gives the player that [param body], one of [constant BODIES] or a race with a height (exact_view.gd).
 func be(body: String) -> void:
 	_body = body
+	if not BODIES.has(body):
+		_player.set_appearance(ExactView.body_of(body))
+		return
 	var race: String = BODIES[body][0]
 	var look := CharacterAppearance.preset(race)
 	if BODIES[body][1] >= 0.0:
@@ -318,6 +334,9 @@ func _process(_delta: float) -> void:
 
 ## [where one stands, and the way one looks] for the [param place], a room or a side of the house; [] when there is none.
 func _place_of(place: String) -> Array:
+	var exact := ExactView.place_of(place)
+	if exact != Vector3.INF:
+		return [exact, Vector3.FORWARD]
 	if houses.size() == 1 and plots.has(house) and plots[house].stands.has(place):
 		var there := plots[house].stands[place]
 		var from := _all_of(house)
@@ -350,6 +369,61 @@ func _place_of(place: String) -> Array:
 			var stands: Vector3 = room.stands
 			return [stands + Vector3.UP * 0.05, Vector3.LEFT if box.size.x > box.size.z else Vector3.FORWARD]
 	return []
+
+
+## For a note (#534): where [param at] is: "house" and "room", and with [param whole] also "plot", and the house that it is at most a metre from.
+func note_place(at: Vector3, whole: bool) -> Dictionary:
+	var found := {}
+	for one in houses:
+		var id := _id_of(one)
+		var room := one.room_at(at)
+		if room >= 0:
+			found.house = id
+			found.room = "%s.%s" % [id, one.rooms[room].id]
+		elif whole and not one.rooms.is_empty() and not found.has("house") and _all_of(one).grow(1.0).has_point(one.to_local(at)):
+			found.house = id
+		var here := one.to_local(at)
+		if whole and plots.has(one) and plots[one].reaches.has_point(Vector2(here.x, here.z)):
+			found.plot = id
+	return found
+
+
+func note_is_ground(at: Vector3) -> bool:
+	return at.y < (ground_at(Vector2(at.x, at.z)) if houses.size() == 1 else 0.0) and not houses.any(func(one: House) -> bool: return one.room_at(at) >= 0)
+
+
+## What else a note says of here.
+func note_facts() -> Dictionary:
+	var clock := get_node(^"/root/GameClock")
+	return {
+		"goes": "Diving" if _player.diving else "Swimming" if _player.swimming else "On foot",
+		"clock": {"hour": clock.hour, "time": clock.format_time()},
+		"weather": {"wind": snappedf(_wind.strength, 0.01), "wind_is": Wind.level_of(_wind.strength)},
+		"body": _body,
+	}
+
+
+## The arguments that put one back here: those that it was started with, but for where and when.
+func note_command() -> Array[String]:
+	var there := ExactView.of(_player)
+	there["--body"] = _body
+	there["--hour"] = "%.2f" % get_node(^"/root/GameClock").hour
+	there["--wind"] = Wind.LEVELS.find_key(_wind.fixed)
+	var words: Array[String] = []
+	for i in range(0, arguments.size(), 2):
+		if not there.has(arguments[i]):
+			words.append_array([arguments[i], arguments[i + 1]])
+	for flag in there:
+		words.append_array([flag, there[flag]])
+	return words
+
+
+## The house that [param one] is, by its household.
+func _id_of(one: House) -> String:
+	if houses.size() > 1:
+		return one.name
+	var at := arguments.find("--house")
+	return arguments[at + 1] if at >= 0 else FIRST
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

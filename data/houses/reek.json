@@ -8,7 +8,7 @@
 		"house": {"kept": 0.2, "smoked": true, "hearth": "arch", "stair_side": "stones", "stair_rail": "sticks", "stair_steps": "boards", "hearth_side": "left"},
 		"kitchen": {"deep": 5.4, "long": 7.6, "pitch": 1.36, "walls": 2.6, "eaves": 0.7, "ends": {"left": "half_hip"}, "chimney": "clay"},
 		"chamber": {"long": 3.5},
-		"jabezs_loft": {"stair_up": "left"},
+		"jabezs_loft": {"stair_at": "right", "stair_up": "back"},
 		"smokehouse": {"deep": 5.2, "long": 6.0, "walls": 4.6, "pitch": 1.5, "eaves": 0.6, "hearth": "hood", "chimney": "wide", "ends": {"right": "hip"}, "from": -0.4}
 	}
 }

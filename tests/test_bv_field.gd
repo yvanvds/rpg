@@ -30,6 +30,23 @@ func test_a_text_shows_its_example_and_tells_each_letter() -> void:
 	assert_false(input.editable)
 
 
+func test_an_area_holds_several_lines_and_tells_each_letter() -> void:
+	var field := _add(BvField.create_area("Note", "What is wrong", 96.0))
+	watch_signals(field)
+	var input := field.control as TextEdit
+	assert_eq(input.placeholder_text, "What is wrong")
+	field.value = "one"
+	assert_signal_not_emitted(field, "changed")
+	input.grab_focus()
+	input.set_caret_column(3)
+	input.insert_text_at_caret("\ntwo")
+	await wait_process_frames(1)
+	assert_eq(field.value, "one\ntwo")
+	assert_signal_emitted_with_parameters(field, "changed", ["one\ntwo"])
+	field.disabled = true
+	assert_false(input.editable)
+
+
 func test_a_select_shows_its_value_and_tells_a_choice() -> void:
 	var field := _add(BvField.create_select("Shadow quality", CHOICES, "How sharp."))
 	var label: Label = field.get_node("Label")

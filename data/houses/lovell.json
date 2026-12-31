@@ -6,8 +6,9 @@
 	"hearths": "evening",
 	"built": {
 		"house": {"kept": 0.4, "hearth": "clay", "stair_side": "boards", "stair_rail": "rope", "stair_steps": "boards"},
-		"kitchen": {"deep": 5.2, "long": 7.0, "pitch": 1.28, "walls": 2.6, "eaves": 0.75, "ends": {"right": "half_hip", "left": "hip"}, "chimney": "clay"},
+		"kitchen": {"deep": 5.2, "long": 7.0, "pitch": 1.28, "walls": 2.6, "eaves": 0.75, "ends": {"right": "half_hip"}, "chimney": "clay"},
 		"chamber": {"long": 3.4},
+		"asas_loft": {"stair_at": "left", "stair_up": "front"},
 		"net_room": {"clad": {"back": "tar"}}
 	}
 }

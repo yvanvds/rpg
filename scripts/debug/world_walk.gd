@@ -9,6 +9,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
 ##     godot scenes/debug/world_walk.tscn -- --at old_grove              # so are the settlements
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
+##     godot scenes/debug/world_walk.tscn -- --at 1200,41.5,-300 --pitch -10 --zoom 3 --body gnome   # exactly there, and so (exact_view.gd); with --fly in flight
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
 ##     godot scenes/debug/world_walk.tscn -- --no-grass                  # the bare ground
@@ -24,13 +25,14 @@ extends Node3D
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places, with a search bar.
 ## G takes the grass away and brings it back. V goes from the wind that the clock gives to a calm, a breeze and so on to
-## a storm, and back.
+## a storm, and back. F2 writes down what is wrong there ([PlaytestNotes], #534).
 ## Without a built world it says how to build one.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--no-fields] [--no-towns] [--wind LEVEL|0..1] [--hour HOUR]"
+const ExactView := preload("res://scripts/debug/exact_view.gd")
+const USAGE := "-- [--at PLACE|X,Z|X,Y,Z] [--look DEGREES] [--pitch DEGREES] [--zoom METRES] [--facing DEGREES] [--body RACE[,HEIGHT]] [--fly] [--world DIR] [--no-grass] [--no-trees] [--no-rocks] [--no-wonders] [--no-meadows] [--no-fields] [--no-towns] [--wind LEVEL|0..1] [--hour HOUR]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -48,6 +50,13 @@ const SEE := 30000.0
 const ABOVE := 0.5
 ## A body this far under the ground has fallen through it.
 const FALLEN := 2.0
+## Metres that a place on foot may be under the ground, or above water, before the player is put down there anew: the ground is another one, from a later build.
+const OFF_GROUND := 0.3
+## Who is so much above something solid stands on it.
+const STANDS_ON := 0.4
+## The nearest places that a note names, and how far from a wall one is by a house.
+const NOTED_PLACES := 3
+const BY_WALL := 1.5
 ## Who is put down comes from so many metres above the ground: higher than any stone, and in a cave
 ## under its roof.
 const PUT_FROM := 2.5
@@ -94,6 +103,10 @@ const CLEAR_OF_TRUNKS := 2.0
 @export var wind_strength := NAN
 ## The hour that it stays, 0 to 24; the light of a clear day if not a number.
 @export var hour := NAN
+## How the player stands and looks there, beside [member look]: the flags of exact_view.gd that were given, with their values.
+@export var view := {}
+## In flight, at a [member start] of "x,y,z".
+@export var in_flight := false
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -135,6 +148,8 @@ var towns: Towns
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
 var loose: LooseGround
+## What the owner writes down while playing (#534), or null in a release.
+var notes: PlaytestNotes
 var flying := false
 ## How many times the player was under the ground and was put back: never, if all is well.
 var falls := 0
@@ -171,6 +186,7 @@ func _ready() -> void:
 			InputMap.action_add_event(action, key)
 	if read_arguments:
 		_read_arguments(OS.get_cmdline_user_args())
+	notes = PlaytestNotes.add_to(self)
 	var facts := BuiltRegions.facts(world)
 	if problem.is_empty() and facts.is_empty():
 		problem = "There is no built continent in %s. Build it from the project's folder, which takes about ten minutes, and start again:\n\n%s" \
@@ -182,7 +198,7 @@ func _ready() -> void:
 		_read_places()
 		if start.is_empty():
 			start = place_ids()[0]
-		elif _coordinates(start) == Vector2.INF and not start in place_ids() and _room_of(start) == Vector3.INF:
+		elif _coordinates(start) == Vector2.INF and not start in place_ids() and _room_of(start) == Vector3.INF and ExactView.place_of(start) == Vector3.INF:
 			problem = "There is no place \"%s\". The places are:\n\n%s" % [start, ", ".join(place_ids())]
 	if not problem.is_empty():
 		_show_problem()
@@ -218,11 +234,20 @@ func _ready() -> void:
 	if towns != null and with_towns:
 		towns.warm_up(player.get_node(^"%Camera3D"))
 	_build_ui()
+	if notes != null and _can_note_at_once():
+		notes.begin(player)
+
+
+## Whether one plays as soon as the world is there.
+func _can_note_at_once() -> bool:
+	return true
 
 
 ## Puts the player in the world for the first time.
 func _arrive() -> void:
+	ExactView.set_body(player, view)
 	go_to(start, look)
+	ExactView.set_view(player, view)
 
 
 func _exit_tree() -> void:
@@ -255,9 +280,12 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var at := player.global_position
-	var how := "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
-	_status.text = "%s   x %.0f   z %.0f   %.0f m up   wind %.2f, %s   %d fps" % [how, at.x, at.z, at.y - _sea_level,
+	_status.text = "%s   x %.0f   z %.0f   %.0f m up   wind %.2f, %s   %d fps" % [_how_one_goes(), at.x, at.z, at.y - _sea_level,
 			wind.strength, Wind.level_of(wind.strength), Engine.get_frames_per_second()]
+
+
+func _how_one_goes() -> String:
+	return "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
 
 
 func _physics_process(delta: float) -> void:
@@ -280,10 +308,17 @@ func place_ids() -> Array:
 	return _layout.keys()
 
 
-## Puts the player at [param where], an id of the layout, "x,z" or a room of a house ("hobday.landing"), looking
+## Puts the player at [param where], an id of the layout, "x,z", "x,y,z" for exactly there, or a room of a house ("hobday.landing"), looking
 ## [param heading] degrees from north over east, or as the place has it. Where there
 ## is no ground to stand on, they fly. Returns whether there is such a place.
 func go_to(where: String, heading := NAN) -> bool:
+	var exact := ExactView.place_of(where)
+	if exact != Vector3.INF:
+		_place = where
+		player.look_toward(ExactView.way_of(heading if is_finite(heading) else 0.0))
+		stand_at(exact, in_flight)
+		_show_round_player()
+		return true
 	var at := _coordinates(where)
 	var toward := at + Vector2(0, -1)
 	var in_room := _room_of(where)
@@ -309,6 +344,28 @@ func go_to(where: String, heading := NAN) -> bool:
 		_put_down(place + Vector3.UP * FROM_ABOVE)
 	_show_round_player()
 	return true
+
+
+## Has the player be exactly at [param at], in flight if they [param flies], unless they can't be there on foot: the ground may have changed.
+func stand_at(at: Vector3, flies: bool) -> void:
+	player.global_position = at
+	# In a cave that is its floor, and not the hill over it.
+	var ground := GroundHeight.floor_under(terrain, at, -INF)
+	var there := player.water.at(at)
+	# Over the water one can be on a bridge, or on the planks of a town.
+	var highest := there.surface + OFF_GROUND if there != null and there.surface > ground else ground + PUT_FROM
+	if flies or ground == -INF:
+		player.reset_physics_interpolation()
+		fly()
+		return
+	_make_ground_solid()
+	if at.y < ground - OFF_GROUND or at.y > highest and not player.test_move(player.global_transform, Vector3.DOWN * STANDS_ON):
+		_put_down(at)
+		return
+	flying = false
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	player.set_physics_process(true)
 
 
 ## Has the ground and the grass round the player there at once.
@@ -423,6 +480,85 @@ func get_places_search() -> BvField:
 	return _search
 
 
+## For a note (#534): where [param at] is: "house", "town" and "room", and with [param whole] also "plot" and "cave", and the house whose wall it is at; what there is of these.
+func note_place(at: Vector3, whole: bool) -> Dictionary:
+	var found := {}
+	var house := towns.house_at(at) if towns != null else null
+	if house != null:
+		found.room = "%s.%s" % [house.id, house.room_at(at)]
+	elif towns != null and whole:
+		for one in towns.near(Rect2(at.x, at.z, 0.01, 0.01), BY_WALL):
+			if one.away_from(at.x, at.z) < BY_WALL:
+				house = one
+	if house != null:
+		found.house = house.id
+		found.town = house.town
+	if not whole:
+		return found
+	for plot in towns.plots if towns != null else []:
+		if plot.away(at) == 0.0:
+			found.town = plot.town
+			# The common land, which has no id, lies under the plots too.
+			if not plot.id.is_empty():
+				found.plot = plot.id
+	if at.y < GroundHeight.at(terrain, at, INF) - GroundHeight.SUNK:
+		for cave in caves.get_caves():
+			if is_finite(cave.shape.floor_at(cave.to_local(at))):
+				found.cave = str(cave.name)
+	return found
+
+
+func note_is_ground(at: Vector3) -> bool:
+	return at.y < GroundHeight.at(terrain, at, -INF) and not GroundHeight.is_under(terrain, at)
+
+
+## What else a note says of here.
+func note_facts() -> Dictionary:
+	var at := Vector2(player.global_position.x, player.global_position.z)
+	var near: Array[Dictionary] = []
+	for id: String in place_ids():
+		near.append({"id": id, "name": _layout[id].get("name", id), "kind": _kind_of(id), "metres": roundi(at.distance_to(_middle_of(_layout[id])))})
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.metres < b.metres)
+	return {
+		"goes": _how_one_goes(),
+		"near": near.slice(0, NOTED_PLACES),
+		"clock": _note_clock(),
+		"weather": _note_weather(),
+		"grass_is_shown": grass != null and grass.visible,
+	}
+
+
+## Without an hour it is always the same clear day.
+func _note_clock() -> Dictionary:
+	return {"hour": hour} if is_finite(hour) else {}
+
+
+func _note_weather() -> Dictionary:
+	return {"wind": snappedf(wind.strength, 0.01), "wind_is": Wind.level_of(wind.strength)}
+
+
+## The arguments that put one back here, as this scene reads them.
+func note_command() -> Array[String]:
+	var words: Array[String] = []
+	var there := ExactView.of(player)
+	for flag in there:
+		words.append_array([flag, there[flag]])
+	if flying:
+		words.append("--fly")
+	if is_finite(hour):
+		words.append_array(["--hour", "%.2f" % hour])
+	words.append_array(["--wind", "%.2f" % wind.strength])
+	if world != "res://world_build":
+		words.append_array(["--world", world])
+	if grass == null or not grass.visible:
+		words.append("--no-grass")
+	var left_out := {"--no-trees": with_trees, "--no-rocks": with_rocks, "--no-wonders": with_wonders, "--no-meadows": with_meadows, "--no-fields": with_fields, "--no-towns": with_towns}
+	for flag: String in left_out:
+		if not left_out[flag]:
+			words.append(flag)
+	return words
+
+
 func _put_down(at: Vector3) -> void:
 	flying = false
 	var put_from := PUT_FROM_IN_CAVE if GroundHeight.is_under(terrain, at) else PUT_FROM
@@ -487,13 +623,16 @@ func _read_arguments(args: PackedStringArray) -> void:
 	with_meadows = not "--no-meadows" in args
 	with_fields = not "--no-fields" in args
 	with_towns = not "--no-towns" in args
-	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows", "--no-fields", "--no-towns"]))
+	in_flight = "--fly" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--fly", "--no-grass", "--no-trees", "--no-rocks", "--no-wonders", "--no-meadows", "--no-fields", "--no-towns"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
 			start = value
 		elif args[i] == "--look" and value.is_valid_float():
 			look = value.to_float()
+		elif args[i] in ExactView.FLAGS and ExactView.is_valid(args[i], value):
+			view[args[i]] = value
 		elif args[i] == "--world" and not value.is_empty():
 			world = value
 		elif args[i] == "--wind" and Wind.LEVELS.has(value):
@@ -890,6 +1029,8 @@ func _build_ui() -> void:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(WIND), "Wind"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"settings"), "Settings"))
+	if notes != null:
+		hints.add_child(BvKeyhint.create(Player.action_key_label(PlaytestNotes.ACTION), "Note"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"

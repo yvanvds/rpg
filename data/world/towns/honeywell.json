@@ -39,7 +39,7 @@
 		{"house": "dunnock", "at": [-3055.5, 1275.1], "faces": 218}
 	],
 	"things": [
-		{"thing": "well", "at": [-3118.6, 1366.8], "faces": 74},
+		{"thing": "well", "at": [-3118.6, 1366.8], "faces": 74, "how": {"bees": true}},
 		{"thing": "trough", "at": [-3115.9, 1364.6], "faces": 118, "how": {"long": 1.9}},
 		{"thing": "bench", "at": [-3121.8, 1368.4], "faces": 61, "how": {"of": "plank", "long": 1.8}},
 		{"thing": "oven", "at": [-3117.4, 1392.9], "faces": 98},

@@ -1,11 +1,11 @@
 class_name BvField
 extends VBoxContainer
 ## A form control with its label above it and an optional hint below it
-## (design_system/components/Field): a text input, a select (OptionButton), a range slider
+## (design_system/components/Field): a text input of one line or of more, a select (OptionButton), a range slider
 ## with its value beside it, or a lever toggle, which holds its label
 ## itself. The controls take their look from the theme.
 ##
-## [method create_text], [method create_select], [method create_range] and [method create_toggle]
+## [method create_text], [method create_area], [method create_select], [method create_range] and [method create_toggle]
 ## make one. [member value] is what it holds, and [signal changed] tells
 ## when the player changes it; setting [member value] is silent.
 
@@ -15,7 +15,7 @@ signal changed(value: Variant)
 ## The width a range's value takes ("100%").
 const VALUE_WIDTH := UiTokens.SPACE_7
 
-## The LineEdit, OptionButton, HSlider or CheckButton.
+## The LineEdit, TextEdit, OptionButton, HSlider or CheckButton.
 var control: Control
 ## What the field holds: a text, a select's value (as in its choices), a range's
 ## number, or whether a toggle is on.
@@ -55,6 +55,19 @@ static func create_text(label: String, example := "", hint := "") -> BvField:
 	input.placeholder_text = example
 	field._build(input, label, hint)
 	input.text_changed.connect(func(text: String) -> void: field.changed.emit(text))
+	return field
+
+
+## A text input of several lines, [param height] pixels high, labelled [param label], with [param example] in it while it is empty. Tab goes on to the next control.
+static func create_area(label: String, example := "", height := 96.0, hint := "") -> BvField:
+	var field := BvField.new()
+	var input := TextEdit.new()
+	input.placeholder_text = example
+	input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	input.tab_input_mode = false
+	input.custom_minimum_size.y = height
+	field._build(input, label, hint)
+	input.text_changed.connect(func() -> void: field.changed.emit(input.text))
 	return field
 
 
@@ -119,7 +132,7 @@ func get_choice_values() -> Array:
 
 
 func get_value() -> Variant:
-	if control is LineEdit:
+	if control is LineEdit or control is TextEdit:
 		return control.text
 	if control is OptionButton:
 		return _values[control.selected] if control.selected >= 0 else null
@@ -131,7 +144,7 @@ func get_value() -> Variant:
 ## Shows [param new_value] without emitting [signal changed]. A select shows
 ## nothing chosen for a value it doesn't have.
 func set_value(new_value: Variant) -> void:
-	if control is LineEdit:
+	if control is LineEdit or control is TextEdit:
 		control.text = new_value
 	elif control is OptionButton:
 		control.select(_values.find(new_value))
@@ -144,7 +157,7 @@ func set_value(new_value: Variant) -> void:
 
 func set_disabled(value_: bool) -> void:
 	disabled = value_
-	if control is Range or control is LineEdit:
+	if control is Range or control is LineEdit or control is TextEdit:
 		control.editable = not value_
 	else:
 		control.disabled = value_

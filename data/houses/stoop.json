@@ -8,7 +8,7 @@
 		"house": {"kept": 0.2, "hearth": "slabs", "stair_side": "plaster", "stair_rail": "sticks", "stair_steps": "solid", "hearth_side": "left"},
 		"kitchen": {"deep": 5.4, "long": 7.2, "pitch": 1.25, "walls": 2.6, "eaves": 0.65, "ends": {"left": "half_hip"}, "chimney": "leaning", "lid": [1.0, 1.2], "clad": {"back": "tar"}},
 		"chamber": {"long": 3.4},
-		"loft": {"stair_up": "left"},
+		"loft": {"stair_at": "right", "stair_up": "back"},
 		"girls_room": {"deep": 4.0, "walls": 2.5, "clad": {"right": "tar"}}
 	}
 }

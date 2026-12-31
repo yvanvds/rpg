@@ -21,6 +21,7 @@ extends GutTest
 const SCENE := preload("res://scenes/world/continent.tscn")
 const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
 const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
+const UiKeys := preload("res://tests/ui_keys.gd")
 const TEST_ROOT := "user://test_saves/continent"
 const SCRATCH := "user://test_continent"
 const TIMEOUT := 30.0
@@ -207,6 +208,54 @@ func _world_item(id: String) -> Item:
 func test_the_main_menu_starts_the_continent() -> void:
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/ui/main_menu.tscn")
 	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
+
+
+## #534: a note, and the command in it, which starts the game at the same place, at the same hour and in the same weather.
+func test_a_note_written_while_playing_leads_back_there() -> void:
+	_saves.write_slot(_village_save())
+	await _continue()
+	var player := _continent.player
+	var notes := _continent.notes
+	notes.folder = SCRATCH.path_join("notes")
+	_continent.weather.fixed = "snow"
+	_continent.sky.fixed_cover = 0.75
+	_continent.go_to("30,-20", 100.0)
+	player.rotate_camera(Vector2(80, 40))
+	_clock.day = 4
+	_clock.set_time(20.5)
+	await wait_seconds(3.0)
+	UiKeys.press(get_viewport(), PlaytestNotes.KEY)
+	assert_true(notes.is_open())
+	var hour: float = _clock.hour
+	await wait_process_frames(5)
+	assert_eq(_clock.hour, hour, "the game stands still")
+	notes.get_words().value = "the snow is grey"
+	UiKeys.press(get_viewport(), KEY_ENTER)
+	assert_false(notes.is_open())
+	var at := player.global_position
+	var angles := [player.camera_yaw, player.camera_pitch]
+	var note: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(notes.folder.path_join(PlaytestNotes.FILE))).notes[0]
+	assert_eq(note.near[0].id, SkyWeather.read().smog.at, "the nearest place")
+	assert_eq(note.weather.kind, "snow")
+	assert_true(note.back.begins_with("godot --path . scenes/world/continent.tscn -- "), note.back)
+
+	_restart()
+	var words: PackedStringArray = note.back.get_slice(" -- ", 1).split(" ")
+	_clock.apply_command_line(words)
+	assert_eq(_clock.day, 4)
+	assert_almost_eq(_clock.hour, hour, 0.01)
+	var weather: Weather = autofree(Weather.new())
+	var sky: SkyWeather = autofree(SkyWeather.new())
+	sky.wind = autofree(Wind.new())
+	assert_eq([weather.apply_command_line(words), weather.fixed, sky.apply_command_line(words)], ["", "snow", ""])
+	assert_almost_eq(sky.fixed_cover, 0.75, 0.01)
+	_start_continent()
+	_continent.apply_command_line(words)
+	await _wait_for_start()
+	assert_almost_eq(_continent.player.global_position, at, Vector3.ONE * 0.03)
+	assert_almost_eq(_continent.player.camera_yaw, angles[0], 0.002)
+	assert_almost_eq(_continent.player.camera_pitch, angles[1], 0.002)
+	_continent.notes.get_window_control().close()
 
 
 ## #384: the smallest race and the greenest one, played on the continent, saved and loaded.

@@ -223,7 +223,7 @@ TOOLS = {
     },
     "house_look": {
         "tests": ["test_house_look.gd"],
-        "paths": ["scenes/debug/house_look.tscn", "scripts/debug/house_look.gd", "scripts/world/look_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "tools/worldgen/built_regions.gd"],
+        "paths": ["scenes/debug/house_look.tscn", "scripts/debug/house_look.gd", "scripts/debug/exact_view.gd", "scripts/world/look_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "tools/worldgen/built_regions.gd"],
     },
     "plots": {
         "tests": ["test_plots.gd"],
@@ -240,7 +240,7 @@ TOOLS = {
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
-        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tests/ui_keys.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
+        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "scripts/debug/exact_view.gd", "tests/ui_keys.gd", "tools/measure_world_walk.gd", "tools/gpu_time.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres", "scenes/world/brook_material.tres",
                   "scripts/world/brook_water.gd", "scripts/world/brook_stones.gd", "scenes/world/brook_stone.gdshader", "scenes/world/brook_stone_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
@@ -409,6 +409,7 @@ SECONDS = {
     "tests/test_penance_village.gd": 5,
     "tests/test_player_controller.gd": 22,
     "tests/test_player_swimming.gd": 44,
+    "tests/test_playtest_notes.gd": 10,
     "tests/test_quests_village.gd": 15,
     "tests/test_root_bridges.gd": 13,
     "tests/test_run_tests_py.gd": 18,

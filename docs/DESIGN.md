@@ -283,6 +283,14 @@ looks belongs to the art direction.
 
 More: [Settings](design/settings.md).
 
+### Playtest notes
+
+The owner judges the world by playing in it. A key writes down what is wrong
+there, with a picture and the command that leads back to that place, and
+Claude goes through the notes afterwards. A released game has no such key.
+
+More: [Playtest notes](design/playtest-notes.md).
+
 ### Tech choices
 
 Godot 4 (the standard build) and GDScript. Blender and the AI asset pipeline are

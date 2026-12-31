@@ -62,6 +62,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`day-and-night.md`](day-and-night.md) | The sky over a day: the sun, dusk, the stars and the two moons with their phases, and the light they give. |
 | [`sky-and-weather.md`](sky-and-weather.md) | The weather by region: rain, mist, wind, storms and snow; the clouds, the days with a copper or a green sun, clouds that remember a forest, low cloud in the valleys and smog; dust falls, ember rain and quiet snow; what another weather can set. |
 | [`wind.md`](wind.md) | The wind: how strong it is and when, and what goes by it. |
+| [`playtest-notes.md`](playtest-notes.md) | What the owner writes down while playing, with the place and a picture, and how Claude goes through it. |
 | [`tech.md`](tech.md) | The engine, the tools and their versions. |
 
 These are not design files, and stay where they are: [`WORLD.md`](../WORLD.md)

@@ -167,10 +167,7 @@ func floor_at(at: Vector3) -> float:
 	if not _box.grow(0.1).has_point(Vector3(here.x, 0.0, here.z)):
 		return NAN
 	var flat := Vector2(here.x, here.z)
-	var found := -INF
-	for room: Dictionary in kind.facts.rooms:
-		if here.y > room.floor - SUNK and here.y < room.floor + room.high + SUNK and room.floor > found and Geometry2D.is_point_in_polygon(flat, room.polygon):
-			found = room.floor
+	var found: float = _room_under(here).get("floor", -INF)
 	for stair: Dictionary in kind.facts.stairs if is_finite(found) else []:
 		var foot := Vector2(stair.foot[0], stair.foot[2])
 		var top := Vector2(stair.top[0], stair.top[2])
@@ -181,6 +178,20 @@ func floor_at(at: Vector3) -> float:
 		if here.y > high - SUNK * 2.0:
 			found = maxf(found, high)
 	return position.y + found if is_finite(found) else NAN
+
+
+## The id of its room that [param at] is in, or "".
+func room_at(at: Vector3) -> String:
+	return _room_under(_into * at).get("id", "")
+
+
+## What build_towns.py knows of the highest room that [param here], as seen from the house, is in; or {}.
+func _room_under(here: Vector3) -> Dictionary:
+	var found := {}
+	for room: Dictionary in kind.facts.rooms:
+		if here.y > room.floor - SUNK and here.y < room.floor + room.high + SUNK and (found.is_empty() or room.floor > found.floor) and Geometry2D.is_point_in_polygon(Vector2(here.x, here.z), room.polygon):
+			found = room
+	return found
 
 
 ## Where somebody stands who comes to look at it: before its front door, and which way they look then: [the place, the way], both as x and z.

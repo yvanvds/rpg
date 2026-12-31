@@ -42,7 +42,7 @@ const ODD: Array[Dictionary] = [
 	{"kind": "turret", "years_ago": 20, "against": "roof", "stair": {"kind": "ladder", "from": "roof"}, "rooms": [{"id": "tower", "name": "the tower", "floor": 2, "use": "work"}]},
 	{"kind": "shed", "years_ago": 10, "side": "back", "against": "hall", "built_of": {"walls": "fieldstone", "roof": "slate"}, "rooms": [{"id": "barn", "name": "the barn", "floor": 0, "use": "animals"}]},
 ]
-const ODD_BUILT := {"hall": {"ends": {"left": "round"}, "chimney": "round"}, "roof": {"dormers": {"front": 1}}, "barn": {"door": "wide"}}
+const ODD_BUILT := {"hall": {"ends": {"left": "round"}, "chimney": "round"}, "roof": {"dormers": {"front": 1}}, "barn": {"door": "wide"}, "tower": {"stair_at": "middle"}}
 const TALL: Array[Dictionary] = [
 	{"kind": "first_room", "years_ago": 60, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
 	{"kind": "cellar", "years_ago": 50, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": [{"id": "cellar", "name": "the cellar", "floor": -1, "use": "store"}]},
@@ -233,6 +233,55 @@ func test_the_plan_of_each_house_that_is_described_works_for_who_lives_there() -
 				assert_true("bed" in things, "%s: room for a bed in %s" % [file, room.id])
 			if room.use != "passage":
 				assert_gt(things.size(), 0, "%s: room for something along the walls of %s" % [file, room.id])
+
+
+func _loft(built: Dictionary) -> HousePlan:
+	return HousePlan.of([SMALL[0], {"kind": "roof_room", "years_ago": 10, "against": "room", "stair": {"kind": "ladder", "from": "room"}, "rooms": [{"id": "loft", "name": "the loft", "floor": 1, "use": "bedroom", "sleeps": ["a"]}]}], SEED, built)
+
+
+func test_a_stair_goes_along_a_wall_and_never_through_the_middle_of_a_room() -> void:
+	# A low house, where the only place under the ridge that is high enough was the middle of the room (#532).
+	var low := {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6}
+	for at: String in ["left", "right"]:
+		for up: String in ["back", "front"]:
+			var plan := _loft({"room": low, "loft": {"stair_at": at, "stair_up": up}, "house": {"hearth_side": "right" if at == "left" else "left"}})
+			assert_eq(_wrong(plan), PackedStringArray(), "%s, up to the %s" % [at, up])
+			var stair := plan.stairs[0]
+			assert_eq(stair.way, HousePlan.WAYS[up], "%s, up to the %s" % [at, up])
+			assert_almost_eq(HousePlan._edge(stair.rect, at), HousePlan._edge(stair.from.rect, at), 0.01, "along the wall at the %s" % at)
+			assert_gt(plan.ceiling(stair.to, stair.top.get_center()), stair.to.y + 2.5, "the tallest can stand where it comes up")
+			var foot := HousePlan._beyond(stair.rect, -stair.way, HousePlan.TURN.w)
+			assert_true(stair.well.grow(0.01).encloses(foot), "their head is free at the first step")
+			assert_string_contains(plan.describe(), "0.00 m from the nearest wall")
+	# Round it the roof slopes down at both ends too, so there is no place along a wall; and that is only right for who says so.
+	low.ends = {"left": "hip", "right": "hip"}
+	assert_string_contains(_loft({"room": low}).problem, "no place along a wall")
+	var meant := _loft({"room": low, "loft": {"stair_at": "middle"}})
+	assert_eq(_wrong(meant), PackedStringArray())
+	assert_true(meant.stairs[0].is_free)
+	assert_gt(meant.beside(meant.stairs[0]).x, 1.0)
+
+
+func test_a_stair_that_is_in_the_way_is_refused() -> void:
+	var plan := _loft({"room": {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6}})
+	assert_eq(plan.problem, "")
+	var stair := plan.stairs[0]
+	var room := stair.from.rect
+	stair.rect.position = room.get_center() - stair.rect.size / 2.0
+	plan._look_at_stairs()
+	assert_string_contains(plan.problem, "in the middle of room")
+	# Along the front wall, right where one comes in.
+	plan.problem = ""
+	stair.way = Vector2.RIGHT
+	stair.rect = Rect2(plan.front_door.middle - 0.9, room.end.y - 1.12, 1.8, 1.12)
+	plan._look_at_stairs()
+	assert_string_contains(plan.problem, "before the front door")
+	# And in a passage that it fills.
+	plan.problem = ""
+	stair.rect = Rect2(room.position.x + 0.5, room.position.y, 1.8, 1.12)
+	stair.from.taken.assign([stair.rect, Rect2(room.position.x, room.position.y + 2.0, 3.0, 0.5)])
+	plan._look_at_stairs()
+	assert_string_contains(plan.problem, "only 0.9 m")
 
 
 func test_a_bedroom_has_a_place_for_a_bed() -> void:

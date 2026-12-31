@@ -1847,11 +1847,54 @@ func test_it_is_day_or_the_hour_that_one_asks_for() -> void:
 	clock.paused = was[1]
 
 
+## #534: exactly there, in the air too, and with the same look.
+func test_a_note_leads_back_to_where_it_was_written() -> void:
+	_open("-120,60")
+	var player: Player = _walk.player
+	player.rotate_camera(Vector2(-200, 60))
+	player.zoom(-1.5)
+	for flies: bool in [false, true]:
+		if flies:
+			_walk.fly()
+			player.global_position.y += 25.0
+		await wait_physics_frames(20)
+		var at := player.global_position
+		var view := [player.camera_yaw, player.camera_pitch, player.get_zoom()]
+		var words: Array[String] = _walk.note_command()
+		var again: Node3D = SCENE.instantiate()
+		again.read_arguments = false
+		again.layout = _scratch("layout.json")
+		again._read_arguments(PackedStringArray(words))
+		assert_eq(again.problem, "")
+		assert_eq(again.world, _scratch("world"))
+		assert_false(again.with_grass)
+		_walk.free()
+		_walk = again
+		add_child_autofree(_walk)
+		player = _walk.player
+		await wait_physics_frames(20)
+		assert_eq(_walk.flying, flies)
+		assert_almost_eq(player.global_position, at, Vector3.ONE * 0.03)
+		assert_almost_eq(player.camera_yaw, view[0], 0.002)
+		assert_almost_eq(player.camera_pitch, view[1], 0.002)
+		assert_almost_eq(player.get_zoom(), view[2], 0.01)
+
+
+func test_a_note_knows_what_is_near() -> void:
+	_open("-120,60")
+	var facts: Dictionary = _walk.note_facts()
+	assert_eq(facts.near.size(), 3)
+	assert_lte(facts.near[0].metres, facts.near[1].metres)
+	assert_eq(facts.goes, "On foot")
+	assert_true(_walk.note_is_ground(_walk.player.global_position + Vector3.DOWN))
+	assert_false(_walk.note_is_ground(_walk.player.global_position + Vector3.UP))
+
+
 func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"], ["--wind", "gale"], ["--wind", "1.5"], ["--hour", "25"]]:
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"], ["--wind", "gale"], ["--wind", "1.5"], ["--hour", "25"], ["--pitch", "low"], ["--body", "troll"], ["--body", "elf,9"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))
