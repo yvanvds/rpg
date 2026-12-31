@@ -329,6 +329,7 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | `build_rocks.py`, `build_wonders.py` | 3.8 GB | 5G |
   | `build_meadows.py` | 5.3 GB | 6G |
   | `build_fields.py` | 0.5 GB | 1G |
+  | `build_towns.py` | 0.4 GB with 13 houses | 2G |
   | `build_water.py` | 1.9 GB | 3G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
   | The same with `--jobs 3` | 10.2 GB | 13G |
@@ -509,6 +510,9 @@ status (`draft` or `approved`), in
 - **The fields round the towns** (#496): `tools/worldgen/build_fields.py` lays them out between all that is there, with their hedges, footpaths, stiles and barns, by [`data/world/farmland.json`](data/world/farmland.json), in about 30 s and 0.5 GB of memory. Run it after the ground, the trees,
   the groves, the rocks and the wonders, and again when one of those changes; and after it always `build_regions.py` and `build_meadows.py`, which take the fields along. `tools/worldgen/walk_fields.gd` sends the real player along every footpath. Only a town with an entry there has fields. See
   [The farmland](docs/design/world-building.md#the-farmland).
+- **The houses of the towns** (#493): `tools/worldgen/build_towns.py` puts them on the ground that is there, by a file for each town in [`data/world/towns/`](data/world/towns/honeywell.json), in about 5 s, and 4 s more for each house that is new or was built again. Run it after the ground, the water, the trees, the groves, the rocks,
+  the wonders and the fields, and again when one of those, a town's file or a house in `assets/houses/` changed. Only when it says that what is dug changed, run `build_regions.py` and `build_meadows.py` after it, in that order. `tools/worldgen/walk_towns.gd` sends the real player to every door, in, up the stair, down into a cellar and out. Only a town with such a file has houses. See
+  [The towns](docs/design/world-building.md#the-towns).
 - **The meadows** (#416): `tools/worldgen/build_meadows.py` lays out the parts of the open land, with their flowers, and puts its bushes and hedges there, by
   [`data/world/meadows.json`](data/world/meadows.json), in about 20 s and up to 5.5 GB of memory. Run it last of all, after the trees, the rocks, the wonders and the fields: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
   much or how high its grass is, nothing needs to be built: the game reads that itself. See [The meadows](docs/design/world-building.md#the-meadows).

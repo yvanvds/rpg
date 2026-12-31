@@ -8,6 +8,8 @@ extends GutTest
 
 const SPACING := 2.0
 const SIDE := 128
+## How much the leaves differ in tone here.
+const TONES := 0.8
 const BORDER_X := 120.0
 ## Metres past a border up to which a flower of the other part can stand, as grass_tufts.glsl has it, and a bit for how coarse the map is.
 const PAST := 33.0
@@ -69,7 +71,7 @@ func before_each() -> void:
 
 
 func _data() -> Dictionary:
-	var data := {"flowers": {}, "grounds": {"grassland": 1.0}, "regions": {
+	var data := {"tones": TONES, "flowers": {}, "grounds": {"grassland": 1.0}, "regions": {
 		"west": {"everywhere": {"pennybright": {}}, "small": {"much": 2.0, "red": 1.0}, "parts": {
 			"poppies": {"share": 1.0, "grass": 0.6, "flowers": {"poppy": {"cover": 1.0, "strays": 1.0}}},
 			"ring": {"at": [[RING.x, RING.y, RING.z]], "small": {"much": 0.0}, "flowers": {"snowbell": {"cover": 1.0, "strays": 1.0, "larger": 2.0}}}}},
@@ -169,7 +171,7 @@ func test_the_shader_takes_the_flowers_as_they_are_given() -> void:
 	var sizes := PackedFloat32Array()
 	sizes.resize(2 * MeadowField.MAX_FLOWERS)
 	var bytes := MeadowField.numbers("medium", sizes, Vector4.ZERO, _data(), GroundMix.read(), [{}]).size()
-	assert_eq(bytes, 16 * (3 + 2 * MeadowField.MAX_FLOWERS + PlantField.MAX_GROUNDS + each * MeadowField.MAX_FLOWERS + each_part * Meadows.MAX_PARTS * MeadowField.IN_ONE_PART))
+	assert_eq(bytes, 16 * (4 + 2 * MeadowField.MAX_FLOWERS + PlantField.MAX_GROUNDS + each * MeadowField.MAX_FLOWERS + each_part * Meadows.MAX_PARTS * MeadowField.IN_ONE_PART))
 	assert_lte(bytes, 65536, "what a uniform buffer holds")
 
 
@@ -289,3 +291,32 @@ func test_without_parts_or_grass_there_are_none_and_the_same_ones_come_back() ->
 	assert_gt(found[0].size(), 200)
 	assert_eq(found[0], found[1], "the same seed gives the same places")
 	assert_ne(found[0], found[2], "and another seed others")
+
+## Each has a tone of its leaves by its place, so it is the same from afar and near by, where it has another mesh.
+func test_the_leaves_differ_in_tone_and_a_plant_keeps_its_own() -> void:
+	if _has_no_gpu():
+		return
+	var found: Array[Dictionary] = []
+	var near_by := 0
+	for high: float in [0.0, -11.0]:
+		var field := _field(Vector2(80, 120))
+		get_viewport().get_camera_3d().position.y += high
+		field.snap()
+		await wait_process_frames(4)
+		var tones := {}
+		var lists: Array[PackedFloat32Array] = field.meadows._lists.drawn()
+		for mesh in lists.size():
+			for i in range(0, lists[mesh].size(), GpuLists.NUMBERS):
+				tones[Vector2(lists[mesh][i + 3], lists[mesh][i + 11]).snappedf(0.01)] = lists[mesh][i + 19]
+				near_by += int(mesh % 2 == 0)
+		found.append(tones)
+		field.free()
+	var tones: Array = found[0].values()
+	assert_gt(tones.size(), 200)
+	assert_gt(near_by, 5, "some have the mesh for near by")
+	assert_between(tones.min(), -TONES - 0.001, -0.3 * TONES)
+	assert_between(tones.max(), 1.0, 1.0 + TONES, "one is drying up")
+	assert_lt(tones.filter(func(tone: float) -> bool: return tone > TONES).size(), tones.size() / 10, "but only a few")
+	var both := found[1].keys().filter(func(at: Vector2) -> bool: return found[0].has(at))
+	assert_gt(both.size(), 20)
+	assert_eq(both.filter(func(at: Vector2) -> bool: return absf(found[0][at] - found[1][at]) > 0.001), [])

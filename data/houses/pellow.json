@@ -1,0 +1,15 @@
+{
+	"_comment": "The Pellows' cottage, the wrong way round. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/pellow.scn from it.",
+	"town": "honeywell",
+	"household": "pellow",
+	"seed": 4942,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "kept_inside": 0.15, "hearth": "hood", "stair_rail": "rope", "stair_side": "boards", "hearth_side": "left"},
+		"kitchen": {"deep": 6.4, "long": 9.0, "pitch": 1.16, "chimney": "leaning"},
+		"brewing_room": {"hearth": "beam", "deep": 3.3, "long": 6.4, "hatch": "left"},
+		"roof_chamber": {"walls": 0.4},
+		"clemencys_room": {"deep": 4.6, "long": 7.4, "from": -0.2},
+		"bottle_shed": {"long": 4.4, "deep": 3.9, "pitch": 0.85, "patched": true}
+	}
+}

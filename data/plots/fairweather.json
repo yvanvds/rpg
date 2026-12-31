@@ -1,0 +1,56 @@
+{
+	"_comment": "Ready for company, at any hour, and officially for geese. The fence was moved for each room that she built.",
+	"household": "fairweather",
+	"town": "honeywell",
+	"age": 0.3,
+	"tidy": 0.55,
+	"edge": [
+		{"kind": "pickets", "paint": "#7f9db3", "closed": true, "line": [[-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.8, 8.5], [14.9, 2.5], [15.6, -4.0], [19.6, -9.0], [20.8, -16.5], [16.0, -21.8], [9.0, -20.6], [2.0, -19.4], [-5.0, -21.6], [-12.5, -22.8], [-18.6, -18.5], [-18.2, -9.0], [-17.6, 1.0], [-19.6, 8.0], [-17.2, 14.8], [-9.5, 15.4]], "gates": [
+			{"at": [-1.2, 14.8], "kind": "pickets", "wide": 1.4, "lantern": true},
+			{"at": [9.6, 15.2], "kind": "pickets", "wide": 1.6, "open": true}
+		]}
+	],
+	"paths": [
+		{"of": "gravel", "line": [[-1.2, 16.4], [-0.6, 11.6], [-1.7, 8.0], [-1.7, 5.0]], "wide": 1.4},
+		{"of": "worn", "line": [[9.6, 16.6], [10.2, 11.4], [7.6, 7.2], [6.0, 3.8]], "wide": 1.1},
+		{"of": "worn", "line": [[-1.4, 8.4], [2.4, 8.0], [5.6, 6.2]], "wide": 0.9},
+		{"of": "worn", "line": [[-1.8, 8.4], [-7.0, 7.7], [-12.2, 6.6], [-13.4, 0.6], [-12.2, -6.8], [-10.8, -12.0], [-5.4, -12.5]], "wide": 0.9},
+		{"of": "worn", "line": [[8.6, 8.2], [12.4, 4.6], [11.8, -1.6], [12.9, -7.4], [9.4, -13]], "wide": 1.0}
+	],
+	"ground": [
+		{"of": "worn", "around": [[5.4, -8.4], [10.4, -7.2], [15.4, -9.8], [15.0, -13.4], [10.4, -16.2], [6.2, -14.4]], "much": 0.72, "soft": 1.1},
+		{"of": "mud", "at": [9.8, -14.6], "size": [3.6, 2.2], "turn": 20, "soft": 0.6}
+	],
+	"things": [
+		{"thing": "goose_house", "at": [10.4, -17.8], "faces": 24},
+		{"thing": "trough", "at": [14.2, -12.2], "faces": 52, "how": {"of": "wood", "long": 1.4}},
+		{"thing": "tie_rail", "at": [13.0, 12.6], "faces": 78, "how": {"long": 3.0}},
+		{"thing": "tie_rail", "at": [14.4, 8.4], "faces": 104, "how": {"long": 2.2}},
+		{"thing": "slipper_rack", "at": [1.6, 4.35], "faces": 0, "how": {"pairs": 8}},
+		{"thing": "washing", "at": [10.9, -4.4], "faces": 80, "how": {"hangs": ["sheet", "pillow", "pillow:0.9", "sheet:0.8", "towel", "sheet:1.1", "cloth", "pillow"], "long": 6.6}},
+		{"thing": "washing", "at": [6.0, -8.2], "faces": 97, "how": {"hangs": ["shift", "stocking", "stocking", "sheet:0.95", "apron", "pillow", "shirt", "cloth"], "long": 5.0}},
+		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "letters": 0.05}},
+		{"thing": "bench", "at": [3.8, 12.2], "faces": -8, "how": {"of": "backed", "long": 2.0}},
+		{"thing": "bench", "at": [-4.6, 5.0], "faces": 3, "how": {"of": "plank", "long": 1.6}},
+		{"thing": "basket", "at": [-3.3, 5.3], "how": {"holds": "apples"}},
+		{"thing": "barrel", "at": [-8.4, 4.9], "how": {"open": true, "holds": "water"}},
+		{"thing": "watering_can", "at": [-5.6, 9.0], "faces": 40},
+		{"thing": "spade", "at": [-13.6, 12.6], "faces": 200},
+		{"thing": "firewood", "at": [-8.2, -9.6], "faces": 174, "how": {"long": 3.2, "high": 1.3}},
+		{"thing": "basket", "at": [6.0, -15.6], "how": {"holds": "eggs", "wide": 0.36}}
+	],
+	"beds": [
+		{"line": [[-14.6, 11.6], [-10.0, 12.4], [-4.8, 11.4]], "wide": [2.6, 4.4, 2.8], "rim": "wattle", "rows": [{"plant": "beans", "gap": 0.34}, {"plant": "beans", "gap": 0.34}, {"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}]},
+		{"line": [[-15.6, 5.8], [-15.9, 1.4], [-15.4, -3.4]], "wide": [1.4, 2.1, 1.3], "rim": "wattle", "rows": [{"plant": "marrow", "gap": 0.9, "sown": true}]},
+		{"line": [[-14.6, -9.4], [-15.6, -13.8], [-14.0, -18.4]], "wide": [2.0, 3.5, 2.4], "rim": "wattle", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "beans", "gap": 0.34}]},
+		{"line": [[-9.2, -14.4], [-7.6, -16.6], [-8.4, -19.8]], "wide": [2.6, 4.3, 2.6], "rim": "wattle", "rows": [{"plant": "strawberry", "gap": 0.34, "sown": true}, {"plant": "strawberry", "gap": 0.36}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}, {"plant": "chives", "gap": 0.3}]}
+	],
+	"patches": [
+		{"plant": "daisy", "at": [3.6, 11.0], "size": [8, 7], "gap": 0.55, "grass": 0.6},
+		{"at": [8, 0], "size": [17, 32], "gap": 1, "grass": 0.6}
+	],
+	"trees": [
+		{"tree": "apple", "at": [16.4, -16.4], "size": 0.62, "turn": 200}
+	],
+	"stands": {"gate": [-1.2, 17], "door": [-1.7, 6.6], "yard": [11.0, -10.2], "garden": [-9.6, 7.6], "back": [-5.6, -12.4], "guests": [10.0, 12.4]}
+}

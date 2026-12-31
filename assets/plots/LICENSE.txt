@@ -1,0 +1,12 @@
+The materials of what stands round a house: its hedges, walls, hives and tools
+(docs/design/plots.md).
+
+Made for this project, by hand; the things themselves are made by tools/plots/
+when a plot is built, and are not stored here. The textures that the materials
+show are those of assets/houses/, assets/farm/, assets/trees/ and assets/ground/.
+
+License (see CREDITS.md for which files):
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The full text is in LICENSES/CC-BY-NC-SA-4.0.txt; see also LICENSING.md.

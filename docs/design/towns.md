@@ -6,7 +6,8 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **No town is built
 yet.** The people of [Honeywell](../towns/honeywell.md) (#491) and [Reedby](../towns/reedby.md) (#499) are written, and
-the first of Honeywell's houses can be walked through (#492; [Houses](houses.md)). What is not written here is not
+the houses of all of Honeywell's households can be walked through (#492, #494; [Houses](houses.md)); the first of them
+stands on its land (#493). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -38,7 +39,9 @@ decided; what we know to be open is [at the end](#still-open).
 ## The plot
 
 The unit a town is made of is **the plot**: house, porch, garden and work yard
-together. A trade mostly changes the yard and the ground floor.
+together. A trade mostly changes the yard and the ground floor. How what lies round the house is described
+and laid out is in [Plots](plots.md) (#495). Plots, streets and all else in a town are
+[made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## A house
 
@@ -155,6 +158,11 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
 A room has an `id`, a `name`, its `floor` (0 is the ground, -1 the cellar), its `use` (`living`,
 `bedroom`, `guests`, `work`, `shop`, `store`, `animals`, `passage`), and as needed `hearth`, the older room
 that it lies `over`, and who `sleeps` in it. Everybody sleeps in exactly one room.
+
+### What stands where
+
+`data/towns/` says who lives in a town and what their houses are like. **Which house stands where** on the land is in a file of its own, `data/world/towns/<settlement id>.json` (#493), beside what else is
+laid out on the continent. What it holds, and which tools to run after a change to it, is in [The towns](world-building.md#the-towns).
 
 ## Still open
 

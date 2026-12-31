@@ -1,0 +1,12 @@
+{
+	"_comment": "The Sallows' one room, and the bones of another. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/sallow.scn from it.",
+	"town": "honeywell",
+	"household": "sallow",
+	"seed": 4943,
+	"hearths": "evening",
+	"built": {
+		"house": {"hearth": "clay", "hearth_side": "right"},
+		"room": {"deep": 4.9, "long": 5.8, "pitch": 1.18, "walls": 2.55, "hearth_at": "end", "chimney": "fat"},
+		"cradle_room": {"deep": 3.8}
+	}
+}

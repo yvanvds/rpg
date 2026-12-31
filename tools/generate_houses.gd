@@ -1,8 +1,8 @@
 extends SceneTree
-## Builds the houses (#492; docs/design/houses.md): of each file in data/houses/ a scene, res://assets/houses/<id>.scn, that one can walk through ([House]).
+## Builds the houses (#492, #494; docs/design/houses.md): of each file in data/houses/ a scene, res://assets/houses/<id>.scn, that one can walk through ([House]).
 ##
 ## The file names a household of a town, whose history the house is built from (data/towns/<town>.json), or has a "history" of its own; and a "seed", and when its "hearths" burn (a key of
-## House.BURN). HousePlan lays out its rooms, HouseShape builds the walls and roofs round them, and HouseLight follows the light through the windows. The same file gives the same house.
+## House.BURN); and in "built" how large each room is, and what else the history doesn't say (docs/design/houses.md, "How a house is described"). HousePlan lays out its rooms, HouseShape builds the walls and roofs round them, and HouseLight follows the light through the windows. The same file gives the same house.
 ##
 ## Each is an asset of its own (tools/asset_manifest.json), with the rules for --only, --all and --force of tools/asset_manifest.gd. Its materials are written by hand
 ## (assets/houses/*.tres); their textures come from tools/generate_house_textures.py. Run from the repo root:
@@ -10,6 +10,7 @@ extends SceneTree
 ##     godot --headless -s tools/generate_houses.gd -- --only hobday
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const HouseHand := preload("res://tools/houses/house_hand.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseShape := preload("res://tools/houses/house_shape.gd")
@@ -20,9 +21,14 @@ const MATERIAL := "res://assets/houses/%s.tres"
 ## The colours that a front door and the shutters are painted in, by the word that the town's file has for it.
 const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
-	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14),
+	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED,
 }
 const UNPAINTED := Color(0.42, 0.31, 0.21)
+## How large the flames of a candle are against those of a hearth, and how strong its light.
+const CANDLE := Vector2(0.24, 0.3)
+## What grows on a roof of turf, how many of each, and how large; and the young tree on it, how large against its own size, and how far along the ridge.
+const ON_TURF := {"daisy": [40, 0.8], "buttercup": [26, 0.8], "yarrow": [20, 0.8], "ling": [16, 0.9]}
+const ON_TURF_TREE := ["res://assets/trees/birch_sapling.scn", 0.7, 0.25]
 
 
 func _init() -> void:
@@ -64,34 +70,51 @@ func _run() -> void:
 ## [the house that [param data] describes, what there is in it in words], or [null, why not]. [param rays] is how finely its light is followed: 0 not at all.
 static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var house := data
+	var builds_with: Dictionary = data.get("builds_with", {})
+	var means: String = data.get("means", "")
 	if data.has("town"):
 		var town := TownRecords.read(data.town)
 		var found: Array = town.get("households", []).filter(func(one: Dictionary) -> bool: return one.id == data.get("household", ""))
 		if found.is_empty():
 			return [null, "there is no household %s in %s" % [data.get("household", ""), data.town]]
 		house = found[0].house
+		means = found[0].get("means", "")
+		builds_with = town.get("builds_with", {})
 	if not House.BURN.has(data.get("hearths", "evening")):
 		return [null, "hearths can't burn \"%s\"" % data.hearths]
 	var number := int(data.get("seed", 0))
-	var plan := HousePlan.of(house.get("history", []), number)
+	var built: Dictionary = data.get("built", {}).duplicate(true)
+	var whole: Dictionary = built.get_or_add("house", {})
+	if not whole.has("kept"):
+		whole.kept = HouseHand.KEPT.get(means, 0.0)
+	var plan := HousePlan.of(house.get("history", []), number, built, builds_with)
 	if not plan.problem.is_empty():
 		return [null, plan.problem]
+	var gap := HouseShape.gap_in(plan)
+	if not gap.is_empty():
+		return [null, gap]
 	var shape := HouseShape.new(plan, number)
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	return [_scene_of(shape, light, house, data), "%s\n%s" % [plan.describe(), _count(shape)]]
 
 
+## The colour that is named first.
 static func paint_of(house: Dictionary) -> Color:
+	var words := String(house.get("door", "")).to_lower()
+	var paint := UNPAINTED
+	var first := words.length()
 	for word: String in PAINTS:
-		if word in String(house.get("door", "")):
-			return PAINTS[word]
-	return UNPAINTED
+		var at := words.find(word)
+		if at >= 0 and at < first:
+			first = at
+			paint = PAINTS[word]
+	return paint
 
 
 static func _count(shape: HouseShape) -> String:
 	var lines := PackedStringArray()
 	var all := 0
-	for name in shape.skin.surfaces:
+	for name: String in shape.skin.surfaces:
 		var count := shape.skin.surfaces[name].indices.size() / 3
 		all += count
 		lines.append("%s %d" % [name, count])
@@ -104,7 +127,7 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 	root.name = String(house.get("called", "House")).to_pascal_case().validate_node_name()
 	root.hearths = data.get("hearths", "evening")
 	var paint := paint_of(house)
-	for part: Array in [["Outside", "outside/", 1], ["Inside", "inside/", House.RENDER_LAYER], ["BarsOutside", "outside/", 1], ["BarsInside", "inside/", House.RENDER_LAYER], ["Panes", "glass/", House.PANES_LAYER]]:
+	for part: Array in [["Outside", "outside/", House.OUTER_LAYER], ["Inside", "inside/", House.RENDER_LAYER], ["BarsOutside", "outside/", House.OUTER_LAYER], ["BarsInside", "inside/", House.RENDER_LAYER], ["Panes", "glass/", House.PANES_LAYER]]:
 		var has_bars := (part[0] as String).begins_with("Bars")
 		var mesh := _mesh(shape.skin, part[1], Vector3.ZERO, has_bars)
 		if mesh.get_surface_count() == 0:
@@ -129,6 +152,21 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 		fire.transform = Transform3D(shape.fires[i].basis, shape.skin.bend(shape.fires[i].origin))
 		fire.strength = shape.strengths[i]
 		(_add(root, fire, "Flames", MeshInstance3D.new()) as MeshInstance3D).mesh = _flames(i)
+	for at in shape.candles:
+		var candle := _add(root, fires, "Candle", HearthFire.new()) as HearthFire
+		candle.position = shape.skin.bend(at)
+		candle.strength = CANDLE.y
+		var flames := _add(root, candle, "Flames", MeshInstance3D.new()) as MeshInstance3D
+		flames.mesh = _flames(0)
+		flames.scale = Vector3(CANDLE.x * 0.6, CANDLE.x, CANDLE.x * 0.6)
+	for vane in shape.vanes:
+		var turns := _add(root, root, "Vane", HouseVane.new()) as HouseVane
+		turns.position = vane.at
+		turns.mesh = _mesh(vane.skin, "outside/")
+	for one in shape.signs:
+		_add_sign(root, one)
+	if shape.plan.hands[0].roof == "turf":
+		_plant_roof(root, shape)
 	var smoke := _add(root, root, "Smoke", Node3D.new())
 	for at in shape.smokes:
 		var puffs := _add(root, smoke, "Puffs", MeshInstance3D.new()) as MeshInstance3D
@@ -137,6 +175,8 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 		puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		puffs.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(14, 12, 12))
 	for room in plan.rooms:
+		if room.is_bare:
+			continue
 		var high := -INF
 		for corner: Vector2 in [Vector2(0.5, 0.5), Vector2(0.5, 0.1), Vector2(0.1, 0.5), Vector2(0.9, 0.5), Vector2(0.5, 0.9)]:
 			high = maxf(high, plan.ceiling(room, room.rect.position + room.rect.size * corner))
@@ -155,16 +195,78 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 		var stands := _free_place(room)
 		root.rooms.append({"id": room.id, "name": room.called, "use": room.use, "box": box, "outline": _outline(shape, room.rect.grow(House.SILL), room.y), "daylight": snappedf(lit.x, 0.001), "firelight": snappedf(lit.y, 0.001), "furniture": furniture,
 				"stands": shape.skin.bend(Vector3(stands.x, room.y, stands.y))})
-	if plan.porch.has_area() and not plan.view.is_empty():
-		var sits := plan.porch.get_center()
-		root.views.append({"of": plan.view, "from": Vector3(sits.x, HousePlan.PLINTH + 1.2, sits.y), "way": Vector3.BACK})
+	for porch in plan.porches:
+		if not porch.view.is_empty():
+			var sits := porch.rect.get_center()
+			root.views.append({"of": porch.view, "from": Vector3(sits.x, HousePlan.PLINTH + 1.2, sits.y), "way": Vector3.BACK})
 	for stair in plan.stairs:
-		var z := stair.rect.get_center().y
-		var ends := [stair.rect.position.x - 0.7, stair.rect.end.x + 0.6]
-		if stair.up < 0.0:
-			ends.reverse()
-		root.stairs.append({"from": stair.from.id, "to": stair.to.id, "foot": shape.skin.bend(Vector3(ends[0], stair.from.y, z)), "top": shape.skin.bend(Vector3(ends[1], stair.to.y, z))})
+		var ends := _ends_of(shape, stair.rect, stair.way, stair.from.y, stair.to.y)
+		root.stairs.append({"from": stair.from.id, "to": stair.to.id, "foot": ends[0], "top": ends[1]})
+	for stair in plan.outside_stairs:
+		var ends := _ends_of(shape, stair.rect, stair.way, 0.0, stair.room.y)
+		root.outside_stairs.append({"to": stair.room.id, "foot": ends[0], "top": ends[1]})
 	return root
+
+
+## Where one stands before the first step of the flight [param rect] that rises along [param way], and beyond its last.
+static func _ends_of(shape: HouseShape, rect: Rect2, way: Vector2, low: float, high: float) -> Array[Vector3]:
+	var middle := rect.get_center()
+	var half := absf(rect.size.dot(way)) / 2.0
+	var foot := middle - way * (half + 0.7)
+	var top := middle + way * (half + 0.6)
+	return [shape.skin.bend(Vector3(foot.x, low, foot.y)), shape.skin.bend(Vector3(top.x, high, top.y))]
+
+
+## Letters burned into a board.
+static func _add_sign(root: Node, one: Dictionary) -> void:
+	var label := _add(root, root, "Sign", Label3D.new()) as Label3D
+	label.transform = one.at
+	label.text = one.text
+	label.font = load(SignTree.FONT)
+	label.font_size = SignTree.DRAWN
+	label.outline_size = 10
+	label.pixel_size = one.high / (SignTree.DRAWN * SignTree.CAPITAL)
+	label.modulate = Color(0.09, 0.06, 0.04)
+	label.outline_modulate = label.modulate
+	label.shaded = true
+	label.double_sided = false
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## Flowers and a young tree on the turf of the first roof.
+static func _plant_roof(root: Node, shape: HouseShape) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape.skin.rng.seed + 5
+	var roof: HouseShape.HouseRoof = shape.roofs[0]
+	var ground := roof.parts[0].ground.grow(-0.35)
+	var on_roof := func(at: Vector2) -> Vector3: return shape.skin.bend(Vector3(at.x, roof.top(at) - 0.05, at.y))
+	# One mesh of all: a MultiMesh keeps nothing of its places when it is made without a screen.
+	var all := SurfaceTool.new()
+	all.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var material: Material
+	for id: String in ON_TURF:
+		var plant: Mesh = load("res://assets/plants/%s.res" % id)
+		material = plant.surface_get_material(0)
+		for i: int in ON_TURF[id][0]:
+			var at: Vector3 = on_roof.call(ground.position + ground.size * Vector2(rng.randf(), rng.randf()))
+			var arrays := plant.surface_get_arrays(0)
+			# As scenes/world/plant.gdshader has it, without any stalks left out.
+			var moves: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			for k in moves.size():
+				moves[k].y = 0.0
+			arrays[Mesh.ARRAY_TEX_UV2] = moves
+			var one := ArrayMesh.new()
+			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			all.append_from(one, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * ON_TURF[id][1] * rng.randf_range(0.8, 1.2)), at))
+	var plants := _add(root, root, "Flowers", MeshInstance3D.new()) as MeshInstance3D
+	plants.mesh = all.commit()
+	plants.mesh.surface_set_material(0, material)
+	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plants.visibility_range_end = 60.0
+	var tree := _add(root, root, "Tree", (load(ON_TURF_TREE[0]) as PackedScene).instantiate()) as Node3D
+	var part := roof.parts[0]
+	tree.position = on_roof.call(Vector2(lerpf(part.ends.x, part.ends.y, ON_TURF_TREE[2]), part.middle + part.half * 0.3))
+	tree.scale = Vector3.ONE * ON_TURF_TREE[1]
 
 
 ## Where the walls round [param rect] are in the house, at the height of a floor and a little: its corners, and two places between each two.
@@ -217,6 +319,8 @@ static func _mesh(skin: HouseSkin, of: String, from := Vector3.ZERO, has_bars :=
 
 static func _add_door(root: Node, parent: Node, shape: HouseShape, door: Dictionary, paint: Color) -> void:
 	var opening: HousePlan.Opening = door.opening
+	if not opening.paint.is_empty():
+		paint = paint_of({"door": opening.paint})
 	var node := _add(root, parent, "Door", HouseDoor.new()) as HouseDoor
 	node.transform = door.at
 	node.turns = door.turns
@@ -226,22 +330,30 @@ static func _add_door(root: Node, parent: Node, shape: HouseShape, door: Diction
 	node.leads = PackedStringArray([opening.rooms[1 - into].id if opening.rooms[1 - into] != null else "", opening.rooms[into].id])
 	node.called = "Door"
 	if door.is_outside:
-		node.called = "Front door" if opening == shape.plan.front_door else "Back door"
-	var leaf := _add(root, node, "Leaf", AnimatableBody3D.new()) as AnimatableBody3D
-	leaf.sync_to_physics = false
-	var mesh := _add(root, leaf, "Mesh", MeshInstance3D.new()) as MeshInstance3D
-	mesh.mesh = _mesh(door.skin, "inside/", door.at.origin)
-	mesh.layers = House.RENDER_LAYER
-	mesh.set_instance_shader_parameter(&"paint", paint)
-	var solid := _add(root, leaf, "Shape", CollisionShape3D.new()) as CollisionShape3D
-	var box := BoxShape3D.new()
-	box.size = door.size
-	solid.shape = box
-	var middle: Vector3 = door.middle + Vector3.UP * door.size.y / 2.0 + door.into * (opening.thick / 2.0 - HouseShape.LEAF / 2.0)
-	solid.transform = Transform3D(Basis(door.along, Vector3.UP, (door.along as Vector3).cross(Vector3.UP)), middle - door.at.origin)
+		node.called = "Front door" if opening == shape.plan.front_door else "Back door" if opening.y < 1.0 else "Door"
+	_add_leaf(root, node, "Leaf", door, opening, paint)
+	if door.has("other"):
+		var other := _add_leaf(root, node, "Other", door.other, opening, paint)
+		other.position = door.other.at.origin - door.at.origin
 	var use := _add(root, node, "Use", Interactable.new()) as Interactable
 	use.position = door.middle - door.at.origin
 	use.prompt_verb = "Open"
+
+
+static func _add_leaf(root: Node, parent: Node, called: String, leaf: Dictionary, opening: HousePlan.Opening, paint: Color) -> AnimatableBody3D:
+	var body := _add(root, parent, called, AnimatableBody3D.new()) as AnimatableBody3D
+	body.sync_to_physics = false
+	var mesh := _add(root, body, "Mesh", MeshInstance3D.new()) as MeshInstance3D
+	mesh.mesh = _mesh(leaf.skin, "inside/", leaf.at.origin)
+	mesh.layers = House.RENDER_LAYER
+	mesh.set_instance_shader_parameter(&"paint", paint)
+	var solid := _add(root, body, "Shape", CollisionShape3D.new()) as CollisionShape3D
+	var box := BoxShape3D.new()
+	box.size = Vector3(leaf.wide, opening.high, HouseShape.LEAF)
+	solid.shape = box
+	var middle: Vector3 = leaf.foot + Vector3.UP * box.size.y / 2.0 + leaf.into * (opening.thick / 2.0 - HouseShape.LEAF / 2.0)
+	solid.transform = Transform3D(Basis(leaf.along, Vector3.UP, (leaf.along as Vector3).cross(Vector3.UP)), middle - leaf.at.origin)
+	return body
 
 
 ## A dozen cards for the flames of a hearth (bush_fire.gdshader).

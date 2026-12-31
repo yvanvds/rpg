@@ -1,0 +1,17 @@
+{
+	"_comment": "The Brindles' longhouse. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/brindle.scn from it.",
+	"town": "honeywell",
+	"household": "brindle",
+	"seed": 4951,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.55, "kept_inside": 0.65, "hearth": "plastered", "stair_side": "boards", "stair_rail": "bars", "stair_steps": "solid", "hearth_side": "right"},
+		"kitchen": {"deep": 6.8, "long": 8.4, "pitch": 1.18, "eaves": 0.8, "hearth_at": "end", "chimney": "wide", "porch": "closed", "porch_name": "the bee lock"},
+		"chamber": {"long": 4.8},
+		"cross_passage": {"long": 2.0, "out": ["back"]},
+		"byre": {"kept_inside": 0.0, "long": 6.4},
+		"girls_room": {"walls": 0.3, "dormers": {"front": 1, "back": 1}},
+		"dairy": {"long": 6.0, "deep": 3.3},
+		"porch": {"pitch": 0.95}
+	}
+}

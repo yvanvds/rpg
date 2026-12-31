@@ -32,6 +32,8 @@ void vertex() {
 }
 
 void fragment() {
+	// Not past what the corners say, as in house_outside.gdshader.
+	float opens = clamp(open, 0.0, 1.0);
 	vec3 up = normalize(facing);
 	bool aside = abs(up.x) > abs(up.z);
 	// Along the eaves, and down the slope.
@@ -46,7 +48,7 @@ void fragment() {
 	vec3 other = texture(albedo_texture, vec2(at.x * 0.73 + 0.4, at.y * 0.61 + 0.2)).rgb;
 	float large = textureLod(albedo_texture, place.xz * 0.05 + 0.2, 4.0).g / textureLod(albedo_texture, vec2(0.5), 16.0).g;
 	float larger = textureLod(albedo_texture, place.zx * 0.021 + vec2(0.13, 0.6), 5.0).g / textureLod(albedo_texture, vec2(0.5), 16.0).g;
-	float age = clamp(UV2.y + 0.25 * (larger - 1.0), 0.0, 1.0);
+	float age = clamp(clamp(UV2.y, 0.0, 1.0) + 0.25 * (larger - 1.0), 0.0, 1.0);
 	vec3 albedo = mix(reed.rgb, other, 0.35) * mix(fresh.rgb, tint.rgb, smoothstep(0.0, 0.6, age));
 	// Courses, where one layer ends over the next.
 	float row = down / 0.95 + 0.12 * (large - 1.0) * 6.0 + 0.05 * sin(along * 2.3) + 0.03 * sin(along * 7.1);
@@ -56,8 +58,8 @@ void fragment() {
 	albedo = mix(albedo, grey * weathered.rgb * 1.7, clamp(mix(0.0, 0.62, age) + 2.2 * age * (larger - 1.0), 0.0, 0.85) * step(0.3, up.y));
 	float grows = mossy * smoothstep(0.15, 1.0, age) * smoothstep(1.12 - 0.22 * age, 1.22 - 0.2 * age, large) * smoothstep(0.35, 0.6, up.y) * smoothstep(0.35, 0.6, reed.g / max(grey, 0.01) * 0.5);
 	albedo = mix(albedo, moss.rgb * (0.4 + grey), grows);
-	albedo *= mix(1.0, 0.55, COLOR.b);
-	ALBEDO = albedo * mix(0.65, 1.0, open);
+	albedo *= mix(1.0, 0.55, clamp(COLOR.b, 0.0, 1.0));
+	ALBEDO = albedo * mix(0.65, 1.0, opens);
 
 	vec2 lean = (texture(normal_texture, at).xy * 2.0 - 1.0) * bump;
 	vec3 across = aside ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -69,7 +71,7 @@ void fragment() {
 	sky_tint = vec3(1.0);
 	mirrored = 0.1;
 	SPECULAR = mirrored;
-	AO = open * sky_open;
+	AO = opens * clamp(sky_open, 0.0, 1.0);
 }
 
 #include "res://scenes/shaders/painterly_surface_light.gdshaderinc"

@@ -58,6 +58,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`peoples-and-settlements.md`](peoples-and-settlements.md) | The peoples and how they live, the sizes of their houses, and where the cities, towns, camps and groves are. |
 | [`towns.md`](towns.md) | How a town is thought up, from who lives there; its land and its plots; what its houses are like, outside and inside; which towns come first. |
 | [`houses.md`](houses.md) | How a house is described and made: its plan and its sizes, how it shows in what steps it was built, its roof, the light in its rooms and its doors; how to walk through one. |
+| [`plots.md`](plots.md) | What lies round a house: how its edge, garden and yard are described and laid out, what can stand there, and how to see and check one. |
 | [`day-and-night.md`](day-and-night.md) | The sky over a day: the sun, dusk, the stars and the two moons with their phases, and the light they give. |
 | [`sky-and-weather.md`](sky-and-weather.md) | The weather by region: rain, mist, wind, storms and snow; the clouds, the days with a copper or a green sun, clouds that remember a forest, low cloud in the valleys and smog; dust falls, ember rain and quiet snow; what another weather can set. |
 | [`wind.md`](wind.md) | The wind: how strong it is and when, and what goes by it. |

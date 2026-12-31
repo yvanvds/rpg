@@ -1,0 +1,57 @@
+{
+	"_comment": "Muddy down the middle, where the cart turns, and scrubbed round the kitchen door. The rails go where a horse gives up; those of the kitchen garden where the horse didn't.",
+	"household": "maddock",
+	"town": "honeywell",
+	"tidy": 0.2,
+	"edge": [
+		{"kind": "rails", "closed": true, "line": [[-1.2, 19.2], [2.8, 19.8], [7.0, 19.4], [11.6, 17.6], [16.6, 17.9], [21.4, 15.0], [23.8, 8.0], [22.0, 0.0], [20.0, -7.0], [22.6, -13.0], [21.4, -20.0], [14.0, -23.6], [6.0, -20.6], [0.8, -17.8], [-4.5, -21.4], [-12.6, -21.8], [-15.4, -13.0], [-12.8, -4.0], [-14.8, 6.0], [-11.0, 14.2], [-6.6, 18.6]], "gates": [
+			{"at": [7.0, 19.4], "kind": "bars", "wide": 3.2, "open": true, "high": 1.15},
+			{"at": [-1.2, 19.2], "kind": "gap", "wide": 1.5}
+		]},
+		{"kind": "boards", "closed": true, "high": 1.15, "line": [[-7.2, -9.4], [-4.7, -10.3], [-1.9, -11.6], [-2.9, -13.2], [-2.2, -16.8], [-5.6, -18.2], [-8.4, -20.2], [-12.0, -18.6], [-11.2, -14.6], [-12.2, -10.6]], "gates": [{"at": [-7.2, -9.4], "kind": "boards", "wide": 1.25}]}
+	],
+	"paths": [
+		{"of": "mud", "line": [[7, 21], [6.2, 15.0], [7.8, 8.4], [7.2, 2.4], [7.3, -4.4], [8.2, -10], [11.6, -14.6]], "wide": 3.3, "ruts": 1.5},
+		{"of": "mud", "line": [[6.6, 13.4], [10.8, 11.0], [12.4, 7.4], [11.9, 4.2]], "wide": 2.8, "ruts": 1.5},
+		{"of": "worn", "line": [[-1.2, 20.4], [-0.4, 14.8], [-1.9, 9.6], [-1.6, 4.4]], "wide": 1.2},
+		{"of": "flags", "line": [[-1.7, 6.6], [-1.7, 4.0]], "wide": 2.2},
+		{"of": "worn", "line": [[-1.8, 6.4], [-5.8, 6.0], [-8.4, 2.2], [-7.8, -4.0], [-7.2, -8.6]], "wide": 1.1},
+		{"of": "flags", "line": [[-7.4, -4.1], [-5.3, -4.2]], "wide": 1.8}
+	],
+	"ground": [
+		{"of": "worn", "around": [[1.4, 15.6], [8, 17.4], [16, 15.6], [18.6, 9.6], [13, 6.6], [4.4, 7.4]], "much": 0.7, "soft": 1.4},
+		{"of": "mud", "at": [9.6, 12.0], "size": [8.6, 6.0], "turn": -20, "soft": 1.2},
+		{"of": "straw", "at": [14.6, 5.4], "size": [5.6, 3.0], "turn": 10, "much": 0.75},
+		{"of": "worn", "at": [11.6, -14.4], "size": [10, 7], "turn": 16, "much": 0.75, "soft": 1.2}
+	],
+	"things": [
+		{"thing": "cart", "at": [16.2, 13.6], "faces": 214},
+		{"thing": "trough", "at": [18.8, 7.4], "faces": 81, "how": {"long": 2.4}},
+		{"thing": "harness_rack", "at": [18.4, 3.2], "faces": -98},
+		{"thing": "wheel", "at": [4.0, 4.9], "faces": -12, "how": {"wide": 1.35, "broken": true}},
+		{"thing": "hurdles", "at": [2.4, 15.6], "faces": 22, "how": {"count": 9}},
+		{"thing": "dung_heap", "at": [17.2, -14.2], "faces": 20, "how": {"wide": 4.2}},
+		{"thing": "tie_rail", "at": [16.4, 5.4], "faces": -9, "how": {"long": 2.2}},
+		{"thing": "bench", "at": [-4.4, 4.5], "faces": 4, "how": {"of": "plank", "long": 1.7}},
+		{"thing": "firewood", "at": [-10.4, -5.6], "faces": 97, "how": {"long": 2.8, "high": 1.4}},
+		{"thing": "chopping_block", "at": [-10.6, -2.2], "faces": 100, "how": {"split": 12}},
+		{"thing": "bucket", "at": [-6.0, -6.4]},
+		{"thing": "broom", "at": [-5.6, -3.0], "faces": -90},
+		{"thing": "wheelbarrow", "at": [13.6, -12.6], "faces": 115, "how": {"holds": "dung"}},
+		{"thing": "bales", "at": [18.4, -5.2], "faces": 78, "how": {"long": 3, "high": 3}},
+		{"thing": "washing", "at": [-10.7, 7.6], "faces": 98, "how": {"hangs": ["trousers", "shirt", "stocking", "stocking", "blanket", "shirt:0.65", "trousers:0.65", "cloth"], "long": 5.2}},
+		{"thing": "barrel", "at": [10.0, 4.7], "how": {"open": true, "holds": "water"}}
+	],
+	"beds": [
+		{"line": [[-9.5, -11.9], [-9.4, -14.4], [-8.2, -17.2]], "wide": [1.5, 2.5, 1.7], "rim": "boards", "rows": [{"plant": "onion", "gap": 0.2}, {"plant": "onion", "gap": 0.2}, {"plant": "onion", "gap": 0.2}, {"plant": "leek", "gap": 0.22}]},
+		{"line": [[-4.8, -12.0], [-4.2, -14.4], [-5.2, -16.9]], "wide": [1.6, 2.4, 1.6], "rim": "boards", "rows": [{"plant": "caraway", "gap": 0.32, "sown": true}, {"plant": "caraway", "gap": 0.32}, {"plant": "poppy", "gap": 0.26, "sown": true}, {"plant": "poppy", "gap": 0.26, "sown": true}]}
+	],
+	"rows": [
+		{"plant": "marrow", "line": [[15.6, -12.0], [18.6, -12.3], [19.6, -15.4], [17.6, -16.6]], "gap": 0.9, "wide": 0.7}
+	],
+	"patches": [
+		{"plant": "buttercup", "around": [[-11, 17], [-3, 16.6], [-3.4, 9], [-8.4, 8.4], [-11.6, 12]], "gap": 0.5},
+		{"plant": "nettle", "line": [[20.4, -14], [19.4, -18.2], [14.6, -20.0]], "wide": 1.6, "gap": 0.45}
+	],
+	"stands": {"gate": [-1.2, 20.8], "door": [-1.7, 5.0], "yard": [9.4, 10.0], "garden": [-7.0, -12.8], "back": [7.4, -10.0]}
+}

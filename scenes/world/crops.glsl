@@ -47,7 +47,7 @@ layout(set = 0, binding = 5, std140) uniform Crops {
 	vec4 land;
 	// How far away the last of each level are; and from where on a tuft is the lighter mesh.
 	vec4 reaches;
-	// Metres that the pieces of the last two levels are wide, and how many of the tufts there are, against all.
+	// Metres that the pieces of the last two levels are wide; how many of the tufts there are, against all; and how much the leaves differ in tone.
 	vec4 pieces;
 	Crop crops[CROPS];
 	// For how many of each mesh there is room.
@@ -92,6 +92,9 @@ LIST(18, 38)
 LIST(19, 39)
 
 const float TAU = 6.283185307;
+// How much the tone of the leaves goes by the soil and by the plant itself, and the share of the plants that are drying up: as in scripts/world/plot.gd.
+const vec2 TONES = vec2(0.6, 0.55);
+const float DRY = 0.05;
 
 vec4 random(ivec2 cell, int which) {
 	uvec4 v = uvec4(uvec2(cell), uint(grid.random_seed), uint(which)) * 1664525u + 1013904223u;
@@ -163,6 +166,15 @@ void add(int list, Lying it) {
 		ADD(18)
 		ADD(19)
 	}
+}
+
+// The tone of the leaves, as plant.gdshader has it: most of it by the soil, which neighbours share, and a little of its own, both -1 to 1; and now and then one is
+// drying up. All of it by [param much], which is 0 for none.
+float tone_of(float soil, float own, float dries, float much) {
+	if (dries < DRY * much) {
+		return 1.0 + much * mix(0.4, 1.0, dries / (DRY * much));
+	}
+	return much * clamp(TONES.x * soil + TONES.y * own, -1.0, 1.0);
 }
 
 void main() {
@@ -245,12 +257,15 @@ void main() {
 	root.y -= 0.03;
 
 	vec3 colour = mix(crop.one.rgb, crop.other.rgb, clamp(0.5 + 0.2 * wide.y + 0.16 * near.w + 0.3 * (chance2.y - 0.5) + 0.3 * (fract(here.w * 7.31) - 0.5), 0.0, 1.0)) * mix(0.93, 1.07, chance2.z);
+	// A piece is many plants, so it has the tone of the soil, and hardly one of its own.
+	float soil = clamp(0.4 * wide.w + 0.35 * near.z, -1.0, 1.0);
+	float tone = tone_of(soil, (2.0 * fract(97.0 * chance.w) - 1.0) * (grid.level == 0 ? 1.0 : 0.25), grid.level == 0 ? fract(89.0 * chance2.y) : 1.0, sown.pieces.w);
 	Lying it;
 	for (int i = 0; i < 3; i++) {
 		it.rows[i] = vec4(turn[0][i], turn[1][i], turn[2][i], root[i]);
 	}
 	it.colour = vec4(colour, 1.0);
-	it.custom = vec4(chance.w - 0.5, grid.level == 0 ? mix(0.75, 1.0, chance2.y) : 1.0, chance.z, 0.0);
+	it.custom = vec4(chance.w - 0.5, grid.level == 0 ? mix(0.75, 1.0, chance2.y) : 1.0, chance.z, tone);
 	int detail = grid.level > 0 ? grid.level + 1 : away > sown.reaches.w * mix(0.85, 1.15, chance.w) ? 1 : 0;
 	add(int(here.x) * DETAILS + detail, it);
 }

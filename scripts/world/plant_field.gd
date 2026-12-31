@@ -134,7 +134,7 @@ static func grid_of(each: float) -> int:
 static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vector4, given := read(), mix := GroundMix.read(), in_parts: Array[Dictionary] = [], glades_from := MAX_PARTS) -> PackedByteArray:
 	var how: Dictionary = QUALITY[quality]
 	var values := PackedVector4Array([Vector4(FAR * how.reach, FINE * how.finer, how.amount, glades_from),
-			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, given.plants.size()), canopy_lies])
+			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, given.plants.size()), canopy_lies, Vector4(given.get("tones", 0.0), 0, 0, 0)])
 	for i in 2 * MAX_PLANTS:
 		values.append(Vector4(sizes[i], ROOM[i % 2], given.plants.values()[i / 2].get("seen", PLANT.seen), 0) if i / 2 < given.plants.size() else Vector4.ZERO)
 	var on_grounds := PackedVector4Array()

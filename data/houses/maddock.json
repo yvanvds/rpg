@@ -1,0 +1,14 @@
+{
+	"_comment": "The Maddocks' gatehouse. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/maddock.scn from it.",
+	"town": "honeywell",
+	"household": "maddock",
+	"seed": 4949,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.3, "kept_inside": 0.6, "hearth": "plastered", "stair_side": "plaster", "stair_rail": "bars", "stair_steps": "painted", "hearth_side": "left"},
+		"kitchen": {"deep": 6.6, "pitch": 1.1},
+		"twins_room": {"deep": 4.1, "long": 5.0},
+		"stable": {"kept_inside": 0.0, "deep": 6.0, "long": 6.6, "pitch": 1.0},
+		"bakehouse": {"hearth": "arch", "long": 6.6, "hearth_at": "right"}
+	}
+}

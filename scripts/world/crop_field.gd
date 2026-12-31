@@ -138,7 +138,7 @@ static func numbers(farm: Dictionary, given: Dictionary, quality := "medium") ->
 	var crops := Farmland.crops(given)
 	var values := PackedVector4Array([
 		Vector4(farm.map.x, farm.map.z, farm.map.cell, farm.map.count), Vector4(farm.map.x, farm.map.z, farm.cell_of_ground, farm.ground_map.get_width()),
-		Vector4(REACHES[0] * how.reach, REACHES[1] * how.reach, REACHES[2], LIGHTER * how.finer), Vector4(PIECES[0], PIECES[1], lerpf(1.0, how.amount, 0.6), 0)])
+		Vector4(REACHES[0] * how.reach, REACHES[1] * how.reach, REACHES[2], LIGHTER * how.finer), Vector4(PIECES[0], PIECES[1], lerpf(1.0, how.amount, 0.6), given.get("tones", 0.0))])
 	for i in MAX_CROPS:
 		if i >= crops.size():
 			values.append_array([Vector4.ONE, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])

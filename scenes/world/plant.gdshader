@@ -3,7 +3,8 @@
 // says what a vertex has, and scenes/world/grass_tufts.glsl works out where each stands.
 //
 // COLOR: the vertex's, times that of the plant. INSTANCE_CUSTOM: how much paler or deeper its flowers are than their kind's, -1 to 1;
-// how many of its fronds and stalks it has, 0 to 1; and its chance.
+// how many of its fronds and stalks it has, 0 to 1; its chance; and the tone of its leaves: 0 as its kind's, up to 1 lighter and yellower,
+// down to -1 darker and bluer, and from 1 to 2 drying up. grass_tufts.glsl, crops.glsl and scripts/world/plot.gd say it.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -48,6 +49,11 @@ void vertex() {
 	flowers = step(0.5, COLOR.a);
 	float pale = INSTANCE_CUSTOM.x;
 	COLOR.rgb = mix(COLOR.rgb, pale > 0.0 ? mix(COLOR.rgb, vec3(0.86, 0.82, 0.8), pale) : COLOR.rgb * (1.0 + pale), flowers);
+	float tone = INSTANCE_CUSTOM.w;
+	float much = clamp(tone, -1.0, 1.0);
+	vec3 leaves = 1.0 + much * vec3(0.5, 0.12, -0.17) + 0.7 * abs(much) * (fract(7.31 * chance) - 0.5);
+	leaves *= mix(vec3(1.0), vec3(1.55, 0.86, 0.5), clamp(tone - 1.0, 0.0, 1.0));
+	COLOR.rgb *= mix(leaves, vec3(1.0), flowers);
 	mirrored = mirror * mix(1.0, 0.4, flowers) * smoothstep(0.0, 0.3, VERTEX.y);
 }
 

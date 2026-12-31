@@ -110,6 +110,10 @@ or a prop makes that impossible.**
 - **Two of different heights** also have to fit above each other. With more than 40 cm between
   their eyes the lower face goes beside the panel instead of above it, when there is room.
   So do both faces while a quest card makes the panel taller than half the screen.
+- **Room for how they sway.** The head of who stands still sways by up to 3 cm to either side. The camera turns aside until the
+  lower face is that far clear of the panel beside it, and takes a place only when it can. So the panel never comes before a
+  face, and the camera stays where it is, whenever the talk opens (#511). A quest card leaves no room for that:
+  the faces are large then, and it may go to another place once.
 - **It looks for a free place** (`TalkCamera`): first the side it comes from, then the other
   side, at five angles, then looking down a little more, and then the same nearer with a wider lens.
   A place is free when nothing is between the camera and either face, round the camera, or

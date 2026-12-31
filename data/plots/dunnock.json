@@ -1,0 +1,62 @@
+{
+	"_comment": "It looks wild, and nothing is out of place. One is in it before one notices.",
+	"household": "dunnock",
+	"town": "honeywell",
+	"age": 0.8,
+	"tidy": 0.3,
+	"paths": [
+		{"of": "worn", "line": [[3.4, 16], [2.6, 11], [0.2, 7], [0.6, 3.4]], "wide": 0.7, "much": 0.85},
+		{"of": "worn", "line": [[0.3, 6.6], [-5, 6.8], [-9.6, 3.8], [-8.6, -0.6], [-10.0, -3.8], [-6.6, -6.6]], "wide": 0.7, "much": 0.8},
+		{"of": "worn", "line": [[1.8, 9.2], [7.6, 7.0], [9.8, 1.4], [8.2, -3.4], [9.6, -7.2], [13.2, -10.6]], "wide": 0.65, "much": 0.75}
+	],
+	"ground": [
+		{"of": "worn", "at": [9.4, 5.2], "size": 3.0, "much": 0.62, "soft": 0.9}
+	],
+	"things": [
+		{"thing": "hive_log", "at": [11.6, 7.6], "faces": 215, "how": {"mark": 0}},
+		{"thing": "hive_log", "at": [12.7, 5.6], "faces": 252, "how": {"mark": 4}},
+		{"thing": "hive_log", "at": [12.6, 3.2], "faces": 285, "how": {"mark": 8}},
+		{"thing": "hive_log_hung", "at": [-3.6, 10.4], "faces": 160, "how": {"mark": 1}},
+		{"thing": "hive_log", "at": [-11.4, 6.4], "faces": 130, "how": {"mark": 5}},
+		{"thing": "hive_log_hung", "at": [6.8, -8.7], "faces": 12, "how": {"mark": 3}},
+		{"thing": "hive_log", "at": [-4.6, -9.0], "faces": 20, "how": {"mark": 7}},
+		{"thing": "hook_tree", "at": [-10.4, -7.4], "faces": 40},
+		{"thing": "stump", "at": [8.7, 4.6], "how": {"high": 0.48, "wide": 0.5}},
+		{"thing": "stump", "at": [9.5, 5.6], "how": {"high": 0.28, "wide": 0.38}},
+		{"thing": "adze", "at": [7.0, 1.4], "faces": 100},
+		{"thing": "firewood", "at": [-2.6, -4.75], "faces": 180, "how": {"long": 3.0, "high": 1.2}},
+		{"thing": "barrel", "at": [5.7, -3.0], "how": {"open": true, "holds": "water", "size": 0.95}},
+		{"thing": "bench", "at": [-3.2, 4.4], "faces": 11, "how": {"of": "log", "long": 1.8}}
+	],
+	"patches": [
+		{"plant": "foxglove", "at": [5.4, 11.4], "size": [4.4, 5], "gap": 0.62},
+		{"plant": "foxglove", "at": [-6.6, 9.6], "size": [4.2, 3.4], "gap": 0.6},
+		{"plant": "foxglove", "at": [-1.4, -10.2], "size": [6.2, 2.8], "gap": 0.65},
+		{"plant": "foxglove", "at": [11.6, -2.6], "size": [2.6, 5], "gap": 0.6},
+		{"plant": "thyme", "at": [2.8, 5.6], "size": [4.2, 2.2], "gap": 0.42},
+		{"plant": "thyme", "at": [9.8, 8.8], "size": [3.6, 2.4], "gap": 0.42},
+		{"plant": "thyme", "at": [-7.4, 4.6], "size": [2.4, 2.4], "gap": 0.42},
+		{"plant": "marjoram", "at": [-1.6, 8.4], "size": [3.2, 2.2], "gap": 0.42},
+		{"plant": "marjoram", "at": [7.4, -2.8], "size": [1.6, 4.6], "gap": 0.42},
+		{"plant": "marjoram", "at": [-7.6, -4.2], "size": [2.4, 3], "gap": 0.44},
+		{"plant": "fern", "at": [-11.6, -3.4], "size": [2.2, 4.6], "gap": 0.85},
+		{"plant": "foxglove", "at": [-10.6, 9.6], "size": [3.4, 2.6], "gap": 0.6},
+		{"plant": "foxglove", "at": [5.8, 1.6], "size": [1.6, 2.6], "gap": 0.55},
+		{"plant": "marjoram", "at": [4.8, 14.6], "size": [2.6, 2.2], "gap": 0.42},
+		{"plant": "marjoram", "at": [12.6, 9.4], "size": [2.4, 2.2], "gap": 0.42},
+		{"plant": "thyme", "at": [-5.4, 13.0], "size": [4.4, 2.2], "gap": 0.42},
+		{"plant": "fern", "at": [-6.6, -9.4], "size": [3.4, 2.2], "gap": 0.8},
+		{"plant": "fern", "at": [4.6, -8.8], "size": [2.6, 1.6], "gap": 0.8},
+		{"plant": "scabious", "at": [10.4, 12.0], "size": [5, 4], "gap": 0.7},
+		{"plant": "yarrow", "at": [0, 1], "size": [32, 30], "gap": 1.9},
+		{"plant": "clover", "at": [0, 1], "size": [30, 28], "gap": 1.3}
+	],
+	"trees": [
+		{"tree": "wild_rose_low", "at": [-12.6, 1.4], "size": 0.8, "turn": 10},
+		{"tree": "wild_rose_low", "at": [8.4, 11.8], "size": 0.7, "turn": 130},
+		{"tree": "hazel_young", "at": [-9.4, 12.4], "size": 0.75, "turn": 70},
+		{"tree": "berry_bush", "at": [4.2, -5.8], "size": 0.7, "turn": 70},
+		{"tree": "birch_young", "at": [13.6, -6.4], "size": 0.95, "turn": 100}
+	],
+	"stands": {"gate": [3.4, 16], "door": [0.5, 4.2], "yard": [10.2, 5.0], "garden": [1.4, 8.6], "side": [-9.6, 2.4], "back": [-6.4, -6.6]}
+}

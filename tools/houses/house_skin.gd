@@ -15,14 +15,14 @@ const SOLID := 2
 const SHADES := 4
 const ALL := SEEN | SOLID | SHADES
 ## Metres that the texture of a surface is wide.
-const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "thatch": 2.5, "iron": 1.0, "glass": 1.0, "bars": 0.8}
+const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
+		# And what stands round a house (tools/plots/).
+		"straw": 1.15, "hay": 1.15, "dark": 0.8, "bark": 0.9, "wicker": 0.5, "soil": 1.6, "matte": 1.0, "cloth": 1.0, "shiny": 1.0, "water": 2.0}
 ## The textures with boards in them: how many there are across it, and where the first begins. A board that is built is one of those.
 const BOARDS_ACROSS := 12.95
 const FIRST_BOARD := 0.0355
 ## Of a piece with nothing of its own, and of what is a whole, such as a wall: it is as old as the part that it belongs to.
 const PLAIN := Vector2(0.5, 0.5)
-## People wash the walls of their rooms more often than the outside of the house: as a share of its age.
-const AGE_INSIDE := 0.5
 
 
 class Surface:
@@ -69,6 +69,8 @@ var shade := PackedVector3Array()
 ## Of each triangle of [member shade] the surface it is of.
 var shade_of := PackedStringArray()
 var rng := RandomNumberGenerator.new()
+## How worn the edges of a box are, against those in a house.
+var wear := 1.0
 
 var _noise := FastNoiseLite.new()
 ## Where everything is that is on the plan; without it, there.
@@ -103,7 +105,9 @@ func piece() -> Vector2:
 func _whole(name: String) -> Vector2:
 	if hand == null:
 		return PLAIN
-	return Vector2(hand.wash if name.ends_with("limewash") else 0.5, hand.age * (AGE_INSIDE if name == "inside/limewash" else 1.0))
+	if name.ends_with("limewash"):
+		return Vector2(hand.wash, hand.wash_age.y if name.begins_with("inside") else hand.wash_age.x)
+	return Vector2(0.5, hand.age)
 
 
 func surface(name: String) -> Surface:
@@ -114,7 +118,7 @@ func surface(name: String) -> Surface:
 
 ## A flat face with its [param points] in order round it, that looks along [param normal]. [param along] is the way its texture goes, and [param from] where that begins. The [param normals] of its
 ## corners are as they are in the house, not on the plan.
-func face(name: String, points: PackedVector3Array, normal: Vector3, along: Vector3, from := Vector3.ZERO, is_what := ALL, soot := 0.0, normals := PackedVector3Array(), own := PLAIN) -> void:
+func face(name: String, points: PackedVector3Array, normal: Vector3, along: Vector3, from := Vector3.ZERO, is_what := ALL, soot := 0.0, normals := PackedVector3Array(), own := PLAIN, laid := PackedVector2Array()) -> void:
 	if own == PLAIN:
 		own = _whole(name)
 	var tile: float = TILES.get(name.get_file(), 1.0)
@@ -135,7 +139,7 @@ func face(name: String, points: PackedVector3Array, normal: Vector3, along: Vect
 		var corners := PackedInt32Array()
 		for i in points.size():
 			var at := points[i] - from
-			corners.append(on.add(bent[i], normals[i] if not normals.is_empty() else looks, along, Vector2(at.dot(along), at.dot(down)) / tile, soot, Vector2(own.x, ages.call(points[i])) if ages.is_valid() else own))
+			corners.append(on.add(bent[i], normals[i] if not normals.is_empty() else looks, along, (Vector2(at.dot(along), at.dot(down)) if laid.is_empty() else laid[i]) / tile, soot, Vector2(own.x, ages.call(points[i])) if ages.is_valid() else own))
 		for i in range(1, points.size() - 1):
 			if _is_flat(bent[0], bent[i], bent[i + 1]):
 				continue
@@ -255,7 +259,7 @@ static func _under(shape: Array[Vector2], a: Vector2, b: Vector2) -> Array[Vecto
 
 ## A floor, a ceiling or a roof: over the squares between [param xs] and [param zs] but where [param leaves_out] says so of their middle, as high as [param height] says of (x, z). It is seen
 ## from above, or with [param up] false from below.
-func sheet(name: String, xs: PackedFloat32Array, zs: PackedFloat32Array, height: Callable, up: bool, leaves_out := Callable(), is_what := ALL, along := Vector3.RIGHT) -> void:
+func sheet(name: String, xs: PackedFloat32Array, zs: PackedFloat32Array, height: Callable, up: bool, leaves_out := Callable(), is_what := ALL, along := Vector3.RIGHT, lay := Callable()) -> void:
 	var points: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
 	var way := 1.0 if up else -1.0
@@ -286,15 +290,15 @@ func sheet(name: String, xs: PackedFloat32Array, zs: PackedFloat32Array, height:
 					var at := corners[(corner + turn) % 4]
 					three.append(points[at.x][at.y])
 					threes.append(normals[at.x][at.y])
-				_slope(name, three, threes, Vector3.UP * way, along, is_what)
+				_slope(name, three, threes, Vector3.UP * way, along, is_what, lay.call(middle, three) if lay.is_valid() else PackedVector2Array())
 
 
-func _slope(name: String, points: PackedVector3Array, normals: PackedVector3Array, looks: Vector3, along: Vector3, is_what: int) -> void:
+func _slope(name: String, points: PackedVector3Array, normals: PackedVector3Array, looks: Vector3, along: Vector3, is_what: int, laid: PackedVector2Array) -> void:
 	# Measured on the slope, so that nothing is drawn out on a steep one.
 	var normal := (points[1] - points[0]).cross(points[2] - points[0]).normalized()
 	if normal.dot(looks) < 0.0:
 		normal = -normal
-	face(name, points, normal, (along - normal * along.dot(normal)).normalized(), Vector3.ZERO, is_what, 0.0, normals)
+	face(name, points, normal, (along - normal * along.dot(normal)).normalized(), Vector3.ZERO, is_what, 0.0, normals, PLAIN, laid)
 
 
 # -- Pieces ---------------------------------------------------------------------
@@ -420,7 +424,7 @@ func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := 
 	var is_board := kind in ["boards", "paint"]
 	var half := size / 2.0
 	var small := minf(size.x, minf(size.y, size.z))
-	var worn := clampf(small * 0.3, 0.002, 0.03)
+	var worn := clampf(small * 0.3 * wear, 0.002, 0.03 * wear)
 	if own == Vector2.INF:
 		own = piece()
 	var along := grain if grain >= 0 else (size.max_axis_index() as int)
@@ -513,6 +517,34 @@ func lump(name: String, middle: Vector3, basis: Basis, size: Vector3, round := 0
 			for i in rows.size() - 1:
 				for j in rows[i].size() - 1:
 					_two(on, [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]], basis[axis] * way)
+
+
+## What was turned round: from [param foot] up along [param up], with [param profile] of (radius, height), and [param count] sides. It has no end but where its profile comes to 0.
+func lathe(name: String, foot: Vector3, profile: Array[Vector2], count := 12, up := Vector3.UP, soot := 0.0) -> void:
+	var on := surface(name)
+	var tile: float = TILES[name.get_file()]
+	var own := piece()
+	var starts := Vector2(rng.randf(), rng.randf())
+	var aside := up.cross(Vector3.BACK if absf(up.z) < 0.7 else Vector3.RIGHT).normalized()
+	var ahead := aside.cross(up)
+	var rows: Array[PackedInt32Array] = []
+	var gone := 0.0
+	for i in profile.size():
+		if i > 0:
+			gone += profile[i].distance_to(profile[i - 1])
+		var way := profile[mini(i + 1, profile.size() - 1)] - profile[maxi(i - 1, 0)]
+		var row := PackedInt32Array()
+		for k in count + 1:
+			var turn := TAU * k / count
+			var out := aside * cos(turn) + ahead * sin(turn)
+			var at := foot + out * profile[i].x + up * profile[i].y
+			row.append(on.add(bend(at), _bent_way(at, (out * way.y - up * way.x).normalized()), up, starts + Vector2(gone, turn * maxf(profile[i].x, 0.05)) / tile, soot, own))
+		rows.append(row)
+	for i in rows.size() - 1:
+		for k in count:
+			var turn := TAU * (k + 0.5) / count
+			var way := profile[i + 1] - profile[i]
+			_two(on, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], (aside * cos(turn) + ahead * sin(turn)) * way.y - up * way.x)
 
 
 ## The stones of a wall or a floor, each laid by itself: [param stones] are their outlines (HouseStones), [param place] says where on the plan a point of those is, and they come [param high] out of it along

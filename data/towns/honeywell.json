@@ -126,7 +126,7 @@
 				"lies": "In the middle, with its porch towards the road and its hatch towards the Pellows, whom it can't get away from.", "near": ["road", "well", "pellow"], "far_from": [],
 				"edge": "A low fieldstone wall that people sit on.",
 				"garden": "Behind the house: rows of beans and cabbages, kept by Tibby, and a bed of scabious and thyme that is only for the bees.",
-				"yard": {"for": "Making mead and letting it lie.", "has": ["a cobbled court with a drain", "three cauldrons upside down on a rack", "barrels in rows, with the year in chalk", "a honey press under a roof on posts", "twelve purple hives in a line"]},
+				"yard": {"for": "Making mead and letting it lie.", "has": ["a cobbled court with a drain", "three cauldrons upside down on a rack", "barrels with the year in chalk, on racks and wherever there was room", "a honey press under a roof on posts", "twelve purple hives on three low walls"]},
 				"state": "Swept twice a day."
 			}
 		},
@@ -201,7 +201,7 @@
 				"lies": "On the side of the clover, with its garden against the Brindles' first field.", "near": ["clover", "brindle"], "far_from": [],
 				"edge": "A wattle fence with a gate that hangs open.",
 				"garden": "Everything that flowers and can also be eaten: beans, marrows, borage, onions, an apple tree with a swing.",
-				"yard": {"for": "Hives, and what comes out of them.", "has": ["thirty yellow hives in a half circle", "pans and spoons on a nail by the door", "wax cakes drying on a board", "honey tubs with cloth over them", "small bee veils on a line, in five sizes"]},
+				"yard": {"for": "Hives, and what comes out of them.", "has": ["thirty yellow hives, wherever a swarm was put down and stayed", "pans and spoons on a nail by the door", "wax cakes drying on a board", "honey tubs with cloth over them", "small bee veils on a line, in five sizes"]},
 				"state": "As if everybody has just run out after a swarm."
 			}
 		},
@@ -286,9 +286,9 @@
 			"plot": {
 				"lies": "At the edge, by the field of the museum, with the road in sight, because a museum that nobody passes is a shed.", "near": ["road", "clover"], "far_from": ["dunnock"],
 				"edge": "Iron railings from Gearhaven, on the side of the road only. On the other sides a hedge, with a hole of the size of a child.",
-				"garden": "Four square beds, with a label for each plant. One says: weed. It is thriving.",
+				"garden": "Four beds that were meant to be square, with a label for each plant. One says: weed. It is thriving.",
 				"yard": {"for": "Building hives that were a bad idea.", "has": ["her father's workbench, under a roof", "a hive half done, with the drawing pinned beside it", "a wheel that was never collected", "a crate marked REFUSED", "the hut at the gate, with a basket for the eggs and a book for the opinions"]},
-				"state": "Everything at right angles."
+				"state": "Everything at right angles, says Euphemia. The ground does not agree."
 			}
 		},
 		{
@@ -525,7 +525,7 @@
 			},
 			"plot": {
 				"lies": "On the green, within sight of every door.", "near": ["well", "merrydew"], "far_from": [],
-				"edge": "A ring of poppies, a foot wide. One steps over it, and wipes one's feet first.",
+				"edge": "Poppies. They were sown in a ring, a foot wide, and have gone where they liked since. One wipes one's feet all the same.",
 				"garden": "Poppies outside, and inside the ring a kitchen garden of the size of a tablecloth.",
 				"yard": {"for": "Settling up.", "has": ["a bench for those who wait, too low for anybody", "bundles of hazel sticks, sorted by length", "a splitting block with a tiny knife and a large one", "a small line of washing", "a slate with this month's names on it"]},
 				"state": "In order. One feels that one is being added up."

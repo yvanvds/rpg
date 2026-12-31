@@ -1,15 +1,23 @@
 extends GutTest
-## For the tests of a house that one walks through (tests/test_house*.gd): the small scene of the Hobdays' with the real player in it (scenes/debug/house_look.tscn), and the walk through
-## all of its rooms.
+## For the tests of a house that one walks through (tests/test_house*.gd): the small scene of a house with the real player in it (scenes/debug/house_look.tscn), and the walk through all of its
+## rooms, by its doors and its stairs, round the outside of it to a stair there (#494), and out on its galleries.
 
+const WayRound := preload("res://tools/houses/way_round.gd")
 const LOOK := "res://scenes/debug/house_look.tscn"
 const TIMEOUT := 30.0
 ## Metres on the way at which one turns to the next point.
 const REACH := 0.3
+## And at the ends of a stair: a ladder is narrow.
+const AT_STAIR := 0.12
 ## Metres before and behind a door from which one goes through.
 const BEFORE := 0.75
 ## The most that one may go down in a step of the physics: a step of the stair, and a little.
-const DROP := 0.25
+const DROP := 0.36
+## A door so high up has a stair or a gallery before it; and so far round the house one goes outside.
+const UPSTAIRS := 1.5
+const ROUND := 2.6
+## Steps of the physics that one may be off the floor: who runs up a steep stair hardly touches it.
+const IN_AIR := 60
 ## So many times as fast as in the game one walks here, in as many more steps of the physics: each step is as long as in the game.
 const FAST := 4
 
@@ -20,6 +28,11 @@ var _saved := {}
 var _look: Node3D
 var _house: House
 var _player: Player
+## So far to the side one looks for a way round what stands between, in squares of so many metres.
+var _looks_round := 4.0
+var _by := 0.125
+## What is lower than this one steps over.
+var _steps_over := 0.4
 
 
 func before_all() -> void:
@@ -42,9 +55,10 @@ func _go_fast(times: int) -> void:
 	Engine.max_physics_steps_per_frame = _steps * times
 
 
+## Without its plot, unless [param arguments] name one: what is round a house is walked through in tests/test_plot_walk.gd.
 func _open(arguments: String) -> void:
 	_look = load(LOOK).instantiate()
-	_look.arguments = arguments.split(" ")
+	_look.arguments = (arguments if "--plot" in arguments else arguments + " --plot none").split(" ")
 	_player = _look.get_node(^"Player")
 	_player.capture_mouse = false
 	add_child(_look)
@@ -62,15 +76,26 @@ func _door_between(a: String, b: String) -> HouseDoor:
 	return null
 
 
-## The rooms on the way from [param from] to [param to], by the doors and the stairs.
+## [the stair on the outside that ends before [param door]], or [].
+func _stair_to(door: HouseDoor) -> Array[Dictionary]:
+	return _house.outside_stairs.filter(func(stair: Dictionary) -> bool: return stair.to in door.leads and (stair.top as Vector3).distance_to(door.position) < 3.0)
+
+
+## Whether [param stair] is so narrow that one has to stand right before it.
+static func _is_ladder(stair: Dictionary) -> bool:
+	return Vector2(stair.foot.x - stair.top.x, stair.foot.z - stair.top.z).length() < 3.6
+
+
+## The rooms on the way from [param from] to [param to], by the doors and the stairs; "" is outside.
 func _rooms_between(from: String, to: String) -> PackedStringArray:
 	var came := {from: ""}
 	var next: Array[String] = [from]
 	while not next.is_empty() and not came.has(to):
 		var here: String = next.pop_front()
-		var ways: Array = _house.doors().map(func(door: HouseDoor) -> Array: return Array(door.leads)) + _house.stairs.map(func(stair: Dictionary) -> Array: return [stair.from, stair.to])
+		var doors := _house.doors().filter(func(door: HouseDoor) -> bool: return not "" in door.leads or door.position.y < UPSTAIRS or not _stair_to(door).is_empty())
+		var ways: Array = doors.map(func(door: HouseDoor) -> Array: return Array(door.leads)) + _house.stairs.map(func(stair: Dictionary) -> Array: return [stair.from, stair.to])
 		for way: Array in ways:
-			if here in way and here != "":
+			if here in way:
 				var other: String = way[1 - way.find(here)]
 				if not came.has(other):
 					came[other] = here
@@ -83,8 +108,8 @@ func _rooms_between(from: String, to: String) -> PackedStringArray:
 
 func _walk_through() -> String:
 	_go_fast(FAST)
-	var here := _house.rooms[0].id as String
-	var front := _door_between("", here)
+	var front: HouseDoor = _house.doors().filter(func(door: HouseDoor) -> bool: return door.called == "Front door")[0]
+	var here := front.leads[1]
 	var problem := await _go_through(front, true)
 	var seen := {here: true}
 	for room in _house.rooms:
@@ -92,8 +117,14 @@ func _walk_through() -> String:
 			continue
 		problem = await _go_to(here, room.id, seen)
 		here = room.id
+		for door in _house.doors():
+			if problem.is_empty() and here in door.leads and "" in door.leads and door.position.y > UPSTAIRS and _stair_to(door).is_empty():
+				# Out on the gallery, and in again.
+				problem = await _go_through(door, door.leads[1] == "")
+				if problem.is_empty():
+					problem = await _go_through(door, door.leads[1] != "")
 	if problem.is_empty():
-		problem = await _go_to(here, _house.rooms[0].id, seen)
+		problem = await _go_to(here, front.leads[1], seen)
 	if problem.is_empty():
 		problem = await _go_through(front, false)
 	if problem.is_empty() and _house.room_at(_player.global_position) >= 0:
@@ -108,25 +139,95 @@ func _go_to(from: String, to: String, seen: Dictionary) -> String:
 	for i in range(1, rooms.size()):
 		var door := _door_between(rooms[i - 1], rooms[i])
 		var problem := ""
-		if door != null:
+		if door != null and "" in door.leads:
+			problem = await _go_round_by(door, rooms[i] != "")
+		elif door != null:
 			problem = await _go_through(door, door.leads[1] == rooms[i])
 		else:
 			var stair: Dictionary = _house.stairs.filter(func(one: Dictionary) -> bool: return rooms[i] in [one.from, one.to] and rooms[i - 1] in [one.from, one.to])[0]
-			# Round the end of the well, not over it.
-			var round_it: Vector3 = Vector3(stair.top.x, stair.top.y, _house.to_local(_house.middle_of(stair.to)).z)
-			var ends := [stair.foot, stair.top, round_it] if stair.to == rooms[i] else [round_it, stair.top, stair.foot]
-			for end: Vector3 in ends:
+			var ends := [stair.foot, stair.top] if stair.to == rooms[i] else [stair.top, stair.foot]
+			for j in 2:
 				if problem.is_empty():
-					problem = await _walk_to(_house.to_global(end))
+					# On the stair itself, straight.
+					problem = await _walk_to(_house.to_global(ends[j]), AT_STAIR if _is_ladder(stair) else REACH, j == 0)
+		if not problem.is_empty():
+			return problem
+		if rooms[i] == "":
+			continue
+		problem = await _walk_to(_house.middle_of(rooms[i]))
 		if not problem.is_empty():
 			return problem
 		if _house.room_at(_player.global_position) != _house.rooms.find_custom(func(room: Dictionary) -> bool: return room.id == rooms[i]):
 			return "not in %s but at %s" % [rooms[i], _player.global_position]
 		seen[rooms[i]] = true
-		problem = await _walk_to(_house.middle_of(rooms[i]))
+	return ""
+
+
+## In or out by a door that leads outside: round the house to it, and up the stair before it if it has one.
+func _go_round_by(door: HouseDoor, is_in: bool) -> String:
+	var stair := _stair_to(door)
+	var all := _house.rooms.map(func(room: Dictionary) -> AABB: return room.box).reduce(func(sum: AABB, box: AABB) -> AABB: return sum.merge(box)) as AABB
+	for one in _house.outside_stairs:
+		all = all.expand(one.foot).expand(one.top)
+	var ring := Rect2(all.position.x, all.position.z, all.size.x, all.size.z).grow(ROUND)
+	var with_it := (door.leads[1] == "") != is_in
+	var before: Vector3 = stair[0].foot if not stair.is_empty() else _house.to_local(door.threshold()) + door.way * (1.0 if door.leads[1] == "" else -1.0) * BEFORE
+	var ways: Array[Vector3] = []
+	if is_in:
+		ways = _along_ring(ring, _house.to_local(_player.global_position), before)
+		ways.append(before)
+		if not stair.is_empty():
+			ways.append(stair[0].top)
+	else:
+		var problem := await _go_through(door, with_it)
 		if not problem.is_empty():
 			return problem
-	return ""
+		if not stair.is_empty():
+			ways.append_array([stair[0].top, stair[0].foot])
+	for at in ways:
+		var problem := await _walk_to(_house.to_global(at))
+		if not problem.is_empty():
+			return problem
+	return await _go_through(door, with_it) if is_in else ""
+
+
+## The corners of [param ring], and the places on it nearest to where one is and goes, that one passes on the shorter way round.
+static func _along_ring(ring: Rect2, from: Vector3, to: Vector3) -> Array[Vector3]:
+	var on_ring := func(at: Vector3) -> Vector2:
+		var flat := Vector2(at.x, at.z).clamp(ring.position, ring.end)
+		var gaps := [flat.y - ring.position.y, ring.end.x - flat.x, ring.end.y - flat.y, flat.x - ring.position.x]
+		match gaps.find(gaps.min()):
+			0: return Vector2(flat.x, ring.position.y)
+			1: return Vector2(ring.end.x, flat.y)
+			2: return Vector2(flat.x, ring.end.y)
+		return Vector2(ring.position.x, flat.y)
+	var corners: Array[Vector2] = [ring.position, Vector2(ring.end.x, ring.position.y), ring.end, Vector2(ring.position.x, ring.end.y)]
+	# How far along the ring, from its first corner.
+	var how_far := func(at: Vector2) -> float:
+		if is_equal_approx(at.y, ring.position.y):
+			return at.x - ring.position.x
+		if is_equal_approx(at.x, ring.end.x):
+			return ring.size.x + at.y - ring.position.y
+		if is_equal_approx(at.y, ring.end.y):
+			return ring.size.x + ring.size.y + ring.end.x - at.x
+		return 2.0 * ring.size.x + ring.size.y + ring.end.y - at.y
+	var all := 2.0 * (ring.size.x + ring.size.y)
+	var a: Vector2 = on_ring.call(from)
+	var b: Vector2 = on_ring.call(to)
+	var starts: float = how_far.call(a)
+	var long := fposmod(how_far.call(b) - starts, all)
+	var is_on := long <= all / 2.0
+	var passed := corners.filter(func(corner: Vector2) -> bool:
+		var off := fposmod(how_far.call(corner) - starts, all)
+		return off < long if is_on else off > long)
+	passed.sort_custom(func(one: Vector2, other: Vector2) -> bool:
+		var first := fposmod(how_far.call(one) - starts, all)
+		var second := fposmod(how_far.call(other) - starts, all)
+		return first < second if is_on else first > second)
+	var ways: Array[Vector3] = []
+	for at: Vector2 in [a] + passed + [b]:
+		ways.append(Vector3(at.x, 0.0, at.y))
+	return ways
 
 
 ## Goes up to [param door], opens it with the key if it is shut, and goes through.
@@ -150,7 +251,13 @@ func _go_through(door: HouseDoor, with_it: bool) -> String:
 	return await _walk_to(door.threshold() + way * BEFORE)
 
 
-func _walk_to(point: Vector3) -> String:
+## [param at], as high as the floor is there: those of a house are level.
+func _on_floor(at: Vector3) -> Vector3:
+	return at
+
+
+## Walks to [param point] with the key, straight there or, when it [param goes_round], round what stands between.
+func _walk_to(point: Vector3, reach := REACH, goes_round := true) -> String:
 	var space := _player.get_world_3d().direct_space_state
 	var before := _player.global_position.y
 	var in_air := 0
@@ -160,13 +267,26 @@ func _walk_to(point: Vector3) -> String:
 	(near.shape as SphereShape3D).radius = 0.06
 	near.exclude = [_player.get_rid()]
 	var problem := ""
-	var left := 700
+	var stands := 0
+	var was := Vector3.INF
+	var ways: Array[Vector3] = []
+	if goes_round:
+		ways = WayRound.turns(_player, point, _looks_round, _by, _steps_over, _on_floor)
+	ways.append(point)
+	# Time for the whole way there, and not only for how far it is.
+	var far := _player.global_position.distance_to(ways[0])
+	for i in range(1, ways.size()):
+		far += ways[i - 1].distance_to(ways[i])
+	var left := 700 + int(40.0 * far)
 	Input.action_press(&"move_forward")
 	while problem.is_empty():
-		var to := point - _player.global_position
+		var to := ways[0] - _player.global_position
 		to.y = 0.0
-		if to.length() < REACH:
-			break
+		if to.length() < (reach if ways.size() == 1 else REACH):
+			ways.pop_front()
+			if ways.is_empty():
+				break
+			continue
 		_player.camera_yaw = atan2(-to.x, -to.z)
 		await get_tree().physics_frame
 		left -= 1
@@ -177,14 +297,19 @@ func _walk_to(point: Vector3) -> String:
 		near.transform.origin = eye
 		if before - at.y > DROP:
 			problem = "fell %.2f m at %s" % [before - at.y, at]
-		elif in_air > 25:
+		elif in_air > IN_AIR:
 			problem = "not on the floor at %s" % at
 		elif not space.intersect_shape(near, 1).is_empty():
 			problem = "the camera of who is at %s is in a wall, at %s" % [at, eye]
 		elif hidden > 30:
 			problem = "one does not see who is at %s from %s" % [at, eye]
 		elif left <= 0:
-			problem = "stuck at %s on the way to %s" % [at, point]
+			problem = "stuck at %s on the way to %s, by %s" % [at, point, ways]
 		before = at.y
+		# Against a wall right beside it: that is there too.
+		stands = stands + 1 if at.distance_to(was) < 0.002 else 0
+		was = at
+		if stands > 30 and ways.size() == 1 and Vector2(at.x - point.x, at.z - point.z).length() < REACH:
+			break
 	Input.action_release(&"move_forward")
 	return problem

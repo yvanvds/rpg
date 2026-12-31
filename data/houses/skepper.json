@@ -1,0 +1,14 @@
+{
+	"_comment": "The Skeppers', round at both ends. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/skepper.scn from it.",
+	"town": "honeywell",
+	"household": "skepper",
+	"seed": 4946,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.6, "kept_inside": 0.8, "hearth": "skep", "stair_side": "plaster", "stair_rail": "rope", "stair_steps": "solid", "hearth_side": "left"},
+		"round_room": {"deep": 6.8, "long": 7.4, "pitch": 1.28, "eaves": 1.05, "skeps": 30, "on_door": "skep", "chimney": "round", "ends": {"left": "round"}},
+		"chamber": {"long": 4.8},
+		"ellens_room": {"walls": -0.1, "dormers": {"front": 1}},
+		"straw_barn": {"deep": 5.0, "long": 6.0, "pitch": 1.2, "eaves": 0.9, "ends": {"right": "round"}}
+	}
+}

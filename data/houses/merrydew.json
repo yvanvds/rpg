@@ -1,0 +1,19 @@
+{
+	"_comment": "The Merrydews' mead house: the large one, with three ridges. (#494; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/merrydew.scn from it.",
+	"town": "honeywell",
+	"household": "merrydew",
+	"seed": 4941,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.95, "kept_inside": 1.0, "stair_side": "panels", "stair_rail": "turned", "hearth_side": "left"},
+		"old_kitchen": {"hearth": "inglenook", "deep": 7.0, "long": 10.9, "chimney": "fat"},
+		"parlour": {"long": 5.9},
+		"brewhouse": {"hearth": "arch", "from": 3.2, "long": 7.6, "deep": 7.2, "pitch": 1.05, "hearth_at": "left", "chimney": "wide", "boarded": "right", "out": ["back"]},
+		"damaris_room": {"stair_side": "boards", "stair_rail": "bars", "walls": 1.6},
+		"long_cellar": {"stair_side": "stones", "stair_rail": "bars", "stair_steps": "stone", "stair_at": "back"},
+		"mead_room": {"hearth": "dressed", "eaves": 0.2, "from": 0.0, "long": 5.8, "deep": 6.9, "hearth_at": "left", "hatch": ""},
+		"new_chamber": {"stair_at": "right"},
+		"thomasins_room": {"from": 2.2, "long": 4.4, "deep": 3.7},
+		"great_chamber": {"hearth": "dressed"}
+	}
+}

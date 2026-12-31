@@ -1,0 +1,58 @@
+{
+	"_comment": "Laid out by a man who sees with his feet and his nose: the ropes go where he walks, and he has never walked in a straight line. Nothing at all stands in the way.",
+	"household": "skepper",
+	"town": "honeywell",
+	"age": 0.55,
+	"tidy": 0.6,
+	"edge": [
+		{"kind": "rope", "line": [[2.2, 5.9], [6.4, 6.5], [10.8, 5.7], [13.8, 3.9], [14.3, 0.9]], "high": 0.95},
+		{"kind": "rope", "line": [[1.8, 8.4], [2.1, 11.4], [0.9, 15.6], [1.9, 19.4]], "high": 0.95},
+		{"kind": "rope", "line": [[-1.4, 6.2], [-5.6, 6.9], [-10.9, 5.6], [-14.0, 1.8], [-14.5, -3.6], [-13.2, -9.2]], "high": 0.95}
+	],
+	"paths": [
+		{"of": "worn", "line": [[0.7, 20.4], [-0.3, 15.6], [0.9, 11.2], [0.5, 7.6], [1.2, 4.3]], "wide": 1.1},
+		{"of": "worn", "line": [[0.7, 7.0], [6.0, 7.7], [11.2, 6.8], [15.0, 4.7], [15.4, 1.0], [12.4, -0.4]], "wide": 1.0},
+		{"of": "worn", "line": [[0.7, 7.0], [-5.6, 8.0], [-11.6, 6.8], [-15.2, 2.4], [-15.7, -3.6], [-14.4, -9.8]], "wide": 1.0}
+	],
+	"ground": [
+		{"of": "worn", "around": [[-12.6, 9.4], [-7, 8.6], [-2.6, 9.6], [-3.4, 13.0], [-8, 13.8], [-12.4, 13.2]], "much": 0.68, "soft": 0.8},
+		{"of": "straw", "at": [-7.4, 11.2], "size": [8, 3.8], "turn": 8, "much": 0.78, "soft": 0.9},
+		{"of": "straw", "at": [12.6, -0.6], "size": [3.8, 2.8], "turn": 30, "much": 0.8, "soft": 0.7}
+	],
+	"things": [
+		{"thing": "bench", "at": [-4.6, 9.7], "faces": 12, "how": {"of": "hollow", "long": 1.7}},
+		{"thing": "straw_coils", "at": [-7.2, 9.9], "faces": 30, "how": {"count": 4}},
+		{"thing": "straw_coils", "at": [-9.0, 11.9], "faces": 200, "how": {"count": 3}},
+		{"thing": "trough", "at": [-10.8, 9.9], "faces": 76, "how": {"holds": "bramble", "long": 1.7}},
+		{"thing": "bales", "at": [-12.0, 12.6], "faces": 34, "how": {"long": 2, "high": 2}},
+		{"_comment": "The one line that has a reason: from bad to good, so that he finds them by counting. She set each down next to the last one, as she made them.", "thing": "skep", "at": [-9.6, 15.4], "faces": 24, "how": {"good": 0.00, "size": 0.86}},
+		{"thing": "skep", "at": [-8.8, 15.9], "faces": -10, "how": {"good": 0.12, "size": 0.89}},
+		{"thing": "skep", "at": [-7.6, 15.3], "faces": 8, "how": {"good": 0.25, "size": 0.92}},
+		{"thing": "skep", "at": [-6.0, 16.2], "faces": -22, "how": {"good": 0.38, "size": 0.94}},
+		{"thing": "skep", "at": [-5.2, 15.5], "faces": 31, "how": {"good": 0.50, "size": 0.97}},
+		{"thing": "skep", "at": [-4.5, 14.7], "faces": 4, "how": {"good": 0.62, "size": 1.00}},
+		{"thing": "skep", "at": [-3.3, 15.9], "faces": -14, "how": {"good": 0.75, "size": 1.02}},
+		{"thing": "skep", "at": [-2.7, 15.1], "faces": 18, "how": {"good": 0.88, "size": 1.05}},
+		{"thing": "skep", "at": [-1.9, 13.9], "faces": 52, "how": {"good": 1.00, "size": 1.08}},
+		{"thing": "slate", "at": [-10.5, 15.5], "faces": 9, "how": {"text": "WREN", "wide": 0.36, "high": 0.2, "low": 0.5, "letters": 0.07}},
+		{"thing": "barrel", "at": [-4.2, 5.2], "how": {"open": true, "holds": "water"}},
+		{"thing": "broom", "at": [2.7, 4.6], "faces": 0},
+		{"thing": "firewood", "at": [4.6, -5.2], "faces": 187, "how": {"long": 3.2, "high": 1.15}},
+		{"thing": "washing", "at": [-6.4, -9.2], "faces": -12, "how": {"hangs": ["shirt", "trousers", "stocking", "stocking:0.75", "shift:0.7", "cloth", "apron", "towel"], "long": 4.8}}
+	],
+	"beds": [
+		{"_comment": "Each scent as long as it takes to walk by it.", "line": [[3.0, 9.3], [6.1, 9.7]], "wide": [1.1, 1.5], "rim": "stones", "rows": [{"plant": "mint", "gap": 0.34, "sown": true}, {"plant": "mint", "gap": 0.34, "sown": true}]},
+		{"line": [[7.0, 10.1], [8.8, 9.9], [10.6, 9.2]], "wide": [0.9, 2.1, 1.1], "rim": "stones", "rows": [{"plant": "lavender", "gap": 0.48}, {"plant": "lavender", "gap": 0.48}]},
+		{"line": [[11.6, 8.5], [14.0, 7.5], [16.4, 5.8]], "wide": [1.1, 1.5, 1.1], "rim": "stones", "rows": [{"plant": "sage", "gap": 0.42, "sown": true}, {"plant": "sage", "gap": 0.42}]},
+		{"line": [[3.6, 11.6], [3.2, 13.2]], "wide": [1.5, 1.0], "rim": "stones", "rows": [{"plant": "mint", "gap": 0.36, "sown": true}, {"plant": "mint", "gap": 0.36}]},
+		{"line": [[2.6, 15.0], [3.7, 17.2], [3.4, 19.6]], "wide": [1.0, 1.9, 0.8], "rim": "stones", "rows": [{"plant": "lavender", "gap": 0.48}, {"plant": "lavender", "gap": 0.48}]}
+	],
+	"patches": [
+		{"at": [0, 5], "size": [38, 32], "gap": 1, "grass": 0.55},
+		{"plant": "mint", "at": [4.8, 11.0], "size": [3.4, 1.8], "gap": 0.6, "scale": 0.8}
+	],
+	"trees": [
+		{"tree": "elder", "at": [-16.6, -12.4], "size": 0.8, "turn": 15}
+	],
+	"stands": {"gate": [0.7, 20.4], "door": [1.1, 5.4], "yard": [-6.0, 12.6], "garden": [6.4, 7.6], "back": [0, -8]}
+}

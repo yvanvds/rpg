@@ -10,12 +10,15 @@ const STRENGTH := 3.2
 ## How much of it comes and goes, and how many metres it moves.
 const FLICKERS := 0.22
 const MOVES := 0.035
-## From so many metres it throws no shadows, and from so many it is gone.
+## From so many metres it throws no shadows, and from so many it begins to go.
 const SHADOWS := 30.0
 const GONE := 90.0
 
 ## How large a fire it is: one for a small room is smaller.
 @export var strength := 1.0
+## From how far it lights nothing any more, and over how many metres it goes out before that. Till then it has its shadows, if that is not past [constant SHADOWS].
+var gone := GONE * 1.4
+var fades := GONE * 0.4
 
 ## How high it burns: 1 is a good fire, 0 is out.
 var burns := 0.0:
@@ -43,9 +46,9 @@ func _ready() -> void:
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.05
 	_light.distance_fade_enabled = true
-	_light.distance_fade_begin = GONE
-	_light.distance_fade_length = GONE * 0.4
-	_light.distance_fade_shadow = SHADOWS
+	_light.distance_fade_begin = gone - fades
+	_light.distance_fade_length = fades
+	_light.distance_fade_shadow = minf(gone, SHADOWS)
 	_light.position = LIGHT_AT
 	add_child(_light)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):

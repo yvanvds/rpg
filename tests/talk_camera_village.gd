@@ -135,16 +135,20 @@ func _assert_free(who: Node3D, name: String) -> void:
 	assert_eq(_view.get_world_3d().direct_space_state.intersect_ray(query), {}, "%s: nothing before the face" % name)
 
 
+## Whether the panel is before the face of [param who].
+func _is_covered(who: Node3D) -> bool:
+	var panel: Control = _conversation.get_node("%Panel")
+	var pixels: Vector2 = _view.unproject_position(who.eye_position())
+	var half := _head_size(who) * get_viewport().get_visible_rect().size.y * 0.5
+	return panel.get_global_rect().intersects(Rect2(pixels - Vector2(half, half) * 0.7, Vector2(half, half) * 1.4))
+
+
 ## The face of [param who] is in view, clear of the panel.
 func _assert_face(who: Node3D, name: String) -> void:
 	assert_false(_view.is_position_behind(who.eye_position()), name)
 	var at := _on_screen(who.eye_position())
 	assert_true(Rect2(-0.95, -0.95, 1.9, 1.9).has_point(at), "%s: on the screen (%s)" % [name, at])
-	var panel: Control = _conversation.get_node("%Panel")
-	var pixels: Vector2 = _view.unproject_position(who.eye_position())
-	var half := _head_size(who) * get_viewport().get_visible_rect().size.y * 0.5
-	assert_false(panel.get_global_rect().intersects(Rect2(pixels - Vector2(half, half) * 0.7, Vector2(half, half) * 1.4)),
-			"%s: clear of the panel" % name)
+	assert_false(_is_covered(who), "%s: clear of the panel" % name)
 	_assert_free(who, name)
 
 

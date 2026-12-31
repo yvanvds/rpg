@@ -49,6 +49,7 @@ import paint  # noqa: E402
 import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import tiles as tile_files  # noqa: E402
+import towns  # noqa: E402
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SIZE = 256  # vertices along a region
@@ -108,7 +109,8 @@ def build(world, jobs, godot, only=None):
     # The fields round the towns: what is ploughed, and dug.
     fields = farmland.Built(world, ground["input"])
     _painter.with_fields(fields)
-    _tiles = farmland.Dug(_tiles, fields)
+    # And what is dug for the houses in them (#493).
+    _tiles = towns.Dug(farmland.Dug(_tiles, fields), towns.Built(world, ground["input"]))
     across = _tiles.size / (SIZE * _tiles.pixel)
     if across % 2 or across > MOST:
         raise ValueError(f"a world of {_tiles.size:g} m is not an even number of regions of {SIZE * _tiles.pixel:g} m, at most {MOST}")

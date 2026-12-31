@@ -4,21 +4,25 @@ How a house that one can walk through is described and made: its plan, its sizes
 bit, its walls and roof, the light in its rooms, and its doors. What was decided about towns and their houses is in
 [Towns and houses](towns.md).
 
-Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands
-in no town yet. Whether it is approved is in the [asset manifest](../../tools/asset_manifest.json), as for each asset. What the generator can't build yet is
-for #494, and putting houses on the land of the continent for #493.
+Built in #492, with one house: **the Hobdays'** of [Honeywell](../towns/honeywell.md). It stands there since #493 ([In the world](#in-the-world)). Since #494
+**each of the 13 households there has its own**, from a hovel to a farmhouse; the other twelve stand in no town yet. Which ones are approved is in the
+[asset manifest](../../tools/asset_manifest.json), as for each asset. What stands round them is their [plot](plots.md) (#495), which is not on the land of the continent yet. A house, and all in it, is
+[made by hand, not with a ruler](art-direction.md#made-by-hand-not-with-a-ruler).
 
 ## To walk through one
 
 ```sh
-godot scenes/debug/house_look.tscn                              # before the front door, in the afternoon
+godot scenes/debug/house_look.tscn                              # the Hobdays', before the front door, in the afternoon
+godot scenes/debug/house_look.tscn -- --house brindle           # another one, by its household
+godot scenes/debug/house_look.tscn -- --house brindle --at -4,9   # from a place before it: metres to the right of its middle, and to the front
+godot scenes/debug/house_look.tscn -- --house all               # all of them side by side along a lane, and one can go into each
+godot scenes/debug/house_look.tscn -- --house all --at quillwort   # the same, from before one of them
 godot scenes/debug/house_look.tscn -- --at landing --hour 22    # in a room, by its id, at night
 godot scenes/debug/house_look.tscn -- --body tallest_elf        # or gnome, dwarf, human
 ```
 
-It needs no built world. `--at` also takes `front`, `back`, `left` and `right`, and `--house` another
-house. **H** goes on to the next hour, **B** to the next body, **V** to the next wind, and **F** shows
-where the furniture has its place. What a porch looks out on stands there in plain, so far only hives: the yard round a house is for #495. Saving is off there: nothing that one does reaches a saved game.
+It needs no built world. `--at` also takes `front`, `back`, `left` and `right`. **H** goes on to the next hour, **B** to the next body, **V** to the next wind, and **F** shows
+where the furniture has its place. Round the house lies its [plot](plots.md#to-see-one). Saving is off there: nothing that one does reaches a saved game.
 
 ## How a house is described
 
@@ -34,33 +38,126 @@ no more: the generator finds where everything goes, and how large it is.
 | `town`, `household` | Whose house it is, in `data/towns/<town>.json`. Or instead a `history` of its own, with `called` and `door`. |
 | `seed` | Another number gives another house of the same history: other proportions, crooked in another way, other washes on its walls. |
 | `hearths` | When its hearths burn: `evening` (17:00 to 7:30), `always` or `never`. They do so although nobody is home. |
+| `built` | How the builder read the history: for a room, by its id, how large it is and what is special about it. See [What makes a house its own](#what-makes-a-house-its-own). |
 
 The same file gives the same house. Its front door and its shutters are painted by the first word in `door` that
-the generator knows as a colour (`PAINTS`).
+the generator knows as a colour (`PAINTS`); `bare` is a door that nobody painted.
 
 ```sh
-godot --headless -s tools/generate_houses.gd -- --only hobday     # about 20 s; assets/houses/hobday.scn
+godot --headless -s tools/generate_houses.gd -- --only hobday     # 4 to 40 s; assets/houses/hobday.scn
 godot --headless --import
 ```
 
 It prints the rooms with their sizes, their doors and windows and what furniture found a place, and it
-refuses what it can't build, with the reason.
+refuses what it can't build, with the reason: a kind it doesn't know, something against a room that isn't there, a room that one can't get to.
 
-### What it can build so far
+### What an addition can be
+
+Each step of a history has a `kind`. Most stand `against` a room, at a `side` of it, and can lead `through` another.
 
 | Kind | What becomes of it |
 |---|---|
 | `first_room` | A room as long as what stands along its back needs: the hearth, the way to what is behind, the stair. |
-| `upper_floor` | Over the first room, with a stair inside: a landing along the back, a room at the end where the hearth is, and the others side by side at the front. |
-| `bay` | The same roof goes on over one more room, at the left or the right, of a house on one floor. |
-| `wing` | On one floor at any side, on two at the left or the right of a house with an upper floor. As high as the old house, their roofs meet; lower, its roof ends at the old wall. |
-| `lean_to` | Under a single slope, against a wall of the old house, at any side. A room for work, goods or animals also gets a door to the garden. |
-| `porch` | Before the front door. |
+| `upper_floor` | Over a room, with a stair inside: a landing along the back, a room at the end where the hearth is, and the others side by side at the front. Or with a `stair` of the kind `outside`: up along the wall to a door of its own. |
+| `roof_room` | A room under the slopes of the roof, which stays as low as it was. A steep stair goes up to it, or a `ladder`. |
+| `bay` | The same roof goes on over one or more rooms, at the left or the right. |
+| `wing` | At any side, on one floor or more, with its rooms one behind the other or side by side. As high as the old house, their roofs meet; lower, its roof runs into the old one or ends at the old wall. |
+| `lean_to` | Under a single slope, against a wall of the old house, or under the old roof, which then comes down over it. A room for work, goods or animals also gets a door to the garden. |
+| `shed` | Of boards, behind or beside the house, with a door of its own to the outside. It can lean on another shed. |
+| `gate_room` | A room one floor up beside the house, on posts, so that a cart can drive under it. One comes into it from upstairs. |
+| `turret` | A small part on the roof with a roof of its own, by a ladder or a stair: a lookout, a lantern, a tower of more floors. |
+| `cellar` | Under a room, with a stair down and walls of stone. |
+| `porch` | Before the front door, or another. |
+| `gallery` | A balcony on posts along a wall upstairs, with a door to it. |
+| `change` | No new room: something of the old part was built anew after a fire or a storm, or of something else (`built_of`), or got a door or a window. |
 
-At the front of a house without an upper floor there is no room for a wing or a lean-to beside the front door.
+- **`unfinished`** on a step leaves its posts, beams and rafters standing in the open. Nobody lives there yet, so it is no room to go into.
+- **A stair of the kind `ladder`** has steps that one walks up, steep as it is: nobody needs their hands, and nobody jumps.
+- **A house on a cellar needs a hole in the ground.** `House.cellars()` says where: whoever puts it down leaves the ground out there. In the world [that happens by itself](world-building.md#the-towns).
+- **The floor over a cellar** ends at the beams round the well of the stair: its stones are cut off there.
+- **Where a stair on the outside goes** is in `House.outside_stairs`, for who lays out the yard.
 
-Not yet (#494): any other kind, a stair outside or a ladder, a part that is unfinished, more than one room on a floor
-of an addition, and an upper floor over anything but the first room.
+### What makes a house its own
+
+The history says what was added, and `built` what the history leaves open. All of these can be left out. Lengths are in metres; `left` and `right` are as seen from before the front door.
+
+| For | Field | What it is |
+|---|---|---|
+| `house` | `hearth_side` | At which end of the first room the hearth is: `left` or `right`. |
+| `house`, or a room that differs | `kept`, `kept_inside` | [How well the limewash is kept](#how-well-the-walls-are-kept) outside and inside, from 0 to 1. |
+| | `hearth`, `stair_side`, `stair_rail`, `stair_steps` | [Which hearth, and which stair](#stairs-and-hearths). |
+| A room | `deep`, `long`, `part` | How large its part of the house is, and which share a room has of a part with more than one. |
+| | `from`, `corner`, `side_by_side` | Where along the old wall it begins; at which corner of the roof a turret stands; how its rooms lie. |
+| | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
+| | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
+| | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
+| | `stair_at`, `door_at`, `second_door`, `out` | Where the stair begins and where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
+| | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
+| | `hatch`, `counter`, `boarded` | A telling hatch to the bees; an open front to sell from, with its flap up; a door that was nailed shut. Each at a side. |
+| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with words, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
+
+What a house should look like is written in `looks` in the town's file. From before its front door one should be able to tell something about who lives there.
+
+**A bit of brass** is only where somebody bought it from a gnome: a cowl, a sign on a door.
+
+### What of, and in what shape
+
+The two are apart, since [the land decides the material and the people decide the shape](towns.md#a-town). `builds_with` of the town, or `built_of` of one step, says in words what the `walls` and the
+`roof` are of, and [`house_stuff.gd`](../../tools/houses/house_stuff.gd) finds the stuff in them:
+
+- **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`.
+- **Roofs**: `thatch`, `slate` (with stones along the ridge to hold it down), `turf`.
+
+Nothing in the plan looks at it: the same history gives the same rooms in stone and slate. A roof can be partly of the one and partly of the other. Honeywell only has slate and turf where its records say so; for a town that is all of slate, look at it first: it was only tried on small parts.
+
+**Slates lie in rows along the eaves**, and go up and down with a wave in the roof. The generator says where in its row each place of the roof is (`_lay()` in [`house_roof.gd`](../../tools/houses/house_roof.gd)); a shader that finds that from how steep the roof is there breaks them at every wave. Reed hides a step in the roof and slates don't, so a low wing under slates doesn't come forward with [the floor above](#nothing-is-straight) of the house beside it.
+
+**A part that stands out past the older one** (deeper than that, or farther to the front) has a corner of its own there, with a wall round it and the roof a little over that. The generator refuses a house whose walls are open anywhere (`gap_in()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+
+### How well the walls are kept
+
+Limewash wears off, and who can afford it and cares chalks the walls every spring (the owner's wish, 2026-12-30). So how white a wall is says who lives there, not only how old it is:
+
+| `kept` | What one sees |
+|---|---|
+| 0 | As worn as the part is old: stains, and places where the plaster came off. |
+| 0.5 | Clean and whole, but not white any more. |
+| 1 | Chalked this spring: nearly white, also where the wash was cream or yellow. |
+
+When a file doesn't say it, it follows from the `means` of the household (`KEPT` in [`house_hand.gd`](../../tools/houses/house_hand.gd)): 0 for the `poor`, 0.2 for who is `getting_by`, 0.6 for the `comfortable`, 0.9 for the
+`well_off` and 1 for the `rich`. `kept_inside` is as `kept` when it is left out. A room can have its own, such as a stable that nobody chalks. A new part is white by itself, as nothing has worn off yet. The timbers stay as old as they are.
+
+### Stairs and hearths
+
+No two houses have the same ones (the owner's wish, 2026-12-30). They follow from who lives there and what they can afford. What one walks on and round is the same for all of a kind, so each is
+as easy to walk and as good for the camera as those of the Hobdays, which are the first in each list.
+
+**A hearth** (`hearth`; [`house_hearths.gd`](../../tools/houses/house_hearths.gd)):
+
+| | |
+|---|---|
+| `beam` | Fieldstone up to the ceiling, with a bent oak beam over the fire. |
+| `plastered` | The same beam in a breast with limewash, and a pot over the fire. |
+| `hood` | Fieldstone to over the beam, and from there a hood of plaster between timbers, with a pot. |
+| `clay` | A low mouth in a plain hood of clay: what costs nothing. |
+| `inglenook` | As wide and high as it gets, with a straight beam on two posts, and a pot. |
+| `arch` | An arch of bricks, for who works with fire. |
+| `dressed` | Two flat pillars of cut stone and a cornice: for show. |
+| `blocks` | Cut stone, course by course, with a shelf of stone. Nothing in it can burn. |
+| `slabs` | Two standing stones with a third on them, from before there was a mason. |
+| `skep` | A round hood with ridges, as a skep has. |
+| `cobbles` | Small round stones, with an arch of longer ones. |
+
+**A stair** ([`house_stairs.gd`](../../tools/houses/house_stairs.gd)) is put together of three things, each apart from the others:
+
+| | |
+|---|---|
+| `stair_side`: what is under it | `boards`, `plaster`, `panels` (in a frame, with a cupboard), `stones` |
+| `stair_rail`: the rail, and that round the hole upstairs | `sticks`, `turned`, `sawn` (boards with a waist), `bars`, `rope` |
+| `stair_steps` | `boards`, `solid` (baulks of oak), `stone`, `painted` (in the colour of the front door, but where one walks) |
+
+A stair to a room in the roof, to a turret and to a cellar can each have their own: they are named by the room that they lead to. The stairs on the outside are all of oak.
 
 ## The sizes
 
@@ -71,7 +168,7 @@ and needs 0.3 m on each side.
 
 | What | Metres |
 |---|---|
-| A door, inside and outside | at least 1.15 wide and 2.45 high; up to 0.1 more |
+| A door, inside and outside | at least 1.15 wide and 2.45 high; up to 0.1 more, and 0.16 higher into a part of another age, where one steps up or down |
 | From one floor to the next | 3.30 |
 | Ceiling downstairs, under the boards; under the beams | 3.15; 2.93 |
 | Ceiling upstairs: at the low walls; in the middle | 2.25; 3.15 |
@@ -86,10 +183,19 @@ and needs 0.3 m on each side.
 | A bay, a wing, a lean-to: how deep, inside | 4.40; 5.20; 3.70 |
 | Porch | 3.20 wide, 2.00 deep |
 | Chimney breast | 2.10 wide, 0.90 deep |
+| The smallest house of Honeywell: the Sallows' only room | 5.8 x 4.9 |
+| Its lowest walls, outside: Enoch Dunnock's; the door is lifted out of the thatch there | 1.85 |
+| Stair to a room under the roof; ladder | 13 steps of 0.225 deep, 1.20 wide; 10 of 0.20, 1.12 wide |
+| Under the slope of a roof: at the low walls; where a stair comes up | 1.00; 2.62 |
+| A door of two leaves | 2.30 wide, 2.60 high |
+| A stair on the outside; gallery | 1.30 wide; 1.50 deep |
+| Shed, room over a gate, turret | 4.40 deep; 4.00 deep; 3.00 x 3.00 |
 | Window sill downstairs; upstairs | about 0.90; 0.80 |
 
 The owner found the rooms of the first version (5.6 m deep, floors 3.1 m apart) small for a human, so all of it grew.
 The Hobdays' kitchen is now 10.1 x 6.6 m, and their smallest bedroom 5.8 x 3.5 m.
+
+A hovel is small because it has one room with a low roof, not because its door or its passages are: those are the same everywhere.
 
 Who can go in where is in
 [Sizes, and who can go in](peoples-and-settlements.md#sizes-and-who-can-go-in): everybody fits in a human house.
@@ -167,7 +273,9 @@ wear off. Where a newer roof meets an older one, the straw changes colour along 
 Timber, limewash, fieldstone and thatch, as `builds_with` of Honeywell says, and boards. The textures are made from CC0 scans by
 [`generate_house_textures.py`](../../tools/generate_house_textures.py), in the way of
 [the ground's](world-building.md#the-grounds-regions); the stones have the granite of [the rocks](world-building.md#the-rocks). The materials in `assets/houses/` are written by hand: one for
-the outside and one for the inside of each stuff, as they are lit in another way.
+the outside and one for the inside of each stuff, as they are lit in another way. Bricks have the granite of the rocks in red, and rope is the timber in the colour of straw.
+
+Slate and stone have the granite of the rocks too, and turf is that of the ground (`assets/ground/`).
 
 ## The light in the rooms
 
@@ -177,8 +285,11 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **How much daylight comes to a place** is worked out when the house is made, by following rays from every corner of
   the inside to the windows, and four times on from wall to wall. It is in the colours of the mesh. The same for what the walls
   throw back of the light of the fires.
+- **Round a cellar is earth**, which no mesh shows. So daylight only comes into it by the well of its stair.
 - **The sun itself** shines in through the windows as everywhere, with its shadows.
 - **Who stands in a room** gets the light of that room, by a probe for each.
+- **Godot has room for 64 of those probes**, counting every one that was drawn and is still in the world, and crashes when more are needed. Hiding one doesn't give its place back, only taking it out of the world does.
+  Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms (`House.lights_who_is_in`); the others keep the one that lights their rooms as seen through the windows.
 - **What no roof stops**, such as the lights that fill in the shadows outside, goes out while the player is inside, so far as the
   room is darker than outside.
 - **A fire** ([`HearthFire`](../../scripts/world/hearth_fire.gd)) flickers and throws moving shadows, and its chimney smokes.
@@ -188,6 +299,26 @@ A window's bars throw no shadow: the map of the sun's shadows reaches 400 m, and
 shut the whole window.
 
 [`House`](../../scripts/world/house.gd) sees to it in the game. Whoever puts a house in a scene calls its `light_by()`.
+
+## In the world
+
+Which house stands where, and how it gets onto the ground, is in [The towns](world-building.md#the-towns) (#493). `build_towns.py` cuts the scene of a house into parts there
+([`house_parts.gd`](../../tools/houses/house_parts.gd)), and [`TownHouse`](../../scripts/world/town_house.gd) has only what one can see from where one is. This goes by the scene alone, so any house can be cut, and
+the generator knows nothing of it.
+
+| Metres from its walls | What there is | Triangles |
+|---|---|---|
+| everywhere | the walls and roof from afar, the panes, the dark behind them, and the smoke | 19,000 |
+| within 85 | instead, all of its outside, with levels of detail | 120,000 |
+| within 34, or 64 through an open door or over the counter of a shop | also the rooms, the doors, the fires and their light | 111,000 more |
+
+- **It is read long before one sees it**, by other threads: its outside from 120 m on, its rooms from 64 m. What is solid comes in blocks of 4 m, one a frame. Who is put down inside has it at once.
+- **From afar** it is the same house with a sixth of the triangles: every surface goes as coarse as 0.46 m allows by Godot's own measure, and what faces nearly the same way at one place is one corner.
+- **The panes hide that there are no rooms**: from 30 m on they are dark, and in the evening those of a room with a fire glow, as much as that fire lights it.
+- **A door to outside is lit on its outer side as the outside is**, near by and from afar, and no light of the rooms falls there. With the material of the rooms, as `generate_houses.gd` makes it, it turned brighter at once where the real doors came, and the shutters beside it didn't.
+- **It is dark behind the panes and the doors** while there are no rooms. The sky shone through the house in gaps narrower than a pixel, beside the bars and the leaves of the doors, and flickered as one walked. That dark stays under the ceilings, so it never comes out through a roof, and behind an open counter it is as light as the day.
+- **A shader clamps what the corners of a mesh say.** With MSAA a pixel at the edge of a triangle can be reckoned just outside of it, and gets a value past any corner's. On thin timbers that gave black and bright specks that flickered in the same way.
+- **On a slope** the stones of its walls go on into the ground, and there are more steps before its doors, 0.19 m high. A ramp before a wide door gets stones at its sides.
 
 ## The camera
 
@@ -215,14 +346,28 @@ house than without it, on an RTX 5070 Laptop, on 2026-12-30 (#492):
 | In the kitchen, 15:00 | 1.1 ms | 3.2 ms |
 | In the kitchen, 22:00, with both fires | 2.4 ms | 5.4 ms |
 
-Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained nothing this near. From afar they would take a mesh of 51,000 triangles to some hundreds: a whole town of these
-needs that, or simpler ones (#493).
+The others have from 53,000 triangles (Dunnock) and 79,000 (the Sallows) to 299,000 (the Lightbournes) and 352,000 (the Merrydews). They cost about the same as that of the Hobdays, a small one less and the largest a little more, measured in the same way on 2026-12-30 (#494):
+
+| Where, and when | Medium, 1920 x 1080 | The owner's effects, 2560 x 1440 |
+|---|---|---|
+| Before the Sallows', 15:00 | 0.3 ms | 0.8 ms |
+| Before the Merrydews', 15:00; 22:00 | 1.0 ms; 1.7 ms | 2.5 ms; 4.0 ms |
+| Before the Lightbournes', 15:00 | 1.0 ms | 2.5 ms |
+| In Ottoline Fairweather's kitchen, 22:00, with three fires in the house | 2.4 ms | 5.3 ms |
+| In the Merrydews' old kitchen, 22:00, with four | 3.2 ms | 6.1 ms |
+
+Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained nothing this near. From afar they do: see [In the world](#in-the-world), and
+[what 35 such houses cost](world-building.md#what-the-towns-cost).
 
 ## What is tested
 
 - **The game** ([`test_house.gd`](../../tests/test_house.gd), [`test_house_gnome.gd`](../../tests/test_house_gnome.gd)): the real player, as the tallest elf and as a gnome, goes in at the front door,
   through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls.
-- **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on two small histories of its own: the same house
+- **The family** ([`test_house_walk.gd`](../../tests/test_house_walk.gd)): the same walk through the Tunstalls', with a stair outside, a gallery and a door of two leaves. **After a change to the
+  houses, walk through all of them by hand**, which takes some minutes: `RPG_WALK_HOUSES=all godot --headless -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/test_house_walk.gd -gexit`.
+- **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on small histories of its own: the same house
   twice, another one from another history, a way to every room, a closed roof from inside and outside, no thatch in a room, windows that
-  agree on both sides, no part square with another, each as old as its year says, and the sag where the history has it.
+  agree on both sides, no part square with another, each as old as its year says, the sag where the history has it, each kind of addition in its place, the same plan whatever it is built of, and slates in their rows.
+- **The plan of every house in `data/houses/`**, in the same script: every room can be reached, every door is large enough, opens and has nothing behind it, one can stand up straight before it, and each room has its
+  place for what it is for, with a bed for who sleeps there, and there are walls all round it. It makes only the plans, in well under a second.
 - **The camera** ([`test_player_controller.gd`](../../tests/test_player_controller.gd)): in at once, and slowly back.

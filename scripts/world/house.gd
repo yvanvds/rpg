@@ -10,7 +10,9 @@ extends Node3D
 
 ## The render layers of what is in the rooms, as the rock of a cave has it, and of the panes.
 const RENDER_LAYER := Cave.RENDER_LAYER
-const PANES_LAYER := 1 << 17
+## Of what is outside although it hangs in a room, such as the outer side of a door: the light of the rooms doesn't change it. Not 1 << 17, on which characters are ([Lantern]).
+const OUTER_LAYER := 1 << 16
+const PANES_LAYER := OUTER_LAYER
 ## When the hearths burn, by the hour: from when, and until when the next day.
 const BURN := {"evening": Vector2(17.0, 7.5), "always": Vector2(0.0, 24.0), "never": Vector2.ZERO}
 ## Hours that a fire takes to come up and to die down.
@@ -27,12 +29,16 @@ const BLEND := 0.35
 ## One is in a room as soon as one stands so far in its doorway.
 const SILL := 0.12
 const DIMS := 2.5
+## So far into the walls of a cellar, in metres, the ground is left out: the edge of that is seen from nowhere.
+const INTO_CELLAR_WALLS := 0.12
 
 ## Of each room: "id", "name", "use", "box" (an AABB from its floor), "outline" (where its walls are, in x and z, for no house is square), "daylight", the share of the light from outside, "firelight",
 ## "furniture": what has its place where ("for" and an AABB), and "stands", a free place on its floor.
 @export var rooms: Array[Dictionary] = []
 ## Of each stair: the ids of the rooms "from" and "to", and where its "foot" and its "top" are, a step before and after it.
 @export var stairs: Array[Dictionary] = []
+## The same of each stair on the outside, which leads "to" the door of a room.
+@export var outside_stairs: Array[Dictionary] = []
 ## What a porch was built to look at: "of" what, as the town's records call it, "from" where somebody sits there, and the "way" to look. Who lays out the yard puts it there.
 @export var views: Array[Dictionary] = []
 ## A key of [constant BURN].
@@ -46,6 +52,16 @@ var sun_cycle: SunCycle
 var clock: Node
 ## How high the fires burn now, 0 to 1.
 var burns := 0.0
+## Whether anything in it is lit as in a house, and whether its rooms light who is in them. Without these it has no probes: Godot has room for 64, and crashes past that. One that was drawn keeps its place
+## for as long as it is in the world, also when it is hidden, so they are freed.
+var is_lit := true:
+	set(value):
+		is_lit = value
+		_set_probes()
+var lights_who_is_in := true:
+	set(value):
+		lights_who_is_in = value
+		_set_probes()
 
 var _sun: DirectionalLight3D
 var _shadow := 1.0
@@ -62,31 +78,42 @@ func _ready() -> void:
 	process_priority = 10
 	if clock == null:
 		clock = get_node_or_null(^"/root/GameClock")
-	var all := AABB()
-	for room in rooms:
-		var box: AABB = room.box
-		_probes.append(_add_probe(box.grow(BLEND), ~(RENDER_LAYER | PANES_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF))
-		all = box if all.size == Vector3.ZERO else all.merge(box)
-	_whole = _add_probe(all.grow(1.5), RENDER_LAYER)
+	leave_outside(self)
 	for node: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if node.layers == RENDER_LAYER:
 			_lit.append(node)
-	light()
+	_set_probes()
 
 
-## Goes by this [param look], the world's environment with its "Sun", by [param cycle] if there is one, and by where [param who] is.
-func light_by(look: WorldEnvironment, cycle: SunCycle, who: Node3D) -> void:
+## Goes by this [param look], the world's environment with its "Sun", by [param cycle] if there is one, and by where [param who] is. A house that comes while somebody
+## may be in another needs [param before], what [method undimmed] found when nobody was in any.
+func light_by(look: WorldEnvironment, cycle: SunCycle, who: Node3D, before := undimmed(look)) -> void:
 	environment = look
 	sun_cycle = cycle
 	walker = who
 	_sun = look.get_node(^"Sun")
-	_shadow = _sun.shadow_opacity
+	_shadow = before.shadow
+	_fills.assign(before.fills)
+	var sky := look.environment
+	_outside = Color(sky.ambient_light_color.srgb_to_linear() * sky.ambient_light_energy, 1.0).linear_to_srgb()
+
+
+## Has the light of the rooms leave out all in [param part] of a house that has no layer of its own: it is outside, or shines by itself. The Hobdays' house was built without that layer for its walls and panes (#492),
+## and what grows or turns on a roof never has it.
+static func leave_outside(part: Node) -> void:
+	for node: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
+		if node.layers == 1:
+			node.layers = OUTER_LAYER
+
+
+## How strong the lights of [param look] are that no roof stops, while nobody is under one.
+static func undimmed(look: WorldEnvironment) -> Dictionary:
+	var fills: Dictionary[DirectionalLight3D, float] = {}
 	for node in look.get_children():
 		var fill := node as DirectionalLight3D
 		if fill != null and fill.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP):
-			_fills[fill] = fill.light_energy
-	var sky := look.environment
-	_outside = Color(sky.ambient_light_color.srgb_to_linear() * sky.ambient_light_energy, 1.0).linear_to_srgb()
+			fills[fill] = fill.light_energy
+	return {"shadow": (look.get_node(^"Sun") as DirectionalLight3D).shadow_opacity, "fills": fills}
 
 
 func doors() -> Array[HouseDoor]:
@@ -103,6 +130,15 @@ func room_at(at: Vector3) -> int:
 		if here.y > box.position.y - 0.25 and here.y < box.end.y + 0.12 and Geometry2D.is_point_in_polygon(Vector2(here.x, here.z), rooms[i].outline):
 			return i
 	return -1
+
+
+## The rooms under the ground, from their floors: whoever puts the house down leaves the ground out there, and [constant INTO_CELLAR_WALLS] farther, or it would lie in them.
+func cellars() -> Array[AABB]:
+	var found: Array[AABB] = []
+	for room in rooms:
+		if (room.box as AABB).position.y < -1.0:
+			found.append(room.box)
+	return found
 
 
 ## Where the floor of the room [param id] is free, for who is put there.
@@ -160,7 +196,8 @@ func light() -> void:
 	if _sun != null:
 		sky = (sky.srgb_to_linear() + _sun.light_color.srgb_to_linear() * _sun.light_energy * FROM_LAND).linear_to_srgb()
 		sky.a = 1.0
-	_whole.ambient_color = sky
+	if _whole != null:
+		_whole.ambient_color = sky
 	for i in _probes.size():
 		var color := sky.srgb_to_linear() * float(rooms[i].daylight) + LEAST_LIGHT.srgb_to_linear() + FIRELIGHT.srgb_to_linear() * (float(rooms[i].firelight) * glow)
 		color.a = 1.0
@@ -183,6 +220,28 @@ func _dim(share: float) -> void:
 	_sun.shadow_opacity = lerpf(1.0, _shadow, share)
 	if environment.environment.sdfgi_enabled:
 		RenderingServer.global_shader_parameter_set(&"gi_fill", share)
+
+
+## One for all that is of the rooms, and one for each room, for who is in it.
+func _set_probes() -> void:
+	if not is_inside_tree():
+		return
+	if is_lit and _whole == null and not rooms.is_empty():
+		var all: AABB = rooms[0].box
+		for room in rooms:
+			all = all.merge(room.box)
+		_whole = _add_probe(all.grow(1.5), RENDER_LAYER)
+	elif not is_lit and _whole != null:
+		_whole.free()
+		_whole = null
+	if is_lit and lights_who_is_in and _probes.is_empty():
+		for room in rooms:
+			_probes.append(_add_probe((room.box as AABB).grow(BLEND), ~(RENDER_LAYER | OUTER_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF))
+	elif not (is_lit and lights_who_is_in):
+		for probe in _probes:
+			probe.free()
+		_probes.clear()
+	light()
 
 
 ## A probe with nothing in it: no light comes from there but the ambient.

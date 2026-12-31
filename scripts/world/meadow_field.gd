@@ -95,7 +95,7 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 	var flowers: Dictionary = given.flowers
 	var keys: Array = flowers.keys()
 	var values := PackedVector4Array([Vector4(PlantField.FAR * how.reach, PlantField.FINE * how.finer, how.amount, 0),
-			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, flowers.size()), canopy_lies])
+			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, flowers.size()), canopy_lies, Vector4(given.get("tones", 0.0), 0, 0, 0)])
 	for i in 2 * MAX_FLOWERS:
 		values.append(Vector4(sizes[i], ROOM[i % 2], flowers[keys[i / 2]].get("seen", FLOWER.seen), 0) if i / 2 < keys.size() else Vector4.ZERO)
 	var on_grounds := PackedVector4Array()

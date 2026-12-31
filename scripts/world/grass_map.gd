@@ -35,7 +35,7 @@ const OPEN_LAND := 95
 const BESIDE_ROAD := 1.4
 
 ## Four floats for each vertex: the height of the ground, how much it rises to the east and to the
-## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
+## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes, and below 0 in a house.
 var land := PackedFloat32Array()
 ## Four bytes for each: how much of the ground is covered with grass, as grassland is, how tall that
 ## is (0 short, 255 tall), how damp it is (0 driest, 255 soaked, and halfway where no cause says anything), and
@@ -88,6 +88,8 @@ var rocks: RockField
 var wonders: WonderField
 ## What stands on the fields (#496), or null.
 var farm: FarmThings
+## The houses (#493), or null.
+var towns: Towns
 ## What kind of shore is where (#418), or null for no water plants: set before the first block is worked out.
 var shores: Shores
 ## Which blocks are to be worked out still.
@@ -127,6 +129,11 @@ var _outward: Array[Vector2i] = []
 const DEEPEST := 16.0
 
 const NOWHERE := Vector2i(1 << 30, 1 << 30)
+
+## Metres from the wall of a house where the grass begins, and what else grows: what stands nearer would come through it. And how much more of it there is a metre farther. Between the vertices both change
+## evenly, so in the house they go on below nothing: that way they end at the wall, and not at the vertices round it.
+const OFF_WALLS := Vector2(0.18, 0.45)
+const BY_WALLS := 0.8
 
 
 ## [param water] may be null where there is none.
@@ -284,6 +291,8 @@ class _Begun:
 	var lying: Array[PackedVector2Array] = []
 	## And where people walk round their beds, as [method WonderField.trodden_in] has it: there is no grass either (#450).
 	var trodden: Array[PackedVector2Array] = []
+	## The houses that stand here.
+	var houses: Array[TownHouse] = []
 	## The rows that are done.
 	var wet_rows := 0
 	var rows := 0
@@ -335,6 +344,8 @@ func _begin(block: Vector2i) -> _Begun:
 	if wonders != null:
 		begun.lying.append_array(wonders.lying_in(area))
 		begun.trodden = wonders.trodden_in(area)
+	if towns != null:
+		begun.houses = towns.near(area)
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
@@ -446,6 +457,9 @@ func _grow(begun: _Begun, z: int) -> void:
 				or begun.lying.any(is_on) or begun.trodden.any(is_on) else 255
 		if begun.trodden.any(is_on):
 			allowed = 0.0
+		var from_walls := INF
+		for house in begun.houses:
+			from_walls = minf(from_walls, house.away_from(place.x, place.z))
 		var grazed := false
 		if parts != null:
 			gathers[at + 3] = parts.grows_by(place.x, place.z)
@@ -461,6 +475,12 @@ func _grow(begun: _Begun, z: int) -> void:
 		var from_road := absf(across) * road if road > 0.0 else INF
 		if road > 0.0:
 			allowed *= smoothstep(0.85 * road, road + BESIDE_ROAD, from_road)
+		if is_finite(from_walls):
+			allowed = minf(allowed, BY_WALLS * (from_walls - OFF_WALLS.x))
+			# Of these the shaders take none below 0.55.
+			var room := roundi(255.0 * clampf(0.55 + 0.6 * (from_walls - OFF_WALLS.y), 0.0, 1.0))
+			gathers[at] = mini(gathers[at], room)
+			gathers[at + 2] = mini(gathers[at + 2], room)
 		land[at + 3] = allowed
 		growth[at + 2] = roundi(255.0 * damp)
 		if grown <= 0.0 or allowed <= 0.0:

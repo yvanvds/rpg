@@ -1,0 +1,249 @@
+extends SceneTree
+## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair and down again
+## if there is one, down into a cellar and up again, and out. Says where they stick, fall, or don't get in:
+##
+##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_towns.gd [-- --only hobday]...
+##     xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/walk_towns.gd -- --time    # in real time, with how long the frames took on the way
+##
+## It needs the whole built world. Exit code 1 if something is wrong.
+
+const WayRound := preload("res://tools/houses/way_round.gd")
+const SCENE := "res://scenes/debug/world_walk.tscn"
+const REACH := 0.35  # Metres to a point at which one goes on to the next.
+const AT_LADDER := 0.2  # The same before a stair that is as narrow as a ladder,
+const LADDER := 3.6  # which is one that goes up over fewer metres than this.
+const AT_TURN := 0.15  # And before a turn round something.
+const BEFORE := 0.8  # Metres before and behind a door from which one goes through.
+const FROM := 70.0  # Metres from the front door from which one comes, where there is nothing in the way: past what is loaded near by (TownHouse).
+const LEAST := 7.0  # And from any other.
+const DROP := 0.35  # The most that one goes down in a step of the physics.
+
+var _walk: Node3D
+var _player: Player
+var _times := PackedFloat32Array()
+var _is_timed := false
+var _to: TownHouse
+var _last := 0
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var only := []
+	var args := OS.get_cmdline_user_args()
+	while not args.is_empty():
+		if args[0] == "--time":
+			_is_timed = true
+			args = args.slice(1)
+		elif args[0] == "--only" and args.size() > 1:
+			only.append(args[1])
+			args = args.slice(2)
+		else:
+			return _fail("it does not know %s" % args[0])
+	physics_interpolation = _is_timed
+	root.get_node(^"GameSettings").reset()
+	_walk = load(SCENE).instantiate()
+	_walk.read_arguments = false
+	_walk.with_grass = _is_timed
+	_walk.start = "-900,-300"
+	_player = _walk.get_node(^"%Player")
+	_player.capture_mouse = false
+	root.add_child(_walk)
+	if not _walk.problem.is_empty():
+		return _fail(_walk.problem)
+	if _walk.towns == null:
+		return _fail("there are no towns: tools/worldgen/build_towns.py makes them")
+	if _is_timed:
+		root.size = Vector2i(1920, 1080)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		# Under Xvfb a frame that is shown waits for the display (GpuTime).
+		RenderingServer.render_loop_enabled = false
+		process_frame.connect(_count)
+	var wrong := 0
+	for one: TownHouse in _walk.towns.houses:
+		if not only.is_empty() and one.id not in only:
+			continue
+		for exit: Dictionary in one.kind.facts.exits:
+			_times.clear()
+			var found := await _visit(one, exit)
+			print("%s, %s: %s" % [one.id, exit.into, found if not found.is_empty() else "in and out"])
+			if _is_timed:
+				_tell_times()
+			wrong += int(not found.is_empty())
+	print("%d things are wrong" % wrong if wrong > 0 else "All of them can be walked.")
+	quit(1 if wrong > 0 else 0)
+
+
+func _count() -> void:
+	RenderingServer.force_draw(false, maxf(root.get_process_delta_time(), 0.001))
+	var now := Time.get_ticks_usec()
+	if _last > 0:
+		_times.append((now - _last) / 1e6)
+		var many := _times.size()
+		if many > 6 and _times[-1] > 2.0 * _times[-3] and _times[-1] > 2.0 * _times[-5]:
+			print("    a jerk: %.0f ms after %.0f, %.1f m from %s, at %s" % [_times[-1] * 1000.0, _times[-3] * 1000.0, _to.away(_player.global_position), _to.id, (_to.global_transform.affine_inverse() * _player.global_position).snappedf(0.1)])
+	_last = now
+
+
+func _tell_times() -> void:
+	var sorted := _times.duplicate()
+	sorted.sort()
+	var many := sorted.size()
+	print("    %d frames: %.1f ms the middle one, %.1f ms the 99th of 100, the longest %s ms" % [many, sorted[many / 2] * 1000.0, sorted[many * 99 / 100] * 1000.0,
+			", ".join(Array(sorted.slice(-5)).map(func(time: float) -> String: return "%.1f" % (time * 1000.0)))])
+
+
+## To a door, in, up, down and out. Returns what went wrong.
+func _visit(one: TownHouse, exit: Dictionary) -> String:
+	_to = one
+	var way := one.basis * Vector3(exit.way[0], 0.0, exit.way[1])
+	var step := one.transform * Vector3(exit.at[0], 0.0, exit.at[1])
+	var from := _start(one, step, way, FROM if exit.is_front else LEAST * 2.0)
+	if from == Vector3.INF:
+		return "there is no room before its door"
+	Input.action_release(&"move_forward")
+	_walk.go_to("%f,%f" % [from.x, from.z], 0.0)
+	for frame in 90 if _is_timed else 20:
+		await physics_frame
+	_times.clear()
+	_last = 0
+	# The last metres are straight to the door.
+	for at: Vector3 in [step + way * LEAST * 0.6, step + way * 0.4]:
+		var wrong := await _walk_to(at)
+		if not wrong.is_empty():
+			return wrong + ", on the way to the door"
+	# To an upper door by the stair outside.
+	if exit.has("up"):
+		var wrong := await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
+		if not wrong.is_empty():
+			return wrong + ", on the stair outside"
+	if not one.is_solid():
+		return "its rooms are not there"
+	var house := one.house
+	var is_at := func(door: HouseDoor) -> bool: return (door.position + (door.get_node(^"Use") as Node3D).position).distance_to(Vector3(exit.door[0], exit.door[1], exit.door[2])) < 0.1
+	var door: HouseDoor = house.doors().filter(is_at)[0]
+	var problem := await _go_through(house, door, door.leads[1] == exit.into)
+	if not problem.is_empty():
+		return problem
+	if is_nan(one.floor_at(_player.global_position)) or house.room_at(_player.global_position) < 0:
+		return "not in it at %s" % _player.global_position
+	problem = await _walk_to(house.middle_of(exit.into), REACH, true)
+	var has_gone_up := false
+	for stair in house.stairs:
+		if not problem.is_empty() or stair.to != exit.into and (stair.from != exit.into or has_gone_up):
+			continue
+		# A stair is told from below: this one goes down from here.
+		var is_down: bool = stair.to == exit.into
+		has_gone_up = has_gone_up or not is_down
+		var reach := AT_LADDER if Vector2(stair.foot.x - stair.top.x, stair.foot.z - stair.top.z).length() < LADDER else REACH
+		# From its top first aside: straight to the middle of the room one could step into the stairwell.
+		var middle := house.to_local(house.middle_of(stair.to))
+		var other: String = stair.from if is_down else stair.to
+		var aside := Vector3(stair.top.z - stair.foot.z, 0.0, stair.foot.x - stair.top.x).normalized()
+		var ways: Array[Vector3] = [stair.foot, stair.top, stair.top + aside * aside.dot(middle - stair.top), middle]
+		if is_down:
+			ways = [stair.top, stair.foot, house.to_local(house.middle_of(other))]
+		for on in 2:
+			for i in ways.size():
+				if problem.is_empty():
+					# On the stair itself, and off it, straight.
+					var is_on: bool = ways[i] in [stair.foot, stair.top] and i > 0 and ways[i - 1] in [stair.foot, stair.top]
+					problem = await _walk_to(house.to_global(ways[i]), reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
+			if problem.is_empty() and on == 0 and house.rooms[house.room_at(_player.global_position)].id != other:
+				problem = "at %s one should be in %s" % [_player.global_position, other]
+			if problem.is_empty() and on == 0 and absf(GroundHeight.floor_under(_walk.terrain, _player.global_position) - _player.global_position.y) > 0.15:
+				problem = "at %s the floor should be at %.2f" % [_player.global_position, GroundHeight.floor_under(_walk.terrain, _player.global_position)]
+			ways.reverse()
+		if problem.is_empty():
+			problem = await _walk_to(house.middle_of(exit.into), REACH, true)
+	if problem.is_empty():
+		problem = await _go_through(house, door, door.leads[1] != exit.into, true)
+	if problem.is_empty() and exit.has("up"):
+		problem = await _walk_to(one.transform * Vector3(exit.up[0], exit.up[1], exit.up[2]))
+		if problem.is_empty():
+			problem = await _walk_to(step)
+	if problem.is_empty():
+		problem = await _walk_to(step + way * LEAST)
+	return problem
+
+
+## Where one can come from in a straight line, at most [param far] metres away, or Vector3.INF.
+func _start(one: TownHouse, step: Vector3, way: Vector3, far: float) -> Vector3:
+	var best := Vector3.INF
+	# Aside too: a road seldom comes straight at a door.
+	for turned: float in [0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0]:
+		var first := step + way * LEAST * 0.6
+		var goes := way.rotated(Vector3.UP, turned)
+		var free := 0.0
+		while free < far - LEAST and _is_free(first + goes * (free + 0.5)):
+			free += 0.5
+		if free >= LEAST * 0.4 and (best == Vector3.INF or free > best.distance_to(first) + 5.0):
+			best = first + goes * free
+	return best
+
+
+func _is_free(at: Vector3) -> bool:
+	return _walk._can_stand(Vector2(at.x, at.z)) and (_walk.farm_things == null or not _walk.farm_things.is_in_the_way(at, BEFORE))
+
+
+func _go_through(house: House, door: HouseDoor, with_it: bool, goes_round := false) -> String:
+	var way := house.global_basis * door.way * (1.0 if with_it else -1.0)
+	var problem := await _walk_to(door.threshold() - way * BEFORE, REACH, goes_round)
+	if problem.is_empty() and not door.is_open:
+		_player.look_toward(way)
+		for frame in 8:
+			await physics_frame
+		if _player.current_interactable == null or _player.current_interactable.get_parent() != door:
+			return "the door to %s is not offered at %s" % [door.leads, _player.global_position]
+		var key := InputEventAction.new()
+		key.action = &"interact"
+		key.pressed = true
+		Input.parse_input_event(key)
+		for frame in ceili((HouseDoor.SECONDS + 0.2) * Engine.physics_ticks_per_second):
+			await physics_frame
+		if not door.is_open:
+			return "the door to %s did not open" % door.leads
+	return problem if not problem.is_empty() else await _walk_to(door.threshold() + way * BEFORE)
+
+
+## Walks to [param point], straight or, in a house, round what stands between ([param goes_round]).
+func _walk_to(point: Vector3, reach := REACH, goes_round := false) -> String:
+	if goes_round:
+		for at: Vector3 in WayRound.turns(_player, point):
+			var wrong := await _walk_to(at, AT_TURN)
+			if not wrong.is_empty():
+				return wrong
+	var before := _player.global_position.y
+	var nearest := INF
+	var since := 0
+	Input.action_press(&"move_forward")
+	var problem := ""
+	while problem.is_empty():
+		var to := point - _player.global_position
+		to.y = 0.0
+		if to.length() < reach:
+			break
+		if to.length() < nearest - 0.05:
+			nearest = to.length()
+			since = 0
+		_player.camera_yaw = lerp_angle(_player.camera_yaw, atan2(-to.x, -to.z), 0.25)
+		await physics_frame
+		since += 1
+		var at := _player.global_position
+		if before - at.y > DROP:
+			problem = "fell %.2f m at %s" % [before - at.y, at]
+		elif _walk.falls > 0:
+			problem = "was under the ground at %s" % at
+		elif since > 2.0 * Engine.physics_ticks_per_second:
+			problem = "stuck at %s on the way to %s" % [at, point]
+		before = at.y
+	Input.action_release(&"move_forward")
+	return problem
+
+
+func _fail(why: String) -> void:
+	printerr("walk_towns.gd: " + why)
+	quit(1)

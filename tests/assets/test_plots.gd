@@ -1,0 +1,271 @@
+extends GutTest
+## tools/plots/ (#495; docs/design/plots.md): it lays out a plot from its description, on ground that slopes, with what it is told and nothing in the way; and says what is wrong with a description. On made-up plots, among
+## which that of a trade that no household of Honeywell has. The plots of the towns are data, and measured by hand with tools/plots/check_plots.gd.
+
+const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
+const PlotEdges := preload("res://tools/plots/plot_edges.gd")
+const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const CheckPlots := preload("res://tools/plots/check_plots.gd")
+## A dyer: nobody wrote a line for that trade.
+const DYER := {
+	"household": "madder", "house": "sallow", "paint": "#8c2f4a",
+	"edge": [{"kind": "wattle", "line": [[-10, 11.6], [0, 12], [9.4, 13], [11, 3], [9.6, -7.6], [-2, -9], [-11, -7]], "closed": true, "gates": [{"at": [0, 12], "kind": "wattle", "wide": 1.4, "closes_after": 2.0}]}],
+	"paths": [{"of": "worn", "line": [[0, 13], [-0.7, 3.6]], "wide": 1.2}, {"of": "flags", "line": [[-0.7, 6], [6, 6]]}],
+	"ground": [{"of": "mud", "at": [6, 7], "size": 3}],
+	"things": [
+		{"thing": "copper", "at": [6, 7]},
+		{"thing": "tub", "at": [8, 3], "row": {"count": 3, "step": [0, -1.2]}},
+		{"thing": "barrel", "apart": 0.9, "groups": [{"at": [4, -4], "count": 5}, {"at": [-7, 1], "count": 3, "faces": 90}]},
+		{"thing": "shelter", "at": [-7, 7], "how": {"wide": 3.0, "deep": 2.4, "roof": "thatch"}, "bears": [{"thing": "basket", "at": [0.4, 0]}]},
+		{"thing": "washing", "at": [6, -4], "how": {"hangs": ["sheet", "shirt:0.6", "stocking", "cloth"], "long": 4}},
+	],
+	"beds": [{"at": [-6, -5], "size": [4, 2], "rim": "boards", "rows": [{"plant": "poppy", "gap": 0.3}, {"plant": "leek", "gap": 0.25, "label": "LEEKS"}]}],
+	"trees": [{"tree": "cherry_low", "at": [7, -5], "size": 0.6}],
+	"stands": {"gate": [0, 13.5], "yard": [4, 8]},
+}
+
+
+func _slope(at: Vector2) -> float:
+	return -0.09 * at.y - 0.03 * at.x
+
+
+func _build(plot: Dictionary, ground := _slope) -> Array:
+	var builder := PlotBuilder.new()
+	var house: House = autofree((load("res://assets/houses/sallow.scn") as PackedScene).instantiate())
+	var made := builder.build(plot, house, ground)
+	if made != null:
+		add_child_autofree(made)
+	return [made, builder]
+
+
+func test_a_new_trade_is_laid_out_from_pieces_that_exist() -> void:
+	var made := _build(DYER)
+	assert_eq(made[1].problems, PackedStringArray())
+	var plot: Plot = made[0]
+	assert_eq(plot.household, "madder")
+	var things: Array = made[1].placed.map(func(one: Dictionary) -> String: return one.thing)
+	assert_eq(things.count("tub"), 3)
+	for thing: String in ["copper", "shelter", "basket", "washing", "bed", "label", "tree", "edge", "gate"]:
+		assert_has(things, thing)
+	assert_eq(things.count("barrel"), 8)
+	var plants := plot.plants.map(func(kind: Dictionary) -> String: return kind.plant)
+	assert_has(plants, "poppy")
+	assert_has(plants, "leek")
+	assert_gt(plot.find_children("poppy*", "MultiMeshInstance3D", true, false).size(), 0)
+	assert_eq(CheckPlots.measure(DYER, 6.0)[1], [])
+
+
+func test_all_of_it_follows_the_slope() -> void:
+	var made := _build(DYER)
+	for one: Dictionary in made[1].placed:
+		if one.has("foot") and not one.borne:
+			assert_eq(CheckPlots._how_it_stands(one, _slope), [], one.thing)
+	var plot: Plot = made[0]
+	for kind in plot.plants:
+		for i in kind.places.size() / 5:
+			var at := Vector2(kind.places[i * 5], kind.places[i * 5 + 2])
+			assert_between(kind.places[i * 5 + 1] - _slope(at), -0.05, 0.3, "%s at %s" % [kind.plant, at])
+	var ground: ArrayMesh = (plot.get_node(^"Ground") as MeshInstance3D).mesh
+	for at: Vector3 in ground.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		assert_between(at.y - _slope(Vector2(at.x, at.z)), -0.12, 0.08)
+	assert_almost_eq(plot.stands.gate.y, _slope(Vector2(0, 13.5)), 0.001)
+
+
+func test_the_gate_is_an_opening_in_the_edge_and_what_looks_solid_is() -> void:
+	var made := _build(DYER)
+	var plot: Plot = made[0]
+	await wait_physics_frames(2)
+	var space := plot.get_world_3d().direct_space_state
+	var hits := func(from: Vector2, to: Vector2) -> bool:
+		var a := Vector3(from.x, _slope(from) + 0.5, from.y)
+		var b := Vector3(to.x, _slope(to) + 0.5, to.y)
+		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty()
+	assert_true(hits.call(Vector2(4, 13), Vector2(4, 11)), "a fence")
+	assert_true(hits.call(Vector2(0, 13), Vector2(0, 11)), "a gate that is shut")
+	var gate: PlotGate = plot.find_children("*", "HouseDoor", true, false)[0]
+	assert_eq(gate.closes_after, 2.0)
+	gate.swing(true, true)
+	await wait_physics_frames(2)
+	assert_false(hits.call(Vector2(0, 13), Vector2(0, 11)), "open")
+	assert_true(hits.call(Vector2(6, 9), Vector2(6, 5)), "the copper")
+	assert_true(hits.call(Vector2(7, -3), Vector2(7, -7)), "the tree")
+	# It turns towards the house.
+	var leaf: Node3D = gate.get_node(^"Leaf")
+	assert_lt((leaf.global_transform * Vector3(1.4, 0, 0)).z, 12.0)
+
+
+func test_grass_grows_neither_on_a_path_nor_in_a_bed_and_elsewhere_as_ever() -> void:
+	var plot: Plot = _build(DYER)[0]
+	assert_lt(plot.grass_at(Vector2(-0.3, 9)), 0.3, "the path")
+	assert_eq(plot.grass_at(Vector2(-6, -5)), 0.0, "the bed")
+	assert_eq(plot.grass_at(Vector2(0, 0)), 0.0, "the house")
+	assert_eq(plot.grass_at(Vector2(3, -6)), 1.0)
+	assert_eq(plot.grass_at(Vector2(90, 90)), 1.0)
+	var mown := DYER.duplicate(true)
+	mown.ground.append({"at": [3, -6], "size": 3, "grass": 0.3})
+	assert_almost_eq((_build(mown)[0] as Plot).grass_at(Vector2(3, -6)), 0.3, 0.02)
+
+
+func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file() -> void:
+	var first: Plot = _build(DYER)[0]
+	var again: Plot = _build(DYER)[0]
+	assert_eq(first.plants, again.plants)
+	assert_eq(first.grass, again.grass)
+	var file := PackedScene.new()
+	assert_eq(file.pack(first), OK)
+	var kept: Plot = autofree(file.instantiate())
+	assert_eq(kept.plants, first.plants)
+	assert_eq(kept.stands, first.stands)
+	assert_eq(kept.find_children("*", "CollisionShape3D", true, false).size(), first.find_children("*", "CollisionShape3D", true, false).size())
+	assert_eq(kept.find_children("*", "HouseDoor", true, false).size(), 1)
+
+
+## Whoever writes a plot can't draw a line with a ruler (docs/design/art-direction.md, "Made by hand, not with a ruler").
+func test_a_straight_line_comes_out_bent_and_what_stands_together_is_not_neat() -> void:
+	var made := _build(DYER)
+	var barrels := PackedVector2Array()
+	for one: Dictionary in made[1].placed:
+		if one.thing == "edge":
+			assert_lt(PlotHand.straightest(one.line), CheckPlots.STRAIGHT)
+		elif one.thing == "barrel":
+			barrels.append(Vector2(one.at.origin.x, one.at.origin.z))
+	assert_eq(PlotHand.too_neat(barrels), "")
+	# As the data had it.
+	assert_gt(PlotHand.straightest(PackedVector2Array([Vector2(-10, 12), Vector2(10, 12)])), 19.0)
+	var tidy := DYER.duplicate(true)
+	tidy.tidy = 1.0
+	for one: Dictionary in _build(tidy)[1].placed:
+		if one.thing == "edge":
+			assert_lt(PlotHand.straightest(one.line), 12.0, "not even with who is tidy")
+
+
+func test_the_check_finds_what_was_laid_out_with_a_ruler() -> void:
+	var line := PackedVector2Array()
+	var ring := PackedVector2Array()
+	var grid := PackedVector2Array()
+	for i in 6:
+		line.append(Vector2(i * 1.0 + 0.3 * (i % 2), 2))
+		ring.append(Vector2.from_angle([0.0, 0.8, 2.1, 3.0, 4.4, 5.1][i]) * 4.0)
+		grid.append(Vector2(i % 3, i / 3) * 1.5)
+	assert_eq(PlotHand.too_neat(line), "in a line")
+	assert_eq(PlotHand.too_neat(ring), "on a circle")
+	assert_eq(PlotHand.too_neat(grid), "all as far from the next")
+	var ruled := DYER.duplicate(true)
+	ruled.edge[0].line = [[-10, 12], [10, 12], [10, -8], [-10, -8]]
+	assert_string_contains("; ".join(CheckPlots.measure(ruled, 0.0)[1]), "has a right angle at [10, 12]")
+
+
+func test_it_says_what_is_wrong_with_a_description() -> void:
+	for wrong: Array in [
+		["things", {"thing": "vat", "at": [0, 9]}, "there is no thing 'vat'"], ["things", {"thing": "tub", "at": [0, 9], "color": "red"}, "the thing 'tub' doesn't know 'color'"],
+		["things", {"thing": "shelter", "at": [0, 9], "bears": [{"thing": "vat", "at": [0, 0]}]}, "there is no thing 'vat'"],
+		["things", {"thing": "tub", "at": [0, 9], "grows": {"plant": "madder"}}, "there is no plant 'madder'"],
+		["edge", {"kind": "moat", "line": [[0, 0], [1, 1]]}, "there is no edge 'moat'"], ["edge", {"kind": "wattle", "line": [[0, 0]]}, "needs a line"],
+		["edge", {"kind": "wattle", "line": [[0, 0], [9, 0]], "gates": [{"at": [4, 0], "wide": 0.7}]}, "too narrow"],
+		["paths", {"of": "gold", "line": [[0, 0], [1, 1]]}, "there is no path of 'gold'"], ["ground", {"of": "gold", "at": [0, 0], "size": 1}, "there is no ground of 'gold'"],
+		["beds", {"at": [0, 0], "size": [1, 1], "rows": [{"plant": "madder"}]}, "there is no plant 'madder'"], ["trees", {"tree": "madder", "at": [0, 0]}, "there is no tree 'madder'"],
+		["things", {"thing": "tub", "arc": {"count": 5}}, "the thing 'tub' doesn't know 'arc'"],
+	]:
+		var plot := DYER.duplicate(true)
+		plot[wrong[0]].append(wrong[1])
+		var made := _build(plot)
+		assert_null(made[0])
+		assert_string_contains("; ".join(made[1].problems), wrong[2])
+	assert_null(_build({})[0])
+
+
+## Every piece, as it is without a word about how.
+func test_every_thing_edge_and_gate_can_be_made() -> void:
+	for id: String in PlotEdges.THINGS:
+		var stuff := PlotEdges.new(7)
+		stuff.make(id, {})
+		var count := 0
+		for name: String in stuff.skin.surfaces:
+			count += stuff.skin.surfaces[name].indices.size() / 3
+			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
+		assert_between(count, 1, 12000, id)
+	for kind: String in PlotEdges.KINDS:
+		var stuff := PlotEdges.new(7)
+		stuff.ground = _slope
+		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(5, 0), Vector2(5, 3)]), {})
+		assert_true(stuff.solids.size() > 0 or kind == "hoops", "%s, but for what one steps over" % kind)
+	for kind: String in PlotEdges.GATES:
+		var plot := DYER.duplicate(true)
+		plot.edge[0].gates[0].kind = kind
+		assert_eq((_build(plot)[0] as Plot).find_children("*", "HouseDoor", true, false).size(), 0 if kind == "gap" else 1, kind)
+
+
+## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.
+func test_a_shed_is_closed_where_its_roof_and_walls_meet() -> void:
+	var walls := ["back", "left", "right"]
+	for one: Array in [["hut", {}, 0.01], ["shelter", {"roof": "boards", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "ridge": true, "walls": walls}, 0.03],
+			["shelter", {"roof": "thatch", "walls": walls}, 0.03]]:
+		for seed_number: int in [3, 7]:
+			var stuff := PlotEdges.new(seed_number)
+			stuff.make(one[0], one[1])
+			var all := _triangles_of(stuff)
+			var open := 0
+			var count := 0
+			for turn in 72:
+				for up in range(20, 90, 3):
+					var way := Vector3.BACK.rotated(Vector3.LEFT, deg_to_rad(up)).rotated(Vector3.UP, TAU * turn / 72.0)
+					# The front of a shed is open.
+					if one[0] == "shelter" and way.z > 0.35 * absf(way.x) and up < 65:
+						continue
+					count += 1
+					open += int(all.intersect_ray(Vector3(0, 1.5, 0), way).is_empty())
+			assert_lt(float(open) / count, one[2], "%s %s: %d of %d" % [one[0], one[1], open, count])
+
+
+## Every piece of a thing touches another, down to the ground. Rough: it goes by the boxes round them, and leaves out single straws.
+func test_no_part_of_a_thing_floats() -> void:
+	for id: String in PlotEdges.THINGS:
+		if PlotEdges.THINGS[id] == "wall":
+			continue
+		var stuff := PlotEdges.new(7)
+		stuff.make(id, {})
+		var left := _pieces_of(stuff)
+		var held := left.filter(func(piece: AABB) -> bool: return piece.position.y < 0.03)
+		left = left.filter(func(piece: AABB) -> bool: return piece.position.y >= 0.03)
+		while not held.is_empty() and not left.is_empty():
+			var by: AABB = held.pop_back()
+			for i in range(left.size() - 1, -1, -1):
+				if by.intersects(left[i]):
+					held.append(left[i])
+					left.remove_at(i)
+		assert_eq(left.size(), 0, "%s: %s" % [id, left.slice(0, 6).map(func(piece: AABB) -> String: return "%.2v, %.2v large" % [piece.get_center(), piece.size])])
+
+
+func _triangles_of(stuff: PlotEdges) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for name: String in stuff.skin.surfaces:
+		for i: int in stuff.skin.surfaces[name].indices:
+			faces.append(stuff.skin.surfaces[name].vertices[i])
+	var all := TriangleMesh.new()
+	all.create_from_faces(faces)
+	return all
+
+
+## The box round each piece that hangs together by its corners, a little larger than it is.
+func _pieces_of(stuff: PlotEdges) -> Array:
+	var boxes := []
+	for name: String in stuff.skin.surfaces:
+		var on: Variant = stuff.skin.surfaces[name]
+		var of := {}
+		var root := func(at: Vector3) -> Vector3:
+			while of.get(at, at) != at:
+				at = of[at]
+			return at
+		for i in range(0, on.indices.size(), 3):
+			var a: Vector3 = root.call(on.vertices[on.indices[i]].snappedf(0.001))
+			for k: int in [1, 2]:
+				of[root.call(on.vertices[on.indices[i + k]].snappedf(0.001))] = a
+		var found := {}
+		for i: int in on.indices:
+			var at: Vector3 = root.call(on.vertices[i].snappedf(0.001))
+			found[at] = found[at].expand(on.vertices[i]) if found.has(at) else AABB(on.vertices[i], Vector3.ZERO)
+		for at: Vector3 in found:
+			var piece: AABB = found[at]
+			if name not in [PlotEdges.STRAW, PlotEdges.HAY] or piece.get_longest_axis_size() > 0.4:
+				boxes.append(piece.grow(0.012))
+	return boxes

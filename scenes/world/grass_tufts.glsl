@@ -156,6 +156,8 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	vec4 reaches;
 	// Where the map of the roof lies: x, z, and 1 / metres across.
 	vec4 roof_lies;
+	// How much the leaves differ in tone.
+	vec4 tones;
 	// Of each mesh how large it is, for how many there is room, and how many times farther than others it is seen.
 	vec4 shapes[SHAPES];
 	// Of each ground how much of all this grows on it.
@@ -187,6 +189,7 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	vec4 about;
 	vec4 reaches;
 	vec4 roof_lies;
+	vec4 tones;
 	vec4 shapes[SHAPES];
 	vec4 on_ground[32];
 	// Of each part its flowers, and first of no part.
@@ -1043,6 +1046,18 @@ const float FEWEST = 0.4;
 #if defined(OF_PLANTS) || defined(OF_MEADOW)
 // Metres from a plant up to which the place lies whose part of the forest, or of the open land, it goes by: stands.BORDER_OF_PLANTS.
 const float BORDER = 30.0;
+// How much the tone of the leaves goes by the soil and by the plant itself, and the share of the plants that are drying up: as in scripts/world/plot.gd.
+const vec2 TONES = vec2(0.6, 0.55);
+const float DRY = 0.05;
+
+// The tone of the leaves, as plant.gdshader has it: most of it by the soil, which neighbours share, and a little of its own, both -1 to 1; and now and then one is
+// drying up. All of it by [param much], which is 0 for none.
+float tone_of(float soil, float own, float dries, float much) {
+	if (dries < DRY * much) {
+		return 1.0 + much * mix(0.4, 1.0, dries / (DRY * much));
+	}
+	return much * clamp(TONES.x * soil + TONES.y * own, -1.0, 1.0);
+}
 
 // How much of the sky the crowns cover over a place; none outside the forests.
 float roof_at(vec2 place) {
@@ -1201,12 +1216,16 @@ void main() {
 	root += up * -0.03 * size;
 
 	vec3 colour = mix(kind.one.rgb, kind.other.rgb, clamp(chance3.y * 0.6 + 0.2 + 0.25 * n.noise1.x - 0.2 * moist, 0.0, 1.0)) * mix(0.85, 1.15, chance3.z);
+	// Where it is damp they are darker, and where it is dry yellower.
+	// All of it from numbers that are needed here anyway.
+	float soil = clamp(0.4 * n.noise2.y + 0.3 * n.noise1.x - 0.35 * moist, -1.0, 1.0);
+	float tone = tone_of(soil, 2.0 * fract(97.0 * chance4.x) - 1.0, fract(89.0 * chance2.z), undergrowth.tones.x);
 	Lying it;
 	for (int i = 0; i < 3; i++) {
 		it.rows[i] = vec4(turn[0][i], turn[1][i], turn[2][i], root[i]);
 	}
 	it.colour = vec4(colour, 1.0);
-	it.custom = vec4(clamp((chance4.x * 2.0 - 1.0 + 0.4 * n.noise2.y) * kind.causes.z, -1.0, 1.0), mix(0.6, 1.0, chance2.z), chance3.w, 0.0);
+	it.custom = vec4(clamp((chance4.x * 2.0 - 1.0 + 0.4 * n.noise2.y) * kind.causes.z, -1.0, 1.0), mix(0.6, 1.0, chance2.z), chance3.w, tone);
 	plant(shape, it);
 }
 #endif

@@ -9,6 +9,8 @@ const PLAYER := preload("res://scenes/player/player.tscn")
 const COMPUTE := preload("res://scenes/world/crops.glsl")
 const SPACING := 2.0
 const SIDE := 128
+## How much the leaves differ in tone here.
+const TONES := 0.8
 ## The one field, wheat, from its first corner to its last, with a footpath through it along x.
 const FIELD := Rect2(80, 80, 60, 50)
 const PATH_Z := 105.0
@@ -21,7 +23,7 @@ var _player: Player
 
 ## Settings with three crops, of which the wheat stands far enough apart to see its rows.
 static func _data() -> Dictionary:
-	return {"grows": {
+	return {"tones": TONES, "grows": {
 		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [ROWS.x, ROWS.y], "edge": 1.0, "wavers": 0.0, "size": [1.0, 1.0], "missing": 0.0},
 		"clover": {"ground": "green", "part": "clover"},
 		"beans": {"ground": "ploughed", "part": "in_crop"}}}
@@ -89,6 +91,9 @@ func test_the_shader_takes_them_as_they_are_given() -> void:
 	var of_field := numbers.slice(numbers.size() - 16 * CropField.MAX_FIELDS).to_vector4_array()
 	assert_eq([of_field[0].x, of_field[1].x, of_field[2].x], [-1.0, -1.0, 0.0], "none, clover, which is no crop, and wheat")
 	assert_almost_eq(of_field[2].y, cos(WAY), 1e-5)
+	assert_almost_eq(numbers.to_vector4_array()[3].w, TONES, 1e-5)
+	for given: Dictionary in [Farmland.read(), Meadows.read(), PlantField.read()]:
+		assert_between(given.tones, 0.05, 1.0, "how much the leaves of each differ")
 
 
 func test_one_knows_what_is_sown_where() -> void:
@@ -208,6 +213,15 @@ func _grass(terrain: Terrain3D, over: Vector2) -> GrassField:
 	return field
 
 
+## The tone of the leaves of each tuft of wheat, by its place.
+func _tones(grass: GrassField) -> Dictionary:
+	var found := {}
+	for of_mesh: PackedFloat32Array in grass.crops._lists.drawn().slice(0, 2):
+		for i in range(0, of_mesh.size(), GpuLists.NUMBERS):
+			found[Vector2(of_mesh[i + 3], of_mesh[i + 11]).snappedf(0.01)] = of_mesh[i + 19]
+	return found
+
+
 ## Worked out on the GPU, so only with a display.
 func test_the_wheat_stands_in_its_rows_and_not_on_the_path() -> void:
 	if RenderingServer.get_rendering_device() == null:
@@ -248,6 +262,20 @@ func test_the_wheat_stands_in_its_rows_and_not_on_the_path() -> void:
 	assert_eq(strays.slice(0, 4), [])
 	assert_gt(rows.size(), 10)
 	assert_eq(places.size(), places.map(func(stands: Transform3D) -> Vector3: return stands.origin.snappedf(0.01)).reduce(func(seen: Dictionary, at: Vector3) -> Dictionary: seen[at] = true; return seen, {}).size(), "none stands there twice")
+	# The leaves of each differ by its place: a little, and a few are drying up. A tuft has the same with the mesh for near by.
+	var tones := _tones(grass)
+	var all: Array = tones.values()
+	assert_between(all.min(), -TONES - 0.001, -0.3 * TONES)
+	assert_between(all.max(), 1.0, 1.0 + TONES)
+	assert_between(all.filter(func(tone: float) -> bool: return tone > TONES).size(), 1, all.size() / 10)
+	get_viewport().get_camera_3d().position.y -= 7.0
+	grass.snap()
+	await wait_process_frames(3)
+	assert_gt(grass.crops.count()[0], 20, "some have the mesh for near by")
+	var near_by := _tones(grass)
+	var both := near_by.keys().filter(func(at: Vector2) -> bool: return tones.has(at))
+	assert_gt(both.size(), 20)
+	assert_eq(both.filter(func(at: Vector2) -> bool: return absf(tones[at] - near_by[at]) > 0.001), [])
 	grass.crops.shown = false
 	await wait_process_frames(3)
 	assert_eq(Array(grass.crops.count()).max(), 0)
