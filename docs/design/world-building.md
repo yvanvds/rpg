@@ -3727,7 +3727,7 @@ Now a list is hidden for as long as nothing can be in it ([`ListsNear`](../../sc
 - **Nothing comes too late.** The camera looks round anew after 8 m (16 m for the rocks and the wonders, and more for what reaches far), and it looks that much farther than a list reaches. Only the way over the ground counts, so it makes no difference how high the camera is or which way it looks: what is behind it still
   throws its shadow. Wherever it is all at once, it looks round before the first frame there is drawn.
 - **It costs no jerk.** It goes by the squares in which a field has its kinds, and not by each tree: 0.8 ms for all fields together where one is put down (at most 1.5, and 2.2 on Ultra), at most 0.4 ms in a frame in which one walks or
-  runs and that looks round, and 0.005 ms in the others.
+  runs and that looks round, and 0.005 ms in the others. These figures come from one run without a display.
 - **The pictures of the trees from afar**, and what throws their shadows, are one list each for all kinds together, and always drawn.
 - **What grows on the ground** (grass, flowers, ferns, stones) has [lists of its own](#the-grass), which are not looked at here.
 
@@ -3737,7 +3737,7 @@ Now a list is hidden for as long as nothing can be in it ([`ListsNear`](../../sc
 place, and which of them is seen changes with how many lists are drawn, whatever is in them. On all four presets, at noon and in the low evening sun, in 2,600 frames in which the camera was put down somewhere and went on from there at 1.4 to 300 m/s, the GPU had put nothing in any list that was hidden.
 Nor did a list make a difference in 195 frames while the player walked, ran out of a wood, and flew over woods, the desert and from Honeywell to Reedby. (Just after one is put down somewhere the picture changes by itself for some frames, mostly on the water, with and without this.)
 
-**What it saves**: draw calls, and in ms the time of a whole frame and the CPU's part in it, as it was → as it is. The player stands still, the middle one of 3 turns, on an RTX 5070 Laptop on 2026-12-31, with nothing else on the graphics card and a load of 3 to 10 on 24 cores:
+**What it saves**: draw calls, and in ms the time of a whole frame and the CPU's part in it, as it was → as it is. The player stands still, the middle one of 3 turns, on an RTX 5070 Laptop on 2026-12-31, with nothing else on the graphics card and a load of 3 to 10 on 24 cores (up to 13 for the owner's effects):
 
 | Where | Draw calls | Medium, 1920 x 1080: whole frame | its CPU part | The owner's effects, 2560 x 1440: whole frame | its CPU part |
 |---|---|---|---|---|---|
