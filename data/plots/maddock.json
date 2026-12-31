@@ -28,7 +28,7 @@
 		{"thing": "cart", "at": [16.2, 13.6], "faces": 214},
 		{"thing": "trough", "at": [18.8, 7.4], "faces": 81, "how": {"long": 2.4}},
 		{"thing": "harness_rack", "at": [18.4, 3.2], "faces": -98},
-		{"thing": "wheel", "at": [4.0, 4.9], "faces": -12, "how": {"wide": 1.35, "broken": true}},
+		{"thing": "wheel", "at": [4.0, 4.12], "faces": -5, "how": {"wide": 1.35, "broken": true}},
 		{"thing": "hurdles", "at": [2.4, 15.6], "faces": 22, "how": {"count": 9}},
 		{"thing": "dung_heap", "at": [17.2, -14.2], "faces": 20, "how": {"wide": 4.2}},
 		{"thing": "tie_rail", "at": [16.4, 5.4], "faces": -9, "how": {"long": 2.2}},

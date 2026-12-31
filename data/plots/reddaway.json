@@ -14,9 +14,9 @@
 	],
 	"things": [
 		{"thing": "teaching_roof", "at": [-5.4, 9.4], "faces": 24},
-		{"thing": "ladder", "at": [10.4, -1.7], "faces": 97},
-		{"thing": "ladder", "at": [10.4, -1.0], "faces": 85},
-		{"thing": "ladder", "at": [10.4, -0.3], "faces": 94},
+		{"thing": "ladder", "at": [9.75, -1.7], "faces": 97},
+		{"thing": "ladder", "at": [9.76, -1.0], "faces": 85},
+		{"thing": "ladder", "at": [9.66, -0.3], "faces": 94},
 		{"thing": "reed_stack", "at": [-11.6, 1.6], "faces": 82, "how": {"long": 2.0, "wide": 3.4, "high": 1.5}},
 		{"thing": "reed_stack", "at": [-8.4, -5.4], "faces": 8, "how": {"long": 2.2, "wide": 2.8, "high": 1.1}},
 		{"thing": "reed_tent", "at": [-10.8, 6.2], "faces": 0, "how": {"count": 6, "high": 2.0}},

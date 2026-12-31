@@ -30,12 +30,12 @@
 		{"thing": "bucket", "apart": 0.4, "groups": [{"at": [-15.8, -0.8], "count": 3, "faces": 80}], "how": {"holds": "water", "iron": true}},
 		{"thing": "shelter", "at": [-15.8, -9.6], "faces": 40, "how": {"wide": 3.2, "deep": 2.6, "roof": "boards", "walls": ["back", "left", "right"], "high": 2.3}},
 		{"thing": "kettle", "at": [-12.3, -7.0], "faces": 50},
-		{"thing": "wheel", "at": [-11.0, -9.6], "faces": 30, "how": {"wide": 0.7, "leans": 0.4}},
+		{"thing": "wheel", "at": [-9.3, -3.21], "faces": 176, "how": {"wide": 0.7, "leans": 0.4}},
 		{"thing": "crate", "at": [-10.0, -10.9], "faces": 64, "how": {"long": 0.8, "loose": true}},
 		{"thing": "tub", "at": [-13.0, -11.0], "how": {"size": 0.8, "iron": true}},
 		{"thing": "hoops", "at": [-9.0, -9.2], "faces": 10},
 		{"thing": "bench", "at": [6.0, 6.1], "faces": -4, "how": {"of": "backed", "long": 1.9}},
-		{"thing": "broom", "at": [-11.9, 5.7], "faces": 0},
+		{"thing": "broom", "at": [-9.4, 5.34], "faces": 0},
 		{"thing": "slate", "at": [11.7, 3.2], "faces": 20, "how": {"text": "CANDLES", "wide": 0.7, "high": 0.32, "low": 0.85, "letters": 0.085}}
 	],
 	"beds": [

@@ -43,6 +43,10 @@ var words: Array[Dictionary] = []
 var lamps: Array[Vector3] = []
 ## What moves by itself: {"script": what it is, "at": Transform3D, "set": its properties, "parts": what hangs on it}. Each part has a "name", "at", "of" when it is on another part, and "stuff", what made it, or a "script" and "set" of its own.
 var moves: Array[Dictionary] = []
+## What of it leans on what is behind it, towards its -Z, as [from, to]: somewhere along that there has to be something (check_plots.gd).
+var leaning: Array[PackedVector3Array] = []
+## What it covers of the ground without being solid, such as a pond; no grass grows there.
+var covers := Rect2()
 ## How tidy they are who made it, 0 to 1: how much it leans, sags and misses. Not even at 1 is anything straight.
 var tidy := 0.35
 
@@ -304,6 +308,14 @@ func tint(color: Color, makes: Callable, varies := 0.06) -> void:
 			on.others[i] = Vector2(0.0, 1.0 - 0.6 * on.others[i].x)
 
 
+## Colours what was put on the surface [param name] since it had [param first] corners: so much of [param color] as [param share] says of a place.
+func stain(name: String, first: int, color: Color, share: Callable) -> void:
+	var on := skin.surface(name)
+	for i in range(first, on.vertices.size()):
+		var is_so := clampf(share.call(on.vertices[i]), 0.0, 1.0)
+		on.colors[i] = Color(on.colors[i].lerp(color, is_so), on.colors[i].a)
+
+
 ## Leaves on the skin of something, such as a hedge: [param count] twigs, each where [param place] says: [where, which way is out].
 func leaves(count: int, place: Callable, size: float, name := LEAVES, wild := 0.03) -> void:
 	var on := skin.surface(name)
@@ -327,13 +339,13 @@ func leaves(count: int, place: Callable, size: float, name := LEAVES, wild := 0.
 		on.indices.append_array([first, first + 1, first + 3, first, first + 3, first + 2])
 
 
-## The dark within the leaves: a box with its [param size], its corners cut off.
-func dark(middle: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
+## The dark within the leaves, or of [param color] within something else: a box with its [param size], its corners cut off.
+func dark(middle: Vector3, size: Vector3, turned := Basis.IDENTITY, color := LEAFY) -> void:
 	var on := skin.surface(DARK)
 	var before := on.vertices.size()
 	skin.lump(DARK, middle, turned, size, minf(0.12, size[size.min_axis_index()] * 0.4), 0.02, HouseSkin.SEEN)
 	for i in range(before, on.vertices.size()):
-		on.colors[i] = Color(LEAFY, 0.0)
+		on.colors[i] = Color(color, 0.0)
 		on.others[i] = Vector2(0.0, 0.6)
 
 

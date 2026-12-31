@@ -30,7 +30,7 @@
 		{"thing": "sweepings", "at": [10.9, 6.4], "how": {"wide": 1.1}},
 		{"thing": "sweepings", "at": [7.9, 6.6], "how": {"wide": 0.8}},
 		{"thing": "sweepings", "at": [14.2, 5.3], "how": {"wide": 1.3}},
-		{"thing": "broom", "at": [8.5, 7.0], "faces": 40},
+		{"thing": "broom", "at": [8.5, 7.0], "faces": 40, "how": {"leans": false}},
 		{"thing": "barrel", "at": [-2.2, 5.0], "how": {"open": true, "holds": "water"}},
 		{"thing": "barrel", "at": [3.9, 5.3], "how": {"open": true, "holds": "water"}},
 		{"thing": "bucket", "at": [-2.7, 5.9], "paint": "#6b3f86"},

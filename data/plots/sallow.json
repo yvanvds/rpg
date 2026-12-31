@@ -21,7 +21,7 @@
 		{"thing": "beam_stack", "at": [-10.6, -3.9], "faces": 74, "how": {"long": 3.8, "short": 3}},
 		{"thing": "rods", "at": [-9.6, 7.6], "faces": -21, "how": {"count": 3, "long": 2.2}},
 		{"thing": "trough", "at": [-7.4, 6.2], "faces": 16, "how": {"of": "wood", "long": 1.9, "holds": "daub"}},
-		{"thing": "ladder", "at": [-5.2, 3.6], "faces": 0, "how": {"long": 3.6, "leans": 1.0}},
+		{"thing": "ladder", "at": [-5.2, 3.2], "faces": 0, "how": {"long": 3.6, "leans": 1.0}},
 		{"thing": "chopping_block", "at": [-3.7, 7.6], "faces": 40, "how": {"split": 6}},
 		{"thing": "sweepings", "at": [-6.6, -1.0], "how": {"wide": 1.0}},
 		{"thing": "bales", "at": [-11.2, 2.4], "faces": 60, "how": {"long": 1, "high": 2}},

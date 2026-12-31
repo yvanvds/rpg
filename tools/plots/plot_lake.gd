@@ -958,22 +958,58 @@ func _jars(how: Dictionary) -> void:
 func _pond(how: Dictionary) -> void:
 	var half := Vector2(how.get("wide", 4.0), how.get("deep", 3.0)) / 2.0
 	var chance := rng.randf() * 9.0
-	var rim := func(turn: float) -> float: return 1.0 + 0.09 * sin(turn * 2.0 + chance) + 0.06 * sin(turn * 3.0 + chance * 2.0) + 0.03 * sin(turn * 7.0)
+	# What is much longer than it is wide was not dug but worn or cut, and bends.
+	var bends := 0.13 * half.y * clampf(half.y / half.x - 1.7, 0.0, 1.0)
+	# The water's edge at that turn, or so many metres outside it.
+	var rim := func(turn: float, out: float) -> Vector3:
+		var wide := 1.0 + 0.1 * sin(turn * 2.0 + chance) + 0.07 * sin(turn * 3.0 + chance * 2.0) + 0.04 * sin(turn * 7.0 + chance)
+		var at := Vector3(cos(turn) * half.x, 0, sin(turn) * half.y) * wide + Vector3(cos(turn) / half.x, 0, sin(turn) / half.y).normalized() * out
+		return at + Vector3.RIGHT * bends * (cos(at.z / half.y * 2.0 + 0.4) + 0.35 * sin(at.z / half.y * 5.0 + chance))
+	const SIDES := 40
+	const WET := 0.03
 	var on := skin.surface(WATER)
-	var middle := on.add(UP * 0.035, UP, Vector3.RIGHT, Vector2.ZERO, 0.0)
 	var around := PackedInt32Array()
-	const SIDES := 30
 	for i in SIDES:
 		var turn := TAU * i / SIDES
-		around.append(on.add(Vector3(cos(turn) * half.x, 0, sin(turn) * half.y) * float(rim.call(turn)) + UP * 0.035, UP, Vector3.RIGHT, Vector2(cos(turn), sin(turn)), 0.0))
-	for i in SIDES:
-		skin._three(on, middle, around[i], around[(i + 1) % SIDES], UP)
-	var turn := 0.0
-	while turn < TAU:
-		var at := Vector3(cos(turn) * half.x, 0, sin(turn) * half.y) * float(rim.call(turn))
-		if rng.randf() < 0.75:
-			lump(SOIL if rng.randf() < 0.7 else STONE, at + UP * 0.02, Vector3(rng.randf_range(0.3, 0.6), rng.randf_range(0.12, 0.2), rng.randf_range(0.22, 0.4)), 0.06, 0.03, Basis(UP, -turn + PI / 2.0 + off(0.4)))
-		turn += rng.randf_range(0.3, 0.55) / maxf(half.x, half.y)
+		around.append(on.add(rim.call(turn, 0.04) + UP * WET, UP, Vector3.RIGHT, Vector2(cos(turn), sin(turn)), 0.0))
+	# In strips across it: the middle of what bends can lie outside of it.
+	for k in range(1 - SIDES / 4, SIDES / 4 + 1):
+		var right := [around[posmod(k - 1, SIDES)], around[posmod(k, SIDES)]]
+		var left := [around[posmod(SIDES / 2 - k + 1, SIDES)], around[posmod(SIDES / 2 - k, SIDES)]]
+		if right[0] != left[0]:
+			skin._three(on, right[0], right[1], left[0], UP)
+		if right[1] != left[1]:
+			skin._three(on, right[1], left[1], left[0], UP)
+	# The mud goes round all of it, from under the water into the ground.
+	var mud := skin.surface(SOIL)
+	var own := skin.piece()
+	var rows: Array[PackedInt32Array] = []
+	for part: Vector2 in [Vector2(-0.12, WET - 0.06), Vector2(0.05, WET + 0.035), Vector2(0.17, WET + 0.03), Vector2(0.4, -0.16)]:
+		var row := PackedInt32Array()
+		for i in SIDES + 1:
+			var turn := TAU * (i % SIDES) / SIDES
+			var high := part.y + 0.022 * sin(turn * 5.0 + chance) * sin(turn * 11.0) * float(part.y > 0.0)
+			var at: Vector3 = rim.call(turn, part.x * (1.0 + 0.35 * sin(turn * 4.0 + chance * 3.0) * float(part.x > 0.1)))
+			var out := (at - (rim.call(turn, 0.0) as Vector3)).normalized() * signf(part.x)
+			row.append(mud.add(at + UP * high, (UP + out * (part.x - 0.1) * 1.6).normalized(), Vector3.RIGHT, Vector2(at.x, at.z) / float(HouseSkin.TILES[SOIL.get_file()]), 0.0, own))
+		rows.append(row)
+	for i in rows.size() - 1:
+		for k in SIDES:
+			skin._two(mud, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], UP)
+	# And stones and clods lie in that, here a few together and there none.
+	var gone := rng.randf_range(0.0, 0.5)
+	var last: Vector3 = rim.call(0.0, 0.0)
+	covers = Rect2(last.x, last.z, 0, 0)
+	for i in range(1, 121):
+		var turn := TAU * i / 120.0
+		var at: Vector3 = rim.call(turn, 0.0)
+		covers = covers.expand(Vector2(at.x, at.z))
+		gone -= at.distance_to(last)
+		if gone < 0.0:
+			var way := (at - last).normalized()
+			lump(SOIL if rng.randf() < 0.45 else STONE, rim.call(turn, 0.09 + off(0.06)) + UP * 0.02, Vector3(rng.randf_range(0.2, 0.52), rng.randf_range(0.1, 0.2), rng.randf_range(0.18, 0.36)), 0.06, 0.03, Basis(UP, atan2(-way.z, way.x) + off(0.5)))
+			gone = rng.randf_range(0.3, 0.65) if rng.randf() < 0.7 else rng.randf_range(0.8, 1.5)
+		last = at
 	if how.get("ramp", false):
 		board(BOARDS, Vector3(0, 0.05, half.y * 0.6), Vector3(0.1, 0.16, half.y + 0.75), 0.42, 0.04, Vector3.RIGHT)
 		for i in 5:
@@ -1039,14 +1075,28 @@ func _fog_voice(how: Dictionary) -> void:
 	stick(Vector3(0, 1.72, -0.08), Vector3(0.02, 1.78, 0.52), 0.032, 0.026)
 	stick(Vector3(0, 1.3, 0.03), Vector3(0.01, 1.72, 0.3), 0.022, 0.02)
 	var at := Vector3(0.02, 1.7, 0.44)
+	# What it hangs on is tied round the peg.
+	for k in 2:
+		ring(ROPE, Vector3(0.017, 1.77, 0.43 + 0.02 * k), 0.032, 0.006, Vector3.BACK + off3(0.1), 1.0, 5)
+	rope(at + UP * 0.045, at, 0.007)
 	match how.get("of", "bell"):
 		"horn":
+			# It hangs across the peg as a bow does, on a cord to each side of its middle, its wide end the lower for its weight.
 			var path := PackedVector3Array()
-			for i in 7:
-				path.append(at + Vector3(0.28 * sin(i * 0.36), -0.12 - 0.05 * i + 0.012 * i * i, -0.1 + 0.02 * i))
-			tint(Color(0.62, 0.52, 0.36), func() -> void: pole(SHINY, path, [0.014, 0.02, 0.026, 0.034, 0.042, 0.05, 0.06], 9))
-			rope(at, path[2], 0.007)
-			rope(at, path[5], 0.007)
+			var radii := []
+			for i in 10:
+				var turn := lerpf(-1.25, 1.2, i / 9.0)
+				path.append(at + Vector3(0.245 * sin(turn), -0.13 - 0.19 * cos(turn) - 0.035 * sin(turn), 0.025 * sin(turn * 2.0)))
+				radii.append(lerpf(0.012, 0.058, pow(i / 9.0, 1.3)))
+			var before := skin.surface(SHINY).vertices.size()
+			tint(Color(0.62, 0.5, 0.32), func() -> void: pole(SHINY, path, radii, 10))
+			# Dark towards its mouthpiece, as horns are, and hollow at the other end.
+			stain(SHINY, before, Color(0.13, 0.09, 0.06), func(there: Vector3) -> float: return 0.85 * (1.0 - smoothstep(-0.24, 0.02, there.x - at.x)))
+			var ahead := (path[9] - path[8]).normalized()
+			tint(SOOT, func() -> void: _disc(MATTE, path[9] + ahead * 0.003, 0.047, ahead))
+			for i: int in [2, 7]:
+				rope(at, path[i] + UP * float(radii[i]), 0.006)
+				ring(ROPE, path[i], float(radii[i]) + 0.004, 0.006, (path[i + 1] - path[i - 1]).normalized())
 		"pans":
 			for i in 3:
 				rope(at - Vector3(0, 0, 0.13 * i), at - Vector3(off(0.03), 0.2 + 0.09 * i, 0.13 * i), 0.006)

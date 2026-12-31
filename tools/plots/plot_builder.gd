@@ -558,6 +558,9 @@ func _put_groups(thing: Dictionary) -> void:
 
 func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := Transform3D.IDENTITY, is_borne := false) -> void:
 	var stuff := _new_stuff()
+	if thing.thing == "lantern_post" and not is_borne and _water > float(_ground.call(at)):
+		# It stands in the bed beside a deck, and is so high over that, or over the water (#545).
+		how = how.merged({"high": float(how.get("high", 2.1)) + _over_water(at) - float(_ground.call(at))}, true)
 	stuff.make(thing.thing, how)
 	# How far it reaches over the ground, by what is solid of it.
 	var foot := Rect2(-0.12, -0.12, 0.24, 0.24)
@@ -579,7 +582,8 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	elif stands == "floats" and _water > float(_ground.call(at)):
 		there = Transform3D(turned, Vector3(at.x, _water + up, at.y))
 	else:
-		there = _stand(at, turned, foot, 0.0 if stands == "lies" else _how_deep(stuff))
+		# A pond lies as the land does, over all of that: or the ground comes up through the water at one end of it (#545).
+		there = _stand(at, turned, foot, 0.0 if stands == "lies" else _how_deep(stuff)) if not stuff.covers.has_area() else _stand(at, turned, stuff.covers, 0.001)
 		there.origin.y += up
 	if not is_borne and stands != "wall":
 		# One foot has sunk since, or stood on a stone from the first.
@@ -588,10 +592,14 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	var paint := _paint.lerp(_paint.darkened(0.3), (_rng.randi() % 4) * 0.27)
 	paint = _color(thing.get("paint", ""), paint)
 	var seen := _take(stuff, there, false, paint, true)
-	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "borne": is_borne or up > 0.0 or stands in ["wall", "floats"]})
+	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "leaning": stuff.leaning, "borne": is_borne or up > 0.0 or stands in ["wall", "floats"]})
 	if not is_borne and stands != "wall":
 		_mow({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * STAMP, "turn": -faces, "grass": 0.25, "soft": 0.2})
 		_keep_free({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * 0.1, "turn": -faces})
+	if stuff.covers.has_area():
+		var covers := {"at": at + _flat(turned * Vector3(stuff.covers.get_center().x, 0, stuff.covers.get_center().y)), "half": stuff.covers.size / 2.0 + Vector2.ONE * 0.2, "turn": -faces, "round": true}
+		_mow(covers.merged({"grass": 0.0, "soft": 0.2}))
+		_keep_free(covers)
 	if thing.has("grows"):
 		# In a tub, or in a bucket.
 		var grows: Dictionary = thing.grows
@@ -606,6 +614,16 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 			if i > 0:
 				step += _uneven(_at(one.row.step))
 			_put(one, _how(one, i, count), _at(one.at) + step, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there, true)
+
+
+## How high one stands over the bed by [param at]: on the deck next to it, or else the water.
+func _over_water(at: Vector2) -> float:
+	var high := _water
+	for deck in _decks:
+		var s := deck.track.nearest(at)
+		if at.distance_to(deck.track.at(s)) < deck.half(s) + 1.5:
+			high = maxf(high, deck.top(s))
+	return high
 
 
 ## How far what [param stuff] made goes into the ground.

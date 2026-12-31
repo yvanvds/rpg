@@ -570,3 +570,96 @@ func _shows(faces: Array, from: Vector3, to: Vector3) -> bool:
 			return true
 		from = hit.position + (to - from).normalized() * 0.0005
 	return false
+
+
+## A wheel, a ladder or a broom that leans has something behind it (#545), and the check says so when it has not.
+func test_what_leans_has_something_to_lean_on() -> void:
+	var plot := func(z: float) -> Dictionary: return {"household": "nobody", "town": "nowhere", "house": "sallow", "things": [{"thing": "wheel", "at": [1.5, z], "faces": 0}], "stands": {"gate": [0, 20]}}
+	var leans := func(z: float) -> bool: return not CheckPlots.measure(plot.call(z), 0.0)[1].any(func(problem: String) -> bool: return "leans on nothing" in problem)
+	assert_false(leans.call(9.0), "in the open")
+	assert_true(range(24).any(func(i: int) -> bool: return leans.call(2.6 + 0.05 * i)), "against the front of the house")
+	for one: Array in [["ladder", {}], ["broom", {}], ["rake", {"leans": true}], ["wheel", {}]]:
+		var stuff := PlotEdges.new(3)
+		stuff.make(one[0], one[1])
+		assert_eq(stuff.leaning.size(), 1, one[0])
+	for id: String in ["broom", "rake"]:
+		var stuff := PlotEdges.new(3)
+		stuff.make(id, {"leans": false})
+		assert_eq(stuff.leaning.size(), 0)
+		for at in _faces_of(stuff, []):
+			if at.y > 0.35:
+				fail_test("a %s that leans on nothing lies on the ground" % id)
+				break
+
+
+## A lamp whose post goes down into the lake is as high over the deck beside it as one that stands on that (#545).
+func test_a_lamp_beside_a_deck_is_as_high_as_one_on_it() -> void:
+	var made := _build({"household": "nobody", "house": "sallow", "water": -0.35, "decks": [{"line": [[-6, 9], [6, 9.3]], "wide": 2.0, "up": 0.0}],
+			"things": [{"thing": "lantern_post", "at": [0, 9.2], "how": {"high": 2.2}}, {"thing": "lantern_post", "at": [3, 11.2], "how": {"high": 2.2}}, {"thing": "lantern_post", "at": [3, 16], "how": {"high": 2.2}}]}, func(_at: Vector2) -> float: return -2.0)
+	assert_eq(made[1].problems, PackedStringArray())
+	var highs := Array((made[0] as Plot).lamps).map(func(at: Vector3) -> float: return at.y)
+	assert_eq(highs.size(), 3)
+	assert_almost_eq(highs[0], 1.8, 0.1)
+	assert_almost_eq(highs[1], highs[0], 0.1, "beside it")
+	assert_almost_eq(highs[2], highs[0] - 0.35, 0.1, "far from any deck it is as high over the water")
+	assert_lt(made[1].placed.filter(func(one: Dictionary) -> bool: return one.thing == "lantern_post")[1].at.origin.y, -1.9, "and it stands on the bed")
+
+
+## The water of a pond ends under its mud all round, so that no corner of it is seen (#545), and it lies in it wherever that bends.
+func test_the_water_of_a_pond_ends_in_mud() -> void:
+	for how: Dictionary in [{"wide": 0.75, "deep": 4.6}, {"wide": 6.4, "deep": 4.4}, {}]:
+		for seed_number in 3:
+			var stuff := PlotEdges.new(seed_number)
+			stuff.make("pond", how)
+			var mud := _mesh_of(_faces_of(stuff, [], PlotEdges.SOIL))
+			var water := stuff.skin.surfaces[PlotEdges.WATER] as RefCounted
+			var bare := 0
+			for at: Vector3 in water.vertices:
+				# A ray exactly along the side of a triangle can miss both.
+				bare += int(not _is_there(mud, at + Vector3.UP, at) and not _is_there(mud, at + Vector3(0.002, 1, 0.003), at + Vector3(0.002, 0, 0.003)))
+			assert_eq(bare, 0, "%s: its edge is seen" % [how])
+			var area := 0.0
+			for i in range(0, water.indices.size(), 3):
+				area += (water.vertices[water.indices[i + 1]] - water.vertices[water.indices[i]]).cross(water.vertices[water.indices[i + 2]] - water.vertices[water.indices[i]]).length() / 2.0
+			var outline := PackedVector2Array(Array(water.vertices).map(func(at: Vector3) -> Vector2: return Vector2(at.x, at.z)))
+			assert_true(Geometry2D.triangulate_polygon(outline).size() > 0, "its edge crosses itself nowhere")
+			var twice := 0.0
+			for i in outline.size():
+				twice += outline[i].cross(outline[(i + 1) % outline.size()])
+			assert_almost_eq(area, absf(twice) / 2.0, 0.02 * area, "%s: it is filled, once" % [how])
+
+
+## The soot of the oven is a stain: from nearly black over the mouth to none, with every shade between, and nothing of its own lies on the clay (#545).
+func test_the_soot_of_an_oven_fades_out() -> void:
+	var stuff := PlotEdges.new(4)
+	stuff.make("oven", {})
+	var clay := stuff.skin.surfaces[PlotEdges.MATTE] as RefCounted
+	var shades := {}
+	var behind := 1.0
+	for i in clay.vertices.size():
+		var at: Vector3 = clay.vertices[i]
+		if at.y > 1.75:
+			continue
+		var light: float = clay.colors[i].v
+		if at.z > 0.0:
+			shades[int(light * 12.0)] = true
+		else:
+			behind = minf(behind, light)
+	var darkest: int = shades.keys().min()
+	assert_lt(darkest, 2)
+	for shade in range(darkest, shades.keys().max()):
+		assert_has(shades, shade)
+	assert_gt(behind, 0.3, "none behind")
+
+
+## A horn hangs under its peg, as far to the one side as to the other, on two cords that both reach it (#545).
+func test_a_horn_hangs_under_its_peg() -> void:
+	var stuff := PlotEdges.new(6)
+	stuff.make("fog_voice", {"of": "horn"})
+	var box := AABB()
+	for at in _faces_of(stuff, [], PlotEdges.SHINY):
+		box = AABB(at, Vector3.ZERO) if box == AABB() else box.expand(at)
+	assert_almost_eq(box.get_center().x, 0.02, 0.06)
+	assert_almost_eq(box.get_center().z, 0.44, 0.04)
+	assert_lt(box.end.y, 1.72)
+	assert_gt(box.size.x, 0.4)
