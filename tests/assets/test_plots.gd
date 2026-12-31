@@ -106,6 +106,21 @@ func test_grass_grows_neither_on_a_path_nor_in_a_bed_and_elsewhere_as_ever() -> 
 	assert_almost_eq((_build(mown)[0] as Plot).grass_at(Vector2(3, -6)), 0.3, 0.02)
 
 
+## The edge of a yard can also be no more than where the short grass ends (#547).
+func test_the_land_of_a_household_is_kept_short_where_nothing_stands_round_it() -> void:
+	var open := DYER.duplicate(true)
+	open.erase("edge")
+	open["land"] = {"around": [[-10, 11.6], [0, 12], [9.4, 13], [11, 3], [9.6, -7.6], [-2, -9], [-11, -7]], "grass": 0.5}
+	var plot: Plot = _build(open)[0]
+	assert_almost_eq(plot.grass_at(Vector2(3.5, 10)), 0.5, 0.02)
+	assert_eq(plot.grass_at(Vector2(3, -12.5)), 1.0, "and beyond it as ever")
+	assert_eq(plot.grass_at(Vector2(-6, -5)), 0.0, "but none in the bed")
+	assert_eq(plot.find_children("*", "HouseDoor", true, false).size(), 0, "without an edge it has no gate")
+	for wrong: Array in [[{"around": [[0, 0], [1, 1]]}, "three points"], [{"around": [[0, 0], [4, 1], [2, 5]], "of": "mud"}, "doesn't know 'of'"]]:
+		open["land"] = wrong[0]
+		assert_string_contains("; ".join(_build(open)[1].problems), wrong[1])
+
+
 func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file() -> void:
 	var first: Plot = _build(DYER)[0]
 	var again: Plot = _build(DYER)[0]

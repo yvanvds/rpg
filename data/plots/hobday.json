@@ -1,13 +1,11 @@
 {
-	"_comment": "As if everybody has just run out after a swarm: the gate hangs open, and nobody has put anything away. The fence went where the hives and the apple tree were already.",
+	"_comment": "As if everybody has just run out after a swarm: the gate hangs open, and nobody has put anything away. The fence went where the hives and the apple tree were already. It stands along the lane only, where eleven cows of the Brindles' go by twice a day; the rest was so often climbed over by six children that one spring nobody put it back (#547).",
 	"household": "hobday",
 	"town": "honeywell",
 	"tidy": 0.1,
+	"land": {"around": [[0.6, 22.8], [8.5, 23.4], [15.8, 20.2], [20.1, 13.8], [19.2, 7.0], [16.8, 2.5], [17.4, -6.0], [16.6, -14.2], [9.0, -17.0], [-2.5, -15.6], [-12.2, -16.8], [-17.6, -12.6], [-17.2, -6.2], [-15.8, 2.5], [-15.6, 11.5], [-17.0, 18.0], [-12.6, 22.6], [-5.0, 22.0]], "grass": 0.6},
 	"edge": [
-		{"kind": "wattle", "closed": true, "line": [[0.6, 22.8], [8.5, 23.4], [15.8, 20.2], [20.1, 13.8], [19.2, 7.0], [16.8, 2.5], [17.4, -6.0], [16.6, -14.2], [9.0, -17.0], [-2.5, -15.6], [-12.2, -16.8], [-17.6, -12.6], [-17.2, -6.2], [-15.8, 2.5], [-15.6, 11.5], [-17.0, 18.0], [-12.6, 22.6], [-5.0, 22.0]], "gates": [
-			{"at": [0.6, 22.8], "kind": "wattle", "wide": 1.5, "open": true},
-			{"at": [-16.8, -6.4], "kind": "gap", "wide": 1.6}
-		]}
+		{"kind": "wattle", "line": [[-16.0, 11.2], [-17.0, 18.0], [-12.6, 22.6], [-5.0, 22.0], [0.6, 22.8], [8.5, 23.4], [15.8, 20.2], [20.1, 13.8], [19.7, 9.4]], "gates": [{"at": [0.6, 22.8], "kind": "wattle", "wide": 1.5, "open": true}]}
 	],
 	"paths": [
 		{"of": "worn", "line": [[0.7, 24], [0.9, 20], [-0.8, 15.4], [-0.5, 11], [-1.9, 8.2], [-1.6, 6.0]], "wide": 1.3},
@@ -53,10 +51,13 @@
 		{"plant": "clover", "around": [[-16.4, 12], [-16.2, 18.4], [-11, 20.6], [-4, 19.4], [-8.4, 13.4]], "gap": 0.34},
 		{"plant": "daisy", "around": [[3, 22.6], [12, 20], [18, 12.6], [11, 15]], "gap": 0.6},
 		{"plant": "clover", "around": [[6, 22.6], [15, 18], [18.4, 11], [12, 12.6], [8, 14]], "gap": 0.36},
-		{"plant": "borage", "line": [[-15.6, 7.4], [-16.6, 3.2], [-15.2, -1.6]], "wide": 2.2, "gap": 0.5}
+		{"plant": "borage", "line": [[-15.6, 7.4], [-16.6, 3.2], [-15.2, -1.6]], "wide": 2.2, "gap": 0.5},
+		{"plant": "yarrow", "line": [[-16.2, -10.4], [-12.0, -15.4], [-2.6, -14.4], [8.6, -15.8], [15.2, -13.8]], "wide": 1.9, "gap": 0.6}
 	],
 	"trees": [
-		{"tree": "apple_old", "at": [16.4, 11.7], "size": 0.95, "turn": 40}
+		{"tree": "apple_old", "at": [16.4, 11.7], "size": 0.95, "turn": 40},
+		{"tree": "bramble", "at": [-15.4, -13.2], "size": 0.8, "turn": 10},
+		{"tree": "wild_rose", "at": [17.0, 5.4], "size": 0.75, "turn": 170}
 	],
 	"stands": {"gate": [0.6, 25.3], "door": [-1.5, 7.2], "yard": [-10.2, -4.8], "garden": [12.4, -4.8], "back": [0.5, -11.2], "tree": [11.4, 9.0]}
 }

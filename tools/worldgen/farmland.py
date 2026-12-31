@@ -38,6 +38,8 @@ GROUNDS = ("ploughed", "fallow", "green", "damp")  # what the ground of a field 
 REGION = "farmland"  # the region of meadows.json whose parts lie in the fields
 ROUGH = 0  # the number of what is no field
 FADES = 3.2  # metres round a trunk in which nothing is dug, and as many more over which it sets in
+BY_YARD = 9.0  # metres between the fence of a yard and that of a field, up to which there is only one (#547)
+YARD_LEAST = 7.0  # and how long a piece of fence has to be to stand on its own
 STILE, PLANK = 1.05, 1.0  # half of how wide a hedge or a fence is open for a stile, and a ditch for a plank
 ALONG_DITCH = 13.0  # and about so many along a ditch
 BY_PATH = 1.9  # metres that such a tree is from the middle of a footpath at least
@@ -342,6 +344,57 @@ class Farm:
             kind = str(self.random.choice(list(kinds), p=np.array(list(kinds.values())) / sum(kinds.values())))
             self.edges.append({"fields": fields, "beside": beside, "kind": kind, "line": line, "open": []})
         self._hang_gates()
+        self._leave_to_yards()
+
+    def _leave_to_yards(self):
+        """One fence where a yard and a field lie side by side, and not two (#547): where one goes all round a yard, that of the field stops, goes over to it, and between them is only grass."""
+        yards = self.around.plan.rings() if self.around.plan is not None else []
+        if not yards:
+            return
+        points = np.concatenate([_dense(line, 0.5) for line in yards])
+        tree, edges = cKDTree(points), []
+        for edge in self.edges:
+            if edge["kind"] != "fence" or len(edge["fields"]) > 1:
+                edges.append(edge)
+                continue
+            line = _dense(edge["line"], 0.5)
+            lengths = _lengths(line)
+            away, which = tree.query(line)
+            parts = _parts(away <= BY_YARD, lengths, YARD_LEAST)
+            if not any(near for near, *_ in parts):
+                edges.append(edge)
+                continue
+            waiting, along = [], _lengths(edge["line"])
+            for near, first, last in parts:
+                # With the points that it had, so that the footpaths go where they went.
+                some, before = np.vstack([line[first], edge["line"][(along > lengths[first] + 0.01) & (along < lengths[last] - 0.01)], line[last]]), 0.0
+                if not near:
+                    if first > 0:
+                        some, before = np.vstack([points[which[first]], some]), float(away[first])
+                    if last < len(line) - 1:
+                        some = np.vstack([some, points[which[last]]])
+                part = {**edge, "kind": "baulk" if near else "fence", "line": some, "open": []}
+                for at, half, what in edge["open"]:
+                    if near and lengths[first] <= at < lengths[last]:
+                        waiting.append((at, half, what))
+                    elif not near and lengths[first] <= at <= lengths[last]:
+                        # Not where it goes over to the yard, but in what is left.
+                        place = float(np.clip(at, *sorted((lengths[first] + half + 0.5, max(lengths[last] - half - 0.5, lengths[first] + half + 0.5)))))
+                        self._move_gate(edge, at, place)
+                        part["open"].append((place - lengths[first] + before, half, what))
+                edges.append(part)
+            # Into a field that is open along a yard nobody needs a gate.
+            for at, *_ in waiting:
+                self._move_gate(edge, at, None)
+        self.edges = edges
+
+    def _move_gate(self, edge, at, to):
+        """The gate that hangs [at] metres along an [edge] hangs [to] metres along it from now on, or no longer."""
+        gate = min(self.gates, key=lambda one: np.hypot(*np.subtract(one["at"], _on(edge["line"], at)[0])))
+        if to is None:
+            self.gates.remove(gate)
+        elif to != at:
+            gate["at"], gate["way"] = _on(edge["line"], to)
 
     def _beside(self, line, fields):
         if len(fields) == 1:
@@ -851,6 +904,18 @@ def _lengths(line):
 
 def _length(line):
     return float(_lengths(line)[-1])
+
+
+def _parts(near, lengths, least):
+    """The stretches of a line of which each point is [near] something or not: [(near or not, its first point, its last)], of which none is shorter than [least] metres, unless it is all there is."""
+    near = np.array(near)
+    while True:
+        cuts = [0, *(np.flatnonzero(np.diff(near.astype(int))) + 1), len(near) - 1]
+        parts = [(bool(near[a]), int(a), int(b)) for a, b in zip(cuts, cuts[1:])]
+        short = min(parts, key=lambda part: lengths[part[2]] - lengths[part[1]])
+        if len(parts) == 1 or lengths[short[2]] - lengths[short[1]] >= least:
+            return parts
+        near[short[1]:short[2] + (short is parts[-1])] = not short[0]
 
 
 def _away_from(line, at):

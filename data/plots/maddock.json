@@ -1,14 +1,12 @@
 {
-	"_comment": "Muddy down the middle, where the cart turns, and scrubbed round the kitchen door. The rails go where a horse gives up; those of the kitchen garden where the horse didn't.",
+	"_comment": "Muddy down the middle, where the cart turns, and scrubbed round the kitchen door. Once the rails went all round it. Ifor has the oven of the whole town to heat, and burned them one cold morning after another; what is left keeps the horses where they are harnessed, and the hurdles close the open end (#547). The boards stand between his onions and the turning cart, because he is afraid of horses. At the back is the fence of the field, and that is enough.",
 	"household": "maddock",
 	"town": "honeywell",
 	"tidy": 0.2,
+	"land": {"around": [[-1.2, 19.2], [2.8, 19.8], [7.0, 19.4], [11.6, 17.6], [16.6, 17.9], [21.4, 15.0], [23.8, 8.0], [22.0, 0.0], [20.0, -7.0], [22.6, -13.0], [21.4, -20.0], [14.0, -23.6], [6.0, -20.6], [0.8, -17.8], [-4.5, -21.4], [-12.6, -21.8], [-15.4, -13.0], [-12.8, -4.0], [-14.8, 6.0], [-11.0, 14.2], [-6.6, 18.6]], "grass": 0.5},
 	"edge": [
-		{"kind": "rails", "closed": true, "line": [[-1.2, 19.2], [2.8, 19.8], [7.0, 19.4], [11.6, 17.6], [16.6, 17.9], [21.4, 15.0], [23.8, 8.0], [22.0, 0.0], [20.0, -7.0], [22.6, -13.0], [21.4, -20.0], [14.0, -23.6], [6.0, -20.6], [0.8, -17.8], [-4.5, -21.4], [-12.6, -21.8], [-15.4, -13.0], [-12.8, -4.0], [-14.8, 6.0], [-11.0, 14.2], [-6.6, 18.6]], "gates": [
-			{"at": [7.0, 19.4], "kind": "bars", "wide": 3.2, "open": true, "high": 1.15},
-			{"at": [-1.2, 19.2], "kind": "gap", "wide": 1.5}
-		]},
-		{"kind": "boards", "closed": true, "high": 1.15, "line": [[-7.2, -9.4], [-4.7, -10.3], [-1.9, -11.6], [-2.9, -13.2], [-2.2, -16.8], [-5.6, -18.2], [-8.4, -20.2], [-12.0, -18.6], [-11.2, -14.6], [-12.2, -10.6]], "gates": [{"at": [-7.2, -9.4], "kind": "boards", "wide": 1.25}]}
+		{"kind": "rails", "line": [[3.4, 20.0], [7.0, 19.4], [11.6, 17.6], [16.6, 17.9], [21.4, 15.0], [23.6, 8.4], [21.8, 2.0], [19.4, -1.4], [16.8, -2.4]], "gates": [{"at": [7.0, 19.4], "kind": "bars", "wide": 3.2, "open": true, "high": 1.15}]},
+		{"kind": "boards", "high": 1.15, "line": [[-1.6, -9.9], [-2.3, -12.6], [-1.5, -15.4], [-2.6, -18.2], [-5.4, -20.1]]}
 	],
 	"paths": [
 		{"of": "mud", "line": [[7, 21], [6.2, 15.0], [7.8, 8.4], [7.2, 2.4], [7.3, -4.4], [8.2, -10], [11.6, -14.6]], "wide": 3.3, "ruts": 1.5},
@@ -51,7 +49,13 @@
 	],
 	"patches": [
 		{"plant": "buttercup", "around": [[-11, 17], [-3, 16.6], [-3.4, 9], [-8.4, 8.4], [-11.6, 12]], "gap": 0.5},
-		{"plant": "nettle", "line": [[20.4, -14], [19.4, -18.2], [14.6, -20.0]], "wide": 1.6, "gap": 0.45}
+		{"plant": "nettle", "line": [[20.4, -14], [19.4, -18.2], [14.6, -20.0]], "wide": 1.6, "gap": 0.45},
+		{"plant": "thistle", "line": [[-5.0, -20.4], [-11.6, -20.4], [-14.0, -13.4], [-12.0, -5.2]], "wide": 1.9, "gap": 0.6}
+	],
+	"trees": [
+		{"tree": "wild_rose", "at": [-12.8, -9.2], "size": 0.7, "turn": 40},
+		{"tree": "bramble", "at": [2.2, -16.8], "size": 0.8, "turn": 200},
+		{"tree": "hazel_young", "at": [20.0, -18.6], "size": 0.8, "turn": 110}
 	],
 	"stands": {"gate": [-1.2, 20.8], "door": [-1.7, 5.0], "yard": [9.4, 10.0], "garden": [-7.0, -12.8], "back": [7.4, -10.0]}
 }

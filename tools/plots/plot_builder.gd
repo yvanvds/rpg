@@ -15,9 +15,9 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
+	"land": ["_comment", "around", "grass", "wild", "soft"], "edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],
@@ -144,6 +144,10 @@ func check(plot: Dictionary) -> void:
 	_known("plot", plot, "the plot")
 	if not plot.has("household"):
 		problems.append("the plot has no household")
+	if plot.has("land"):
+		_known("land", plot.land, "the land")
+		if plot.land.get("around", []).size() < 3:
+			problems.append("the land needs an outline of three points or more")
 	for edge: Dictionary in plot.get("edge", []):
 		_known("edge", edge, "an edge")
 		if not PlotEdges.KINDS.has(edge.get("kind", "")):
@@ -303,6 +307,11 @@ func _lay_ground() -> void:
 			var mown := shape.duplicate()
 			mown["grass"] = one.grass
 			_mow(mown)
+	if _plot.has("land"):
+		# Theirs, also where nothing stands round it: cut or eaten up to there, and beyond it the grass is as it likes (#547).
+		var shape := _shape(_plot.land)
+		shape.merge({"wild": _plot.land.get("wild", 1.2), "soft": _plot.land.get("soft", 0.9), "grass": _plot.land.get("grass", 0.6)}, true)
+		_mow(shape)
 	if _house != null:
 		for room in _house.rooms:
 			var box: AABB = room.box

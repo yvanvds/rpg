@@ -2,6 +2,7 @@ extends "res://tests/assets/worldgen_trees_test.gd"
 ## A town that is laid out (#497; docs/design/towns.md, "How a town is laid out"): tools/worldgen/build_towns.py lays its streets, plots and common land on the ground that is there, and says what would stand in
 ## what; the ground is painted by it, and build_fields.py leaves its land alone. On the kilometre that worldgen_trees_test.gd makes, with a plot of its own, never on the continent.
 
+const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const TOWNS := "res://tools/worldgen/build_towns.py"
 const FIELDS := "res://tools/worldgen/build_fields.py"
 ## Prints of the world argv[2] how much is the town's and how high its grass may be at the places argv[3], and how much of it is sown.
@@ -30,6 +31,17 @@ plan = town_plan.Plan('hamlet', json.load(open(sys.argv[3])), towns.Place, sys.a
 x, z = np.meshgrid(np.arange(-320.0, 80.0), np.arange(20.0, 420.0))
 sown = fields.sown(x, z)
 print(json.dumps({'sown': int(sown.sum()), 'in_town': int((sown & plan.land(x, z, np.zeros(x.shape))).sum())}))
+"""
+
+## Prints which kinds of edge one steps over, and how many pieces of fence stand along the outline argv[4] of a yard: nearer to it than the fence of a field would be, and how many there are in all.
+const FENCED := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, farmland, town_plan
+built = json.load(open(os.path.join(sys.argv[2], 'fields/hamlet.json')))
+line = np.array(json.loads(sys.argv[3]), float)
+away = [farmland._away_from(np.vstack([line, line[:1]]), (one['at'][0], one['at'][2])) for one in built['things'] if one['kind'] == 'hurdle']
+print(json.dumps({'low': sorted(town_plan.LOW), 'near': sum(one < 8.0 for one in away), 'all': len(away), 'joined': min(away, default=99.0), 'fields': built['fields']}))
 """
 
 
@@ -155,6 +167,46 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 		again = _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
 		assert_eq(again[0], 0, "and it fits between them: %s" % again[1])
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
+
+
+## One fence between a yard and a field, and not two (#547): that of the field goes over to the rails that are round the yard. Round a yard without any it goes on, and the fields are the same.
+func test_a_yard_and_a_field_have_one_fence_between_them() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	for folder: String in ["towns", "plots"]:
+		OS.execute("rm", PackedStringArray(["-rf", _scratch(folder)]))
+		DirAccess.make_dir_recursive_absolute(_scratch(folder))
+	var town := _hamlet()
+	town.plots = []
+	_write("towns/hamlet.json", town)
+	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Farmland.PATH))
+	fields.towns = {"hamlet": {"seed": 3, "core": [40, 60], "reach": 180, "grows": {"wheat": 0.5, "clover": 0.5}, "edges": {"town": {"fence": 1.0}}, "paths": [], "things": {}}}
+	_write("fields.json", fields)
+	var plot := _plot()
+	var outline: Array = plot.edge[0].line
+	var turn := PI - deg_to_rad(town.houses[0].faces)
+	var there: Array = outline.map(func(at: Array) -> Array: return [town.houses[0].at[0] + at[0] * cos(turn) + at[1] * sin(turn), town.houses[0].at[1] + at[1] * cos(turn) - at[0] * sin(turn)])
+	var found := []
+	for is_fenced: bool in [true, false]:
+		if not is_fenced:
+			plot.erase("edge")
+			plot["land"] = {"around": outline}
+		_write("plots/hobday.json", plot)
+		var laid := _run(FIELDS, ["--fields", _scratch("fields.json"), "--plots", _scratch("plots")])
+		assert_eq(laid[0], 0, laid[1])
+		if laid[0] != 0:
+			return
+		found.append(_ask(FENCED, [JSON.stringify(there)]))
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
+	assert_gt(int(found[1].near), 5, "the yard lies by a field")
+	assert_lt(int(found[0].near), found[1].near / 2.0, "of which the fence stops")
+	assert_gt(int(found[0].all), 5, "and goes on elsewhere")
+	assert_lt(float(found[0].joined), 1.6, "after it went over to the rails")
+	assert_eq(found[0].fields, found[1].fields, "the land of a yard is as large without a fence")
+	var low := PlotEdges.KINDS.keys().filter(func(kind: String) -> bool: return not PlotEdges.KINDS[kind].stops)
+	low.sort()
+	assert_eq(found[0].low, low)
 
 
 func test_what_is_in_something_else_is_said() -> void:

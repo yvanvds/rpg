@@ -34,6 +34,9 @@ FADES = 9.0  # over how many metres the ground beyond the town becomes that of t
 CELL = 0.5  # metres, of the map of a plot
 ROUND_THING = 0.9  # metres round what stands on a plot that go with it
 BESIDE = 1.4  # metres beside a street that go with it
+LOW = {"hoops", "string", "rope", "parts"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
+YARD = 250.0  # square metres that are more than a kitchen garden
+JOINS = 0.8  # metres between the ends of two pieces of such an edge that are one
 GAP = 7.0  # what is closed in between plots and streets by less than twice this is the town's too
 SQUARE = 44.0  # metres on a side of the pieces in which the common land is built
 PIECE = 26.0  # metres of a street at most in one of those
@@ -135,7 +138,9 @@ def near_line(line, x, z, half, closed=False):
 
 def _shapes(of, one):
     """What a part of a plot takes of the land: each a line or a place, how far round it, and whether all within it goes with it."""
-    if "around" in one:
+    if of == "land":
+        yield np.array(one["around"] + one["around"][:1], float), 0.6, True
+    elif "around" in one:
         yield np.array(one["around"], float), 0.0, True
     elif "line" in one:
         line = np.array(one["line"], float)
@@ -164,7 +169,9 @@ class Plot:
         with open(os.path.join(folder, f"{id}.json"), encoding="utf-8") as f:
             about = json.load(f)
         self.id, self.about = id, about
-        shapes = [shape for of in ("decks", "edge", "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
+        shapes = [shape for one in ([about["land"]] if "land" in about else []) for shape in _shapes("land", one)]
+        # With a "land" of its own it is that, whatever stands round it: a rail may go on to the fence of the field.
+        shapes += [shape for of in ("decks", *([] if "land" in about else ["edge"]), "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
         points = np.concatenate([[[-9.0, -9.0], [9.0, 9.0]], *(line for line, *_ in shapes)])
         self.first = np.floor(points.min(axis=0) - 5.0)
         wide, deep = np.ceil((points.max(axis=0) + 5.0 - self.first) / CELL).astype(int)
@@ -225,6 +232,27 @@ class Plan:
             if nearest[2] / 2 < far < APPROACH:
                 aside = np.array([-way[1], way[0]]) * (0.16 if (gate[0] * 7.3 + gate[1] * 3.1) % 2.0 < 1.0 else -0.13)
                 found.append(np.array([gate + share * way + aside * np.sin(np.pi * share ** 0.8) for share in np.linspace(0.0, 1.0, max(int(far / 1.2), 2) + 1)]))
+        return found
+
+    def rings(self):
+        """What goes all round a yard, so that no beast gets in or out: lines of x and z. Pieces that begin where another ends are one, and what is only round a bed of cabbages is none."""
+        found = []
+        for id, place in self.lots:
+            lines = []
+            for one in self.plots[id].about.get("edge", []):
+                if one["kind"] not in LOW:
+                    lines.append(np.array(one["line"] + (one["line"][:1] if one.get("closed") else []), float))
+            while lines:
+                line = lines.pop()
+                while np.hypot(*(line[0] - line[-1])) > JOINS:
+                    after = next((i for i, other in enumerate(lines) if min(np.hypot(*(other[end] - line[-1])) for end in (0, -1)) <= JOINS), None)
+                    if after is None:
+                        break
+                    other = lines.pop(after)
+                    line = np.vstack([line, other if np.hypot(*(other[0] - line[-1])) <= JOINS else other[::-1]])
+                x, z = line.T
+                if np.hypot(*(line[0] - line[-1])) <= JOINS and abs(x @ np.roll(z, 1) - z @ np.roll(x, 1)) / 2 > YARD:
+                    found.append(place.out(line))
         return found
 
     def map_of(self, places, x0, z0, count, cell):

@@ -1,11 +1,12 @@
 {
-	"_comment": "Spotless, up to the shed of her son. The path was drawn straight, and laid round the roots of a lime that is no longer there.",
+	"_comment": "Spotless, up to the shed of her son. The path was drawn straight, and laid round the roots of a lime that is no longer there. The wall goes as far as one sees it from the road, and keeps the dust of the carts off the wax: behind the house the field has a hedge already, and Constance knows what a wall costs (#547). There she has lavender, which goes into the candles.",
 	"household": "lightbourne",
 	"town": "honeywell",
 	"age": 0.2,
 	"tidy": 0.85,
+	"land": {"around": [[-1.0, 15.0], [6.0, 15.5], [13.2, 15.4], [17.0, 13.0], [16.6, 6.0], [15.8, -1.0], [13.4, -7.0], [7.0, -10.8], [-1.0, -11.6], [-7.0, -14.2], [-14.0, -16.2], [-20.6, -13.6], [-22.2, -6.0], [-19.6, 1.0], [-20.0, 8.5], [-17.4, 14.6], [-9.0, 15.8]], "grass": 0.42},
 	"edge": [
-		{"kind": "dressed_wall", "closed": true, "line": [[-1.0, 15.0], [6.0, 15.5], [13.2, 15.4], [17.0, 13.0], [16.6, 6.0], [15.8, -1.0], [13.4, -7.0], [7.0, -10.8], [-1.0, -11.6], [-7.0, -14.2], [-14.0, -16.2], [-20.6, -13.6], [-22.2, -6.0], [-19.6, 1.0], [-20.0, 8.5], [-17.4, 14.6], [-9.0, 15.8]], "gates": [
+		{"kind": "dressed_wall", "line": [[16.4, 3.4], [16.9, 8.4], [17.0, 13.0], [13.2, 15.4], [6.0, 15.5], [-1.0, 15.0], [-9.0, 15.8], [-17.4, 14.6], [-20.0, 8.5], [-19.6, 1.0], [-21.4, -3.6]], "gates": [
 			{"at": [-1.0, 15.0], "kind": "boards", "wide": 1.5, "high": 1.15, "closes_after": 3.5, "paint": "#1c1c1e"},
 			{"at": [13.2, 15.4], "kind": "gap", "wide": 1.8}
 		]}
@@ -45,7 +46,12 @@
 		{"_comment": "One that was let live, because it had come up by itself, and white.", "at": [7.9, 8.2], "size": [1.7, 1.3], "turn": -30, "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.9}]}
 	],
 	"trees": [
-		{"tree": "wild_rose", "at": [10.6, 6.6], "size": 0.55, "turn": 60}
+		{"tree": "wild_rose", "at": [10.6, 6.6], "size": 0.55, "turn": 60},
+		{"tree": "hazel_young", "at": [-19.4, -12.4], "size": 0.85, "turn": 20},
+		{"tree": "wild_rose_low", "at": [-6.6, -12.6], "size": 0.9, "turn": 130}
+	],
+	"patches": [
+		{"plant": "lavender", "line": [[15.4, 0.6], [14.0, -4.0], [12.0, -6.8], [6.6, -9.9], [0.4, -10.8]], "wide": 1.1, "gap": 0.42}
 	],
 	"stands": {"gate": [-1.0, 17], "door": [-1.6, 5.2], "yard": [-12.6, 6.4], "garden": [6.4, 11.2], "back": [1.0, -9.0], "shed": [-12.6, -8.6]}
 }

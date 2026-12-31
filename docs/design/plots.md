@@ -47,6 +47,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another, or `none` for a place without one, such as [the museum](#the-museum). |
 | `age`, `tidy` | How weathered everything is, and how orderly, 0 to 1. |
 | `paint` | The colour of what is painted; without it that of the shutters. |
+| `land` | What is theirs, `around` which its outline goes, for a plot that is not fenced all round: see [when there is a fence](#when-there-is-a-fence). |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
 | `paths` | Each a `line`, `wide` metres, `of` `worn` earth, `flags`, `cobbles`, `gravel`, `mud` or `straw`. `ruts`: the track of a cart, so many metres wide. |
 | `ground` | A piece of ground `of` one of those, `at` a place with a `size`, or `around` a line. `soft`: how wide its edge is; `much`: how bare it is. `grass`: how high that is there, 1 as elsewhere, for a lawn. Its rim wavers; `wild`: how much. |
@@ -73,6 +74,28 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   something that isn't there yet, which lie on the ground in a line.
 
 It follows the ground, step by step, and goes into it.
+
+### When there is a fence
+
+Asked for by the owner on 2026-12-31 (#547): "there is a lot of fences here".
+
+- **A fence keeps something in or out**, and one sees what: beasts, geese, carts, a neighbour. It stands on that side, and stops where the reason stops. It may end at the wall of the house, at a ditch or at the fence of a field.
+- **Where there is no such reason**, the edge is a path, longer grass, a few low stones, a bush, some flowers that nobody mows, or nothing.
+- **`land` says how far their land goes** when nothing stands round it: `grass`, 0.6 without a word, is how high that is up to there, and `wild` and `soft` how its rim wavers and fades. Beyond it the grass is as it likes, and that is the edge that one sees.
+  The fields stay off that land, and the edge doesn't count for them then. So a rail can go on to the fence of a field.
+- **A yard and a field have one fence between them.** Where the edges of a plot close it off all round, as the Brindles' hedge does, `build_fields.py` lets the fence of the field stop and go over to it. Elsewhere the fence of the field is the one at the back of the yard.
+- **Closed off all round are only** the Brindles' yard (eleven cows), the museum, its number 14 and the Mallorys' cabbages (two hundred ducks).
+
+| Whose | What stands there still, and why |
+|---|---|
+| Maddock | Rails on the side of the stable, for the horses. Boards between the onions and the cart that turns: Ifor is afraid of horses. The rest he burned in the oven. |
+| Lightbourne | The wall, as far as one sees it from the road. Behind the house there is lavender, and the hedge of the field. |
+| Merrydew | The low wall on the side of the road and the green, for the geese. At one end it is only a row of stones: they got no farther. |
+| Fairweather | Pickets round the yard of the geese, from one corner of the house to the other, and along the road, for a guest needs a gate. |
+| Hobday | The wattle along the lane, where the cows go by twice a day. |
+| Thrupp | Her railings, and the hedge as far as Hal Skepper's plants went. She walks to the museum through the gap. |
+| Pannell | Rails from the road to the ditch, and from the stable to the fence of the field: the donkeys stay on their side of the house. |
+| Brack | His wall, which isn't finished: for two years nobody did anything that he could prove. |
 
 ### Gates
 
