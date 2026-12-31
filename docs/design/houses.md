@@ -93,7 +93,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
 | | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
-| | `stair_at`, `stair_up`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`; `stair_at` can also be [`middle`](#where-a-stair-goes); where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
 | | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
 | | `hatch`, `counter`, `boarded` | A telling hatch to the bees; an open front to sell from, with its flap up; a door that was nailed shut. Each at a side. |
@@ -208,8 +208,11 @@ The owner, after playing Reedby (#532): "A lot of staircases are in the middle o
 - **The one to a room in the roof** is along whatever wall has a place for it, that at the end of the house as well, beside the door to what stands there. It can only end where the roof is high, so under a low
   roof it goes up from the front or the back and ends right under the ridge, where one turns (`TURN` in [`house_plan.gd`](../../tools/houses/house_plan.gd)). Its high end stands in the room then: that is a cupboard of upright boards, with a post at its corner.
 - **Beside it at least 1.20 m** of the room is free, and it isn't in the first 1.6 m behind the front door. The generator prints for each stair how far it is from the nearest wall and how wide the way beside it is.
-- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Three houses of Honeywell have it, which were approved like that: the Pellows' kitchen (1.8 m from the wall), and the ladders to
+- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Two houses of Honeywell have it, which were approved like that: the ladders to
   Nib's loft at the Quillworts' and to the lookout on Euphemia Thrupp's roof (0.8 and 0.95 m), which stand under a turret in the middle of the roof.
+- **A stair of an approved house that is moved** (#549): `"stair_was"` says where it was (the Pellows' stood in the `middle` of their kitchen). Then every stone, timber and tuft of thatch that has nothing to do with it
+  stays the same, because chance falls for each part of the house as it fell with the stair in its old place (`HouseSkin.begin()`). The Pellows' goes along the wall to the two bedrooms now, between their doors, which moved
+  apart for it; its foot is at the back. Along the other end it would have covered a window.
 - **When there is no place along a wall**, a roof that is a little steeper (`pitch`) makes one, or a gable instead of a `hip` at that end: under a hip the floor of the roof room ends before the wall.
 
 In the six low houses of Reedby it goes by the hearth and the doors (seen from before the front door, Reek's, Stoop's and Pannell's is at the right and the others at the left):

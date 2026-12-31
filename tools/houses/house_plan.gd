@@ -416,6 +416,18 @@ static func of(history: Array, seed_number := 0, how_built := {}, builds_with :=
 	return plan
 
 
+## The plan of the same house from before a stair in it was moved, of which "stair_was" says where that was; or null.
+static func before(history: Array, seed_number := 0, how_built := {}, builds_with := {}) -> RefCounted:
+	var then := how_built.duplicate(true)
+	var is_moved := false
+	for one: Dictionary in then.values():
+		if one.has("stair_was"):
+			one.stair_at = one.stair_was
+			one.erase("stair_up")
+			is_moved = true
+	return of(history, seed_number, then, builds_with) if is_moved else null
+
+
 ## Rooms on two floors that came in one go are laid out as a floor, and then one under the roof on that.
 func _split_floors() -> void:
 	for i in range(_steps.size() - 1, 0, -1):

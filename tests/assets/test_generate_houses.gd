@@ -267,6 +267,29 @@ func test_a_stair_goes_along_a_wall_and_never_through_the_middle_of_a_room() -> 
 	assert_gt(meant.beside(meant.stairs[0]).x, 1.0)
 
 
+func test_when_a_stair_is_moved_the_rest_of_the_house_stays_as_it_was() -> void:
+	# With windows only in front, where neither stair is.
+	var middle := {"room": {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6, "windows": 2}, "loft": {"stair_at": "middle"}}
+	var moved := middle.duplicate(true)
+	moved.loft = {"stair_at": "right", "stair_up": "front"}
+	var history: Array = _loft(middle)._steps
+	assert_null(HousePlan.before(history, SEED, moved), "nobody says that it was elsewhere")
+	moved.loft.stair_was = "middle"
+	var was: HousePlan = HousePlan.before(history, SEED, moved)
+	assert_eq(moved.loft.stair_at, "right", "what describes the house stays as it is")
+	assert_eq(was.stairs[0].rect, _loft(middle).stairs[0].rect)
+	assert_true(was.stairs[0].is_free)
+	var plan := _loft(moved)
+	assert_eq(_wrong(plan), PackedStringArray())
+	assert_ne(plan.stairs[0].rect, was.stairs[0].rect)
+	var old := HouseShape.new(was, SEED)
+	var new := HouseShape.new(plan, SEED, 1.0, was)
+	var careless := HouseShape.new(plan, SEED)
+	for name: String in ["outside/timber", "outside/stone", "outside/thatch", "inside/stone"]:
+		assert_eq(new.skin.surfaces[name].vertices, old.skin.surfaces[name].vertices, "%s is where it was" % name)
+	assert_ne(careless.skin.surfaces["outside/stone"].vertices, old.skin.surfaces["outside/stone"].vertices, "without that each stone is another one")
+
+
 func test_a_stair_that_is_in_the_way_is_refused() -> void:
 	var plan := _loft({"room": {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6}})
 	assert_eq(plan.problem, "")

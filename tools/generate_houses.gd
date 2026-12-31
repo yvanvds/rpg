@@ -94,7 +94,10 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var gap := HouseShape.gap_in(plan)
 	if not gap.is_empty():
 		return [null, gap]
-	var shape := HouseShape.new(plan, number)
+	var was: HousePlan = HousePlan.before(house.get("history", []), number, built, builds_with)
+	if was != null and not was.problem.is_empty():
+		return [null, "as it was: %s" % was.problem]
+	var shape := HouseShape.new(plan, number, 1.0, was)
 	var across := shape.across_openings()
 	if not across.is_empty():
 		return [null, across]
