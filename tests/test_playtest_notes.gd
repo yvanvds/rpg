@@ -62,6 +62,18 @@ func _write(words: String) -> void:
 	_press(KEY_ENTER)
 
 
+## The camera follows the player by the time that goes by, and not by the frame: how many of those it takes depends on how busy the machine is.
+func _wait_till_still(player: Player) -> void:
+	var last := [Vector3.INF, Vector3.INF]
+	for i in 60:
+		await wait_physics_frames(10)
+		var now := [player.global_position, get_viewport().get_camera_3d().global_position]
+		if now[0].distance_to(last[0]) < 0.001 and now[1].distance_to(last[1]) < 0.001:
+			return
+		last = now
+	fail_test("the player and the camera don't come to rest")
+
+
 func _notes() -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(PlaytestNotes.FILE))).notes
 
@@ -84,8 +96,10 @@ func test_one_writes_a_note_with_the_keyboard_and_plays_on() -> void:
 	assert_eq(Input.mouse_mode, Input.MOUSE_MODE_VISIBLE)
 	assert_string_contains(look.notes.get_words().get_hint_label().text, "In hobday.landing")
 	var window: BvWindow = look.notes.get_window_control()
-	await wait_process_frames(2)
-	assert_eq(window.size.y, window.get_combined_minimum_size().y, "no higher than what is in it")
+	# While it slides open, its top and its bottom are each rounded, and its height is a hair off. GUT's wait_seconds() would wait for ever: the game stands still.
+	await get_tree().create_timer(UiMotion.WINDOW_OPEN_SEC + 0.1).timeout
+	assert_eq(window.modulate.a, 1.0, "it is open")
+	assert_almost_eq(window.size.y, window.get_combined_minimum_size().y, 0.5, "no higher than what is in it")
 	_press(KEY_ENTER)
 	assert_true(look.notes.is_open(), "Without words there is nothing to save.")
 	_type("a wall is missing, h")
@@ -108,7 +122,7 @@ func test_one_writes_a_note_with_the_keyboard_and_plays_on() -> void:
 	assert_eq(note.scene, LOOK)
 	assert_eq(note.clock.hour, 22.0)
 	assert_eq(note.player.race, "human")
-	assert_eq(Vector3(note.player.position[0], note.player.position[1], note.player.position[2]).snappedf(0.1), player.global_position.snappedf(0.1))
+	assert_almost_eq(Vector3(note.player.position[0], note.player.position[1], note.player.position[2]), player.global_position, Vector3.ONE * 0.02)
 	assert_has(note.graphics.settings, "gi")
 	assert_eq(note.errors, [])
 	assert_false(note.commit.is_empty())
@@ -121,7 +135,7 @@ func test_the_command_of_a_note_leads_back_there() -> void:
 	player.global_position += Vector3(0.4, 0.0, -0.7)
 	player.rotate_camera(Vector2(300, 90))
 	player.zoom(-1.0)
-	await wait_physics_frames(20)
+	await _wait_till_still(player)
 	_press(KEY_H)
 	_write("crooked")
 	var at := player.global_position
@@ -135,7 +149,7 @@ func test_the_command_of_a_note_leads_back_there() -> void:
 	_clock.hour = 3.0
 	var again := _open(back.get_slice(" -- ", 1))
 	var there: Player = again.get_node(^"Player")
-	await wait_physics_frames(20)
+	await _wait_till_still(there)
 	assert_almost_eq(there.global_position, at, Vector3.ONE * 0.02)
 	assert_almost_eq(there.camera_yaw, view[0], 0.002)
 	assert_almost_eq(there.camera_pitch, view[1], 0.002)
