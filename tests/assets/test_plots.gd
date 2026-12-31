@@ -362,3 +362,38 @@ func _pieces_of(stuff: PlotEdges) -> Array:
 			if name not in [PlotEdges.STRAW, PlotEdges.HAY] or piece.get_longest_axis_size() > 0.4:
 				boxes.append(piece.grow(0.012))
 	return boxes
+
+
+## One knows a fish by its tail and by its dark back and pale belly (#533); one that was cut open by its flesh, which is paler than its skin; and a smoked one by its brown.
+func test_a_fish_is_known_by_its_tail_its_dark_back_and_its_pale_belly() -> void:
+	var of := func(id: String, how: Dictionary) -> PlotEdges:
+		var stuff := PlotEdges.new(7)
+		stuff.make(id, how)
+		return stuff
+	for one: Array in [["_fish", "perch"], ["_fish", "roach"], ["_fish", "smoked"], ["_split_fish", "dried"], ["_split_fish", "smoked"]]:
+		var stuff := PlotEdges.new(7)
+		# Its nose to the left, seen from the front, 1 m long.
+		stuff.call(one[0], Vector3.ZERO, Vector3.RIGHT, Vector3.BACK, 1.0, one[1])
+		var on: PlotEdges.HouseSkin.Surface = stuff.skin.surface(PlotEdges.MATTE)
+		var highest := func(from: float, to: float) -> float:
+			var most := 0.0
+			for at in on.vertices:
+				if at.x >= from and at.x <= to:
+					most = maxf(most, absf(at.y))
+			return most
+		var called := "%s %s" % one
+		assert_gt(highest.call(0.9, 1.1), 2.5 * highest.call(0.835, 0.845), "%s: its tail is wider than where it begins" % called)
+		assert_gt(highest.call(0.25, 0.5), 1.8 * highest.call(-0.1, 0.05), "%s: its nose is narrow" % called)
+		var lights: Array = Array(on.colors).map(func(color: Color) -> float: return color.get_luminance())
+		assert_gt(lights.max() - lights.min(), 0.25, "%s: dark and pale" % called)
+		assert_lt(on.indices.size() / 3, 76, called)
+	var brown := func(how: Dictionary) -> float:
+		var all: Array = Array((of.call("fish_rack", how) as PlotEdges).skin.surface(PlotEdges.MATTE).colors).map(func(color: Color) -> float: return color.r - color.b)
+		return all.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) / all.size()
+	assert_gt(brown.call({"smoked": true}), brown.call({}) + 0.1)
+	for how: Dictionary in [{"split": 0.0}, {"split": 1.0}]:
+		assert_gt((of.call("fish_rack", how) as PlotEdges).skin.surface(PlotEdges.MATTE).vertices.size(), 0, "all whole, or all cut open")
+	# In whatever is round, and in a boat.
+	for one: Array in [["tub", {}], ["basket", {"wide": 0.5}], ["boat", {}]]:
+		var full: PlotEdges = of.call(one[0], one[1].merged({"holds": "fish"}))
+		assert_gt(full.skin.surface(PlotEdges.MATTE).colors.size(), 200, one[0])

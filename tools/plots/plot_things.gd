@@ -376,8 +376,7 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 		"onions":
 			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), Color(0.7, 0.42, 0.18))
 		"fish":
-			for i in 9:
-				call("_fish", middle + Vector3(off(radius * 0.4), 0.02 + 0.012 * i, off(radius * 0.4)), Vector3(off(1.0), off(0.12), off(1.0)).normalized(), rng.randf_range(0.16, 0.3), [Color(0.5, 0.52, 0.46), Color(0.42, 0.44, 0.34), Color(0.58, 0.56, 0.5)][rng.randi() % 3])
+			call("_fish_heap", middle, radius)
 		"cobs":
 			tint(PAPER, func() -> void:
 				for i in 9:

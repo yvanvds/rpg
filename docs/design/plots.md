@@ -164,6 +164,10 @@ A town on a lake (#500, Reedby) has yards of planks. What is new for that is in 
   `jars`, `pond`, `nest_boxes`, `fishing_rods`, `oars`, `fog_voice` (what each house makes a noise with in fog),
   `tray_rails`, `crane` and `covered`.
 
+**A fish is known by its outline** (#533): its tail, its fins, a dark back and a pale belly. `FISH` in `plot_lake.gd` has the colours of a perch, a roach, and of what is dried or smoked. On a
+`fish_rack` most were cut open and laid flat before they were hung (`split`: how many, 0 to 1), the rest hang two and two by their tails; `smoked` ones are golden brown, and `full` is how many hang there. In a `tub`, a `basket` or a
+`boat` that `holds` `fish` they lie across each other on their flanks, some with their tails over the rim. One has at most 75 triangles, and its coarser meshes from afar are made with those of its plot.
+
 A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it is a veil, so that it doesn't flicker.
 
 ## What grows

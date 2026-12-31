@@ -8,8 +8,18 @@ const TAR := "outside/tar"
 const REED := "outside/reed"
 const CLAY_WALL := "outside/clay"
 const NET_BROWN := Color(0.27, 0.19, 0.12)
-const FISH := Color(0.5, 0.42, 0.27)
-const SMOKED := Color(0.42, 0.24, 0.08)
+## The fish of the lake, by the colours that one knows them by, and how "deep" they are against a perch; "bars" are the dark ones on its flanks. "flesh" and "bone" are what one sees of one that was cut open.
+const FISH := {
+	"perch": {"back": Color(0.2, 0.23, 0.12), "side": Color(0.5, 0.49, 0.25), "belly": Color(0.86, 0.82, 0.68), "fins": Color(0.68, 0.27, 0.12), "deep": 1.0, "bars": true},
+	"roach": {"back": Color(0.2, 0.24, 0.25), "side": Color(0.47, 0.5, 0.49), "belly": Color(0.84, 0.84, 0.78), "fins": Color(0.52, 0.27, 0.19), "deep": 0.88},
+	"dried": {"back": Color(0.25, 0.23, 0.15), "side": Color(0.5, 0.45, 0.31), "belly": Color(0.8, 0.72, 0.53), "fins": Color(0.45, 0.29, 0.15), "deep": 0.9, "flesh": Color(0.85, 0.71, 0.5), "bone": Color(0.56, 0.35, 0.22)},
+	"smoked": {"back": Color(0.27, 0.14, 0.05), "side": Color(0.62, 0.36, 0.11), "belly": Color(0.8, 0.55, 0.22), "fins": Color(0.33, 0.17, 0.06), "deep": 0.9, "flesh": Color(0.74, 0.43, 0.15), "bone": Color(0.4, 0.2, 0.07)},
+}
+const EYE := Color(0.05, 0.05, 0.04)
+## A fish from its nose to where its tail begins: how far along, half as high and half as thick as that, against its length.
+const BODY: PackedVector3Array = [Vector3(0.0, 0.018, 0.012), Vector3(0.1, 0.075, 0.046), Vector3(0.25, 0.122, 0.06), Vector3(0.44, 0.126, 0.058), Vector3(0.65, 0.08, 0.036), Vector3(0.84, 0.028, 0.013)]
+## One that was cut open and laid flat: how far along, and half as wide as that. Its head is narrower than its shoulders.
+const OPENED: PackedVector2Array = [Vector2(0.0, 0.045), Vector2(0.09, 0.13), Vector2(0.19, 0.125), Vector2(0.27, 0.2), Vector2(0.48, 0.19), Vector2(0.68, 0.1), Vector2(0.84, 0.026)]
 const RUSH_GREEN := Color(0.43, 0.46, 0.24)
 const RUSH_GOLD := Color(0.62, 0.52, 0.28)
 const REED_STALK := Color(0.66, 0.57, 0.37)
@@ -389,8 +399,8 @@ func _hull(long: float, wide: float, deep: float, how: Dictionary) -> void:
 		"straw":
 			heap(STRAW, middle - UP * 0.1, [Vector2(wide * 0.36, 0.0), Vector2(wide * 0.3, 0.14), Vector2(0.1, 0.22), Vector2(0.0, 0.22)], 0.2, 14, Vector3(1.0, 1.0, 1.5))
 		"fish":
-			for i in 14:
-				_fish(middle + Vector3(off(wide * 0.26), 0.04 * (i % 3), off(0.34)), Vector3(off(1.0), 0.0, 1.0).normalized(), rng.randf_range(0.2, 0.34), FISH)
+			for z: float in [-0.3, 0.32]:
+				_fish_heap(middle + Vector3(off(0.05), 0.0, z), wide * 0.3)
 		"cushion":
 			tint(Color(0.45, 0.16, 0.13), func() -> void: lump(MATTE, Vector3(0, deep * 0.66 + 0.07, 0.05 * long), Vector3(0.44, 0.12, 0.38), 0.05, 0.01, Basis(UP, 0.2)))
 		"earth":
@@ -532,20 +542,111 @@ func _eel_trap(how: Dictionary) -> void:
 	solid(UP * wide, Vector3(wide * 1.9, wide * 2.0, long * 0.9))
 
 
-## A fish from [param at] along [param way], as it lies or hangs.
-func _fish(at: Vector3, way: Vector3, long: float, color: Color) -> void:
-	tint(color, func() -> void:
-		var side := way.cross(UP).normalized() if absf(way.y) < 0.9 else Vector3.RIGHT
-		pole(SHINY, PackedVector3Array([at, at + way * long * 0.12, at + way * long * 0.36, at + way * long * 0.68, at + way * long * 0.86]), [0.012, long * 0.085, long * 0.115, long * 0.075, long * 0.022], 6, true)
-		board(MATTE, at + way * long * 0.84, at + way * long, long * 0.16, 0.006, side), 0.16)
+## A fish with its nose at [param nose] and its tail along [param way], [param long] metres; [param flank] is where one of its sides looks. [param of] is a key of FISH, and [param bends] how far its middle is
+## from a straight line, against its length. [param sways]: the metres that its nose goes in a strong wind, when it hangs. Its back is dark and its belly pale, and its tail and fins are thin: that is what one knows it by. It is matte: what shines mirrors the sky, and that takes its colours away.
+func _fish(nose: Vector3, way: Vector3, flank: Vector3, long: float, of: String, bends := 0.0, sways := 0.0) -> void:
+	var on := skin.surface(MATTE)
+	var looks: Dictionary = FISH[of]
+	var light := rng.randf_range(0.86, 1.12)
+	var chance := rng.randf()
+	var out := (flank - way * flank.dot(way)).normalized()
+	var back := way.cross(out)
+	var deep: float = looks.deep * rng.randf_range(0.92, 1.08)
+	# (0 to 1 from its nose to its tail, up to its back, out to its flank), all against its length.
+	var place := func(at: Vector3) -> Vector3: return nose + (way * at.x + back * at.y + out * (at.z + bends * sin(PI * at.x))) * long
+	var corner := func(at: Vector3, normal: Vector3, color: Color) -> int:
+		var there: Vector3 = place.call(at)
+		_corner(on, there, (back * normal.y + out * normal.z + way * normal.x).normalized(), Vector2(chance + at.x * long, at.y * long), Vector2(sways * (1.0 - at.x), 0.95), Color(color.r * light, color.g * light, color.b * light, 0.0))
+		return on.vertices.size() - 1
+	var rows: Array[PackedInt32Array] = []
+	for i in BODY.size():
+		var part := BODY[i]
+		var bar := (0.72 if i % 2 == 0 else 1.06) if looks.get("bars", false) else 1.0
+		var row := PackedInt32Array()
+		for one: Array in [[1.0, 0.0, looks.back], [0.42, 1.0, looks.side * bar], [-0.42, 0.9, (looks.belly as Color).lerp(looks.side, 0.6)], [-1.0, 0.0, looks.belly], [-0.42, -0.9, (looks.belly as Color).lerp(looks.side, 0.6)], [0.42, -1.0, looks.side * bar]]:
+			row.append(corner.call(Vector3(part.x, one[0] * part.y * deep, one[1] * part.z), Vector3(-0.6 if i == 0 else 0.0, one[0] * 0.7, one[1]), one[2]))
+		rows.append(row)
+	for i in rows.size() - 1:
+		for k in 6:
+			var next := (k + 1) % 6
+			on.indices.append_array([rows[i][k], rows[i + 1][k], rows[i][next], rows[i][next], rows[i + 1][k], rows[i + 1][next]])
+	var fin := func(corners: Array[Vector2]) -> void:
+		var first := on.vertices.size()
+		for at in corners:
+			corner.call(Vector3(at.x, at.y, 0.0), Vector3(0, 0.3, 1), looks.fins)
+		for k in range(1, corners.size() - 1):
+			on.indices.append_array([first, first + k, first + k + 1])
+	var wide := rng.randf_range(0.9, 1.15)
+	# The two halves of its tail, with the notch between them; the fin on its back; and two under it.
+	fin.call([Vector2(0.95, 0.0), Vector2(1.02, 0.135 * wide), Vector2(0.83, 0.02), Vector2(0.83, -0.02), Vector2(1.0, -0.13 * wide)] as Array[Vector2])
+	fin.call([Vector2(0.27, 0.11 * deep), Vector2(0.35, 0.11 * deep + 0.08), Vector2(0.53, 0.1 * deep + 0.045), Vector2(0.63, 0.08 * deep)] as Array[Vector2])
+	fin.call([Vector2(0.34, -0.12 * deep), Vector2(0.46, -0.12 * deep - 0.065), Vector2(0.44, -0.115 * deep)] as Array[Vector2])
+	fin.call([Vector2(0.6, -0.085 * deep), Vector2(0.73, -0.06 * deep - 0.055), Vector2(0.7, -0.06 * deep)] as Array[Vector2])
+	for side: float in [-1.0, 1.0]:
+		var first := on.vertices.size()
+		for at: Vector2 in [Vector2(-1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, -1)]:
+			corner.call(Vector3(0.105 + 0.017 * at.x, (0.028 + 0.017 * at.y) * deep, side * 0.05), Vector3(0, 0, side), EYE)
+		on.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
 
-## Poles with fish on them to dry in the wind, or brown from the smoke: "long" metres, "rows" of them, "smoked", and how "full".
+## The same fish cut open along its belly and laid flat, as one dries or smokes it: one sees its pale flesh with the bone in the middle from where [param flank] looks, and its skin from behind.
+func _split_fish(nose: Vector3, way: Vector3, flank: Vector3, long: float, of: String, sways := 0.0) -> void:
+	var on := skin.surface(MATTE)
+	var looks: Dictionary = FISH[of]
+	var light := rng.randf_range(0.84, 1.14)
+	var chance := rng.randf()
+	var out := (flank - way * flank.dot(way)).normalized()
+	var aside := way.cross(out)
+	# It dries as it likes: one half curls more than the other.
+	var curls := Vector2(rng.randf_range(0.1, 0.5), rng.randf_range(0.1, 0.5))
+	var twist := off(0.12)
+	var corner := func(s: float, x: float, over: float, normal: float, color: Color) -> int:
+		var z := absf(x) * (curls.x if x < 0.0 else curls.y) + over + twist * x * (1.0 - s) * 2.0
+		_corner(on, nose + (way * s + aside * x + out * z) * long, (out * normal - aside * x * 2.0 * normal).normalized(), Vector2(chance + s * long, x * long), Vector2(sways * (1.0 - s), 0.95), Color(color.r * light, color.g * light, color.b * light, 0.0))
+		return on.vertices.size() - 1
+	for is_skin: bool in [false, true]:
+		var across: Array = [-1.0, 0.0, 1.0] if is_skin else [-1.0, -0.13, 0.13, 1.0]
+		var rows: Array[PackedInt32Array] = []
+		for part in OPENED:
+			var row := PackedInt32Array()
+			for x: float in across:
+				var color: Color
+				if is_skin:
+					color = looks.back if x == 0.0 else looks.side
+				else:
+					color = looks.bone if absf(x) < 1.0 else looks.flesh
+				row.append(corner.call(part.x, x * part.y, -0.014 if is_skin else 0.0, -1.0 if is_skin else 1.0, color))
+			rows.append(row)
+		for i in rows.size() - 1:
+			for k in across.size() - 1:
+				on.indices.append_array([rows[i][k], rows[i + 1][k], rows[i][k + 1], rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]])
+	var first := on.vertices.size()
+	for at: Vector2 in [Vector2(0.94, 0.0), Vector2(1.02, 0.13), Vector2(0.82, 0.022), Vector2(0.82, -0.022), Vector2(1.0, -0.14)]:
+		corner.call(at.x, at.y, -0.006, 1.0, looks.fins)
+	on.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3, first, first + 3, first + 4])
+
+
+## Fish as they were tipped into something round, [param radius] metres wide to each side: on their flanks, across each other, and here and there a tail over the rim.
+func _fish_heap(middle: Vector3, radius: float) -> void:
+	var count := clampi(roundi(radius * 26.0), 4, 9)
+	var turn := rng.randf() * TAU
+	for i in count:
+		turn += rng.randf_range(1.6, 2.9)
+		# The large ones don't fit: they lie bent, on top, with their tails out. What is under them is small.
+		var is_large := i >= count - 4
+		var long := radius * (rng.randf_range(1.45, 1.85) if is_large else rng.randf_range(0.9, 1.3))
+		var way := Vector3(cos(turn), rng.randf_range(0.05, 0.42) if is_large else off(0.08), sin(turn)).normalized()
+		var from := middle + Vector3(off(radius * 0.2), 0.05 + radius * 0.36 * i / count, off(radius * 0.2)) - way * long * (rng.randf_range(0.28, 0.42) if is_large else 0.5)
+		_fish(from, way, (UP * (1.0 if rng.randf() < 0.5 else -1.0) + off3(0.3)).normalized(), long, "roach" if rng.randf() < 0.3 else "perch", off(0.09))
+
+
+## Poles with fish on them to dry in the wind, or brown from the smoke: "long" metres, "rows" of them, "smoked", and how "full". Most were cut open first: "split" is how many of them.
 func _fish_rack(how: Dictionary) -> void:
 	var long: float = how.get("long", 3.0)
 	var rows: int = how.get("rows", 2)
 	var full: float = how.get("full", 0.8)
-	var color := SMOKED if how.get("smoked", false) else FISH
+	var split: float = how.get("split", 0.6)
+	var is_smoked: bool = how.get("smoked", false)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			stick(Vector3(x * long / 2.0 + off(0.05), -0.4, z * 0.62), Vector3(x * long / 2.0 + off(0.05), 1.86, z * -0.12), 0.042, 0.032)
@@ -556,15 +657,26 @@ func _fish_rack(how: Dictionary) -> void:
 		var z := (0.0 if row == 0 else 0.16 * (1.0 if row % 2 == 0 else -1.0) + 0.02)
 		if row > 0:
 			stick(Vector3(-long / 2.0 - 0.1, high, z), Vector3(long / 2.0 + 0.1, high + off(0.04), z), 0.028, 0.024)
-		var x := -long / 2.0 + 0.16
-		while x < long / 2.0 - 0.1:
+		var x := -long / 2.0 + 0.2
+		# They were hung as they were caught: a few large ones, then small ones, and a gap where somebody took what he needed.
+		var catch := rng.randf() * 9.0
+		while x < long / 2.0 - 0.14:
+			var size := 0.31 + 0.09 * sin(x * 2.3 + catch) + off(0.05)
 			if rng.randf() < full:
-				# Two tied by their tails, one at each side.
-				for side: float in [-1.0, 1.0]:
-					var large := rng.randf_range(0.22, 0.36)
-					_fish(Vector3(x + off(0.02), high - 0.03, z + side * 0.045) - UP * large, Vector3(off(0.06), 1.0, off(0.05)).normalized(), large, color)
-				ring(ROPE, Vector3(x, high, z), 0.042, 0.006, Vector3.RIGHT)
-			x += rng.randf_range(0.09, 0.19)
+				var side := -1.0 if rng.randf() < 0.5 else 1.0
+				var hangs := Vector3(off(0.13), 1.0, off(0.09)).normalized()
+				var looks := Vector3(off(0.55), 0.0, side).normalized()
+				var from := Vector3(x, high - 0.03 - off(0.02), z + side * 0.05) - hangs * size
+				if rng.randf() < split:
+					_split_fish(from, hangs, looks, size, "smoked" if is_smoked else "dried", 0.02)
+				else:
+					# Whole ones are tied by their tails, two and two.
+					_fish(from, hangs, looks, size, "smoked" if is_smoked else "perch", off(0.05), 0.02)
+					var other := size * rng.randf_range(0.75, 1.1)
+					var falls := (hangs + Vector3(off(0.12), 0, 0)).normalized()
+					_fish(Vector3(x + off(0.03), high - 0.03, z - side * 0.05) - falls * other, falls, looks, other, "smoked" if is_smoked else "roach", off(0.05), 0.02)
+				ring(ROPE, Vector3(x, high, z), 0.045, 0.006, Vector3.RIGHT)
+			x += size * rng.randf_range(0.42, 0.75)
 
 
 # -- Reed and rushes --------------------------------------------------------------------------------
