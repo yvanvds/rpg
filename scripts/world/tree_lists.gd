@@ -22,6 +22,8 @@ var _lists: Array[RID] = []
 var _instances: Array[RID] = []
 ## The kinds that a light in the open has in its shadows ([method let_lights_have]).
 var _in_light: Dictionary[int, bool] = {}
+## The lists that are hidden, because nothing can be in them ([method let_camera_have]).
+var _hidden: Dictionary[int, bool] = {}
 ## How many surfaces each has.
 var _surfaces := PackedInt32Array()
 var _before_draw := BeforeDraw.new()
@@ -76,8 +78,20 @@ func free_all() -> void:
 	_meshes.clear()
 	_surfaces.clear()
 	_in_light.clear()
+	_hidden.clear()
 	_before_draw.forget()
 	RenderingServer.call_on_render_thread(_take_down)
+
+
+## Has the list with that number drawn, or not while nothing can be in it: [ListsNear] knows.
+func let_camera_have(list: int, has: bool) -> void:
+	if _lists.is_empty() or has == (list not in _hidden):
+		return
+	if has:
+		_hidden.erase(list)
+	else:
+		_hidden[list] = true
+	RenderingServer.instance_set_visible(_instances[list], has)
 
 
 ## Has the lights in the open ([method ListShadows.have_near]) throw the shadows of these kinds, by their numbers, and of the pictures when there are any; and of no others.

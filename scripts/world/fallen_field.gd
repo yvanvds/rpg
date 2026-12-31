@@ -40,6 +40,9 @@ var _lists := TreeLists.new()
 var _constants: Array[PackedByteArray] = []
 ## The lights in which their shadows are, but for the sun.
 var _shadow_lights := ListShadows.new()
+## Which of the lists something can be in; and how far away the sun's shadows end, by which that was worked out: less than 0 before it is.
+var _near := ListsNear.new()
+var _shadows_end := -1.0
 ## Of each kind: its meshes, from the most to the least detail, the shapes that are solid of it, which all its pieces share, and the middle and the reach of all of it.
 var _levels: Array[Array] = []
 var _shapes: Array[Array] = []
@@ -47,6 +50,8 @@ var _shapes: Array[Array] = []
 var _boxes: Array[AABB] = []
 var _middles := PackedVector3Array()
 var _reaches := PackedFloat32Array()
+## Of each kind, the size of its largest piece.
+var _largest := PackedFloat32Array()
 var _farthest := 0.0
 ## How many there can be of a kind in one of its lists.
 var _room := 0xffff
@@ -215,6 +220,11 @@ func _load() -> void:
 		_middles.append(box.get_center())
 		_reaches.append(box.size.length() / 2.0)
 		_farthest = maxf(_farthest, box.get_center().length() + _reaches[-1])
+		var some := _ranges[_largest.size()]
+		var largest := 0.0
+		for at in range(some.x * NUMBERS + 3, (some.x + some.y) * NUMBERS, NUMBERS):
+			largest = maxf(largest, _pieces[at])
+		_largest.append(largest)
 		var shapes: Array[Shape3D] = []
 		var solid := AABB()
 		for part: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
@@ -227,10 +237,14 @@ func _load() -> void:
 		piece.free()
 
 
-## Lists anew what the camera sees: [param numbers] are those of the Field in trees.glsl.
-func fill(numbers: PackedByteArray) -> void:
+## Lists anew what the camera sees, which is at [param eye]: [param numbers] are those of the Field in trees.glsl, and [param shadows_end] is how far away the sun's shadows end ([method TreeField.shadows_end]).
+func fill(numbers: PackedByteArray, eye: Vector3, shadows_end: float) -> void:
 	if _lists.is_empty():
 		return
+	if _shadows_end != shadows_end:
+		_shadows_end = shadows_end
+		_near.lay_out(_squares, _cell, _kinds.size(), reaches.bind(shadows_end))
+	_near.look(eye, _lists)
 	_lists.fill(numbers, _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
 	if _shadow_lights.look(get_tree()):
 		_lists.let_lights_have(kinds_in_light(_shadow_lights.lights))
@@ -272,11 +286,11 @@ func _enter_tree() -> void:
 func _set_quality() -> void:
 	_lists.free_all()
 	_shadow_lights.forget()
+	_shadows_end = -1.0
 	if not _begun or not is_inside_tree() or not is_visible_in_tree() or RenderingServer.get_rendering_device() == null:
 		return
 	_constants.clear()
 	var scenario := get_world_3d().scenario
-	var farther: float = TreeField.QUALITY[quality].ends.z / TreeField.QUALITY.medium.ends.z
 	for kind in _kinds.size():
 		var room := mini(_ranges[kind].y, _room)
 		var surfaces := 0
@@ -288,9 +302,27 @@ func _set_quality() -> void:
 		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
 				+ PackedFloat32Array([0.0, _reaches[kind], _share(kind)]).to_byte_array()
 				+ PackedInt32Array([surfaces, room | room << 16]).to_byte_array()
-				+ PackedFloat32Array([_large, middle.x, middle.y, middle.z, farther * _gone(kind)]).to_byte_array())
+				+ PackedFloat32Array([_large, middle.x, middle.y, middle.z, _farther() * _gone(kind)]).to_byte_array())
 	_lists.terrain = terrain
 	_lists.start(_pieces.to_byte_array(), TreeField.FIELD_BYTES, TreeField.COMPUTE.get_spirv(&"fallen"))
+
+
+## How far from the camera the place of a piece of that kind can be when it is in each of its lists, as [method TreeField.reaches] has it for the trees.
+func reaches(kind: int, shadows: float) -> PackedFloat32Array:
+	if _share(kind) <= 0.0:
+		return PackedFloat32Array([-INF, -INF, -INF, -INF])
+	var size := _largest[kind]
+	var ends: Vector4 = TreeField.QUALITY[quality].ends * (1.0 + TreeField.OVER) \
+			* clampf(2.0 * _reaches[kind] * size / TreeField.HIGH * maxf(_large, 1.0), TreeField.LEAST, maxf(1.5 * _large, 1.0))
+	var gone := _farther() * _gone(kind) * size
+	# From its middle, which is not where it has its place.
+	var aside := _middles[kind].length() * size
+	return PackedFloat32Array([minf(ends.x, gone) + aside, minf(ends.y, gone) + aside, gone + aside, minf(shadows, gone) + aside])
+
+
+## How many times farther away than on Medium all of them are gone.
+func _farther() -> float:
+	return TreeField.QUALITY[quality].ends.z / TreeField.QUALITY.medium.ends.z
 
 
 ## Has the pieces round [param place] solid, as [method TreeField.solidify_near] has the trunks.

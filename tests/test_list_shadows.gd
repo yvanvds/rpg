@@ -1,7 +1,7 @@
 extends GutTest
 ## What a lamp or a fire has in its shadows of all that is drawn in lists for the whole world (ListShadows, #524; docs/design/world-building.md, "The shadows of lamps and fires").
 ##
-## - Every light with shadows but the sun says whether it is out in the open: another one would have all the trees of the world drawn six times more.
+## - Every light with shadows but the sun says whether it is out in the open: another one would have all that is near the camera (ListsNear, #527) drawn six times more.
 ## - One in a house or in a cave has none of the lists, and all else, such as furniture, walls and people.
 ## - One in the open has the kinds of which something is within its reach, also when it is carried along, goes out and comes on again.
 ##
@@ -12,6 +12,8 @@ const WORLD := "user://test_list_shadows"
 ## A few kinds, each far from the others; the wide one is the only one of which the foot is out of reach of who stands beside its crown.
 const OAK := Vector3(0, 0, -100)
 const HAZEL := Vector3(100, 0, -100)
+## Near who stands at the hazel, but not in a light there.
+const ELDER := Vector3(100, 0, -122)
 const BRAMBLE := Vector3(200, 0, -100)
 const BOULDER := Vector3(0, 0, -108)
 const BRANCH := Vector3(200, 0, -104)
@@ -28,7 +30,7 @@ var _field: TreeField
 
 
 func before_all() -> void:
-	SmallForest.write(WORLD, {"oak_tall": [OAK], "hazel": [HAZEL], "bramble": [BRAMBLE]}, "small", {
+	SmallForest.write(WORLD, {"oak_tall": [OAK], "hazel": [HAZEL], "bramble": [BRAMBLE], "elder": [ELDER]}, "small", {
 		"boulder_a": [Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.3), BOULDER)],
 		"oak_branch": [Transform3D(Basis.IDENTITY, BRANCH)],
 	})
@@ -185,7 +187,6 @@ func test_a_light_has_no_more_drawn_than_what_is_near() -> void:
 	_field.begin(camera, sun, null)
 	var light := _light(NOWHERE)
 	light.shadow_enabled = false
-	var kinds := _field._kinds.size() + _field.fallen._kinds.size()
 	for at: Vector3 in [NOWHERE, HAZEL + Vector3(0, 1, 2)]:
 		light.global_position = at
 		camera.look_at_from_position(at + Vector3(0, 2, 8), at)
@@ -194,7 +195,7 @@ func test_a_light_has_no_more_drawn_than_what_is_near() -> void:
 		var without := await _draw_calls()
 		light.shadow_enabled = true
 		light.shadow_caster_mask = 0xFFFFFFFF
-		assert_gte(await _draw_calls() - without, 6 * kinds, "one that does not say where it is has them all, six times")
+		var says_nothing := await _draw_calls() - without
 		ListShadows.leave_out(light)
 		assert_eq(await _draw_calls(), without, "one in a house has none")
 		light.shadow_caster_mask = 0xFFFFFFFF
@@ -205,6 +206,7 @@ func test_a_light_has_no_more_drawn_than_what_is_near() -> void:
 		else:
 			# Its bark and its leaves, and the pictures.
 			assert_between(more, 6, 6 * 3, "the hazel, and nothing else")
+			assert_gte(says_nothing, more + 6, "one that does not say where it is has the elder too, six times")
 
 
 func test_the_kinds_come_and_go_with_who_carries_a_lantern() -> void:

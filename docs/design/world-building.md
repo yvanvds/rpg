@@ -3709,8 +3709,45 @@ RTX 5070 Laptop on 2026-12-31, with other work on the machine (a load of 3 to 17
 | In a dense wood with the lantern (`-878,-2052`) | 12,361 → 7,261; 6,782 | 10.5 → 10.2; 8.9 | 26.3 → 26.2; 24.4 |
 
 So it helps most where the frame waited for the CPU: in the houses and at the cave. In the woods it waits for the GPU, and there only the CPU has less to do. The GPU's own time saves little: 17.2 → 16.3 ms by the hearth, with the owner's effects and a
-frame every 60 ms for both. Compare it only so: at full speed, where the frames come faster than before, the same measurement gave 17.2 → 20.7. Most of the 7,000 draw calls that are left are lists too, for the camera and the sun, of kinds that
-stand nowhere near (#527).
+frame every 60 ms for both. Compare it only so: at full speed, where the frames come faster than before, the same measurement gave 17.2 → 20.7. Most of the 7,000 draw calls that were left were lists too, of kinds that
+stand [nowhere near](#what-is-nowhere-near).
+
+### What is nowhere near
+
+There are some 430 kinds of trees, bushes, dead wood, rocks, wonders and things on the fields, and each has four lists: one for each level of detail and one for its shadows. [To the renderer](#the-shadows-of-lamps-and-fires) each is as large as the world, so all of them were
+drawn in every pass, for the camera and once more for each part of the sun's shadows, also where the GPU had put nothing in them: some 5,000 of the 7,000 draw calls of any frame drew nothing (#527).
+
+Now a list is hidden for as long as nothing can be in it ([`ListsNear`](../../scripts/world/lists_near.gd)). In most places 30 to 220 of the 1,736 are shown on Medium.
+
+- **What can be in a list goes by how far it reaches**: how far from the camera the largest of its kind still has that level of detail, or throws a shadow. `reaches()` in [`tree_field.gd`](../../scripts/world/tree_field.gd) and
+  [`fallen_field.gd`](../../scripts/world/fallen_field.gd) works that out for each kind and list, from the sizes of the models, the graphics setting and how far the sun's shadows go. So on Medium it is 13 m for the finest level of a bush, and 3.6 km for an arch.
+- **It has to say the same as [`trees.glsl`](../../scenes/world/trees.glsl)**, which fills the lists. Change a distance there, and change `reaches()` with it, or something is missing.
+- **Nothing comes too late.** The camera looks round anew after 8 m (16 m for the rocks and the wonders, and more for what reaches far), and it looks that much farther than a list reaches. Only the way over the ground counts, so it makes no difference how high the camera is or which way it looks: what is behind it still
+  throws its shadow. Wherever it is all at once, it looks round before the first frame there is drawn.
+- **It costs no jerk.** It goes by the squares in which a field has its kinds, and not by each tree: 0.8 ms for all fields together where one is put down (at most 1.5, and 2.2 on Ultra), at most 0.4 ms in a frame in which one walks or
+  runs and that looks round, and 0.005 ms in the others.
+- **The pictures of the trees from afar**, and what throws their shadows, are one list each for all kinds together, and always drawn.
+- **What grows on the ground** (grass, flowers, ferns, stones) has [lists of its own](#the-grass), which are not looked at here.
+
+[`tests/test_lists_near.gd`](../../tests/test_lists_near.gd) goes up to the largest of each kind from where it can not be seen yet, and works out for each step by itself whether it is in its list. With a display (`xvfb-run`, without `--headless`) it also asks the GPU.
+
+**The picture is the same as before.** In 18 views by day, in a low sun and at night, on Medium, no pixel differed by more than 2 of 255 with all lists drawn and with only these, but for 34 pixels on the green of Honeywell: behind a house two surfaces lie in one
+place, and which of them is seen changes with how many lists are drawn, whatever is in them. On all four presets, at noon and in the low evening sun, in 2,600 frames in which the camera was put down somewhere and went on from there at 1.4 to 300 m/s, the GPU had put nothing in any list that was hidden.
+Nor did a list make a difference in 195 frames while the player walked, ran out of a wood, and flew over woods, the desert and from Honeywell to Reedby. (Just after one is put down somewhere the picture changes by itself for some frames, mostly on the water, with and without this.)
+
+**What it saves**: draw calls, and in ms the time of a whole frame and the CPU's part in it, as it was → as it is. The player stands still, the middle one of 3 turns, on an RTX 5070 Laptop on 2026-12-31, with nothing else on the graphics card and a load of 3 to 10 on 24 cores:
+
+| Where | Draw calls | Medium, 1920 x 1080: whole frame | its CPU part | The owner's effects, 2560 x 1440: whole frame | its CPU part |
+|---|---|---|---|---|---|
+| Before the trial cave, by day | 6,855 → 704 | 9.0 → 8.6 | 4.6 → 0.7 | 27.7 → 27.7 | 10.4 → 1.7 |
+| In the mead house by the hearth, 21:00 | 9,201 → 3,114 | 12.9 → 9.1 | 9.1 → 2.4 | 23.8 → 21.4 | 16.5 → 4.6 |
+| By the burning bush, at night | 7,605 → 1,815 | 10.6 → 8.2 | 6.9 → 1.6 | 24.1 → 23.8 | 11.4 → 3.1 |
+| In a dense wood with the lantern (`-878,-2052`) | 7,231 → 1,632 | 11.3 → 11.1 | 6.5 → 1.8 | 30.7 → 30.6 | 10.7 → 2.8 |
+| On the green of Honeywell, by day (`honeywell_green`) | 8,334 → 2,303 | 10.1 → 9.8 | 5.9 → 1.7 | 26.6 → 26.4 | 10.0 → 2.7 |
+| On the Planks of Reedby, by day (`reedby_planks`) | 9,696 → 3,556 | 15.6 → 9.2 | 10.8 → 3.0 | 22.3 → 22.1 | 8.9 → 2.9 |
+
+So the CPU has 4 to 8 ms less to do on Medium, and the frame gets shorter where it waited for that. Elsewhere it waits for the GPU, whose own time stays as it was: with a frame every 30 ms, 7.7 → 7.5 ms by the hearth and 8.0 → 7.8 on the green. It takes no other memory of the graphics card: the
+lists are there as before, and only not drawn.
 
 ### The game on the continent
 

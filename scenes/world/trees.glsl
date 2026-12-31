@@ -223,7 +223,8 @@ void main() {
 	vec4 q = trees[i + 1u];
 	vec4 looks = trees[i + 2u];
 	float chance = fract(sin(dot(lies.xz, vec2(12.9898, 78.233))) * 43758.5453);
-	if (chance > kind.share) {
+	// None with a share of 0: those that draw themselves.
+	if (chance >= kind.share) {
 		return;
 	}
 	mat3 turned = mat3(
