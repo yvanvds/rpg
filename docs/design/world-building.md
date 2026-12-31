@@ -3130,7 +3130,7 @@ of the cores busy. "The owner's" are Medium with the owner's effects.
 
 ### The farmland
 
-The fields round a town (#496): small and irregular, with hedges, ditches and gates between them, footpaths over stiles and planks, and what a farmer leaves standing. The first town that has them is Honeywell. What a town
+The fields round a town (#496): small and irregular, with hedges, ditches and gates between them, footpaths over stiles and planks, and what a farmer leaves standing. Honeywell and Reedby have them. What a town
 looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 
 [`tools/worldgen/build_fields.py`](../../tools/worldgen/build_fields.py) lays them out ([`farmland.py`](../../tools/worldgen/farmland.py)) by [`farmland.json`](../../data/world/farmland.json), and writes `world_build/fields/`. **`<town>.jpg` there is the map of the fields**: look at that first.
@@ -3142,7 +3142,7 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 - **Nothing that was there moves.** No tree, rock, road or water is touched, the land stays in its shape but for ditches and banks, and a field ends where one of those is in the way, or where it gets too steep. A row of trees that stood there becomes a border.
 - **How they get their shape**: places in rows, each off its row and turned a little, and every bit of land goes to the nearest; the lines bend. Some two are made one, and what is too narrow to turn a plough on is left rough. What grows where goes by what it likes and by its neighbours, so that two of a kind seldom lie side by side.
 - **What lies between two** goes by both, with the greediest first: cattle need a hedge or a fence, the town has fences, water has only a strip of grass. A hedge stands on a low bank, and a ditch is dug in the ground itself.
-- **The footpaths** go the easiest way between their points, and rather along a border than through what grows. They cross a hedge or a fence by a stile, a ditch by a plank and a brook by a bridge; these are walked without jumping. They never cross where two borders meet, because two stiles would stand in each other there, and a gate that a path goes through stands open, while one just beside a path is closed (#497). The grass beside a path is trodden short, so that one sees where it goes on.
+- **The footpaths** go the easiest way between their points, and rather along a border than through what grows. They cross a hedge or a fence by a stile, a ditch by a plank and a brook by a bridge; these are walked without jumping. A footpath can end among the fields of the next town (#500): that town, which comes later in the settings, opens what lies in its way and plants nothing on it. They never cross where two borders meet, because two stiles would stand in each other there, and a gate that a path goes through stands open, while one just beside a path is closed (#497). The grass beside a path is trodden short, so that one sees where it goes on.
 
 **In the game**, [`Farmland`](../../scripts/world/farmland.gd) reads it:
 

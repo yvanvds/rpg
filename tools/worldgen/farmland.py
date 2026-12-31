@@ -83,12 +83,13 @@ def read_settings(path=SETTINGS):
 class Around:
     """The land round a town, as the fields need it: [grid], of PIXEL metres; the [height] on the ground's own grid that goes farther; [water] and [roads] as lines of x, z and width; [trees] and
     [rocks] as x, z and how wide each is; and where a [wood] is, on [grid], in which no field lies; how the fields of this land lie, in radians; and where a path comes to each of the other [towns]. With the [plan] of the
-    town (town_plan.Plan) its land is what that takes; without one it is a round piece of land. [lake]: how high the lake is that it lies at, if it does."""
+    town (town_plan.Plan) its land is what that takes; without one it is a round piece of land. [lake]: how high the lake is that it lies at, if it does. [footpaths]: the lines of those that other towns
+    have already laid, for they can come through this land."""
 
-    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None, lake=None):
+    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None, lake=None, footpaths=()):
         self.at, self.grid, self.ground, self.height = at, grid, ground, height
         self.water, self.roads, self.trees, self.rocks, self.wood, self.field_way, self.towns = water, roads, np.reshape(trees, (-1, 3)), np.reshape(rocks, (-1, 3)), wood, field_way, towns or {}
-        self.plan, self.lake = plan, lake
+        self.plan, self.lake, self.footpaths = plan, lake, footpaths
 
     def height_at(self, x, z):
         return at_places(self.ground, self.height, x, z)
@@ -449,6 +450,8 @@ class Farm:
             # Another goes along it where it can.
             near = off_lines(grid, [np.column_stack([line, np.zeros(len(line))])]) < 1.6
             cost = np.where(near, np.minimum(cost, 0.45), cost)
+        # Those of other towns stay as they are, but what is between the fields is open for them, and nothing grows on them.
+        self.paths += [{"id": None, "line": np.asarray(line, float)[:, :2]} for line in around.footpaths]
 
     @staticmethod
     def _way(grid, cost, start, end):
@@ -493,6 +496,8 @@ class Farm:
                         edge["open"].append((along, half, how))
                         self.crossings.append({"kind": how, "at": point, "way": float(way + np.pi / 2), "over": edge["kind"]})
                     fixed.append((place, np.array(point), normal))
+            if path["id"] is None:
+                continue
             for line in self.around.water:
                 for along, place in crossings_of(line[:, :2], path["line"]):
                     point, way = _on(line[:, :2], along)
