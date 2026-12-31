@@ -232,6 +232,8 @@ class Room:
 	var hearth: Hearth
 	## What is in the way in it: the stair, its well, the chimney.
 	var taken: Array[Rect2] = []
+	## Those of them that a chimney goes up behind which comes from a room under it, where _go_on_up() has none (#541).
+	var breasts: Array[Rect2] = []
 	## What has to stay free: before the doors, the stair and the hearth.
 	var free: Array[Rect2] = []
 	## [{"for", "rect"}], where the furniture has its place.
@@ -629,6 +631,7 @@ func _make() -> void:
 		return
 	_settle_roofs()
 	_raise_roofs()
+	_take_flues()
 	_add_stairs()
 	_dress_stairs()
 	if not problem.is_empty():
@@ -802,6 +805,31 @@ func _go_on_up(hearth: Hearth) -> void:
 		strip = strip.intersection(one.rect)
 		if strip.has_area():
 			one.taken.append(strip)
+
+
+## A chimney has a breast in every other room that it goes through too, or it would hang there out of the roof (#541): where the low wall under the roof stands right before that of the room below, on the
+## second floor over its hearth, and in the upper room of a wing. There it is as wide as below, and so deep that the chimney, which goes to the ridge, is in it (HouseShape.loose_flues looks whether it is).
+func _take_flues() -> void:
+	const BEFORE_LOW := 0.26
+	const EACH_FLOOR := 0.14
+	const LEAST := 0.25
+	for hearth in hearths:
+		for one in rooms if hearth.has_stack else []:
+			var up := one.floor_number - hearth.room.floor_number
+			if up < 1 or one.block != hearth.room.block or one.is_bare or one.taken.any(func(taken: Rect2) -> bool: return hearth.rect.grow(0.05).encloses(taken)):
+				continue
+			var is_low := absf(_edge(hearth.rect, hearth.side) - _edge(one.rect, hearth.side)) > 0.05
+			var more := (BEFORE_LOW if is_low else 0.0) + EACH_FLOOR * (up - 1)
+			var into: Side = {"left": SIDE_RIGHT, "right": SIDE_LEFT, "back": SIDE_BOTTOM, "front": SIDE_TOP}[hearth.side]
+			var breast := hearth.rect.grow_side(into, more)
+			if is_low:
+				# A chimney leans over as it goes up: before a low wall that is before the hearth too, a breast is at least so deep.
+				var deep := absf(_edge(breast, {"left": "right", "right": "left", "back": "front", "front": "back"}[hearth.side]) - _edge(one.rect, hearth.side))
+				breast = breast.grow_side(into, maxf(LEAST - deep, 0.0))
+			breast = breast.intersection(one.rect)
+			if minf(breast.size.x, breast.size.y) > 0.05:
+				one.breasts.append(breast)
+				one.taken.append(breast)
 
 
 func _new_block(id: String, kind: String) -> Block:
@@ -1986,6 +2014,7 @@ func _put_in_place() -> void:
 	for one in rooms:
 		one.rect = move.call(one.rect)
 		one.taken.assign(one.taken.map(move))
+		one.breasts.assign(one.breasts.map(move))
 		one.free.assign(one.free.map(move))
 		for thing in one.furniture:
 			thing.rect = move.call(thing.rect)

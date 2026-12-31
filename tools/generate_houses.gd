@@ -101,6 +101,9 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var stuck := shape.free_doors()
 	if not stuck.is_empty():
 		return [null, stuck]
+	var loose := shape.loose_flues()
+	if not loose.is_empty():
+		return [null, loose]
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	var root := _scene_of(shape, light, house, data)
 	if data.has("scale"):

@@ -8,6 +8,7 @@ extends GutTest
 ##   back of anything, and no thatch is in a room.
 ## - A wall has a thickness, and a window is at the same place on both sides of it.
 ## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
+## - A chimney has a breast in each room that it goes through, a part that is higher than the older one has a wall over the roof of that, and two walls of boards end behind the post in their corner.
 ## - Where the walls bow, as in a house that was built as a boat, the doors and the boards under the stair are bent with them, and nothing gapes.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
 
@@ -919,6 +920,82 @@ func test_nothing_is_open_under_a_stair_in_a_house_that_bows() -> void:
 
 
 # -- A cellar (#512) --------------------------------------------------------------
+
+## A room with a hearth and a loft over it, whose low wall stands right before the wall of the room below.
+func _with_loft() -> HouseShape:
+	var history: Array[Dictionary] = [ODD[0], ODD[1]]
+	return HouseShape.new(HousePlan.of(history, SEED, {"hall": {"deep": 5.2, "pitch": 1.28, "chimney": "clay"}, "roof": {"stair_at": "left"}}), SEED)
+
+
+func test_a_chimney_has_a_breast_in_each_room_that_it_goes_through() -> void:
+	var loft := _with_loft()
+	assert_eq(loft.plan.problem, "")
+	assert_eq(loft.plan.room("roof").breasts.size(), 1, "in a loft whose low wall is before the hearth")
+	assert_eq(loft.loose_flues(), "")
+	# The upper room of a wing, and a second floor.
+	var history := LARGE.duplicate(true)
+	history[3].rooms[0].hearth = true
+	history.append({"kind": "roof_room", "years_ago": 4, "against": "old", "stair": {"kind": "ladder", "from": "old"}, "rooms": [{"id": "loft", "name": "the loft", "floor": 2, "use": "store"}]})
+	var plan: HousePlan = HousePlan.of(history, SEED, {"loft": {"over_all": true}})
+	assert_eq(plan.problem, "")
+	assert_eq(HouseShape.new(plan, SEED).loose_flues(), "")
+	for id: String in ["above", "loft"]:
+		assert_eq(plan.room(id).breasts.size(), 1, id)
+		for opening in plan.openings_of(plan.room(id)):
+			assert_false(opening.rect().grow(0.1).intersects(plan.room(id).breasts[0]), "a window of %s is behind the chimney" % id)
+
+
+func test_a_chimney_that_hangs_in_a_room_is_found() -> void:
+	var shape := _with_loft()
+	var loft := shape.plan.room("roof")
+	loft.taken.erase(loft.breasts[0])
+	assert_string_contains(shape.loose_flues(), "the chimney of hall hangs")
+	assert_string_contains(shape.loose_flues(), "of roof")
+
+
+func test_a_part_that_is_higher_than_the_older_one_is_closed_over_its_roof() -> void:
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "shed", "years_ago": 50, "side": "right", "against": "room", "rooms": [{"id": "smoke", "name": "the smokehouse", "floor": 0, "use": "work"}]}]
+	var shape := HouseShape.new(HousePlan.of(history, SEED, {"smoke": {"walls": 4.6, "pitch": 1.5, "deep": 5.2}}), SEED)
+	assert_eq(shape.plan.problem, "")
+	var newer := shape.plan.room("smoke").block
+	var side := signf(newer.rect.get_center().x)
+	var mesh := _wall_mesh(shape)
+	var older: RefCounted = shape._roof_of[shape.plan.blocks[0]]
+	var own: RefCounted = shape._roof_of[newer]
+	var count := 0
+	for i in 30:
+		var at := Vector2(newer.rect.position.x if side > 0.0 else newer.rect.end.x, lerpf(newer.rect.position.y, newer.rect.end.y, (i + 0.5) / 30.0))
+		for share: float in [0.2, 0.5, 0.8]:
+			var low: float = older.top(at - Vector2(side * 0.2, 0.0))
+			var high: float = own.under(at + Vector2(side * 0.2, 0.0))
+			if not is_finite(low) or high - low < 0.4:
+				continue
+			count += 1
+			var place := shape.skin.bend(Vector3(at.x, lerpf(low, high, share), at.y))
+			var hit := mesh.intersect_ray(place - Vector3(side * 0.9, 0.0, 0.0), Vector3(side, 0.0, 0.0))
+			assert_false(hit.is_empty(), "one sees the sky at %s" % place)
+			if not hit.is_empty():
+				assert_string_starts_with(shape.skin.shade_of[hit.face_index], "outside/")
+				assert_lt(absf(hit.position.x - place.x), 0.6, "its wall stands at the end of its roof, at %s" % place)
+	assert_gt(count, 20, "it is higher than the older part")
+
+
+func test_the_boards_of_two_walls_end_behind_the_post_in_their_corner() -> void:
+	# A new part is of thin wood.
+	var history := SMALL.duplicate(true)
+	history[1].years_ago = 5
+	var shape := HouseShape.new(HousePlan.of(history, SEED), SEED)
+	var outer := shape.plan.room("shed").block.outer()
+	for corner: Vector2 in [outer.position, Vector2(outer.end.x, outer.position.y)]:
+		var posts := shape.skin.timbers.filter(func(one: Dictionary) -> bool:
+			var path: PackedVector3Array = one.path
+			return absf(path[0].x - path[-1].x) < 0.01 and path[-1].y - path[0].y > 1.0 and Vector2(path[0].x, path[0].z).distance_to(corner) < 0.2)
+		assert_eq(posts.size(), 1, "a post at %s" % corner)
+		for post: Dictionary in posts:
+			var away := (Vector2(post.path[0].x, post.path[0].z) - corner) * (corner - outer.get_center()).sign()
+			assert_gt(minf(away.x, away.y) + post.wide / 2.0, HouseShape.LAPS, "it stands out of the boards on both sides")
+			assert_lt(maxf(away.x, away.y) - post.wide / 2.0, -0.05, "and their ends are behind it")
+
 
 func test_no_stone_of_the_floor_lies_over_the_stair_to_the_cellar() -> void:
 	var shape := _shape(TALL)

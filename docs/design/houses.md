@@ -183,6 +183,10 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 | `skep` | A round hood with ridges, as a skep has. |
 | `cobbles` | Small round stones, with an arch of longer ones. |
 
+**Its chimney goes up through every room over it as a breast** (#541), of what the hearth is built of and against the same wall: also in a loft whose low wall stands right before that of the room below, on a second floor, and in the
+upper room of a wing, where the window goes beside it. The plan keeps its place free (`_take_flues()` in [`house_plan.gd`](../../tools/houses/house_plan.gd)), and the generator refuses a house where a chimney still hangs through a
+ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+
 **A stair** ([`house_stairs.gd`](../../tools/houses/house_stairs.gd)) is put together of three things, each apart from the others:
 
 | | |
@@ -317,7 +321,8 @@ There is no picture of a wall on a flat box. What people laid, hewed and sawed i
 - **Stones** ([`house_stones.gd`](../../tools/houses/house_stones.gd)) of a footing, a hearth, a chimney and a floor: each its own outline and
   height, with mortar between them.
 - **Timbers** are nowhere quite as wide, their edges are where the round of the trunk left them, and they bend as they grew.
-- **Boards** have their own width, end where the wood did, and lie a little hollow or round.
+- **Boards** have their own width, end where the wood did, and lie a little hollow or round. On a wall they lie over each other, and those of two walls end behind the post in their corner, which stands 7 cm out of the wall when it is
+  of thin wood (#541). Every other board lay over such a post before, so that it looked like loose blocks.
 - **Each piece is lighter or darker** than the next, and dirty where it meets another. Damp rises from the ground, soot lies over the fire, and the plaster is dirty beside the wood
   and has come off in places. The colours of the mesh say where; [`house_surface.gdshaderinc`](../../scenes/world/house_surface.gdshaderinc) paints it.
 
@@ -329,6 +334,9 @@ valley. It is also never lower than the ceilings under it need, so no thatch com
 
 It sags in the middle, that of the oldest part most, and that part has also given way at an end. It is lifted over the windows under it, and has a cap of straw on the ridge, with points that
 wear off. Where a newer roof meets an older one, the straw changes colour along the valley.
+
+A part with a roof of its own that is higher than the older one it stands against, as the Reeks' smokehouse and the Rushworths' reed barn, has a wall over the roof of that, of what its other walls are clad with (#541). Without
+it one saw the sky through its roof (`_close_over_older()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 
 ### What they are made of
 
