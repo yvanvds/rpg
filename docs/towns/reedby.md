@@ -31,8 +31,8 @@ What a stranger notices:
   ([below](#the-june)).
 - **The Cut.** When the ice bears, the whole town cuts reed on it, fishers too, with sledges and fires.
 
-**What it lacks**: a smith and a mill (Goldthorpe), a healer (Brookholt), mead and a school
-(Honeywell), and cellars. Whoever digs one has a well.
+**What it lacks**: a smith, a mill and a saddler (Goldthorpe), a healer (Brookholt), mead and a
+school (Honeywell), and cellars. Whoever digs one has a well.
 
 **What it worries about**: the reed. Each year it stands a stride further into the lake, and what it
 takes becomes mud, and then meadow. The fishers want it cut under water, which kills it. The cutters

@@ -44,6 +44,7 @@
 	"lacks": [
 		{"what": "a smith", "go_to": "goldthorpe", "how": "Bronwen saves up horseshoes and hinges for a month, and takes them along with the empty straw cart."},
 		{"what": "a mill", "go_to": "goldthorpe", "how": "The brook is too lazy. The flour comes back with the straw."},
+		{"what": "a shoemaker", "go_to": "goldthorpe", "how": "One goes along on the straw cart, in the pair that has to be mended, and comes back in it. It is a day out. There is a path of six kinds of ground to try them on."},
 		{"what": "an inn", "go_to": "passfoot", "how": "The nearest on the main road that admits to being one."},
 		{"what": "a healer", "go_to": "brookholt", "how": "For stings nobody goes anywhere: everybody has an onion in a pocket. For anything else there is an elf at Brookholt, who asks first whether it was a bee."},
 		{"what": "a wheelwright", "go_to": "brookholt", "how": "There was one: Gideon Thrupp. His workshop now holds a catalogue of beehives, as Bronwen points out each time a wheel breaks."},

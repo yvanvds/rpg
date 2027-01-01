@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). The people of [Reedby](../towns/reedby.md) (#499) are written. What is not written here is not
+(#495). The people of [Reedby](../towns/reedby.md) (#499) and [Goldthorpe](../towns/goldthorpe.md) (#502) are written. What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
