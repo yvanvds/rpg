@@ -305,6 +305,8 @@ round a house sees **in how many steps it was built, and in what order**. Each s
   is newer from there up, and bends.
   What stands beside that floor and has walls of one piece, such as a wing with a room in its roof, goes aside with it. Where such a wall comes out, the beam goes on along it, and each post outside
   follows the wall over the step, or it would be cut off in the plaster there (#517).
+- **A newer room is plastered over the old outer wall.** What stood out there (a corner post, boards, the stones at its foot, the end of its thatch) ends behind that plaster, and the frame of the door between
+  the two stands before the plaster on both sides (#551; `_keep_out_of_rooms()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 - **It sags at a corner**, by up to 0.36 m, when the history names one (`sags`). Without that it does so a little, at any corner.
 - **A porch knows what it looks at** (`view`). The house passes that on (`House.views`), for who lays out the yard.
 

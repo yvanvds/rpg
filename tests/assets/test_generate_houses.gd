@@ -10,6 +10,7 @@ extends GutTest
 ## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
 ## - A chimney has a breast in each room that it goes through, a part that is higher than the older one has a wall over the roof of that, and two walls of boards end behind the post in their corner.
 ## - Where the walls bow, as in a house that was built as a boat, the doors and the boards under the stair are bent with them, and nothing gapes.
+## - Nothing of the outside of the older part comes through the plaster of a room that stands against it, and the frame of a door between them is seen whole from both sides, straight or bowed.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
 
 const GenerateHouses := preload("res://tools/generate_houses.gd")
@@ -1001,6 +1002,73 @@ func test_a_part_that_is_higher_than_the_older_one_is_closed_over_its_roof() -> 
 				assert_string_starts_with(shape.skin.shade_of[hit.face_index], "outside/")
 				assert_lt(absf(hit.position.x - place.x), 0.6, "its wall stands at the end of its roof, at %s" % place)
 	assert_gt(count, 20, "it is higher than the older part")
+
+
+## A house of bundles of reed with a bedroom and a shed against it, the older part with straight walls and with walls that bow.
+func _built_on() -> Array[HouseShape]:
+	if not _shapes.has("built on"):
+		var history: Array[Dictionary] = [SMALL[0].merged({"built_of": {"walls": "reed bundles"}}), SMALL[1], BAY]
+		var made: Array[HouseShape] = []
+		for house: Dictionary in [{}, {"bulge": 0.42}]:
+			made.append(HouseShape.new(HousePlan.of(history, SEED, {"house": house}), SEED))
+		_shapes["built on"] = made
+	return _shapes["built on"]
+
+
+## What one sees from [param from] on the way to [param to], both places of the plan: the name of its surface, or nothing.
+static func _first_seen(shape: HouseShape, mesh: TriangleMesh, names: PackedStringArray, from: Vector3, to: Vector3) -> String:
+	var hit := mesh.intersect_segment(shape.skin.bend(from), shape.skin.bend(to))
+	return "" if hit.is_empty() else names[hit.face_index]
+
+
+func test_nothing_of_the_older_outside_comes_through_the_plaster_and_a_door_has_its_whole_frame() -> void:
+	for shape in _built_on():
+		assert_eq(shape.plan.problem, "")
+		var faces := PackedVector3Array()
+		var names := PackedStringArray()
+		for name in shape.skin.surfaces:
+			var indices: PackedInt32Array = shape.skin.surfaces[name].indices
+			for i in indices.size():
+				faces.append(shape.skin.surfaces[name].vertices[indices[i]])
+				if i % 3 == 0:
+					names.append(name)
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		var places := 0
+		for room in shape.plan.rooms:
+			if room.block.parent == null:
+				continue
+			var how := HouseShape._wall_of(room.rect, HousePlan.OPPOSITE[room.block.side])
+			var span: Vector2 = how[3]
+			var outside := 0
+			for i in 80:
+				for j in 40:
+					var at: Vector3 = how[0] + how[1] * lerpf(span.x + 0.05, span.y - 0.05, i / 79.0) + Vector3.UP * (room.y + 0.1 + j * 0.05)
+					if at.y > shape.plan.ceiling(room, Vector2(at.x, at.z)) - 0.15:
+						continue
+					places += 1
+					if _first_seen(shape, mesh, names, at + how[2] * 0.4, at - how[2] * 0.1).begins_with("outside/"):
+						outside += 1
+			# In a corner the end of a rod may still show, for a hand's width.
+			assert_lt(outside, 8, "places of the wall of %s where one sees the outside of the older part" % room.id)
+		assert_gt(places, 2000)
+		var doors := 0
+		for opening in shape.plan.openings:
+			if opening.kind != "door" or opening.is_outside():
+				continue
+			doors += 1
+			var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
+			var out := Vector3.BACK if opening.along == "x" else Vector3.RIGHT
+			var foot := (out * opening.at) + along * opening.middle + Vector3.UP * opening.y
+			for looks: Vector3 in [out, -out]:
+				var gone := 0
+				for way: float in [-1.0, 1.0]:
+					for i in 20:
+						var at := foot + along * way * (opening.wide / 2.0 + 0.06) + Vector3.UP * lerpf(0.15, opening.high, i / 19.0)
+						if _first_seen(shape, mesh, names, at + looks * (opening.thick / 2.0 + 0.4), at) != "inside/timber":
+							gone += 1
+				assert_eq(gone, 0, "places of the posts of the door between %s that are behind the plaster" % [opening.rooms.map(func(room: HousePlan.Room) -> String: return room.id)])
+		assert_gt(doors, 1)
 
 
 func test_the_boards_of_two_walls_end_behind_the_post_in_their_corner() -> void:
