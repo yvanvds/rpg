@@ -185,7 +185,8 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 
 **Its chimney goes up through every room over it as a breast** (#541), of what the hearth is built of and against the same wall: also in a loft whose low wall stands right before that of the room below, on a second floor, and in the
 upper room of a wing, where the window goes beside it. The plan keeps its place free (`_take_flues()` in [`house_plan.gd`](../../tools/houses/house_plan.gd)), and the generator refuses a house where a chimney still hangs through a
-ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)). Only the breast is seen in a room: the stones of the chimney itself begin over the ceiling of the highest room that it goes through, because where a house
+leans or a chimney does, they would come through the plaster or the thatch (#557).
 
 **A stair** ([`house_stairs.gd`](../../tools/houses/house_stairs.gd)) is put together of three things, each apart from the others:
 

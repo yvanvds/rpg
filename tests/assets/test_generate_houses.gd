@@ -8,7 +8,7 @@ extends GutTest
 ##   back of anything, and no thatch is in a room.
 ## - A wall has a thickness, and a window is at the same place on both sides of it.
 ## - Each other kind of addition is where it belongs, and what a house is made of shows, whatever its shape is.
-## - A chimney has a breast in each room that it goes through, a part that is higher than the older one has a wall over the roof of that, and two walls of boards end behind the post in their corner.
+## - A chimney has a breast in each room that it goes through, and nothing of itself comes through that (#557); a part that is higher than the older one has a wall over the roof of that, and two walls of boards end behind the post in their corner.
 ## - Where the walls bow, as in a house that was built as a boat, the doors and the boards under the stair are bent with them, and nothing gapes.
 ## - Nothing of the outside of the older part comes through the plaster of a room that stands against it, and the frame of a door between them is seen whole from both sides, straight or bowed.
 ## - No part is square with another, and each looks as old as its year in the history says; the floor above sags at the corner that the history names.
@@ -975,6 +975,27 @@ func test_a_chimney_that_hangs_in_a_room_is_found() -> void:
 	loft.taken.erase(loft.breasts[0])
 	assert_string_contains(shape.loose_flues(), "the chimney of hall hangs")
 	assert_string_contains(shape.loose_flues(), "of roof")
+
+
+func test_nothing_of_a_chimney_comes_through_its_breast_or_the_ceiling() -> void:
+	# In a loft, in a room with its hearth under the roof, and round or square; the house leans as it does (#557).
+	for how: Array in [["clay", ODD.slice(0, 2)], ["leaning", ODD.slice(0, 2)], ["leaning", ODD.slice(0, 1)]]:
+		var history: Array[Dictionary] = []
+		history.assign(how[1])
+		var plan: HousePlan = HousePlan.of(history, SEED, {"hall": {"deep": 5.2, "pitch": 1.28, "chimney": how[0]}, "roof": {"stair_at": "left"}})
+		assert_eq(plan.problem, "")
+		var shape := HouseShape.new(plan, SEED)
+		var room: HousePlan.Room = plan.room("roof") if history.size() > 1 else plan.room("hall")
+		var flue := shape.flues[0]
+		var count := 0
+		var lowest := INF
+		for name in shape.skin.surfaces:
+			for i in range(flue.from.get(name, 0), flue.to.get(name, 0)) if name.begins_with("outside/") else []:
+				var at := shape.skin.bender.back(shape.skin.surfaces[name].vertices[i])
+				lowest = minf(lowest, at.y - plan.ceiling(room, Vector2(at.x, at.z)))
+				count += 1
+		assert_gt(count, 100)
+		assert_gt(lowest, 0.05, "a %s chimney, in %s" % [how[0], room.id])
 
 
 func test_a_part_that_is_higher_than_the_older_one_is_closed_over_its_roof() -> void:

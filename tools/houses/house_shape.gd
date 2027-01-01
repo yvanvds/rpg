@@ -75,7 +75,8 @@ var vanes: Array[Dictionary] = []
 var signs: Array[Dictionary] = []
 ## Where the smoke comes out.
 var smokes := PackedVector3Array()
-## Of each chimney from where its breast ends: [{"hearth", "rings": where its middle is, from low to high, "sizes": how wide it is at each of those, "is_round"}], as it is on the plan.
+## Of each chimney from where its breast ends: [{"hearth", "rings": where its middle is, from low to high, "sizes": how wide it is at each of those, "is_round",
+## "from", "to": how much there was before and after it was built ([method _made])}], as it is on the plan.
 var flues: Array[Dictionary] = []
 ## The triangles that are solid but don't keep the light out: the windows.
 var panes := PackedVector3Array()
@@ -147,7 +148,11 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 		skin.begin("hearth of %s" % hearth.room.id)
 		builds_hearths.build(hearth)
 		if hearth.has_stack:
+			var made := _made()
 			_build_stack(hearth)
+			flues[-1].from = made
+			flues[-1].to = _made()
+			_keep_over_ceiling(flues[-1])
 			# The dice fall for the rest of the house as if these were not there.
 			var dice := skin.rng.state
 			for room in plan.rooms:
@@ -809,6 +814,31 @@ func _ring(a: Vector3, wide: Vector2, b: Vector3, wider: Vector2, from: Vector2)
 		var long_b := absf(_flat(along).dot(wider)) / 2.0
 		skin.face("outside/mortar", PackedVector3Array([a + side * out - along * long, a + side * out + along * long, b + side * out_b + along * long_b, b + side * out_b - along * long_b]),
 				side, along, Vector3(from.x, 0.0, from.y))
+
+
+## Lifts what was built of [param flue] in the rooms that it goes through over the ceiling of the highest of them, straight up: there the breast stands for it, and where the house leans its stones would come
+## through that, or through the thatch beside it (#557).
+func _keep_over_ceiling(flue: Dictionary) -> void:
+	# A roof is thicker than this, also one of slates.
+	const OVER := 0.06
+	var hearth: HousePlan.Hearth = flue.hearth
+	var highest := hearth.room
+	for room in plan.rooms:
+		if room.block == hearth.room.block and not room.is_bare and room.floor_number > highest.floor_number and \
+				room.taken.any(func(taken: Rect2) -> bool: return taken.intersects(hearth.rect.grow(0.05)) and not _is_stair(taken)):
+			highest = room
+	var lift := func(corners: PackedVector3Array, from: int) -> PackedVector3Array:
+		for i in range(from, corners.size()):
+			var at := skin.bender.back(corners[i])
+			var least := plan.ceiling(highest, _flat(at)) + OVER
+			if at.y < least:
+				corners[i] = skin.bend(Vector3(at.x, least, at.z))
+		return corners
+	for name in skin.surfaces:
+		if name.begins_with("outside/"):
+			skin.surfaces[name].vertices = lift.call(skin.surfaces[name].vertices, flue.from.get(name, 0))
+	skin.solid = lift.call(skin.solid, flue.from.solid)
+	skin.shade = lift.call(skin.shade, flue.from.shade)
 
 
 # -- Outside --------------------------------------------------------------------
