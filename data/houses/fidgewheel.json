@@ -1,0 +1,15 @@
+{
+	"_comment": "Ten To: a cottage of gnomes at the right size, which tall people take for one that has sunk in. It is laid out in the sizes of a human house, and then made half as large. (#569; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/fidgewheel.scn from it.",
+	"town": "goldthorpe",
+	"household": "fidgewheel",
+	"seed": 6035,
+	"hearths": "evening",
+	"scale": 0.5,
+	"built": {
+		"house": {"kept": 0.75, "doors": 1.28, "timbers": 1.3, "hearth": "arch", "stair_side": "boards", "stair_rail": "bars", "stair_steps": "painted", "hearth_side": "right", "shoes": 1},
+		"clock_room": {"deep": 7.6, "long": 8.9, "ridge": "x", "hearth_at": "back", "pitch": 0.95, "eaves": 0.8, "chimney": "cowl"},
+		"kitchen": {"deep": 7.0, "long": 8.0},
+		"chamber": {"walls": 2.0, "long": 5.6, "stair_at": "right"},
+		"looking_room": {"long": 4.9, "stair_up": "back", "sill": 1.1, "window": 0.8, "stair_at": "middle"}
+	}
+}

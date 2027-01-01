@@ -17,7 +17,7 @@ const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
 	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
+	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],

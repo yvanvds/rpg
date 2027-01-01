@@ -1,0 +1,13 @@
+{
+	"_comment": "Plumb: the only straight house in Goldthorpe, by a mason of whom they say that he was made with a level in his hand. (#569; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/deepmortar.scn from it.",
+	"town": "goldthorpe",
+	"household": "deepmortar",
+	"seed": 6033,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.9, "crooked": 0.0, "hearth": "dressed", "stair_side": "stones", "stair_rail": "rope", "stair_steps": "stone", "hearth_side": "left", "shoes": 0},
+		"stone_room": {"deep": 6.8, "long": 8.4, "walls": 2.85, "pitch": 0.85, "eaves": 0.3, "chimney": "wide"},
+		"upper_cellar": {"stair_at": "right"},
+		"colour_shed": {"deep": 3.4, "long": 4.4, "leans": 0.55}
+	}
+}

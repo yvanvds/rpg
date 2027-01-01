@@ -68,7 +68,7 @@ Each step of a history has a `kind`. Most stand `against` a room, at a `side` of
 | `shed` | Of boards, behind or beside the house, with a door of its own to the outside. It can lean on another shed. |
 | `gate_room` | A room one floor up beside the house, on posts, so that a cart can drive under it. One comes into it from upstairs. |
 | `turret` | A small part on the roof with a roof of its own, by a ladder or a stair: a lookout, a lantern, a tower of more floors. |
-| `cellar` | Under a room, with a stair down and walls of stone. |
+| `cellar` | Under a room, with a stair down and walls of stone. With two rooms the second lies beside the first, behind a wall with a door in it: `long` metres, at the `left` or the `right` (`side`) (#569). |
 | `porch` | Before the front door, or another. |
 | `gallery` | A balcony on posts along a wall upstairs, with a door to it. |
 | `change` | No new room: something of the old part was built anew after a fire or a storm, or of something else (`built_of`), or got a door or a window. |
@@ -87,14 +87,15 @@ The history says what was added, and `built` what the history leaves open. All o
 |---|---|---|
 | `house` | `hearth_side` | At which end of the first room the hearth is: `left` or `right`. |
 | | `shoes`, `shoes_hang`, `small_door` | How many horseshoes hang over the front door, and `down` for who hangs them with the opening below; a small door in the lower half of it, for who comes to half the height, and its colour (#505). |
+| | `crooked`, `sits` | How crooked the first part is, from 0 to 1. Without a word it is 1, and 0 is for [who works with a level](#nothing-is-straight). And how far its sides come out under the roof, as somebody sits on a box that is too small (#569). |
 | `house`, or a room that differs | `kept`, `kept_inside` | [How well the limewash is kept](#how-well-the-walls-are-kept) outside and inside, from 0 to 1. |
 | | `ochre`, `lime` | How much [ochre](#the-yellow-of-goldthorpe) is in the wash, from 0 to 1, in a town that has it; `limewash` for who wants none. |
 | | `hearth`, `stair_side`, `stair_rail`, `stair_steps` | [Which hearth, and which stair](#stairs-and-hearths). |
 | A room | `deep`, `long`, `part` | How large its part of the house is, and which share a room has of a part with more than one. Of a landing upstairs, `deep` is how deep that is, for where a second stair goes up from it (#505). |
 | | `from`, `corner`, `side_by_side` | Where along the old wall it begins; at which corner of the roof a turret stands; how its rooms lie. |
-| | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
+| | `walls`, `pitch`, `eaves`, `leans` | How high the walls are under the roof, how steep that is, and how far it comes down over them; and, of what was added, how far it leans away from the old house (#569). |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
-| | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
+| | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, `stork`, with a cartwheel on four irons over it for a nest (#569), or `cowl`, with a brass hood that turns with the wind. |
 | | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`, for a flight outside too; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
 | | `hinge` | On which side the door to this room turns, as who goes in sees it: where its leaf would shut off the foot of a stair (#505). |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
@@ -371,6 +372,8 @@ happen with manually built houses."
 Everything of a house goes through **one bend**: what is on the plan at one place is in the house at another. So nothing is where a ruler would put it, and what fits together on the plan still does.
 No corner of the first part is square, and each of them is up to 0.24 m off. What was added stands at an angle of 2 to 4 degrees to it. Corners have sunk, and the walls lean, wave and
 bulge. Nobody measured the plan either: posts and beams are not at equal distances, windows are not in the middle, and not all as high or as large.
+
+**One house is straight** (#569): the Deepmortars', dwarves who build for everybody else. It has `"crooked": 0`, so its walls are plumb, its eaves level and its ridge a line, and that is only seen because nothing beside it is. What its apprentice added leans (`leans`), and it stands askew to the road as all others do. No other house gets this.
 
 ### Every piece by itself
 

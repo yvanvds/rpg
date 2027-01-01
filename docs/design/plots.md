@@ -73,6 +73,8 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   a man who can't see goes along. One steps over the first two and ducks under the last; only its posts are solid.
 - **In a town on a lake** (#500): `net` on poles, `reed` on end, `thatched` boards, low walls of `bricks`, and `parts` of
   something that isn't there yet, which lie on the ground in a line.
+- **By who has a trade** (#569): `wheels` on end and half in the ground, each tied to the next; a `dry_wall`, without mortar and without a stone that moves, level along its top; and the `hands` of clocks on a rail.
+  `rails` can be `chewed`, where horses have stood and waited, and of `pickets` one board can hang on a single nail, so many metres along (`aside`), for who doesn't use the gate.
 
 It follows the ground, step by step, and goes into it.
 
@@ -109,7 +111,7 @@ so many seconds, when nobody stands in it. `lantern`: one that is lit at dusk.
 
 ## The things
 
-`tools/plots/plot_things.gd` has about 70: hives of boxes, logs and straw, what holds something, what one sits and
+`tools/plots/plot_things.gd` has over a hundred, with those of its `plot_*.gd`: hives of boxes, logs and straw, what holds something, what one sits and
 works at, what is made of fire, what each trade has lying about, and the tools of a garden. A plot says
 
 ```json
@@ -227,6 +229,20 @@ Goldthorpe (#505) has trades that the other two towns don't. What is new for the
   `hare_pier`s without a gate.
 - **A `notice`** is a board on two posts with a `title` and `lines`. What it says has to fit, as on a slate ([What is written](#what-is-written)).
 - **Coats** hang on a line too (`"hangs": ["coat"]`), at the tailor's. At dusk they are somebody.
+
+### The trades along a road
+
+Along Goldthorpe's east road and the lane behind it (#569) five households work out of doors, and one knows each by its yard before one sees anybody. What is new for them is in `tools/plots/plot_trades.gd`.
+
+- **The wheelwright**: each `wall_wheel` on his wall has a place of its own, as high as somebody could reach that day, and four are yellow. In the yard a `tyre_pit` where the iron goes round the wheel, which the smith next door uses too; `seasoning` wood
+  with the year on it; a `bench_wagon` with three wheels; something `sheeted` that he doesn't talk about; and beans on old spokes (`bean_spokes`).
+- **The horse doctor**: a loop of worn earth, round which a horse is led so that she can see how it walks, and in it grass that nobody treads on. By it a `sandbox` to roll in, a `leg_tub` with a ramp, a `horse_sling`, the bones of a pony (`pony_bones`), and a `bottle_sill`.
+- **The mason**: a `lime_kiln`, a `lime_pit` that has to lie for a year, what was left over (`sill_stack`), a `doorstep` without a door, and the `garden_stone`s of his wife, who puts stones where others put flowers.
+- **The school**: a `height_pole`, a `skull_board`, a `seesaw`, and a `tree_bench` round a pear that is too thin for it yet.
+- **The clockmakers**: a `wall_clock` goes as the clock of the world does (`ahead`: how many hours later it is where it shows the time of), or stands still at an hour (`stopped`); [`ClockHands`](../../scripts/world/clock_hands.gd) turns its hands.
+  A flower bed as a dial (`hour_bed`), a pump that strikes (`striking_pump`), and for customers a `tall_table`, twice as high as they need themselves.
+
+**No yard has all that it could have.** What lies about says what somebody does; a third thing of the same kind says nothing more.
 
 ## Over the water
 

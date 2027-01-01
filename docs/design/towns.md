@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses and the Hall (#505). What is not written here is not
+(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses, the Hall (#505) and the trades of its east road (#569). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -148,9 +148,10 @@ New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell 
 
 **A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
 
-**Built so far** are the plan with all its streets, the Pound, and the houses of 14 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
-the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. The streets of the others are there, and where
-they end the wheat still comes up to them. Those come with #569 (the trades along the east road), #570 (by the brook and at the track) and #571 (the Row), where it says for each where it can stand.
+**Built so far** are the plan with all its streets, the Pound, and the houses of 19 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
+the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. And the trades of the east road (#569): the Felloes, who make wheels, beside the smithy, as they share the pit where the iron goes on;
+the Drenches, who doctor horses, and the Deepmortars, who build, farther out on it; and behind the square the Quennells with the school and the Fidgewheels with their clocks. The streets of the others are there, and where
+they end the wheat still comes up to them. Those come with #570 (by the brook and at the track) and #571 (the Row), where it says for each where it can stand.
 
 **The Headland** is the land for the race track (#506): `free`, about 205 by 100 m round `-4905,2990`, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Nothing is on it but grass.
 

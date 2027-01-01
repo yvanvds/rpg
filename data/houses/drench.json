@@ -1,0 +1,13 @@
+{
+	"_comment": "The Honest Face: an ordinary house, and against it another ordinary house, for horses. (#569; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/drench.scn from it.",
+	"town": "goldthorpe",
+	"household": "drench",
+	"seed": 6032,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.65, "hearth": "plastered", "stair_side": "panels", "stair_rail": "sticks", "stair_steps": "boards", "hearth_side": "left", "shoes": 1},
+		"kitchen": {"deep": 7.0, "long": 7.8, "pitch": 1.25, "eaves": 0.85, "ends": {"left": "hip"}, "walls": 2.5},
+		"sick_stable": {"deep": 7.0, "long": 6.6, "door": "wide", "hearth": "slabs", "chimney": "wide"},
+		"still_room": {"deep": 3.0, "long": 5.6, "windows": 2, "window": 1.3}
+	}
+}

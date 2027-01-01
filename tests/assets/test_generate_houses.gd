@@ -1223,6 +1223,69 @@ func test_a_house_for_gnomes_is_smaller_as_a_whole() -> void:
 	assert_true(gnome.find_children("*", "Node3D", true, false).all(func(node: Node3D) -> bool: return not node is CollisionObject3D or node.scale.is_equal_approx(Vector3.ONE)), "what is solid can't be scaled")
 
 
+func test_a_gnome_gets_up_a_ladder_into_a_tower_and_stands_in_nobodys_way() -> void:
+	# (#569) As wide as anybody in rooms of half the size: their head needs more of the hole, and they more of the floor.
+	var built := {"hall": {"deep": 7.6, "long": 8.9, "pitch": 0.95}, "up": {"walls": 2.0}, "tower": {"long": 4.9, "stair_at": "middle"}, "house": {"doors": 1.28}}
+	var history: Array[Dictionary] = [TALL[0], {"kind": "upper_floor", "years_ago": 30, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": TALL[2].rooms},
+		{"kind": "turret", "years_ago": 9, "against": "up", "stair": {"kind": "ladder", "from": "up"}, "rooms": [{"id": "tower", "name": "the tower", "floor": 2, "use": "work"}]}]
+	var plan: HousePlan = HousePlan.of(history, SEED, built)
+	assert_eq(_wrong(plan), PackedStringArray())
+	var ladder: HousePlan.Stair = plan.stairs[1]
+	assert_eq(ladder.kind, "ladder")
+	assert_almost_eq(ladder.well.get_area(), (ladder.rect.size.dot(ladder.way.abs()) + 2.0 * HousePlan.WELL_BEFORE) * ladder.rect.size.dot(Vector2.ONE - ladder.way.abs()), 0.01, "its hole goes on before its foot")
+	for room in plan.rooms:
+		var at := GenerateHouses._free_place(room, 0.8)
+		assert_true(room.rect.grow(-0.79).has_point(at), room.id)
+		assert_false(room.taken.any(func(taken: Rect2) -> bool: return taken.grow(0.79).has_point(at)), room.id)
+
+
+func test_a_cellar_can_have_a_second_room() -> void:
+	var history := TALL.duplicate(true)
+	history[1].rooms.append({"id": "far", "name": "the far cellar", "floor": -1, "use": "store"})
+	for side: String in ["left", "right"]:
+		var plan: HousePlan = HousePlan.of(history, SEED, {"hall": {"long": 9.0, "deep": 7.0}, "cellar": {"stair_at": "right" if side == "left" else "left"}, "far": {"long": 2.6, "side": side}})
+		assert_eq(_wrong(plan), PackedStringArray(), side)
+		if plan.problem.is_empty():
+			assert_almost_eq(plan.room("far").rect.size.x, 2.6, 0.01)
+			assert_false(plan.room("far").rect.intersects(plan.room("cellar").rect))
+
+
+func test_a_mason_builds_a_straight_house_and_who_adds_to_it_does_not() -> void:
+	var off := func(built: Dictionary, room: String, up: float) -> Vector3:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED, built), SEED)
+		var rect := shape.plan.room(room).rect
+		var at := Vector3(rect.get_center().x, HousePlan.PLINTH + up, rect.get_center().y)
+		return shape.skin.bend(at) - shape.skin.bend(Vector3(at.x, HousePlan.PLINTH, at.z)) - Vector3.UP * up
+	assert_lt((off.call({"house": {"crooked": 0.0}}, "room", 2.4) as Vector3).length(), 0.005, "upright")
+	assert_gt((off.call({}, "room", 2.4) as Vector3).length(), 0.02)
+	assert_gt((off.call({"house": {"crooked": 0.0}}, "shed", 1.8) as Vector3).length(), 0.01, "the lean-to is somebody else's")
+	# What leans away from it, to the back, and a house that sits comes out at its ends over the sill.
+	assert_lt((off.call({"shed": {"leans": 0.3}}, "shed", 1.8) as Vector3).z, (off.call({}, "shed", 1.8) as Vector3).z - 0.05)
+	# In the room over the first one, that is: where it was built on.
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "upper_floor", "years_ago": 30, "against": "room", "stair": {"kind": "inside", "from": "room"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["b"]}]}]
+	var wide := func(built: Dictionary) -> float:
+		var shape := HouseShape.new(HousePlan.of(history, SEED, {"room": {"deep": 6.4, "long": 7.6}}.merged(built)), SEED)
+		var room := shape.plan.room("up")
+		var z := room.rect.get_center().y
+		return shape.skin.bend(Vector3(room.rect.end.x, room.y + 1.2, z)).x - shape.skin.bend(Vector3(room.rect.position.x, room.y + 1.2, z)).x
+	assert_gt(wide.call({"house": {"sits": 0.5}}), (wide.call({}) as float) + 0.3)
+
+
+func test_a_stork_has_a_wheel_over_the_chimney() -> void:
+	# It lies on irons, and a chimney has none of its own.
+	var highest := func(style: Dictionary) -> Vector2:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED, {"room": style}), SEED)
+		var high := Vector2.ZERO
+		for name: String in shape.skin.surfaces:
+			for vertex: Vector3 in shape.skin.surfaces[name].vertices if name.begins_with("outside/") else PackedVector3Array():
+				high[int(name == "outside/iron")] = maxf(high[int(name == "outside/iron")], vertex.y)
+		return high
+	var plain: Vector2 = highest.call({})
+	assert_lt(plain.y, plain.x - 0.5)
+	var wheel: Vector2 = highest.call({"chimney": "stork"})
+	assert_gt(wheel.y, wheel.x - 0.2, "as high as anything is")
+
+
 func test_rooms_in_the_roof_can_lie_on_two_floors() -> void:
 	var history: Array[Dictionary] = [
 		{"kind": "first_room", "years_ago": 60, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},

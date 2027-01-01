@@ -472,6 +472,26 @@ func add_cowl(head: Vector3) -> void:
 	shape.vanes.append({"at": skin.bend(head + UP * 0.49), "skin": turns})
 
 
+## A cartwheel that lies on four irons over a chimney of [param size], for a stork to build on (#569).
+func add_stork_wheel(head: Vector3, size: Vector2) -> void:
+	var tips := Basis(Vector3(0.6, 0.0, 0.8).normalized(), 0.055)
+	var hub := head + Vector3(0.03, 0.74, -0.02)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			skin.timber("outside/iron", PackedVector3Array([head + Vector3(x * size.x * 0.4, 0.0, z * size.y * 0.4), hub + tips * Vector3(x * 0.37, -0.03, z * 0.37)]), 0.03, 0.03, Vector3(0.0, 0.0, 1.0), 0.3, HouseSkin.SEEN, 0.0)
+	skin.lathe("outside/timber", hub - UP * 0.11, [Vector2(0.07, 0.0), Vector2(0.11, 0.05), Vector2(0.12, 0.12), Vector2(0.09, 0.2), Vector2(0.0, 0.21)], 10)
+	const PARTS := 18
+	for i in PARTS:
+		var way := Vector3.RIGHT.rotated(UP, TAU * i / PARTS)
+		var on := Vector3.RIGHT.rotated(UP, TAU * (i + 1) / PARTS)
+		var along := (on - way).normalized()
+		var middle := (way + on) / 2.0
+		skin.box("outside/timber", hub + tips * middle * 0.66, tips * Basis(along, UP, along.cross(UP)), Vector3(0.245, 0.075, 0.085), HouseSkin.SEEN, 0.0, 0)
+		skin.box("outside/iron", hub + tips * middle * 0.71, tips * Basis(along, UP, along.cross(UP)), Vector3(0.255, 0.08, 0.014), HouseSkin.SEEN, 0.0, 0)
+		if i % 3 != 2 or i == 8:
+			skin.timber("outside/timber", PackedVector3Array([hub + tips * way * 0.1, hub + tips * way * 0.63]), 0.042, 0.042, UP, 0.0, HouseSkin.SEEN, 0.2)
+
+
 ## The holes of a dovecote between the timbers of [param frame], with the ends of hazel sticks in them.
 func add_holes(frame: RefCounted, origin: Vector3, along: Vector3, out: Vector3, span: Vector2, low: float, high: Callable, holes: Array[Rect2]) -> void:
 	var basis := Basis(along, UP, along.cross(UP))

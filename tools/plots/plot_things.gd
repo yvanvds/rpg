@@ -37,6 +37,10 @@ const THINGS := {
 	"windmill": "up", "millstone": "lies", "sacks": "up", "weighing": "up", "horseshoe_tree": "up", "anvil": "lies", "grindstone": "up", "wheel_rims": "up", "ploughshares": "up", "iron_daisies": "up", "wooden_horse": "up", "hides": "up",
 	"wax_frame": "up", "standing": "up", "bread_rack": "up", "dummy": "up", "left_boot": "lies", "lasts": "up", "booth": "up", "fair_bell": "wall", "bell_post": "up", "nosebag": "wall", "wall_rings": "wall", "boot_sign": "wall", "soles": "lies", "knot_ropes": "wall", "tree_table": "up",
 	"stakes": "up", "notice": "up", "sickles": "up", "carriage": "lies", "hare_pier": "up", "sundial": "up", "water_cart": "lies", "horse_boots": "lies", "named_buckets": "up",
+	# What the trades along a road have in their yards (plot_trades.gd).
+	"wall_wheel": "wall", "tyre_pit": "lies", "bench_wagon": "up", "seasoning": "up", "sheeted": "lies", "bean_spokes": "up", "horse_sling": "up", "sandbox": "lies", "pony_bones": "up", "leg_tub": "up", "bottle_sill": "wall",
+	"lime_kiln": "up", "lime_pit": "lies", "sill_stack": "up", "doorstep": "lies", "garden_stone": "lies", "height_pole": "up", "skull_board": "up", "seesaw": "up", "tree_bench": "up",
+	"wall_clock": "wall", "hour_bed": "lies", "striking_pump": "up", "tall_table": "up",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
@@ -1471,7 +1475,7 @@ func _firewood(how: Dictionary) -> void:
 
 
 ## A wheel round [param middle], its axle along z of [param turned].
-func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spokes := 10, tyre := IRON, broken := -1) -> void:
+func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spokes := 10, tyre := IRON, broken := -1, wood := TIMBER) -> void:
 	var axle := turned * Vector3.BACK
 	var place := func(turn: float, away: float) -> Vector3: return middle + turned * Vector3(cos(turn) * away, sin(turn) * away, 0)
 	var felloes := 5
@@ -1480,13 +1484,13 @@ func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spok
 		for k in 6:
 			path.append(place.call(TAU * (i + k / 5.0 * 0.985) / felloes, radius - thick * 0.6))
 		for k in 5:
-			board(TIMBER, path[k], path[k + 1] + (path[k + 1] - path[k]) * 0.04, thick * 1.15, thick, (path[k] - middle).normalized())
+			board(wood, path[k], path[k + 1] + (path[k + 1] - path[k]) * 0.04, thick * 1.15, thick, (path[k] - middle).normalized())
 	lathe(tyre, middle - axle * thick * 0.5, [Vector2(radius - 0.004, 0.0), Vector2(radius + 0.01, 0.0), Vector2(radius + 0.01, thick), Vector2(radius - 0.004, thick)], 28, axle)
-	pole(TIMBER, PackedVector3Array([middle - axle * thick * 1.7, middle - axle * thick, middle + axle * thick, middle + axle * thick * 1.7]), [radius * 0.13, radius * 0.18, radius * 0.18, radius * 0.12], 10)
+	pole(wood, PackedVector3Array([middle - axle * thick * 1.7, middle - axle * thick, middle + axle * thick, middle + axle * thick * 1.7]), [radius * 0.13, radius * 0.18, radius * 0.18, radius * 0.12], 10)
 	for i in spokes:
 		var turn := TAU * (i + 0.5) / spokes
 		var end := 0.45 if i == broken else 0.95
-		pole(TIMBER, PackedVector3Array([place.call(turn, radius * 0.12), place.call(turn, radius * end)]), [radius * 0.045, radius * 0.036], 6)
+		pole(wood, PackedVector3Array([place.call(turn, radius * 0.12), place.call(turn, radius * end)]), [radius * 0.045, radius * 0.036], 6)
 
 
 ## A wheel that "leans" against what is behind it; with "broken" one of its spokes is.

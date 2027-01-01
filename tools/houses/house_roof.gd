@@ -145,8 +145,10 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.age = plan.builder(one).age if is_nan(one.roof_age) else one.roof_age
 		part.points = plan.builder(one).points
 		part.ends = Vector2(reach.position.x, reach.end.x) if part.ridge == "x" else Vector2(reach.position.y, reach.end.y)
+		# The eaves of a house built with a level stay straight over its windows too (#569).
+		var is_level: bool = one.parent == null and plan.how("house", "crooked", 1.0) == 0.0
 		for opening in plan.openings:
-			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean() and plan.builder(one).walls != "limed_brick":
+			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean() and not is_level and plan.builder(one).walls != "limed_brick":
 				var inside: HousePlan.Room = opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1]
 				if inside.block == one and inside.floor_number == one.floors - 1:
 					part.brows.append_array([opening.middle, signf(opening.at - part.middle)])

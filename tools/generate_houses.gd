@@ -23,6 +23,8 @@ const MATERIAL := "res://assets/houses/%s.tres"
 const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
 	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2),
+	# A door of slate, and not one that is slate blue.
+	"slate,": Color(0.24, 0.26, 0.28),
 }
 const UNPAINTED := Color(0.42, 0.31, 0.21)
 ## How large the flames of a candle are against those of a hearth, and how strong its light.
@@ -269,7 +271,7 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 			var size: Vector2 = thing.rect.size
 			var there := shape.skin.bend(Vector3(thing.rect.get_center().x, room.y, thing.rect.get_center().y))
 			furniture.append({"for": thing.for, "box": AABB(there - Vector3(size.x, 0.0, size.y) / 2.0, Vector3(size.x, 0.9, size.y))})
-		var stands := _free_place(room)
+		var stands := _free_place(room, 0.8 if shape.plan.how("house", "doors", 1.0) > 1.0 else 0.4)
 		root.rooms.append({"id": room.id, "name": room.called, "use": room.use, "box": box, "outline": _outline(shape, room.rect.grow(House.SILL), room.y), "daylight": snappedf(lit.x, 0.001), "firelight": snappedf(lit.y, 0.001), "furniture": furniture,
 				"stands": shape.skin.bend(Vector3(stands.x, room.y, stands.y))})
 	for porch in plan.porches:
@@ -367,8 +369,9 @@ static func _outline(shape: HouseShape, rect: Rect2, y: float) -> PackedVector2A
 	return line
 
 
-## A place on the floor of [param room] that is in nobody's way, as near to its middle as there is.
-static func _free_place(room: HousePlan.Room) -> Vector2:
+## A place on the floor of [param room] that is in nobody's way, as near to its middle as there is: [param clear] from what stands there, where that can be. In a house that is made smaller (see [method _shrink])
+## whoever walks is as wide as anywhere, so they need twice as much of it.
+static func _free_place(room: HousePlan.Room, clear := 0.4) -> Vector2:
 	if room.middle.is_finite():
 		return room.middle
 	var best := room.rect.get_center()
@@ -376,12 +379,12 @@ static func _free_place(room: HousePlan.Room) -> Vector2:
 	for i in range(1, 12):
 		for j in range(1, 12):
 			var at := room.rect.position + room.rect.size * Vector2(i, j) / 12.0
-			if room.taken.any(func(taken: Rect2) -> bool: return taken.grow(0.4).has_point(at)) or not room.rect.grow(-0.4).has_point(at):
+			if room.taken.any(func(taken: Rect2) -> bool: return taken.grow(clear).has_point(at)) or not room.rect.grow(-clear).has_point(at):
 				continue
 			if at.distance_to(room.rect.get_center()) < far:
 				far = at.distance_to(room.rect.get_center())
 				best = at
-	return best
+	return best if far < INF or clear <= 0.4 else _free_place(room)
 
 
 static func _add(root: Node, parent: Node, called: String, node: Node) -> Node:

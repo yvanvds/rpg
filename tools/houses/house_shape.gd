@@ -50,7 +50,7 @@ const STACK_OVER := 0.95
 const STACKS := {
 	"": {"size": Vector2.ONE}, "fat": {"size": Vector2(1.5, 1.45), "over": 0.15}, "wide": {"size": Vector2(1.55, 1.0)}, "tall": {"size": Vector2(0.8, 0.95), "over": 0.9}, "narrow": {"size": Vector2(0.6, 0.72), "over": 0.6, "leans": 0.0},
 	"leaning": {"size": Vector2(0.85, 0.95), "over": 0.35, "leans": 3.2}, "cowl": {"size": Vector2(0.85, 0.95), "over": 0.1, "leans": 0.3}, "round": {"round": 0.58, "over": 0.1, "leans": 0.5},
-	"clay": {"round": 0.42, "over": -0.25, "leans": 1.6, "of": "clay"}, "teacup": {"round": 0.13, "over": -0.45, "leans": 2.0, "of": "clay"},
+	"clay": {"round": 0.42, "over": -0.25, "leans": 1.6, "of": "clay"}, "stork": {"size": Vector2(0.9, 0.95), "over": 0.15, "leans": 0.6}, "teacup": {"round": 0.13, "over": -0.45, "leans": 2.0, "of": "clay"},
 }
 
 ## How far before an older outer wall the plaster of a newer room is: what is on that wall comes out so far.
@@ -811,6 +811,8 @@ func _build_stack(hearth: HousePlan.Hearth) -> void:
 		HouseExtras.new(self).add_cowl(head)
 		smokes.append(skin.bend(head + UP * 0.95))
 		return
+	if hearth.style == "stork":
+		HouseExtras.new(self).add_stork_wheel(head, size)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			skin.lump("outside/stone", head + Vector3(x * (size.x * 0.38), 0.12, z * (size.y * 0.36)), Basis(UP, _astray(0.3)), Vector3(0.24, 0.26, 0.22), 0.07, 0.012, HouseSkin.SEEN, 0.35)

@@ -1,0 +1,15 @@
+{
+	"_comment": "The Spokes: a workshop that one can turn a wagon in, and on it a house that came later and sits on it as somebody does on a box that is too small. (#569; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/felloe.scn from it.",
+	"town": "goldthorpe",
+	"household": "felloe",
+	"seed": 6031,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.55, "hearth": "beam", "stair_side": "boards", "stair_rail": "sticks", "stair_steps": "solid", "hearth_side": "left", "shoes": 1, "sits": 0.5},
+		"workshop": {"deep": 7.3, "long": 9.5, "door": "wide", "hearth_at": "left", "pitch": 1.27, "eaves": 0.75, "ends": {"right": "half_hip"}, "windows": 2},
+		"wood_store": {"deep": 3.4, "long": 6.4},
+		"landing": {"walls": 2.1, "deep": 3.9, "stair_at": "left"},
+		"kitchen": {"hearth": "cobbles", "chimney": "stork"},
+		"basils_room": {"over_all": true, "walls": 0.7, "stair_at": "left"}
+	}
+}

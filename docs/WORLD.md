@@ -125,8 +125,9 @@ game yet; of their towns Honeywell, Reedby and the middle of Goldthorpe are buil
   river, on the road from Reedby, the hedges stop, and it goes on to the sea. Here and there stands a bit of old hedge
   in it, and a gate that is shut with nothing on either side. **Of the town the middle is built** (#505): the north road comes
   in past the windmill and the good yellow houses, and opens on the Pound, where the horse fair is held, with the inn, the smithy, the
-  bakery, the saddler and the grain dealer round it. Over the brook lies the Headland, still bare, where the races will be (#506), and the
-  Hall looks down on it. The Hall and 13 houses can be entered. The Row has its lane and no houses yet.
+  bakery, the saddler and the grain dealer round it. Along the east road and the lane behind it are the trades (#569): a wheelwright with more wheels than walls, a horse doctor whose yard is a path that goes
+  round, a mason in the only straight house of the town, the school, and gnomes with three clocks that don't agree. Over the brook lies the Headland, still bare, where the races will be (#506), and the
+  Hall looks down on it. The Hall and 18 houses can be entered. The Row has its lane and no houses yet.
 
 ### The Complete Museum of the Beehive
 

@@ -255,6 +255,15 @@ func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
 	assert_eq(file.pack(with_mill), OK)
 	var mill: MillSails = (autofree(file.instantiate()) as Plot).find_children("*", "MillSails", true, false)[0]
 	assert_gt(mill.get_node(^"Sails").find_children("*", "MeshInstance3D", true, false).size(), 0)
+	# A clock of Ten To (#569) keeps what time it shows.
+	var with_clock: Plot = PlotBuilder.new().build({"household": "nobody", "town": "nowhere", "house": "none", "things": [{"thing": "wall_clock", "at": [1, 2], "up": 2.0, "how": {"ahead": 3.5, "stopped": 9.0}}],
+		"stands": {"gate": [0, 9]}}, null, _slope)
+	add_child_autofree(with_clock)
+	assert_eq(file.pack(with_clock), OK)
+	var hands: ClockHands = (autofree(file.instantiate()) as Plot).find_children("*", "ClockHands", true, false)[0]
+	assert_eq([hands.ahead, hands.stopped], [3.5, 9.0])
+	for called: String in ["Hours", "Minutes"]:
+		assert_gt(hands.get_node(called).find_children("*", "MeshInstance3D", true, false).size(), 0, called)
 
 
 ## Whoever lives in a hive has a number and a way of its own, and a hive looks the same without them (#531).
@@ -351,8 +360,8 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		for name: String in stuff.skin.surfaces:
 			count += stuff.skin.surfaces[name].indices.size() / 3
 			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
-		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505).
-		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000, "windmill": 30000}.get(id, 12000), id)
+		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505), and a lime kiln is a small building of stones (#569).
+		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
@@ -362,6 +371,32 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		var plot := DYER.duplicate(true)
 		plot.edge[0].gates[0].kind = kind
 		assert_eq((_build(plot)[0] as Plot).find_children("*", "HouseDoor", true, false).size(), 0 if kind == "gap" else 1, kind)
+
+
+## Of the yards along a road (#569): a board that hangs aside leaves a gap in the pickets where a child goes through, and a rail is thinner where horses bit it.
+func test_a_board_hangs_aside_and_a_rail_is_chewed() -> void:
+	var edge := func(kind: String, how: Dictionary) -> PlotEdges:
+		var stuff := PlotEdges.new(7)
+		stuff.ground = func(_at: Vector2) -> float: return 0.0
+		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(6, 0)]), how)
+		return stuff
+	# How much of each hand's breadth between the rails is board.
+	var filled := func(stuff: PlotEdges) -> float:
+		var found := 0
+		for vertex: Vector3 in stuff.skin.surfaces[PlotEdges.PAINT].vertices:
+			found += int(absf(vertex.x - 2.5) < 0.06 and vertex.y < 0.2)
+		return found
+	assert_gt(filled.call(edge.call("pickets", {})), 0.0)
+	assert_eq(filled.call(edge.call("pickets", {"aside": 2.5})), 0.0)
+	# How thin the topmost rail is where it is thinnest: in slices of a hand's breadth, away from the posts at its ends.
+	var thinnest := func(stuff: PlotEdges) -> float:
+		var slices: Dictionary[int, Vector2] = {}
+		for vertex: Vector3 in stuff.skin.surfaces[PlotEdges.TIMBER].vertices:
+			if vertex.y > 0.8:
+				var slice: Vector2 = slices.get(int(vertex.x / 0.15), Vector2(INF, -INF))
+				slices[int(vertex.x / 0.15)] = Vector2(minf(slice.x, vertex.z), maxf(slice.y, vertex.z))
+		return slices.values().reduce(func(least: float, slice: Vector2) -> float: return minf(least, slice.y - slice.x), INF)
+	assert_lt(thinnest.call(edge.call("rails", {"chewed": true})), 0.08)
 
 
 ## Over the water (#500): a deck is the floor for what stands on it, what floats lies on the water, and the piles and the steps go down into the lake.

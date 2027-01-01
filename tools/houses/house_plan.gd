@@ -1160,7 +1160,14 @@ func _add_cellar(step: Dictionary) -> void:
 		problem = "there can be no cellar under %s" % step.against
 		return
 	var data: Dictionary = step.rooms[0]
-	_add_room(data, older.block, older.rect.grow(-float(how(data.id, "farther_in", 0.25))))
+	var under := older.rect.grow(-float(how(data.id, "farther_in", 0.25)))
+	if step.rooms.size() > 1:
+		# A second room beside it, behind a wall of its own, as "long" as that says (#569).
+		var long: float = how(step.rooms[1].id, "long", under.size.x * 0.35)
+		var is_left: bool = (how(step.rooms[1].id, "side", "left") == "left") != _flips
+		_add_room(step.rooms[1], older.block, Rect2(under.position if is_left else Vector2(under.end.x - long, under.position.y), Vector2(long, under.size.y)))
+		under = Rect2(under.position + (Vector2(long + PARTITION, 0.0) if is_left else Vector2.ZERO), under.size - Vector2(long + PARTITION, 0.0))
+	_add_room(data, older.block, under)
 
 
 # -- Roofs ----------------------------------------------------------------------
@@ -1329,7 +1336,9 @@ func _add_stairs() -> void:
 func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 	# Whoever turns round there is as wide as anybody (see "doors").
 	var before := 0.95 if _wider == 1.0 else 1.6
-	var best := _best_flight(lower, upper, kind, Vector4(before, before, HEADROOM, 0.0))
+	# Up a ladder in a house for gnomes one's head, as wide as anybody's, needs a hole that goes on for twice as far before its foot (#569).
+	var hole := 0.0 if _wider == 1.0 or kind != "ladder" else WELL_BEFORE * 2.0
+	var best := _best_flight(lower, upper, kind, Vector4(before, before, HEADROOM, hole))
 	if best == null and kind != "inside" and _wider == 1.0:
 		before = TURN.x
 		best = _best_flight(lower, upper, kind, TURN)
@@ -1342,7 +1351,7 @@ func _find_flight(lower: Room, upper: Room, kind: String) -> void:
 	best.from = lower
 	best.to = upper
 	# On a steep one one's head comes over its foot sooner.
-	best.well = best.rect.merge(_beyond(best.rect, -best.way, WELL_BEFORE)) if kind != "inside" else best.rect
+	best.well = best.rect.merge(_beyond(best.rect, -best.way, maxf(WELL_BEFORE, hole))) if kind != "inside" else best.rect
 	best.well = best.well.intersection(upper.rect)
 	stairs.append(best)
 	lower.taken.append(best.rect)
@@ -1380,7 +1389,7 @@ func _best_flight(lower: Room, upper: Room, kind: String, needs: Vector4) -> Sta
 					continue
 				if (lower.taken + lower.free).any(func(other: Rect2) -> bool: return other.intersects(rect.grow(-0.01))) or lower.taken.any(func(other: Rect2) -> bool: return other.intersects(foot.grow(-0.01))):
 					continue
-				var over := rect if kind == "inside" else rect.merge(_beyond(rect, -way, WELL_BEFORE))
+				var over := rect if kind == "inside" else rect.merge(_beyond(rect, -way, maxf(WELL_BEFORE, needs.w)))
 				if (upper.taken + upper.free).any(func(other: Rect2) -> bool: return other.intersects(over.grow(-0.01))) or upper.taken.any(func(other: Rect2) -> bool: return other.intersects(top.grow(-0.01))):
 					continue
 				if [top.position, top.end, Vector2(top.position.x, top.end.y), Vector2(top.end.x, top.position.y)].any(func(at: Vector2) -> bool: return ceiling(upper, at.move_toward(top.get_center(), 0.12)) < upper.y + needs.z):
@@ -1531,6 +1540,9 @@ func _open_ways() -> void:
 	for step in _steps:
 		if not problem.is_empty():
 			return
+		if step.kind == "cellar" and step.rooms.size() > 1 and room(step.rooms[1].id) != null:
+			_open_between(room(step.rooms[0].id), room(step.rooms[1].id))
+			continue
 		if step.kind == "first_room" or step.rooms.is_empty() or step.has("unfinished") or step.kind in ["turret", "cellar"]:
 			continue
 		if step == _up:
@@ -1867,8 +1879,8 @@ func _spans(one: Room, side: String, behind: Room = null, over_stair := false) -
 			if absf(_edge(other.rect, OPPOSITE[side]) - edge) < WALL + 0.02:
 				out.append(span)
 	for stair in outside_stairs:
-		if stair.room.block == one.block and stair.side == side and one.floor_number < stair.room.floor_number:
-			# Under it there is a door nor a window.
+		if stair.room.block == one.block and stair.side == side and one.floor_number < stair.room.floor_number and (behind == null or behind.block != one.block):
+			# Under it there is a door nor a window, but between two rooms it is in nobody's way.
 			var there := stair.rect.merge(stair.landing)
 			out.append(Vector2(there.position.x, there.end.x) if is_x else Vector2(there.position.y, there.end.y))
 	if behind != null:
