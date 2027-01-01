@@ -3241,7 +3241,7 @@ Round Goldthorpe (#503) there are hardly any hedges: 76 fields of 237 hectares, 
 - **It is high**: 1.34 times as high as elsewhere (`tall`), about 1.4 m. It comes to the chest of a human, and a gnome is not to be seen in it. His camera is above it, so he sees where he goes.
 - **Cart tracks go straight through it, as people make them**: from one end to the other by sight, and so never by a ruler, with a strip of grass beside them.
 - **What stands in it** was mostly left over: a few metres of hedge or of bank where two old fields met, a gate that is shut between two bushes with nothing on either side, one small field with its hedge still round it, a barn, and the old pear tree that stands alone.
-  There is no windmill yet, because the mill is a house of the town (#505). The pear tree is an old apple tree for now (#564).
+  There is no windmill yet, because the mill is a house of the town (#505). The pear tree (`pear_old`, #564) is 15 m high, so one sees it over the wheat from 250 m and more. It is the only one.
 - **Nobody drove it round the trees**: it goes up to every tree, grove and row that was there, and keeps off them, the roads, the water and the small lakes as all fields do.
 
 What a town with open land has in `farmland.json`, beside what every town has:

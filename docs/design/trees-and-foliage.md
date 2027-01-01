@@ -449,12 +449,13 @@ Made in #413. Oaks, beeches and pines are those of the Elderwood and the Northfi
 
 ## The trees of the open land
 
-Made in #414, for rows, orchards, water, the coast and the hills. All the others that stand there are those of the forests.
+Made in #414, for rows, orchards, water, the coast and the hills; the pear tree in #564, for one place in the farmland. All the others that stand there are those of the forests.
 
 | Kind | Species (`data/trees/`) | What tells it from the others |
 |---|---|---|
 | Poplar | `poplar` 21 m, `poplar_tall` 27 m, `poplar_young` 11 m | a column: its branches go up along the trunk. Butter gold in a row |
 | Apple | `apple` 6.5 m, `apple_old` 7 m high and 9 m wide | low, crooked and green, full of apples that are red on the side of the sun |
+| Pear (draft) | `pear_old` 14 m high and 8 to 10 m wide | higher and narrower than an apple tree: its boughs go steeply up, and their ends hang over. Dark green, with small brown-green pears, and a bark in dark blocks |
 | Cherry | `cherry` 9 m, `cherry_low` 8 m | round, in gold and red, with a dark red bark |
 | Osier, pollard willow | `osier` 4 m, `willow_pollard` 8 m | a sheaf of straight rods; a thick stump with a head of twigs |
 | Bent birch | `birch_windbent` 7 m | grew up in the wind, all to one side |
@@ -463,7 +464,8 @@ Made in #414, for rows, orchards, water, the coast and the hills. All the others
 
 - **`storeys`** in a species' data makes such layers: the lowest at `from` metres, one each `each` metres above it, and how `flat` they are. Branches, leaves and what is solid all move up or down towards the nearest one. A leaf card is
   not made quite as flat as its layer, or nobody would see it from the side.
-- **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side.
+- **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side. A `pear` has a neck, and specks of rust instead of a blush.
+- **Steeply up, and hanging over at the ends** (the pear) needs nothing of its own: the boughs have a positive `up_force` in `branch_levels`, and the branches on them a strongly negative one.
 - **They have a colour of their own**, but for the poplars, the pollards and the bent birches, which take the palette of [their region](world-building.md#the-trees-of-the-open-land).
 
 ### The windharp

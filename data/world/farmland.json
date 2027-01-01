@@ -40,7 +40,8 @@
 		"willow_pollard": {"free": 1.0, "size": [0.75, 1.1]},
 		"alder": {"free": 1.0, "size": [0.6, 0.95]},
 		"oak_spreading": {"free": 2.4, "size": [0.85, 1.05]},
-		"apple_old": {"free": 1.3, "size": [0.9, 1.12]}
+		"apple_old": {"free": 1.3, "size": [0.9, 1.12]},
+		"pear_old": {"free": 1.3, "size": [0.9, 1.08]}
 	},
 	"lone": {"oak_spreading": 1.0, "apple_old": 0.15},
 	"gate": {"wide": 3.3, "from_corner": 7.0},
@@ -102,7 +103,7 @@
 			"crofts": [{"at": [-4800, 2440], "long": 148, "wide": 98, "turn": 1.32, "grows": "pasture", "edge": "hedge"}],
 			"traces": {"many": 15, "long": [11, 44], "corners": 0.4, "kinds": {"hedge": 0.7, "bank": 0.3}},
 			"old": [{"kind": "hedge", "line": [[-5309, 2833], [-5305, 2848]], "gate": true}],
-			"placed": [{"kind": "apple_old", "at": [-5450, 2360], "size": 1.12, "free": 5.5}, {"kind": "barn", "at": [-4812, 3352], "turn": 0.3}],
+			"placed": [{"kind": "pear_old", "at": [-5450, 2360], "size": 1.06, "free": 5.5}, {"kind": "barn", "at": [-4812, 3352], "turn": 0.3}],
 			"things": {"scarecrow": 7, "barn": 1, "haystack": 2, "trough": 2, "lone_tree": 5}
 		}
 	}
