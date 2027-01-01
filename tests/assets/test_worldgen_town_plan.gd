@@ -273,6 +273,22 @@ func test_what_is_in_something_else_is_said() -> void:
 		assert_false(built[1].contains("Traceback"), built[1])
 
 
+## Land is kept free for what is to come, so nothing may lie on it; but what it was kept for says so, and then it may (#506).
+func test_a_plot_lies_on_the_free_land_that_it_names() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	var town := _hamlet()
+	var at: Array = town.plots[0].at
+	town.free = [{"id": "headland", "around": [[at[0] - 12, at[1] - 11], [at[0] + 13, at[1] - 10], [at[0] + 11, at[1] + 12], [at[0] - 13, at[1] + 10]]}]
+	assert_string_contains(_build_town(town)[1], "the land of headland and that of fair")
+	town.plots[0].on = "meadow"
+	assert_string_contains(_build_town(town)[1], "\"on\" is the id of a piece of \"free\" land")
+	town.plots[0].on = "headland"
+	var built := _build_town(town)
+	assert_eq(built[0], 0, built[1])
+
+
 ## Over a lake (#500) a house stands on its piles, and nothing is dug; the planks of the town are one piece, with what stands on them, and one is on them when one is over them.
 func test_a_town_can_stand_over_a_lake() -> void:
 	if not _has_world():

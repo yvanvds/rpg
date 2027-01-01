@@ -53,12 +53,13 @@ const BEFORE := 8.0
 const FAR := 500.0
 const TILE := 3.0  # Metres that the texture of the ground is wide.
 ## A slope goes one way: towards the front and a little to the right. The house stands on the highest of the ground under it, which was filled up where it was lower by more than LEVELLED, so that its own steps reach the ground
-## (in a town, tools/worldgen/ gives it more of them instead); round it that is done DUG_ROUND metres far, and over BANK metres it goes over into the land. The land goes on for SLOPE_FAR metres.
+## (in a town, tools/worldgen/ gives it more of them instead); round it that is done DUG_ROUND metres far, and over BANK metres it goes over into the land. The land goes on for SLOPE_FAR metres, and BEYOND metres past a plot that is larger.
 const SLOPES := Vector2(0.35, 0.94)
 const LEVELLED := 0.15
 const DUG_ROUND := 1.6
 const BANK := 5.0
 const SLOPE_FAR := 90.0
+const BEYOND := 20.0
 const WATER := "res://assets/plots/water.tres"
 ## So deep one goes into a lake without a deck or steps.
 const WADES := 0.3
@@ -584,12 +585,17 @@ func _fill_lake() -> void:
 ## The same as a slope, with a height for each metre and a half; and nothing where a cellar is.
 func _lay_slope(material: Material, holes: Array[Rect2]) -> void:
 	const STEP := 0.5
-	var wide := roundi(2.0 * SLOPE_FAR / STEP) + 1
+	var far := SLOPE_FAR
+	for one: House in plots:
+		var box: Rect2 = plots[one].reaches
+		for edge: float in [-box.position.x, -box.position.y, box.end.x, box.end.y]:
+			far = maxf(far, ceilf((edge + BEYOND) / 10.0) * 10.0)
+	var wide := roundi(2.0 * far / STEP) + 1
 	var heights := PackedFloat32Array()
 	var solid := PackedFloat32Array()
 	for z in wide:
 		for x in wide:
-			var at := Vector2(x, z) * STEP - Vector2.ONE * SLOPE_FAR
+			var at := Vector2(x, z) * STEP - Vector2.ONE * far
 			var high := ground_at(at)
 			heights.append(high)
 			solid.append(NAN if holes.any(func(hole: Rect2) -> bool: return hole.has_point(at)) else high)
@@ -597,7 +603,7 @@ func _lay_slope(material: Material, holes: Array[Rect2]) -> void:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in wide:
 		for x in wide:
-			surface.add_vertex(Vector3(x * STEP - SLOPE_FAR, heights[z * wide + x], z * STEP - SLOPE_FAR))
+			surface.add_vertex(Vector3(x * STEP - far, heights[z * wide + x], z * STEP - far))
 	for z in wide - 1:
 		for x in wide - 1:
 			var a := z * wide + x

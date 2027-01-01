@@ -19,6 +19,7 @@ godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house
 godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
 godot scenes/debug/house_look.tscn -- --house reedby_punctual --at gate   # the walking boat of Reedby; or --at stairs, list, crane, bench
 godot scenes/debug/house_look.tscn -- --house lap_trial --at gate         # the gnome's clock, and a small track to run
+godot scenes/debug/house_look.tscn -- --house goldthorpe_headland --at line   # the race track of Goldthorpe, without the town
 ```
 
 It is laid out anew each time, in 1 to 3 seconds, so after a change in its file one starts again and
@@ -52,7 +53,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `land` | What is theirs, `around` which its outline goes, for a plot that is not fenced all round: see [when there is a fence](#when-there-is-a-fence). |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
 | `paths` | Each a `line`, `wide` metres, `of` `worn` earth, `flags`, `cobbles`, `gravel`, `mud` or `straw`. `ruts`: the track of a cart, so many metres wide. |
-| `ground` | A piece of ground `of` one of those, `at` a place with a `size`, or `around` a line. `soft`: how wide its edge is; `much`: how bare it is. `grass`: how high that is there, 1 as elsewhere, for a lawn. Its rim wavers; `wild`: how much. |
+| `ground` | A piece of ground `of` one of those or of `sand`, `at` a place with a `size`, `around` a line, or along a `line` that is so `wide`. Sand has the prints of horses in it, and lies over all else. `soft`: how wide its edge is; `much`: how bare it is. `grass`: how high that is there, 1 as elsewhere, for a lawn. Its rim wavers; `wild`: how much. |
 | `decks` | Floors of planks on piles: see [over the water](#over-the-water). |
 | `beds` | Along a bent `line`, `wide` metres (or a list: how wide from its begin to its end); or `at`, `size`, `turn`. A `rim` of `boards`, `stones`, `wattle` or `none`, and its `rows`, each with a `plant`, the `gap` between two, `from` and `to` which part of the row, `sown` when it was scattered, `picked` for what is harvested already, and a `label`. `weeds`: how many, against what is usual. |
 | `rows` | A `plant` along a `line`, or `by` an edge (its number), so many metres `aside`. |
@@ -78,6 +79,7 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   `rails` can be `chewed`, where horses have stood and waited, and of `pickets` one board can hang on a single nail, so many metres along (`aside`), for who doesn't use the gate.
 - **Of what was there** (#571): `bales` of straw, which stand otherwise each week, and hurdles that are `leaning`, each on the last one.
 - **By who works with what is heavy, or has nothing** (#579): `trunks`, as thick as a leg, on forks, which horses can rub against; and a `string` with `rags` on it.
+- **Along a course** (#506): `race_rail`, a white rail on posts that was mended often, with whatever was there. `moved` says how many metres aside it stood before, as often as it was moved: there are the holes, filled.
 
 It follows the ground, step by step, and goes into it.
 
@@ -401,6 +403,21 @@ godot scenes/debug/house_look.tscn -- --house lap_trial --at gate      # or --at
 
 [`tests/test_lap_clock.gd`](../../tests/test_lap_clock.gd) sends the real player round it, and then across.
 
+## The race track
+
+The Headland of Goldthorpe (#506), `data/plots/goldthorpe_headland.json`: a plot without a house, 201 by 126 m, on a day without a race. What stands there is in `tools/plots/plot_track.gd`.
+
+- **Nothing is dug for it.** The course lies on the land as it is, which goes up and down by a few metres, and its shape is that of a field whose corners were never square: a wide bend below the Hall, a tight one, and the kink where somebody wouldn't sell.
+- **One can run it.** The gnome's clock has its line across the course before the stand, and seven ears along it. A lap is about 430 m, more than a minute for who runs.
+- **The course** is a strip of `sand` in the grass, which is ragged where they cut the bends, with a white rail on the inside and, where people stand, on the outside. In the far bend the rail has been `moved` twice.
+- **The stand** (`race_stand`) is three pieces that don't stand in one line: six benches, the box of the Hall with its own stair, carpet and seven chairs, and five benches that somebody else built. One can go up into all of it. Under the lowest bench is the place of the children of the Row.
+  The pillar of the box's roof stands before the seats of everybody else. From the box one sees all of the course, but for what the clock hides, and for that one takes another chair.
+- **The rest of a race day**: a bell with a wire (`finish_bell`), a post (`finish_post`), the board with the odds (`odds_board`, which has the last race in the wet on its front and the dry one on its back), ten stalls (`race_stalls`), the ring, and the crate where the bookmaker's booth stands on the day.
+- **What one can find**: brown hands on the wall of a stall, walnut shells, a pipe to the inside of the last bend, the greener grass on the inside, and the holes of the rail.
+- **A plot as large as this is drawn in squares** of 48 m, and its rails in lengths of at most 24, so what is behind one or far away isn't drawn. Its skin of ground has coarser cells than that of a garden. The plot tool does both by itself.
+
+[`tests/test_race_track.gd`](../../tests/test_race_track.gd) sends the real player a lap round it, and [`tests/test_race_stand.gd`](../../tests/test_race_stand.gd) up into the box and the seats, where it checks that one sees all of the course.
+
 ## What it costs
 
 11,000 to 345,000 triangles for a whole plot, and 530,000 for the one of the mansion, with its 902 plants. Most of them are in walls and rows of barrels, with coarser meshes for farther away. All that
@@ -424,6 +441,8 @@ The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the str
 
 The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms
 by night (the same laptop, 2027-01-01, from the line, the clock and the far side, with and without the plot, on its own field). That is with 210 to 230 more draws, as each of its moving parts is one or more by itself; what lies close before it, such as the plates, casts no shadow for that reason.
+
+The race track has 234,000 triangles, most of them in the rail, the stand and the ground with its sand. What it costs isn't measured yet: that is for when the town is whole (#505).
 
 ## To check one
 

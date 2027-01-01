@@ -55,6 +55,7 @@ const THINGS := {
 	"punctual": "spans", "punctual_crane": "spans", "punctual_shin": "up", "punctual_parts": "up", "punctual_drawing": "up", "punctual_boots": "lies",
 	# At a race track (plot_clock.gd).
 	"lap_clock": "up", "lap_post": "up", "lap_line": "lies",
+	"race_stand": "spans", "race_stalls": "spans", "finish_bell": "up", "finish_post": "up", "odds_board": "up", "ferret_pipe": "lies",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {
@@ -69,6 +70,7 @@ const WAX := Color(0.86, 0.63, 0.24)
 const WAX_PALE := Color(0.93, 0.86, 0.66)
 const LINEN := Color(0.88, 0.86, 0.79)
 const CLAY := Color(0.62, 0.34, 0.2)
+const WALNUT := Color(0.13, 0.07, 0.035)
 const SAND := Color(0.72, 0.6, 0.41)
 const CHALK := Color(0.88, 0.88, 0.84)
 const PAPER := Color(0.85, 0.79, 0.62)
@@ -446,6 +448,8 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			bed.call(ONION.darkened(0.45))
 		"cobs":
 			bed.call(PAPER.darkened(0.45))
+		"walnut":
+			tint(WALNUT, func() -> void: _disc(SHINY, below, radius, UP))
 	match what:
 		"water":
 			_disc(WATER, middle, radius, UP)
@@ -465,6 +469,11 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			_balls(middle, radius * 0.75, 16, Vector3.ONE * 0.075, APPLE)
 		"onions":
 			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), ONION)
+		"walnut":
+			# Shells, in what one gets when they have lain in water for a week: it makes a chestnut black (#506).
+			tint(WALNUT.lightened(0.12), func() -> void:
+				for i in 26:
+					lump(MATTE, middle + Vector3(off(radius * 0.66), -0.03 + off(0.008), off(radius * 0.66)), Vector3(0.04, 0.022, 0.033), 0.011, 0.004, Basis.from_euler(off3(0.5))), 0.3)
 		"fish":
 			heap(STRAW, middle - UP * 0.05, [Vector2(radius * 0.97, 0.0), Vector2(radius * 0.55, 0.035), Vector2(0.0, 0.03)] as Array[Vector2], 0.2, 10)
 			call("_fish_heap", middle, radius * 0.93)

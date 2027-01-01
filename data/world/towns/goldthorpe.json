@@ -18,7 +18,7 @@
 		{"_comment": "The Pound: trodden clay with cobbles round the edge, wide at one end and narrow at the other, like a sack that somebody is holding by the neck. The horse fair is held here.", "id": "pound", "around": [[-5007, 2702.5], [-4997, 2700.5], [-4987, 2699.5], [-4977, 2701], [-4970, 2705], [-4969.5, 2713], [-4971, 2722], [-4970.5, 2732], [-4973.5, 2742], [-4979, 2750], [-4984.5, 2758], [-4990, 2767], [-4995, 2776], [-4998, 2783], [-5002.5, 2784], [-5006, 2778], [-5007, 2770], [-5006, 2760], [-5008.5, 2750], [-5010, 2740], [-5012, 2730], [-5010.5, 2720], [-5012, 2711]]}
 	],
 	"free": [
-		{"_comment": "The Headland, where the races are (#506): over the brook, on the flat land below the Hall, which looks down on it. About 205 x 100 m. Nothing is built or sown on it, and no tree stands on it, until the track comes.", "id": "headland", "around": [[-5018, 2962], [-5004, 2949], [-4985, 2952], [-4962, 2949], [-4938, 2951], [-4914, 2946], [-4893, 2943], [-4887, 2935], [-4879, 2934], [-4862, 2936], [-4838, 2941], [-4822, 2955], [-4812, 2978], [-4813, 3003], [-4824, 3026], [-4843, 3043], [-4866, 3051], [-4889, 3050], [-4908, 3038], [-4925, 3022], [-4942, 3006], [-4962, 2999], [-4985, 2992], [-5006, 2982]]},
+		{"_comment": "The Headland, where the races are (#506): over the brook, on the flat land below the Hall, which looks down on it. The track lies on it (\"headland_track\" under \"plots\"), with its stand and stalls to the south; no tree stands on it and nothing is sown. It falls a few metres to the east, and the track goes up and down with it.", "id": "headland", "around": [[-5018, 2962], [-5004, 2949], [-4985, 2952], [-4962, 2949], [-4938, 2951], [-4914, 2946], [-4893, 2943], [-4887, 2935], [-4879, 2934], [-4862, 2936], [-4838, 2941], [-4822, 2955], [-4812, 2978], [-4813, 3003], [-4824, 3026], [-4843, 3045], [-4857, 3055], [-4873, 3064], [-4889, 3067], [-4903, 3060], [-4909, 3046], [-4919, 3037], [-4933, 3033], [-4944, 3022], [-4951, 3008], [-4962, 2999], [-4985, 2992], [-5006, 2982]]},
 		{"_comment": "What the Hall had cut down, to see the finish from its windows. People at the track see the Hall too, which wasn't the plan.", "id": "halls_view", "around": [[-4931, 2881], [-4924, 2879], [-4913, 2889], [-4903, 2901], [-4894, 2913], [-4892.5, 2921], [-4901, 2922.5], [-4909, 2914], [-4918, 2903], [-4928, 2891]]}
 	],
 	"ditches": [
@@ -30,7 +30,8 @@
 		{"_comment": "The Row's.", "from": [-5066, 2940], "to": [-5067, 2952.4]}
 	],
 	"plots": [
-		{"_comment": "The threshing floor of the Row (#571), to the west of it, as that is where the wind comes from. The Hall gets the corn and the Row gets the chaff.", "id": "threshing_floor", "plot": "goldthorpe_threshing_floor", "at": [-5132, 2740], "faces": 270}
+		{"_comment": "The threshing floor of the Row (#571), to the west of it, as that is where the wind comes from. The Hall gets the corn and the Row gets the chaff.", "id": "threshing_floor", "plot": "goldthorpe_threshing_floor", "at": [-5132, 2740], "faces": 270},
+		{"_comment": "The race track (#506): runs to the east from the stand, round the wide bend below the Hall, and back along the brook to the tight one with the kink.", "id": "headland_track", "plot": "goldthorpe_headland", "at": [-4915, 2995], "faces": 180, "on": "headland"}
 	],
 	"houses": [
 		{"house": "bellwether", "at": [-4991, 2694.5], "faces": 170},
@@ -130,7 +131,10 @@
 		{"id": "goldthorpe_trades", "name": "Goldthorpe, between the wheelwright and the horse doctor", "at": [-4903, 2704.5], "looks": 250},
 		{"id": "goldthorpe_mill", "name": "Goldthorpe, at the mill", "at": [-4898, 2700], "looks": 28},
 		{"id": "goldthorpe_hall", "name": "Goldthorpe, before the gate of the Hall", "at": [-4903, 2826], "looks": 42},
-		{"id": "goldthorpe_headland", "name": "Goldthorpe, on the Headland, below the Hall", "at": [-4918, 2962], "looks": 20},
+		{"id": "goldthorpe_headland", "name": "Goldthorpe, at the start of the race track, to run a lap", "at": [-4928, 3008], "looks": 70},
+		{"id": "goldthorpe_stand", "name": "Goldthorpe, behind the stand of the race track, at its stairs", "at": [-4923, 3035], "looks": 340},
+		{"id": "goldthorpe_ring", "name": "Goldthorpe, at the ring where the horses are shown, before the stalls", "at": [-4884, 3034], "looks": 165},
+		{"id": "goldthorpe_far_bend", "name": "Goldthorpe, at the far bend of the race track, with the kink", "at": [-5002, 2977], "looks": 250},
 		{"id": "goldthorpe_brook", "name": "Goldthorpe, at the bridge of the brook lane", "at": [-4982, 2925], "looks": 352},
 		{"id": "goldthorpe_row", "name": "Goldthorpe, from the Row's lane", "at": [-5060, 2754], "looks": 72},
 		{"id": "goldthorpe_row_middle", "name": "Goldthorpe, in the Row, between the Sparrows and the Yelms", "at": [-5086, 2743.5], "looks": 205},

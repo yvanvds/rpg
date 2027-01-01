@@ -17,8 +17,8 @@ const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
 	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
-	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
+	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags", "moved"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
+	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "line", "wide", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],
 	"row": ["_comment", "plant", "line", "by", "aside", "from", "to", "gap", "wide", "scale"], "tree": ["tree", "at", "size", "turn", "up"],
@@ -30,6 +30,9 @@ const SMALL := 0.62
 const FAR_SMALL := 62.0
 const FAR_THIN := 34.0
 const FADES := 6.0
+## A plot that is larger than PlotGround.LARGE is drawn in squares of so many metres, each with its own distances, and a long fence of it is made in pieces that are no longer than LONGEST (#506).
+const SQUARE := 48.0
+const LONGEST := 24.0
 ## A picket is so many metres of a pixel at that distance; the leaves and what is drawn as cards has no coarser meshes.
 const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plot/leaves_rose", "plot/cloth", "plot/water", "plot/dry"]
 ## No thing stands closer to a wall of the house than this, unless it is one that hangs on it.
@@ -68,6 +71,8 @@ var _keeps_free: Array[Dictionary] = []
 var _decks: Array[PlotEdges.Deck] = []
 ## How high the water is, or NAN where there is none.
 var _water := NAN
+## Larger than PlotGround.LARGE, by what its file says.
+var _is_large := false
 ## What work() leaves for finish().
 var _made: Array[Dictionary] = []
 var _grass := []
@@ -110,7 +115,18 @@ func begin(plot: Dictionary, house: House, ground: Callable) -> bool:
 	_tidy = plot.get("tidy", 0.35)
 	laid = PlotGround.new(ground, hash(plot.household))
 	_water = plot.get("water", NAN)
+	_is_large = _wide_of(plot) > PlotGround.LARGE
 	return true
+
+
+## Metres from one end to the other of what it says of its ground and its edge.
+static func _wide_of(plot: Dictionary) -> float:
+	var box := Rect2()
+	for of: String in ["paths", "ground", "edge"]:
+		for one: Dictionary in plot.get(of, []):
+			for point: Array in one.get("line", one.get("around", [])):
+				box = box.expand(_at(point)) if box.has_area() or box.position != Vector2.ZERO else Rect2(_at(point), Vector2.ONE * 0.001)
+	return maxf(box.size.x, box.size.y)
 
 
 func work() -> void:
@@ -460,14 +476,32 @@ func _put_edge(edge: Dictionary) -> void:
 		for cut: Array in cuts:
 			if piece[0].distance_to(cut[2]) < 0.5:
 				piece[0] = cut[2]
+	var goes_on := {}
+	if _is_large:
+		pieces = _in_lengths(pieces, goes_on)
+	for i in pieces.size():
+		var piece := pieces[i]
 		var stuff := _new_stuff()
-		stuff.edge(edge.kind, piece, edge)
+		stuff.edge(edge.kind, piece, edge.merged({"goes_on": true}) if goes_on.has(i) else edge)
 		_take(stuff, Transform3D.IDENTITY, high > 0.4, paint)
 		var thick: float = edge.get("thick", PlotEdges.KINDS[edge.kind].thick)
 		var coarse := _coarse(piece) if edge.kind != "string" else piece
 		_mow({"line": coarse, "half": thick / 2.0 + 0.04, "grass": 0.45 if edge.kind in ["string", "rope", "hoops", "rails"] else 0.0})
 		_keep_free({"line": coarse, "half": thick / 2.0, "edge": true})
 		placed.append({"thing": "edge", "kind": edge.kind, "at": Transform3D.IDENTITY, "solids": stuff.solids, "line": piece})
+
+
+## Those [param pieces] in lengths of LONGEST at most; [param goes_on] gets the numbers of those that are not the first of theirs.
+static func _in_lengths(pieces: Array[PackedVector2Array], goes_on: Dictionary) -> Array[PackedVector2Array]:
+	var all: Array[PackedVector2Array] = []
+	for piece in pieces:
+		var track := PlotHand.Track.new(piece)
+		var count := maxi(1, ceili(track.long / LONGEST))
+		for i in count:
+			if i > 0:
+				goes_on[all.size()] = true
+			all.append(track.cut(track.long * i / count, track.long * (i + 1) / count))
+	return all
 
 
 func _hang_gate(root: Plot, gate: Dictionary) -> void:
@@ -987,6 +1021,9 @@ func _gather(groups: Dictionary, stuff: PlotStuff, there: Transform3D, group: St
 		if on.indices.is_empty():
 			continue
 		var in_group := "thin" if name.ends_with("_thin") else "dry" if name == PlotStuff.DRY else group
+		if _is_large:
+			var square := Vector2i((_flat(there * on.vertices[on.indices[0]]) / SQUARE).floor())
+			in_group += "@%d_%d" % [square.x, square.y]
 		var key := name.trim_suffix("_thin")
 		if key.ends_with("paint"):
 			key += "#" + paint.to_html(false)
@@ -1042,13 +1079,13 @@ func _meshes_of(forms: Array[Dictionary]) -> Array[MeshInstance3D]:
 	var all: Array[MeshInstance3D] = []
 	for form in forms:
 		var made: ImporterMesh = form.mesh
-		var group: String = form.group
+		var group: String = form.group.get_slice("@", 0)
 		var paint: String = form.paint
 		for i in form.of.size():
 			var kind: String = form.of[i].get_slice("#", 0)
 			made.set_surface_material(i, load(PlotStuff.FOLDERS[kind.get_slice("/", 0)] % kind.get_file()))
 		var node := MeshInstance3D.new()
-		node.name = group.capitalize() + ("_" + paint if not paint.is_empty() else "")
+		node.name = group.capitalize() + ("_" + form.group.get_slice("@", 1) if "@" in form.group else "") + ("_" + paint if not paint.is_empty() else "")
 		node.mesh = made.get_mesh()
 		if not paint.is_empty():
 			node.set_instance_shader_parameter(&"paint", Color(paint))

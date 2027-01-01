@@ -87,7 +87,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | In the file | What it is |
 |---|---|
 | `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). One that is `sunk` stands so many metres deeper than its land, in a level place that `build_towns.py` digs for it, as the Fitchews' in the bank of the brook (#579); the earth round its walls is part of [the house](houses.md#what-makes-a-house-its-own) (`banked`). |
-| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
+| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. `on`: the `id` of the `free` land that was kept for it; on any other it is refused. |
 | `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
@@ -166,7 +166,7 @@ The streets of the other six are there, and where they end the wheat still comes
 
 **Hawtrey's** (#579) shows what was there before the wheat: a house, a cowshed and a barn under one roof, with a hedge all round, the last of it. Nothing of it was made for the Hall, and it has the yellow of the good houses on the side that one sees from the road, and not on the other two.
 
-**The Headland** is the land for the race track (#506): `free`, about 205 by 100 m round `-4905,2990`, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Nothing is on it but grass.
+**The Headland** has [the race track](plots.md#the-race-track) (#506), on the land that was kept `free` for it, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Who lives by the track still has to come (#570), and that land is free: inside the wide bend, and behind the stand.
 
 ### Grazing land
 

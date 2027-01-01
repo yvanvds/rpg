@@ -398,6 +398,8 @@ SECONDS = {
     "tests/test_plot_walk.gd": 20,
     "tests/test_punctual.gd": 28,
     "tests/test_lap_clock.gd": 14,
+    "tests/test_race_track.gd": 26,
+    "tests/test_race_stand.gd": 18,
     "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,

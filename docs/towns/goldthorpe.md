@@ -8,6 +8,7 @@ middle of the town is built** (#505): all its streets, [the Pound](../design/tow
 houses round it, and so are the five trades of the east road (#569): the Felloes, the Drenches, the Deepmortars, the Quennells and
 the Fidgewheels. And so is the Row: its near half (#571), the Maltbys, the Swathes, the Sparrows, the Yelms and the Tillotsons, with the threshing floor,
 and its far end (#579), the Coulters, the Mudges, Philomena Gleed, the Fitchews at the brook and the Hawtreys over it.
+[The race track](../design/plots.md#the-race-track) is there as well (#506).
 Nobody lives in any of them yet. The other 6 still have to come: who lives by the brook and at the track (#570). [The
 wheat](../design/world-building.md#open-wheat) is there too (#503). These people are Claude's proposal, and
 the owner hasn't judged them yet.
@@ -69,10 +70,11 @@ The stand is of wood. In the middle is **the Hall's box**, with a roof, a carpet
 and the pillar that holds up the roof stands right before the seats of everybody else. One sees the
 best from under the lowest bench, and that is where the children of the Row are.
 
-**The clock** starts when the gate at the start falls, and stops when the first horse breaks a wire
-at the finish. One window shows the last time, and the other the best one ever. It can't be talked
-to, and so everybody has a grudge against it. In its second year somebody stopped it with bread. The
-wire runs through a brass tube now.
+**The clock** starts when somebody comes over the line, and stops when they are round. It hears that
+with ears of brass on sticks, all along the course, so who cuts a corner has run nothing. One row of
+plates shows the last time, and the other the best one. It times anybody, with a horse or without. It
+can't be talked to, and so everybody has a grudge against it. In its second year somebody put bread in
+one of the ears. Before a race Pindle looks into each of them now.
 
 ### Who runs
 

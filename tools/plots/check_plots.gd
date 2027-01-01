@@ -111,7 +111,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 				problems.append("%s at %s and %s at %s are in each other" % [things[i].thing, _where(things[i]), things[k].thing, _where(things[k])])
 	for one in things:
 		for edge in builder.placed:
-			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, _box(one, solid))):
+			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, one, solid)):
 				problems.append("%s at %s stands in the %s" % [one.thing, _where(one), edge.kind])
 				break
 	problems.append_array(_leans_on_nothing(builder.placed, house))
@@ -250,10 +250,15 @@ static func _point(of: Array) -> Vector2:
 	return Vector2(of[0], of[1])
 
 
-static func _is_on(line: PackedVector2Array, box: AABB) -> bool:
-	var flat := _flat(box)
-	for one in line:
-		if flat.has_point(one):
+## By how it is turned, since of something as long as a stand the box round it is far larger than it is (#506).
+static func _is_on(line: PackedVector2Array, one: Dictionary, solid: Dictionary) -> bool:
+	var box := AABB(-solid.size / 2.0, solid.size)
+	var at := (one.at as Transform3D) * (solid.at as Transform3D)
+	var middle := box.get_center() * Vector3(1, 0, 1)
+	var half: Vector3 = solid.size / 2.0
+	for place in line:
+		var away := (at.affine_inverse() * Vector3(place.x, at.origin.y, place.y) - middle).abs()
+		if away.x <= half.x and away.z <= half.z:
 			return true
 	return false
 

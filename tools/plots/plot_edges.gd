@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_bank.gd"
+extends "res://tools/plots/plot_track.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.
@@ -19,6 +19,8 @@ const KINDS := {
 	"bales": {"high": 0.8, "thick": 0.56, "stops": true}, "leaning": {"high": 1.0, "thick": 0.3, "stops": true},
 	# Of the far end of the Row (#579).
 	"trunks": {"high": 0.92, "thick": 0.26, "stops": true},
+	# Of a race track (#506).
+	"race_rail": {"high": 1.16, "thick": 0.1, "stops": true},
 }
 ## And of gates.
 const GATES := {"wattle": true, "pickets": true, "boards": true, "bars": true, "iron": true, "gap": false}
@@ -381,6 +383,42 @@ func _edge_rails(track: Track, high: float, how: Dictionary) -> void:
 		if _is_off(9.0):
 			# Mended, with what lay about.
 			stick(_lean(track, at[i] - 0.2, 0.3, -0.1), _lean(track, at[i + 1] + 0.15, high * 0.95, -0.1), 0.04, 0.026, BARK, 6, 3.0)
+
+
+## Round a course for horses: white, as high as their chest, of whatever wood there was. Something of it is new each week, and not all of that is painted yet. "moved": [least, most] metres to its other side, where it stood
+## before, the holes of that are filled. "goes_on": what comes before it is there, and has the post.
+func _edge_race_rail(track: Track, high: float, how: Dictionary) -> void:
+	var at := track.marks(1.75, 2.75, rng)
+	var moved: Array = how.get("moved", [])
+	for i in at.size():
+		var s := at[i]
+		if i == 0 and how.get("goes_on", false):
+			continue
+		var is_new := _is_off(9.0)
+		if rng.randf() < 0.3:
+			stick(_on(track.at(s), -0.5), _lean(track, s, high + rng.randf_range(0.02, 0.12)), rng.randf_range(0.055, 0.075), 0.055, BARK if is_new else PAINT, 8)
+		else:
+			beam(_on(track.at(s), -0.5), _lean(track, s, high + rng.randf_range(0.01, 0.07)), rng.randf_range(0.085, 0.12), 0.09, _flat3(track.aside(s)), TIMBER if is_new else PAINT)
+		if _is_off(7.0):
+			# One that gives way has a second beside it.
+			stick(_on(track.at(s) - track.aside(s) * rng.randf_range(0.45, 0.6), -0.3), _lean(track, s, high * 0.8), 0.045, 0.04, BARK, 7)
+		for aside: float in moved:
+			if rng.randf() < 0.9:
+				heap(SOIL, _on(track.at(s + off(0.3)) + track.aside(s) * (aside + off(0.12)), -0.025), [Vector2(rng.randf_range(0.17, 0.25), 0.0), Vector2(0.13, 0.035), Vector2(0.0, rng.randf_range(0.03, 0.055))] as Array[Vector2], 0.16, 11)
+	for i in at.size() - 1:
+		var from := at[i] - rng.randf_range(0.04, 0.14)
+		var to := at[i + 1] + rng.randf_range(0.04, 0.14)
+		var side := 0.075 + off(0.008)
+		var name := PAINT if not _is_off(7.0) else BOARDS
+		var rises := off(0.03)
+		if rng.randf() < 0.24:
+			stick(_lean(track, from, high - 0.07 + rises, side), _lean(track, to, high - 0.07 - rises, side), 0.05, 0.042, name if name == PAINT else BARK, 7, 1.5)
+		else:
+			board(name, _lean(track, from, high - 0.09 + rises, side), _lean(track, to, high - 0.09 - rises, side), rng.randf_range(0.11, 0.17), rng.randf_range(0.028, 0.045))
+		if _is_off(8.0):
+			# Broken once: a piece was nailed over it.
+			var middle := rng.randf_range(from + 0.5, to - 0.5)
+			board(BOARDS, _lean(track, middle - 0.42, high - 0.1 + off(0.03), side + 0.036), _lean(track, middle + 0.42, high - 0.08 + off(0.03), side + 0.036), 0.12, 0.026)
 
 
 ## A pole from which horses had a bite, and then another: thin there, and pale.
