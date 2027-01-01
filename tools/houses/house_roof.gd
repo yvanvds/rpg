@@ -47,6 +47,7 @@ class Part:
 	var sharp := 0.09  # How round it is over the ridge.
 	var crowns := Vector2.ZERO  # How much shorter its ridge is at each end, where the roof slopes back over that.
 	var is_patched := false  # With reed of four harvests.
+	var layers := 1  # How often it got a new one over the old (#571): each is as thick as a roof is.
 	var stuff := ""  # A key of THICKS, or "" for that of the whole roof.
 	var brows := PackedFloat32Array()  # Where along it, and on which side (-1 or 1): two numbers each.
 
@@ -109,6 +110,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.ground = one.outer().grow_individual(verges.x, eaves, verges.y, eaves) if part.ridge == "x" else one.outer().grow_individual(eaves, verges.x, eaves, verges.y)
 		part.crowns = Vector2(verges.x + HousePlan.WALL + part.half if one.hips.x == 1.0 else 0.0, verges.y + HousePlan.WALL + part.half if one.hips.y == 1.0 else 0.0)
 		part.is_patched = plan.how(one.id, "patched", false)
+		part.layers = int(plan.how(one.id, "layers", 1))
 		part.stuff = plan.builder(one).roof
 		if part.stuff in ["slate", "hull"]:
 			part.sharp = 0.004
@@ -316,7 +318,25 @@ func _own_top(at: Vector2) -> float:
 
 
 func under(at: Vector2) -> float:
-	return top(at) - thick
+	return top(at) - thick - more(at)
+
+
+## How much thicker it is at [param at] than roofs are, where it has more layers than one.
+func more(at: Vector2) -> float:
+	return (layers_at(at) - 1) * thick
+
+
+func layers_at(at: Vector2) -> int:
+	var highest := -INF
+	var count := 1
+	for part in parts:
+		if parts.all(func(other: Part) -> bool: return other.layers == 1):
+			break
+		var here := _top_of(part, at.clamp(part.reach.position, part.reach.end) if parts.size() == 1 else at)
+		if here > highest:
+			highest = here
+			count = part.layers
+	return count
 
 
 ## Ends it where a roof of [member beside] is higher.
@@ -339,7 +359,7 @@ func _far_from_end(part: Part, at: Vector2) -> float:
 func _top_of(part: Part, at: Vector2) -> float:
 	if not part.reach.grow(0.002).has_point(at):
 		return -INF
-	var high: float = part.slope.call(at) + CLEAR + thick
+	var high: float = part.slope.call(at) + CLEAR + thick * part.layers
 	if part.ends == Vector2.ZERO:
 		return high
 	var a := absf(part.across(at))
@@ -541,7 +561,12 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 	var rows := [[0.0, 0.0, 1.5], [0.075, 0.035, 0.9], [0.13, 0.13, 0.3], [0.13, 0.5 * thick, -0.05], [0.07, 0.86 * thick, -0.45], [-0.06, thick, -0.9]]
 	if stuff == "slate":
 		rows = [[0.0, 0.0, 1.0], [0.03, 0.01, 0.3], [0.03, thick * 0.4, -0.1], [-0.02, thick, -0.9]]
+	var usual := rows
 	for edge in edges:
+		rows = usual
+		var layers := 1 if parts.size() == 1 and parts[0].layers == 1 else layers_at((Vector2(xs[edge[1].x] + xs[edge[2].x], zs[edge[1].y] + zs[edge[2].y]) / 2.0) - Vector2(edge[0]) * 0.03)
+		if layers > 1:
+			rows = _edge_of_layers(layers)
 		for row in rows.size() - 1:
 			var points := PackedVector3Array()
 			var normals := PackedVector3Array()
@@ -568,6 +593,18 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 				for i in 4:
 					laid.append(Vector2(points[i].dot(along), 0.035 + rows[row + int(i > 1)][1]))
 			skin.face("outside/" + made_of, points, looks, along, Vector3.ZERO, HouseSkin.ALL, 0.35 if row > 0 else 0.15, normals, HouseSkin.PLAIN, laid)
+
+
+## The rows of an edge with [param layers], one over the other: each was cut off where whoever laid it thought that the last one had been.
+func _edge_of_layers(layers: int) -> Array:
+	const OUT: Array[float] = [0.0, 0.13, 0.02, 0.1, -0.04, 0.07]
+	var rows := [[0.0, 0.0, 1.5]]
+	for i in layers:
+		var out: float = OUT[i % OUT.size()]
+		for one: Array in [[0.07, 0.07, 0.9], [0.13, 0.28, 0.25], [0.12, 0.66, -0.1], [0.05, 0.9, -0.6]]:
+			rows.append([out + one[0], (i + one[1]) * thick, one[2]])
+		rows.append([minf(out, OUT[(i + 1) % OUT.size()]) - 0.05, (i + 1.0) * thick, 0.0] if i < layers - 1 else [-0.06, layers * thick, -0.9])
+	return rows
 
 
 ## The bundle in which the reed ends on a pointed roof.

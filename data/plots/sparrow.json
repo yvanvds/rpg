@@ -1,0 +1,42 @@
+{
+	"_comment": "The Short Stirrup (#571): each of them practises something, and has a corner for it. The porch is the newest thing in the Row.",
+	"household": "sparrow",
+	"town": "goldthorpe",
+	"age": 0.65,
+	"tidy": 0.45,
+	"land": {"around": [[-10.0, 9.4], [-4.3, 12.3], [2.6, 9.2], [9.4, 6.2], [13.0, 2.6], [12.6, -4.2], [9.6, -9.9], [3.4, -12.3], [-4.6, -12.4], [-10.4, -8.0], [-11.6, 0.6]], "grass": 0.55},
+	"paths": [
+		{"of": "worn", "line": [[0.8, 11.4], [-0.4, 8.2], [-0.55, 5.1]], "wide": 1.3},
+		{"of": "worn", "line": [[-0.5, 7.0], [3.9, 6.3], [8.0, 4.4], [9.0, 0.8], [8.6, -3.8]], "wide": 0.9},
+		{"of": "worn", "line": [[-1.0, 6.6], [-4.7, 4.8], [-5.3, 0.4], [-4.9, -4.1], [-3.4, -5.0]], "wide": 0.8},
+		{"_comment": "His. He has been round it more often than any horse.", "of": "worn", "line": [[-3.4, -5.0], [0.5, -4.9], [3.0, -6.3], [3.2, -8.9], [0.9, -10.8], [-3.2, -11.1], [-6.1, -9.6], [-6.6, -7.0], [-5.2, -5.3], [-3.4, -5.0]], "wide": 0.6}
+	],
+	"ground": [
+		{"of": "worn", "at": [9.6, 1.2], "size": [3.6, 3.9], "turn": 20, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.7}
+	],
+	"edge": [
+		{"_comment": "Against who cuts the corner with a cart, and against geese. Each leans on the last one.", "kind": "leaning", "line": [[-9.9, 8.9], [-7.4, 8.0], [-4.9, 8.8], [-3.0, 10.4]]},
+		{"kind": "leaning", "high": 0.9, "line": [[-10.2, -7.6], [-11.3, -4.2], [-10.9, -0.8]]}
+	],
+	"things": [
+		{"_comment": "On which Kit learned to ride. All the others held the ropes, and pulled.", "thing": "riding_barrel", "at": [9.9, 1.3], "faces": 64},
+		{"_comment": "The rail was Bobbin's idea. So was it that they run.", "thing": "hen_course", "at": [8.4, -7.2], "faces": 23, "how": {"round": 2.1}},
+		{"_comment": "Two are her own, and the rest is mended for who asks.", "thing": "flails", "at": [-7.1, 1.6], "faces": 71, "how": {"count": 5}},
+		{"_comment": "For before a race, and for after it.", "thing": "scale", "at": [3.7, 3.9], "faces": -24},
+		{"thing": "chopping_block", "at": [-4.7, -2.4], "faces": 0},
+		{"thing": "tub", "at": [7.9, -2.7], "faces": 10},
+		{"thing": "bucket", "at": [-3.9, 3.5], "faces": 0},
+		{"thing": "sacks", "at": [-7.3, -1.6], "faces": 80, "how": {"count": 2}},
+		{"thing": "stump", "at": [6.9, 6.0], "faces": 0}
+	],
+	"beds": [
+		{"line": [[-4.1, -6.9], [-1.5, -6.7], [1.0, -7.3]], "wide": [1.0, 1.5, 1.2], "rim": "none", "rows": [{"plant": "sweet_pea", "gap": 0.3}, {"plant": "beans", "gap": 0.4}]},
+		{"line": [[-4.4, -9.1], [-1.6, -9.3], [0.9, -9.0]], "wide": [1.2, 1.6, 1.1], "rim": "none", "rows": [{"plant": "beans", "gap": 0.36}, {"plant": "tansy", "gap": 0.35}, {"plant": "tansy", "gap": 0.4, "from": 0.3}]}
+	],
+	"patches": [
+		{"plant": "tansy", "at": [3.4, 3.5], "size": [2.6, 0.8], "gap": 0.36, "strays": 0.3},
+		{"plant": "nettle", "at": [12.0, -10.4], "size": [2.0, 1.9], "gap": 0.33, "strays": 0.2},
+		{"plant": "yarrow", "at": [-8.4, 5.4], "size": [2.2, 3.0], "gap": 0.4, "strays": 0.4}
+	],
+	"stands": {"gate": [0.4, 9.8], "door": [-0.5, 6.2], "yard": [8.6, 4.3], "garden": [-1.6, -5.0], "back": [4.6, -5.0], "hens": [6.0, -4.5]}
+}

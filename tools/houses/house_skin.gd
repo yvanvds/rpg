@@ -16,7 +16,7 @@ const SHADES := 4
 const ALL := SEEN | SOLID | SHADES
 ## Metres that the texture of a surface is wide.
 const TILES := {"limewash": 2.6, "ochre": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
-		"sail": 1.7, "clay": 2.6, "tar": 2.4, "reed": 2.5, "enamel": 2.6, "blue": 2.6, "green": 2.6, "rose": 2.6, "marble": 1.6, "ashlar": 2.6, "cut": 1.6,
+		"sail": 1.7, "clay": 2.6, "tar": 2.4, "reed": 2.5, "enamel": 2.6, "blue": 2.6, "green": 2.6, "rose": 2.6, "marble": 1.6, "ashlar": 2.6, "cut": 1.6, "red": 2.6, "grey": 2.6, "gold": 2.6,
 		# And what stands round a house (tools/plots/).
 		"straw": 1.15, "hay": 1.15, "dark": 0.8, "bark": 0.9, "wicker": 0.5, "soil": 1.6, "matte": 1.0, "cloth": 1.0, "shiny": 1.0, "water": 2.0}
 ## The textures with boards in them: how many there are across it, and where the first begins. A board that is built is one of those.

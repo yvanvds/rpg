@@ -41,6 +41,10 @@ const THINGS := {
 	"wall_wheel": "wall", "tyre_pit": "lies", "bench_wagon": "up", "seasoning": "up", "sheeted": "lies", "bean_spokes": "up", "horse_sling": "up", "sandbox": "lies", "pony_bones": "up", "leg_tub": "up", "bottle_sill": "wall",
 	"lime_kiln": "up", "lime_pit": "lies", "sill_stack": "up", "doorstep": "lies", "garden_stone": "lies", "height_pole": "up", "skull_board": "up", "seesaw": "up", "tree_bench": "up",
 	"wall_clock": "wall", "hour_bed": "lies", "striking_pump": "up", "tall_table": "up",
+	# What those have who reap the wheat (plot_row.gd).
+	"barn_table": "up", "skittles": "lies", "wall_board": "wall", "blank_sign": "up", "last_sheaf": "wall", "hop_wall": "wall", "bench_stack": "up", "wall_sickles": "wall", "straw_seam": "wall", "pigsty": "up", "riding_barrel": "up", "flails": "up",
+	"hen_course": "lies", "hat_stack": "lies", "rope_wheel": "up", "wall_collars": "wall", "drying_hats": "up", "bared_bales": "wall", "plough": "up", "oak_threshold": "lies", "wall_key": "wall",
+	"chaff": "lies", "thresh_rows": "lies", "winnow_sheet": "up",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",

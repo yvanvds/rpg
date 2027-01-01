@@ -63,6 +63,11 @@ func build() -> void:
 	if plan.how("house", "small_door", "") != "":
 		_cut_small_door(plan.how("house", "small_door", ""))
 	_nail_shoes(int(plan.how("house", "shoes", 0)), plan.how("house", "shoes_hang", "up"))
+	if plan.how("house", "door_patch", "") != "":
+		_patch_door(plan.how("house", "door_patch", ""))
+	if plan.how("house", "porch_paint", "") == "hall":
+		for porch in plan.porches:
+			_gild_porch(porch)
 
 
 func _astray(most: float) -> float:
@@ -611,6 +616,60 @@ func _cut_small_door(paint: String) -> void:
 			leaf.box("inside/iron", foot + how[1] * -wide * 0.24 + UP * high * (0.5 + 0.3 * side) + out * 0.036, basis, Vector3(wide * 0.5, 0.03, 0.012), HouseSkin.SEEN)
 		leaf.box("inside/timber", foot + UP * (high + 0.035) + out * 0.025, basis, Vector3(wide + 0.13, 0.055, 0.065), HouseSkin.SEEN, 0.0, 0)
 		leaf.lathe("inside/brass", foot + how[1] * wide * 0.36 + UP * high * 0.52 + out * 0.034, [Vector2(0.012, 0.0), Vector2(0.012, 0.02), Vector2(0.03, 0.035), Vector2(0.026, 0.055), Vector2(0.0, 0.062)], 10, out)
+
+
+## A piece of another door, [param paint] (HouseSkin.TILES), over the hole in this one: three boards of what was left, each as long as it was (#571).
+func _patch_door(paint: String) -> void:
+	for door: Dictionary in shape.doors:
+		if door.opening != plan.front_door:
+			continue
+		var opening: HousePlan.Opening = door.opening
+		var how := _way_of(opening)
+		var leaf: HouseSkin = door.skin
+		var into := how[2] * (-1.0 if (opening.into == 0) == (how[2].x + how[2].z > 0.0) else 1.0)
+		var out := -into
+		var middle := how[0] + how[1] * (opening.middle + opening.wide * 0.1) + into * (opening.thick / 2.0 - 0.06 - 0.012) + UP * (opening.y + opening.high * 0.36)
+		var basis := Basis(how[1], UP, how[1].cross(UP)) * Basis(Vector3.BACK, 0.09)
+		for i in 3:
+			var high: float = [0.52, 0.6, 0.44][i]
+			var at := middle + basis * Vector3((i - 1) * 0.168, [0.02, -0.03, 0.05][i], 0.0) + out * 0.014
+			leaf.box("inside/" + paint, at, basis, Vector3(0.163, high, 0.026), HouseSkin.SEEN, 0.0, 1)
+			for side: float in [-1.0, 1.0]:
+				leaf.box("inside/iron", at + basis * Vector3(0.02 * side, side * (high / 2.0 - 0.07), 0.0) + out * 0.014, basis, Vector3(0.02, 0.02, 0.008), HouseSkin.SEEN)
+
+
+## What is gold on a porch that is grey (#571): a ball on each post and on its peak, and a band along its beam.
+func _gild_porch(porch: HousePlan.Porch) -> void:
+	skin.bender.goes_out = false
+	skin.hand = porch.hand
+	var ground := porch.rect
+	var plate: float = HousePlan.PLINTH + shape.PORCH_PLATE
+	var front := ground.end.y - 0.14
+	for x: float in [ground.position.x + 0.14, ground.end.x - 0.14]:
+		for band: float in [0.62, 2.2]:
+			skin.box("outside/gold", Vector3(x, HousePlan.PLINTH + band, front), Basis.IDENTITY, Vector3(0.25, 0.06, 0.25), HouseSkin.SEEN)
+		skin.lathe("outside/gold", Vector3(x, plate + 0.02, ground.end.y + 0.13), [Vector2(0.0, 0.0), Vector2(0.035, 0.01), Vector2(0.03, 0.03), Vector2(0.055, 0.06), Vector2(0.062, 0.095), Vector2(0.045, 0.135), Vector2(0.0, 0.155)], 12, Vector3.BACK)
+	skin.box("outside/gold", Vector3(ground.get_center().x, plate + 0.03, front + 0.1), Basis.IDENTITY, Vector3(ground.size.x + 0.02, 0.045, 0.02), HouseSkin.SEEN)
+	skin.bender.goes_out = true
+
+
+## What the chimney ends in of those who had no stone for one: "barrel" without its bottoms, or a "turf" one with a pot on it (#571). [param head] is where it ends; returns where the smoke comes out.
+func cap_chimney(what: String, head: Vector3, radius: float) -> Vector3:
+	var leans := Basis(Vector3.BACK, 0.07) * Basis(Vector3.RIGHT, -0.05)
+	if what == "turf":
+		skin.lathe("outside/mortar", head - UP * 0.12, [Vector2(radius * 0.9, 0.0), Vector2(radius * 0.72, 0.11), Vector2(0.2, 0.16), Vector2(0.0, 0.16)], 12)
+		skin.lathe("outside/clay", head - UP * 0.02, [Vector2(0.17, 0.0), Vector2(0.2, 0.05), Vector2(0.235, 0.2), Vector2(0.215, 0.34), Vector2(0.17, 0.42), Vector2(0.21, 0.47), Vector2(0.21, 0.5), Vector2(0.15, 0.5), Vector2(0.14, 0.38), Vector2(0.0, 0.36)], 14, leans * UP, 0.3)
+		return head + leans * UP * 0.55
+	var foot := head - UP * 0.32
+	var size := (radius + 0.09) / 0.27
+	var staves: Array[Vector2] = []
+	for one: Vector2 in [Vector2(0.27, 0.0), Vector2(0.33, 0.22), Vector2(0.35, 0.45), Vector2(0.33, 0.68), Vector2(0.27, 0.9), Vector2(0.235, 0.9), Vector2(0.235, 0.7), Vector2(0.0, 0.68)]:
+		staves.append(one * Vector2(size, 1.0))
+	skin.lathe("outside/boards", foot, staves, 14, leans * UP, 0.25)
+	for y: float in [0.08, 0.29, 0.62, 0.81]:
+		var round := (0.27 + 0.08 * sin(PI * y / 0.9)) * size
+		skin.lathe("outside/iron", foot + leans * UP * y, [Vector2(round + 0.002, -0.028), Vector2(round + 0.013, -0.024), Vector2(round + 0.013, 0.024), Vector2(round + 0.002, 0.028)], 14, leans * UP)
+	return foot + leans * UP * 0.95
 
 
 ## Barrels, under the stair on the outside.

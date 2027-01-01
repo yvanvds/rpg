@@ -1,5 +1,5 @@
 {
-	"_comment": "How Goldthorpe lies (#505; the format is in docs/design/towns.md, \"How a town is laid out\"; who lives where, and why, is in docs/towns/goldthorpe.md). The pound for stray cattle came first, and it is still what everything opens on to: wide where the north road and the east road bring the carts, and narrow at the other end, where the toll-keeper can see who leaves. Round it stand the inn, the saddler, the tailor, the baker and who lives from scales and bets, each where there was still room, and no two of them in one line. The smithy is where the east road comes in, with a road between it and everybody's thatch. From the neck of the Pound the good lane climbs to the Hall, whose servants live below its gate and behind its stables, and the other lane goes down to the brook. The mill has the highest ground and nobody beside it. West of the Pound the Row begins, low and out of sight of the Hall: its lane is there, and so are those to the brook and to the track, but the sixteen houses on them are still to come (the issues that go on with #505 say which and where), and until then the wheat comes up to them. It is a town without hedges and with one tree that matters, which stands at the inn.",
+	"_comment": "How Goldthorpe lies (#505; the format is in docs/design/towns.md, \"How a town is laid out\"; who lives where, and why, is in docs/towns/goldthorpe.md). The pound for stray cattle came first, and it is still what everything opens on to: wide where the north road and the east road bring the carts, and narrow at the other end, where the toll-keeper can see who leaves. Round it stand the inn, the saddler, the tailor, the baker and who lives from scales and bets, each where there was still room, and no two of them in one line. The smithy is where the east road comes in, with a road between it and everybody's thatch. From the neck of the Pound the good lane climbs to the Hall, whose servants live below its gate and behind its stables, and the other lane goes down to the brook. The mill has the highest ground and nobody beside it. West of the Pound the Row begins, low and out of sight of the Hall: its lane is there, and so are those to the brook and to the track, with the threshing floor at its far side, where the wind comes from the sea. Of its houses the five at the near end are built; those at its far end, and the ones along the brook, are still to come (the issues that go on with #505 say which and where), and until then the wheat comes up to them. It is a town without hedges and with one tree that matters, which stands at the inn.",
 	"streets": [
 		{"id": "north_road", "line": [[-4966, 2613], [-4966, 2626], [-4969, 2640], [-4967, 2656], [-4962.5, 2671], [-4964, 2686], [-4970, 2698], [-4974, 2708]], "width": 4.4, "surface": "earth"},
 		{"id": "east_road", "line": [[-4871, 2695], [-4884, 2697], [-4897, 2703], [-4911, 2706], [-4925, 2711], [-4938, 2710], [-4951, 2714], [-4962, 2717], [-4972, 2716]], "width": 4.2, "surface": "earth"},
@@ -29,6 +29,9 @@
 		{"_comment": "The one that the town goes over, on the day of the race.", "from": [-4982.5, 2934.5], "to": [-4983, 2943]},
 		{"_comment": "The Row's.", "from": [-5066, 2940], "to": [-5067, 2952.4]}
 	],
+	"plots": [
+		{"_comment": "The threshing floor of the Row (#571), to the west of it, as that is where the wind comes from. The Hall gets the corn and the Row gets the chaff.", "id": "threshing_floor", "plot": "goldthorpe_threshing_floor", "at": [-5132, 2740], "faces": 270}
+	],
 	"houses": [
 		{"house": "bellwether", "at": [-4991, 2694.5], "faces": 170},
 		{"house": "thimblerigg", "at": [-5014.2, 2707.4], "faces": 116},
@@ -48,7 +51,12 @@
 		{"house": "drench", "at": [-4918.5, 2728], "faces": 2},
 		{"house": "deepmortar", "at": [-4885.5, 2716], "faces": 287},
 		{"house": "quennell", "at": [-4967, 2789], "faces": 38},
-		{"house": "fidgewheel", "at": [-4947, 2753.5], "faces": 172}
+		{"house": "fidgewheel", "at": [-4947, 2753.5], "faces": 172},
+		{"house": "maltby", "at": [-5041.3, 2731.5], "faces": 190},
+		{"house": "swathe", "at": [-5040.1, 2760.2], "faces": 328},
+		{"house": "tillotson", "at": [-5065, 2735.5], "faces": 305},
+		{"house": "sparrow", "at": [-5078.5, 2762], "faces": 58},
+		{"house": "yelm", "at": [-5105.4, 2752.2], "faces": 20}
 	],
 	"things": [
 		{"_comment": "Where the cattle were watered that gave the Pound its name.", "thing": "horse_pump", "at": [-4990.6, 2729.6], "faces": 62},
@@ -119,6 +127,8 @@
 		{"id": "goldthorpe_hall", "name": "Goldthorpe, before the gate of the Hall", "at": [-4903, 2826], "looks": 42},
 		{"id": "goldthorpe_headland", "name": "Goldthorpe, on the Headland, below the Hall", "at": [-4918, 2962], "looks": 20},
 		{"id": "goldthorpe_brook", "name": "Goldthorpe, at the bridge of the brook lane", "at": [-4982, 2925], "looks": 352},
-		{"id": "goldthorpe_row", "name": "Goldthorpe, from the Row's lane", "at": [-5060, 2754], "looks": 72}
+		{"id": "goldthorpe_row", "name": "Goldthorpe, from the Row's lane", "at": [-5060, 2754], "looks": 72},
+		{"id": "goldthorpe_row_middle", "name": "Goldthorpe, in the Row, between the Sparrows and the Yelms", "at": [-5086, 2743.5], "looks": 205},
+		{"id": "goldthorpe_threshing_floor", "name": "Goldthorpe, on the threshing floor of the Row", "at": [-5134.5, 2733], "looks": 130}
 	]
 }

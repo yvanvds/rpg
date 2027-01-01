@@ -15,6 +15,8 @@ const KINDS := {
 	"parts": {"high": 0.2, "thick": 0.3, "stops": false},
 	# Of a trade (#569).
 	"wheels": {"high": 0.95, "thick": 0.12, "stops": true}, "dry_wall": {"high": 0.9, "thick": 0.44, "stops": true}, "hands": {"high": 0.55, "thick": 0.05, "stops": true},
+	# Of the Row (#571).
+	"bales": {"high": 0.8, "thick": 0.56, "stops": true}, "leaning": {"high": 1.0, "thick": 0.3, "stops": true},
 }
 ## And of gates.
 const GATES := {"wattle": true, "pickets": true, "boards": true, "bars": true, "iron": true, "gap": false}
@@ -755,3 +757,68 @@ func _edge_hands(track: Track, high: float, _how: Dictionary) -> void:
 			var along := _flat3(track.way(s))
 			_hand(foot, (UP + along * off(0.34)).normalized(), high * rng.randf_range(0.62, 1.04), side, rng.randi() % 4, BRASS if rng.randf() < 0.45 else IRON)
 			s += rng.randf_range(0.11, 0.2)
+
+
+# -- Of the Row (#571) ---------------------------------------------------------------------
+
+## Bales of straw, one or two high as they were put down last, and some were taken again.
+func _edge_bales(track: Track, high: float, _how: Dictionary) -> void:
+	const TALL := 0.38
+	for row in maxi(1, roundi(high / TALL)):
+		var s := rng.randf() * 0.4 * row
+		while s < track.long - 0.45:
+			var long := rng.randf_range(0.76, 0.98)
+			var middle := s + long / 2.0
+			s += long + (rng.randf_range(0.03, 0.3) if rng.randf() < 0.4 else 0.02)
+			if row > 0 and _sway(middle * 0.7, 2.0) > 0.12:
+				continue
+			var way := _flat3(track.way(middle))
+			var side := _flat3(track.aside(middle))
+			var turned := Basis(way, UP, side) * Basis.from_euler(Vector3(off(0.06), off(0.15), off(0.05)))
+			var at := _on(track.at(middle) + track.aside(middle) * off(0.07), TALL * (0.5 + 0.95 * row) - 0.05)
+			var size := Vector3(long, TALL * rng.randf_range(0.9, 1.1), rng.randf_range(0.46, 0.56))
+			lump(STRAW, at, size, 0.16, 0.07, turned)
+			for x: float in [-0.22, 0.2]:
+				var path := PackedVector3Array()
+				for k in 13:
+					var turn := TAU * k / 12.0
+					var out := Vector2(cos(turn), sin(turn))
+					var far := 1.0 / pow(pow(absf(out.x), 3.2) + pow(absf(out.y), 3.2), 1.0 / 3.2)
+					path.append(at + turned * Vector3(x * long + 0.02 * sin(turn), out.y * far * size.y * 0.5, out.x * far * size.z * 0.5))
+				pole(ROPE, path, [0.011, 0.011], 4, false)
+			for end: float in [-1.0, 1.0]:
+				tuft(STRAW, at + turned * Vector3(end * long * 0.47, 0, 0), turned * Vector3(end, -0.1, 0), 0.15, 10, 0.12)
+			tuft(STRAW, at + side * off(0.4) + UP * (0.02 - TALL * 0.4), side + off3(0.5), 0.26, 8, 0.15)
+
+
+## Hurdles of hazel that lean on each other and on a stake here and there, as each was put where the last one had begun to fall.
+func _edge_leaning(track: Track, high: float, _how: Dictionary) -> void:
+	var s := 0.0
+	var falls := 0.24
+	while s < track.long - 0.3:
+		var long := minf(rng.randf_range(1.15, 1.65), track.long - s)
+		var tall := high * rng.randf_range(0.82, 1.1)
+		falls = clampf(-falls + off(0.12), -0.42, 0.42) if rng.randf() < 0.6 else falls * 0.8
+		var tip := off(0.07)
+		var from := s
+		var put := func(along: float, up: float, out := 0.0) -> Vector3:
+			var at := minf(from + along, track.long)
+			return _on(track.at(at) + track.aside(at) * (falls * up + out), up * (1.0 - 0.3 * falls * falls) + tip * (along / long - 0.5) * 2.0)
+		var stakes := 5
+		for k in stakes:
+			var along := 0.06 + (long - 0.12) * k / (stakes - 1.0)
+			stick(put.call(along, -0.12), put.call(along + off(0.02), tall + 0.06), 0.019, 0.015, BARK, 5, 0.4)
+		var rows := ceili((tall - 0.12) / 0.075)
+		for row in rows:
+			if rng.randf() < 0.07:
+				continue
+			var path := PackedVector3Array()
+			for k in stakes:
+				path.append(put.call(0.02 + (long - 0.04) * k / (stakes - 1.0), 0.12 + row * 0.075 + off(0.012), 0.02 if (k + row) % 2 else -0.02))
+			pole(WICKER, path, [0.017, 0.012], 4, false)
+		if absf(falls) > 0.2:
+			# What keeps it up.
+			var at := minf(s + long * 0.55, track.long)
+			var prop := track.at(at) + track.aside(at) * signf(falls) * (absf(falls) + 0.28)
+			stick(_on(prop, -0.2), put.call(long * 0.55, tall * 0.8), 0.028, 0.022, BARK, 6, 0.5)
+		s += long * rng.randf_range(0.9, 1.0)

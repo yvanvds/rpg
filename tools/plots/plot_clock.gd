@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_trades.gd"
+extends "res://tools/plots/plot_row.gd"
 ## The clock that a gnome puts at a race track, which times a lap by itself (#580; docs/design/plots.md, "The gnome's clock"), and what goes with it: the posts with an ear by which it knows that somebody passes, and the line
 ## that one starts from. scripts/world/lap_clock.gd makes it go; the parts that it moves are made here, each with the name that it has there.
 

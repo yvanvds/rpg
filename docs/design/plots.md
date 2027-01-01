@@ -76,6 +76,7 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   something that isn't there yet, which lie on the ground in a line.
 - **By who has a trade** (#569): `wheels` on end and half in the ground, each tied to the next; a `dry_wall`, without mortar and without a stone that moves, level along its top; and the `hands` of clocks on a rail.
   `rails` can be `chewed`, where horses have stood and waited, and of `pickets` one board can hang on a single nail, so many metres along (`aside`), for who doesn't use the gate.
+- **Of what was there** (#571): `bales` of straw, which stand otherwise each week, and hurdles that are `leaning`, each on the last one.
 
 It follows the ground, step by step, and goes into it.
 
@@ -242,6 +243,17 @@ Along Goldthorpe's east road and the lane behind it (#569) five households work 
 - **The school**: a `height_pole`, a `skull_board`, a `seesaw`, and a `tree_bench` round a pear that is too thin for it yet.
 - **The clockmakers**: a `wall_clock` goes as the clock of the world does (`ahead`: how many hours later it is where it shows the time of), or stands still at an hour (`stopped`); [`ClockHands`](../../scripts/world/clock_hands.gd) turns its hands.
   A flower bed as a dial (`hour_bed`), a pump that strikes (`striking_pump`), and for customers a `tall_table`, twice as high as they need themselves.
+
+### The Row
+
+Where the reapers of Goldthorpe live (#571) nothing was bought to stand in a yard. What is new for them is in `tools/plots/plot_row.gd`.
+
+- **The alehouse**: a `barn_table` is a barn door on two barrels; the `skittles` are nine other things; a `blank_sign` hangs on a post by the lane with nothing on it; on a `wall_board` somebody counts, and paints the last number over; and along a `hop_wall` grows what the beer is thin in.
+- **Who leads the reapers**: `wall_sickles`, so many along a wall, each on a nail of its own; benches in a `bench_stack` for one evening a year; and a `pigsty`.
+- **Who practises**: a `riding_barrel` on ropes, a `hen_course`, and `flails` that lean where somebody dropped them.
+- **Who works in straw**: `hat_stack`s, `drying_hats`, `wall_collars`, a `rope_wheel`, and a wall where the lime has come off the bales (`bared_bales`).
+- **Who had a farm**: an `oak_threshold` from a wider door, over which one steps to go in, a `plough`, and a `wall_key` beside the door.
+- **The threshing floor** of all of them: what was threshed lies in `thresh_rows` that are no two as long, by a `winnow_sheet`. `chaff` lies thicker where the wind drops it, so each yard of the Row can have some, less the farther off it is.
 
 **No yard has all that it could have.** What lies about says what somebody does; a third thing of the same kind says nothing more.
 

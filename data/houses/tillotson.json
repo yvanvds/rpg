@@ -1,0 +1,12 @@
+{
+	"_comment": "The Key: two low rooms of clay and straw, put up in a week of October, 37 years ago. (#571; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/tillotson.scn from it.",
+	"town": "goldthorpe",
+	"household": "tillotson",
+	"seed": 6043,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "ochre": 0.05, "hearth": "clay", "hearth_side": "left", "crooked": 1.0},
+		"kitchen": {"deep": 4.7, "long": 6.0, "pitch": 1.3, "walls": 2.7, "eaves": 0.6, "chimney": "turf", "ends": {"left": "hip", "right": "half_hip"}, "inner": "clay", "base": 0.8},
+		"back_room": {"deep": 3.1, "long": 4.6}
+	}
+}

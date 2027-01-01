@@ -16,6 +16,7 @@ extends GutTest
 const GenerateHouses := preload("res://tools/generate_houses.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseShape := preload("res://tools/houses/house_shape.gd")
+const HouseRoof := preload("res://tools/houses/house_roof.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseHand := preload("res://tools/houses/house_hand.gd")
 const HouseStones := preload("res://tools/houses/house_stones.gd")
@@ -1431,3 +1432,53 @@ func test_the_end_of_a_house_is_closed_where_the_floor_upstairs_does_not_go_so_f
 			assert_false(hit.is_empty(), "one sees through it at %s" % place)
 			if not hit.is_empty():
 				assert_lt(absf(hit.position.x - place.x), 0.6, "its wall is at its end, at %s" % place)
+
+
+# What the houses of the Row brought (#571).
+
+
+## The top of all that is built of [param name], which is INF under everything when there is none of it.
+func _top_of(shape: HouseShape, name: String) -> float:
+	var vertices := Array(shape.skin.surfaces[name].vertices) if shape.skin.surfaces.has(name) else []
+	return vertices.reduce(func(most: float, at: Vector3) -> float: return maxf(most, at.y), -INF)
+
+
+func test_a_roof_with_layers_is_thicker_and_its_chimney_comes_out_over_it() -> void:
+	var of := func(built: Dictionary) -> HouseShape: return HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"deep": 5.0}.merged(built)}), SEED)
+	var one: HouseShape = of.call({})
+	var four: HouseShape = of.call({"layers": 4})
+	assert_almost_eq(_top_of(four, "outside/thatch") - _top_of(one, "outside/thatch"), 3.0 * HouseRoof.THICK, 0.15)
+	assert_gt(_top_of(four, "outside/stone"), _top_of(four, "outside/thatch"), "its chimney")
+	# What is under it is as it was: a loft gets no lower, and it is laid on the same rafters.
+	var ridge := one.plan.blocks[0].rect.get_center()
+	assert_almost_eq((four._roof_of[four.plan.blocks[0]] as HouseRoof).under(ridge), (one._roof_of[one.plan.blocks[0]] as HouseRoof).under(ridge), 0.01)
+
+
+func test_who_had_no_stone_built_a_chimney_of_something_else() -> void:
+	var of := func(style: String) -> HouseShape: return HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"chimney": style}}), SEED)
+	for made: Array in [["turf", "outside/turf", "outside/clay"], ["barrel", "outside/mortar", "outside/boards"]]:
+		var shape: HouseShape = of.call(made[0])
+		var ridge := _top_of(shape, "outside/thatch")
+		assert_gt(_top_of(shape, made[1]), ridge, "%s goes over the ridge" % made[0])
+		assert_gt(_top_of(shape, made[2]), _top_of(shape, made[1]) - 0.1, "%s: what is on top of it" % made[0])
+		assert_lt(_top_of(shape, "outside/stone"), ridge, "%s: no stone" % made[0])
+		assert_gt(shape.smokes[-1].y, _top_of(shape, made[1]), "%s: the smoke comes out at the top" % made[0])
+
+
+func test_a_door_gets_a_patch_and_a_ridge_a_horse_of_straw() -> void:
+	var patched := HouseShape.new(HousePlan.of(SMALL, SEED, {"house": {"door_patch": "red"}, "room": {"straw_horse": 1.0}}), SEED)
+	for door: Dictionary in patched.doors:
+		assert_eq((door.skin as HouseSkin).surfaces.has("inside/red"), door.opening == patched.plan.front_door)
+	var plain := HouseShape.new(HousePlan.of(SMALL, SEED), SEED)
+	assert_between(_top_of(patched, "outside/reed") - _top_of(plain, "outside/thatch"), 0.8, 2.0, "it stands on the ridge")
+	assert_false(plain.skin.surfaces.has("outside/reed"))
+
+
+func test_a_porch_in_the_colours_of_the_hall_is_grey_and_gold() -> void:
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "porch", "years_ago": 1, "side": "front", "against": "room", "rooms": []}]
+	var of := func(built: Dictionary) -> HouseShape: return HouseShape.new(HousePlan.of(history, SEED, {"house": built}), SEED)
+	var plain: HouseShape = of.call({})
+	var painted: HouseShape = of.call({"porch_paint": "hall"})
+	for name: String in ["outside/grey", "outside/gold"]:
+		assert_eq([plain.skin.surfaces.has(name), painted.skin.surfaces.has(name)], [false, true], name)
+	assert_lt(painted.skin.surfaces["outside/timber"].vertices.size(), plain.skin.surfaces["outside/timber"].vertices.size(), "its timber has been painted, and that of the house not")

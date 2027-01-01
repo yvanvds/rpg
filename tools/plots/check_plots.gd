@@ -260,7 +260,7 @@ static func _is_on(line: PackedVector2Array, box: AABB) -> bool:
 
 ## Whether [param solid] is planks of a deck that are not above [param high]: its rail is no floor.
 static func _is_floor(one: Dictionary, solid: Dictionary, high: float) -> bool:
-	return one.thing == "deck" and _box(one, solid).end.y < high
+	return one.thing in ["deck", "oak_threshold"] and _box(one, solid).end.y < high
 
 
 ## [param ground] is what the corners of its foot stand on. Those may stick out over the edge of a deck, but its middle may not: that stands on [param planks], which say how high it is without any room beside a deck.

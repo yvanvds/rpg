@@ -420,6 +420,20 @@ func test_a_board_hangs_aside_and_a_rail_is_chewed() -> void:
 	assert_lt(thinnest.call(edge.call("rails", {"chewed": true})), 0.08)
 
 
+## Of the Row (#571): what is in front of a door to be stepped over can be stepped over, and both of its edges stop who walks into them.
+func test_a_threshold_is_a_step_and_bales_and_hurdles_are_an_edge() -> void:
+	var top := func(stuff: PlotEdges) -> float: return stuff.solids.reduce(func(most: float, one: Dictionary) -> float: return maxf(most, (one.at as Transform3D).origin.y + (one.size as Vector3).y / 2.0), -INF)
+	var threshold := PlotEdges.new(7)
+	threshold.ground = func(_at: Vector2) -> float: return 0.0
+	threshold.make("oak_threshold", {"wide": 2.1})
+	assert_between(top.call(threshold), 0.05, 0.2)
+	for kind: String in ["bales", "leaning"]:
+		var stuff := PlotEdges.new(7)
+		stuff.ground = func(_at: Vector2) -> float: return 0.0
+		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(2, 0.4), Vector2(5, 0)]), {})
+		assert_gt(top.call(stuff), 0.5, kind)
+
+
 ## Over the water (#500): a deck is the floor for what stands on it, what floats lies on the water, and the piles and the steps go down into the lake.
 func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> void:
 	var fisher := {"household": "madder", "house": "sallow", "water": -0.55,

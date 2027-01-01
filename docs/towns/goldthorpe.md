@@ -6,7 +6,8 @@ who sleeps where, what stands in the yards. A test checks that names and ages he
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **The
 middle of the town is built** (#505): all its streets, [the Pound](../design/towns.md#a-town-with-a-square), the Hall and 13 more
 houses round it, and so are the five trades of the east road (#569): the Felloes, the Drenches, the Deepmortars, the Quennells and
-the Fidgewheels. Nobody lives in any of them yet. The other 16 still have to come: who lives by the brook and at the track (#570), and the whole Row (#571). [The
+the Fidgewheels. And so is the near half of the Row (#571): the Maltbys, the Swathes, the Sparrows, the Yelms and the Tillotsons, with the threshing floor.
+Nobody lives in any of them yet. The other 11 still have to come: who lives by the brook and at the track (#570), and the far end of the Row (#579). [The
 wheat](../design/world-building.md#open-wheat) is there too (#503). These people are Claude's proposal, and
 the owner hasn't judged them yet.
 
@@ -517,6 +518,14 @@ stand. He sleeps in seats 14 to 19.
 The lane where the reapers live, at the low end, where the wind brings the chaff down. It was
 straight once. Each house has come forward a little when nobody looked.
 
+Nobody here had much to build with, so they built of what there was: barrels, sods, bales, straw.
+The yellow has nearly washed out of the walls. No two have run out of the same thing.
+
+**The threshing floor** is of all of them, and at the end of the lane where the wind comes in from
+the sea. It is of clay that forty people have beaten hard with their feet. On an evening with wind
+they throw up what they have threshed. The wheat comes down where it was, and the chaff comes down
+in the Row.
+
 ### The Maltbys
 
 *Getting by. The Stubble, the alehouse of the Row. Long and low, under straw that has gone grey.*
@@ -530,7 +539,13 @@ second glass, and they have never asked themselves whether he would have liked t
 
 *The house* was a window through which beer was sold. One wet harvest the reapers all came in, and
 they have never quite left. In the brewhouse, which was made from the first stand, one bench still
-says FAMILY ONLY.
+says FAMILY ONLY. Its chimney is made of barrels, one on the other, and the top one has lost its
+bottom. One board of the front door is red, and is of another door.
+
+*Round it* stand two barn doors on barrels, which are the tables. One plays skittles with nine
+things that aren't skittles. On the wall it says how long ago THE LAST HARVEST was that they were
+paid for in full, and the number has been painted over a few times. The sign hangs on a post by the
+lane, and nothing is on it. Everybody knows where it is, and the steward never asked.
 
 ### The Swathes
 
@@ -544,6 +559,10 @@ point out where the door was. **Rollo** (20) is for asking twice as much. He is 
 and always at the wrong moment. **Fern** (16) sings in front of the line, for the pace.
 
 *The house* had to hold forty people on one evening a year, standing. Then they wanted to sit.
+
+*Round it* hang forty sickles along the wall, under the eaves: eleven in front, and the rest at the
+back, where there was more wall. The benches are piled up until August. Lavinia has a sty of her
+own behind the house, with a view of the lane, and somebody who listens.
 
 ### The Coulters
 
@@ -575,7 +594,11 @@ first of the Row to read a whole book. It is about drains, and she has reached t
 (9) is keeping himself small for the races, and sleeps with a brick on his head.
 
 *The house* stands on a place that they were given for as long as they worked. They took it to mean
-for ever.
+for ever. The porch is grey and gold, as all is at the Hall. The paint was left over from the stand, and
+makes the rest of the house look older.
+
+*Round it* each of them practises something. There is a barrel on ropes with a saddle on it, and a
+course with jumps as high as a hen. The hens don't see what it is for.
 
 ### The Yelms
 
@@ -590,7 +613,11 @@ asleep both times.
 
 *The house* has a roof that is thicker than the walls are high. The rope walk bends, since there was
 a tree. The walls of the bedroom are bales. They have been meaning to put in real ones, but it's so
-warm.
+warm. Each time the roof leaked, they laid a new one over it. That makes four. On the ridge stands a
+horse of straw, which looks like Esmond.
+
+*Round it* stand hats, on stacks that are higher than whoever will wear them, and buckets of water,
+since everything here burns.
 
 ### The Tillotsons
 
@@ -606,7 +633,11 @@ by three people who had been there. **Bess** (22) wants a field. She has said it
 Stubble, and it became so quiet that one heard the beer.
 
 *The house* was put up in a week, in October, 37 years ago. Reuben hadn't wanted a hearth in it, as
-they weren't going to stay. Somebody built it in the night.
+they weren't going to stay. Somebody built it in the night, and its chimney is still of sods.
+
+*Round it* everything was brought along: a threshold of oak from a wider door, a plough that has
+nothing to plough, and the key on its nail. The house stands with its back to the lane. One sees from
+the bench what one sees from the door, and that is the wheat.
 
 ### The Mudges
 

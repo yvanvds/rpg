@@ -51,6 +51,7 @@ const STACKS := {
 	"": {"size": Vector2.ONE}, "fat": {"size": Vector2(1.5, 1.45), "over": 0.15}, "wide": {"size": Vector2(1.55, 1.0)}, "tall": {"size": Vector2(0.8, 0.95), "over": 0.9}, "narrow": {"size": Vector2(0.6, 0.72), "over": 0.6, "leans": 0.0},
 	"leaning": {"size": Vector2(0.85, 0.95), "over": 0.35, "leans": 3.2}, "cowl": {"size": Vector2(0.85, 0.95), "over": 0.1, "leans": 0.3}, "round": {"round": 0.58, "over": 0.1, "leans": 0.5},
 	"clay": {"round": 0.42, "over": -0.25, "leans": 1.6, "of": "clay"}, "stork": {"size": Vector2(0.9, 0.95), "over": 0.15, "leans": 0.6}, "teacup": {"round": 0.13, "over": -0.45, "leans": 2.0, "of": "clay"},
+	"barrel": {"round": 0.27, "over": 0.1, "leans": 0.9, "of": "clay"}, "turf": {"round": 0.44, "over": -0.3, "leans": 1.3, "of": "turf"},
 }
 
 ## How far before an older outer wall the plaster of a newer room is: what is on that wall comes out so far.
@@ -190,7 +191,11 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 		_build_opening(plan.openings[i])
 	skin.begin("the rest")
 	for porch in plan.porches:
+		var is_painted: bool = plan.how("house", "porch_paint", "") == "hall"
+		if is_painted:
+			skin.instead = {"outside/timber": "outside/grey"}
 		_build_porch(porch)
+		skin.instead = {}
 	if not _has_porch(plan.front_door):
 		_build_step(plan.front_door)
 	for opening in plan.openings:
@@ -716,7 +721,7 @@ func _build_stack(hearth: HousePlan.Hearth) -> void:
 	var ridge := block.rect.get_center()
 	var to_ridge := Vector2(0.0, signf(ridge.y - from.y)) if is_x else Vector2(signf(ridge.x - from.x), 0.0)
 	var start := block.plate - 0.2
-	var end := block.plate + block.pitch * (block.rect.size.y if is_x else block.rect.size.x) / 2.0 + HouseRoof.CLEAR + HouseRoof.THICK + STACK_OVER + float(style.get("over", 0.0))
+	var end := block.plate + block.pitch * (block.rect.size.y if is_x else block.rect.size.x) / 2.0 + HouseRoof.CLEAR + HouseRoof.THICK + STACK_OVER + float(style.get("over", 0.0)) + roof.more(ridge)
 	var goes := 0.4
 	if block.is_lean() or plan.blocks.any(func(other: HousePlan.Block) -> bool: return other.host == block and other.outer().grow(0.6).intersects(base)):
 		# Beside a higher wall it goes straight up.
@@ -788,7 +793,10 @@ func _build_stack(hearth: HousePlan.Hearth) -> void:
 				return [rings[i].lerp(rings[i + 1], t), sizes[i].lerp(sizes[i + 1], t)]
 		return [rings[-1], sizes[-1]]
 	if round_of > 0.0:
-		_build_round_stack(rings, sizes, tall, maxf(starts, over_front), end, round_of, style.get("of", "stone") == "clay")
+		_build_round_stack(rings, sizes, tall, maxf(starts, over_front), end, round_of, style.get("of", "stone"))
+		if hearth.style in ["barrel", "turf"]:
+			smokes.append(skin.bend(HouseExtras.new(self).cap_chimney(hearth.style, rings[-1], round_of)))
+			return
 		smokes.append(skin.bend(rings[-1] + UP * 0.1))
 		return
 	for i in rings.size() - 1:
@@ -822,7 +830,7 @@ func _build_stack(hearth: HousePlan.Hearth) -> void:
 
 
 ## A round chimney, of stones or of clay over sticks, open at its top.
-func _build_round_stack(rings: Array[Vector3], sizes: Array[Vector2], tall: Callable, starts: float, end: float, radius: float, is_clay: bool) -> void:
+func _build_round_stack(rings: Array[Vector3], sizes: Array[Vector2], tall: Callable, starts: float, end: float, radius: float, of: String) -> void:
 	const SIDES := 14
 	var place := func(turn: float, y: float, more := 0.0) -> Vector3:
 		var here: Array = tall.call(y)
@@ -836,7 +844,10 @@ func _build_round_stack(rings: Array[Vector3], sizes: Array[Vector2], tall: Call
 					0.0, normals)
 	for i in 2:
 		_ring(rings[i], sizes[i], rings[i + 1], sizes[i + 1], _flat(rings[0]))
-	if is_clay:
+	if of == "turf":
+		_stack_sods(tall, starts, end, radius)
+		return
+	if of == "clay":
 		# The sticks show where the rain took the clay.
 		var y := starts + 0.15
 		while y < end - 0.08 and radius > 0.2:
@@ -852,9 +863,26 @@ func _build_round_stack(rings: Array[Vector3], sizes: Array[Vector2], tall: Call
 			skin.stones("outside/stone", one, func(at: Vector2) -> Vector3: return place.call(at.x / radius, at.y), Vector3(cos(turn), 0, sin(turn)), Vector3(-sin(turn), 0, cos(turn)), STONE_OUT)
 	var lip := maxf(radius * 0.16, 0.03)
 	var head := rings[-1]
-	var name := "outside/mortar" if is_clay else "outside/stone"
+	var name := "outside/mortar" if of == "clay" else "outside/stone"
 	skin.lathe(name, head, [Vector2(radius * 0.92, -0.16), Vector2(radius + lip, -0.13), Vector2(radius + lip * 1.2, -0.02), Vector2(radius + lip * 0.6, 0.05), Vector2(radius * 0.72, 0.05), Vector2(radius * 0.68, -0.1)], SIDES)
 	skin.lathe("outside/mortar", head - UP * 0.1, [Vector2(radius * 0.7, 0.0), Vector2(0.0, 0.01)], SIDES, UP, 1.0)
+
+
+## A chimney of sods, each laid over where two of those under it meet, and none as thick as the next (#571).
+func _stack_sods(tall: Callable, starts: float, end: float, radius: float) -> void:
+	const EACH := 6
+	var y := starts
+	var turn := 0.0
+	while y < end - 0.02:
+		var thick := skin.rng.randf_range(0.13, 0.2)
+		var here: Array = tall.call(y)
+		for i in EACH:
+			var a := turn + TAU * (i + _astray(0.1)) / EACH
+			var out := Vector3(cos(a), 0.0, sin(a))
+			skin.lump("outside/turf", (here[0] as Vector3) + out * radius * 0.62 + UP * (thick / 2.0 + _astray(0.012)), Basis(UP, -a) * Basis(Vector3.BACK, -0.07 + _astray(0.06)),
+					Vector3(radius * (0.84 + _astray(0.1)), thick + 0.02, TAU * radius / EACH * 1.12), 0.06, 0.02)
+		y += thick
+		turn += PI / EACH + _astray(0.16)
 
 
 func _ring(a: Vector3, wide: Vector2, b: Vector3, wider: Vector2, from: Vector2) -> void:
