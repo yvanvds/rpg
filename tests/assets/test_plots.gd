@@ -364,6 +364,27 @@ func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> vo
 	assert_lt(lowest, -2.05)
 
 
+## The check by hand measures what stands on a deck against that, and lets a deck lie before a door, but not its rail (#560). What stands beside the planks hangs over the water.
+func test_the_check_knows_decks() -> void:
+	var check := func(things: Array, more := {}) -> String:
+		var deck := {"line": [[-7, 5.4], [0, 5.2], [6.9, 5.6]], "wide": [3.4, 3.8, 3.5], "up": 0.0}
+		return "; ".join(CheckPlots.measure({"household": "madder", "house": "sallow", "lake": {"level": -0.55, "bed": -1.7}, "decks": [deck.merged(more, true)], "things": things, "stands": {"gate": [0, 6]}}, 6.0)[1])
+	assert_eq(check.call([{"thing": "barrel", "at": [-4, 5.6]}, {"thing": "bench", "at": [3, 6.3]}, {"thing": "boat", "at": [4, 10]}, {"thing": "landing_steps", "at": [6.9, 5.6], "faces": 88}]), "")
+	assert_string_contains(check.call([{"thing": "barrel", "at": [-4, 7.6]}]), "barrel at (-4.0, 7.6) is", "its middle is beside the planks")
+	assert_string_contains(check.call([{"thing": "bench", "at": [-4, 9.5]}]), "stands in the lake", "one that is farther off stands on its bed")
+	assert_string_contains(check.call([], {"up": 0.9}), "deck stands before the door", "nobody steps up so high")
+	assert_string_contains(check.call([], {"line": [[-7, 4.4], [0, 4.2], [6.9, 4.5]], "wide": 1.6, "rail": ["left", "right"]}), "deck stands before the door", "its rail does")
+
+
+## Two barrels side by side aren't in each other, however they are turned; two that are, are (#560).
+func test_what_is_round_or_turned_is_as_large_as_it_is() -> void:
+	var solid := {"at": Transform3D.IDENTITY, "size": Vector3(0.64, 0.9, 0.64), "round": true}
+	var beam := {"at": Transform3D.IDENTITY, "size": Vector3(3.0, 0.9, 0.3)}
+	var stands := func(of: Dictionary, at: Vector3, turn: float) -> Dictionary: return {"borne": false, "solids": [of], "at": Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), at)}
+	for case: Array in [[solid, Vector3(0.3, 0, 0.9), 40.0, false], [solid, Vector3(0.3, 0, 0.4), 40.0, true], [solid, Vector3(0.0, 0, 0.61), 0.0, false], [beam, Vector3(1.0, 0, 0.9), 45.0, false], [beam, Vector3(0.5, 0, -0.5), 45.0, true]]:
+		assert_eq(CheckPlots._is_in_other(stands.call(solid, Vector3.ZERO, 40.0), stands.call(case[0], case[1], case[2])), case[3], "%s" % [case.slice(1)])
+
+
 ## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.
 func test_a_shed_is_closed_where_its_roof_and_walls_meet() -> void:
 	var walls := ["back", "left", "right"]

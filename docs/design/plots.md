@@ -275,6 +275,16 @@ The first says what floats, sinks in, stands before a door, in the house, in a f
 costs. The second sends the real player through every plot, on level land and on a slope, by the gate to every
 place that it names, and fails when one gets stuck or the camera is in something. It takes about 6 minutes.
 
+The first knows [decks](#over-the-water) (#560):
+
+- **What stands on a deck is measured against the deck.** A corner of its foot may stick out over the edge, its middle
+  may not: that would hang over the water. What is farther off stands in the lake: on a plot without a shore only a
+  `lantern_post` may.
+- **A deck may lie before a door**, at most a step (0.3 m) higher than its sill. Its rail may not stand there, and a door that
+  opens outwards has to go over the planks.
+- **A plot with a `lake` is measured over that lake**, as in the scene in which one looks at it, and not on the slope.
+- **Two things are in each other** by what they really cover, not by the box round that: a barrel is round.
+
 ## In the world
 
 `PlotBuilder.build(description, house, ground)` in `tools/plots/plot_builder.gd` gives a `Plot`

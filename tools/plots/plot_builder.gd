@@ -46,6 +46,8 @@ var laid: PlotGround
 var _plot: Dictionary
 var _house: House
 var _ground: Callable
+## The ground under the decks, where there are any.
+var _bed: Callable
 var _groups := {}
 var _solids: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
@@ -332,11 +334,16 @@ func _lay_decks() -> void:
 		_mow({"line": line, "half": Array(deck.wides).max() / 2.0 + 0.1, "grass": 0.0})
 		placed.append({"thing": "deck", "at": Transform3D.IDENTITY, "solids": stuff.solids, "line": deck.track.points})
 	if not _decks.is_empty():
-		_ground = func(at: Vector2) -> float:
-			var high: float = bed.call(at)
-			for deck in _decks:
-				high = maxf(high, deck.floor_at(at, DECK_MORE if deck.up - high > 0.8 else 0.0))
-			return high
+		_bed = bed
+		_ground = floor_at
+
+
+## How high what one stands on is at [param at], once the plot is made: the highest deck there, or else the ground. A deck over a drop counts as going on for [param more] metres beside it.
+func floor_at(at: Vector2, more := DECK_MORE) -> float:
+	var high: float = (_bed if not _decks.is_empty() else _ground).call(at)
+	for deck in _decks:
+		high = maxf(high, deck.floor_at(at, more if deck.up - high > 0.8 else 0.0))
+	return high
 
 
 ## Of each deck the middle of its planks from end to end, about every two metres, and how far it goes to each side of that: [{"line", "half"}], for who asks what is under somebody.

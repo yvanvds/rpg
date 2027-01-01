@@ -17,7 +17,7 @@
 		{"thing": "mooring_post", "at": [-8.6, 7.6], "faces": 0},
 		{"thing": "mooring_post", "at": [8.8, 5.6], "faces": 40, "how": {"count": 2}},
 		{"thing": "mooring_post", "at": [8.6, -2.4], "faces": 0},
-		{"thing": "net_rack", "at": [-5.0, 4.0], "faces": -5, "how": {"long": 3.6, "high": 1.65}},
+		{"thing": "net_rack", "at": [-5.0, 4.33], "faces": 3, "how": {"long": 3.6, "high": 1.65}},
 		{"thing": "landing_steps", "at": [8.2, 3.4], "faces": 88, "how": {"wide": 1.1}},
 		{"thing": "net_heap", "at": [3.0, 4.9], "how": {"wide": 0.9}},
 		{"thing": "basket", "groups": [{"at": [-2.0, 4.2], "count": 2, "faces": 20}], "apart": 0.55, "how": {"wide": 0.45}},
