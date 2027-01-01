@@ -415,6 +415,27 @@ func test_the_check_finds_a_place_in_the_house() -> void:
 		assert_false("the place gate" in found)
 
 
+## A tree stands in no wall, and none of its boughs comes into a room (#573). It may grow against the wall, and one beside the house is no matter.
+func test_the_check_finds_a_tree_in_the_house() -> void:
+	var house: House = (load("res://assets/houses/sallow.scn") as PackedScene).instantiate()
+	var left := INF
+	for room in house.rooms:
+		if room.box.position.y < 1.0 and room.box.end.y > 0.5 and room.box.position.z < 0.0 and room.box.end.z > 0.0:
+			left = minf(left, room.box.position.x)
+	house.free()
+	# A cherry of 0.6 reaches about 2 m.
+	for case: Array in [[1.0, true, true], [-0.1, true, true], [-0.6, false, true], [-4.5, false, false]]:
+		var plot := {"household": "madder", "house": "sallow", "trees": [{"tree": "cherry_low", "at": [left + case[0], 0.0], "size": 0.6}]}
+		var found := "; ".join(CheckPlots.measure(plot, 0.0)[1])
+		assert_eq("cherry_low at" in found and "stands in the house or its wall" in found, case[1], "%.1f m from the room: %s" % [case[0], found])
+		assert_eq("the boughs of cherry_low" in found, case[2], "%.1f m from the room: %s" % [case[0], found])
+	# A bunch of leaves comes in, though each of its corners is outside.
+	var across := PackedVector3Array([Vector3(-3, 1, 0.5), Vector3(3, 1, 0.5), Vector3(0, 1, 9)])
+	var in_room := AABB(Vector3(-1, 0, 0), Vector3(2, 2, 2))
+	assert_true(CheckPlots._comes_into(across, Transform3D.IDENTITY, in_room))
+	assert_false(CheckPlots._comes_into(across, Transform3D(Basis(), Vector3(0, 1.5, 0)), in_room), "over the roof")
+
+
 ## Two barrels side by side aren't in each other, however they are turned; two that are, are (#560).
 func test_what_is_round_or_turned_is_as_large_as_it_is() -> void:
 	var solid := {"at": Transform3D.IDENTITY, "size": Vector3(0.64, 0.9, 0.64), "round": true}

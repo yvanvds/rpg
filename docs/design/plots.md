@@ -339,7 +339,8 @@ RPG_WALK_PLOTS=all godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://test
 ```
 
 The first says what floats, sinks in, stands before a door, in the house, in a fence or in something else, what is too neat, and what each plot
-costs, and which place that a plot names lies in the house or its wall (#562): nobody can be sent there. The second sends the real player through every plot, on level land and on a slope, by the gate to every
+costs, and which place that a plot names lies in the house or its wall (#562): nobody can be sent there. It also says which tree stands in the house or its wall,
+and of which one a bough comes into a room (#573); one may grow against a wall. The second sends the real player through every plot, on level land and on a slope, by the gate to every
 place that it names, and back, and fails when one gets stuck or the camera is in something. It takes about 16 minutes.
 
 Over a lake the walk keeps to the planks (#561), and where water is on every other way it goes through the house, in by one

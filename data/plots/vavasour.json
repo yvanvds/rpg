@@ -33,12 +33,12 @@
 		{"line": [[8.6, -9.0], [12.8, -8.2], [16.6, -9.7]], "wide": [1.7, 2.3, 1.5], "rim": "stones", "weeds": 0.8, "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.24}, {"plant": "garden_rose", "gap": 1.1}]}
 	],
 	"trees": [
-		{"tree": "wild_rose", "at": [-4.7, 5.0], "size": 1.15, "turn": 40},
-		{"tree": "wild_rose", "at": [3.9, 5.0], "size": 1.3, "turn": 190},
-		{"tree": "wild_rose_low", "at": [6.3, 4.9], "size": 1.1, "turn": 80},
-		{"tree": "wild_rose", "at": [12.9, 5.3], "size": 1.05, "turn": 260},
+		{"tree": "wild_rose", "at": [-4.7, 5.5], "size": 0.8, "turn": 40},
+		{"tree": "wild_rose", "at": [4.2, 5.6], "size": 0.84, "turn": 190},
+		{"tree": "wild_rose_low", "at": [6.5, 5.1], "size": 1.1, "turn": 80},
+		{"tree": "wild_rose", "at": [12.9, 5.6], "size": 1.05, "turn": 260},
 		{"tree": "wild_rose_low", "at": [15.1, 3.1], "size": 1.2, "turn": 10},
-		{"tree": "wild_rose", "at": [15.5, -2.3], "size": 1.2, "turn": 300},
+		{"tree": "wild_rose", "at": [16.0, -2.3], "size": 0.97, "turn": 300},
 		{"tree": "wild_rose_low", "at": [-7.9, 5.3], "size": 1.0, "turn": 140},
 		{"tree": "wild_rose", "at": [-12.4, 11.9], "size": 0.95, "turn": 70},
 		{"tree": "apple_old", "at": [11.2, -14.9], "size": 0.8, "turn": 200}
