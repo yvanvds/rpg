@@ -649,6 +649,8 @@ func _forget_steps() -> void:
 	_put_in_frame = Engine.get_process_frames()
 	_step = _camera_step()
 	_step_before = _step
+	# As thick as it was out in the open it would be in a low ceiling here from the start, and nothing would hold it in this frame (#559).
+	_fit_camera_arm()
 	_place_camera(0.0)
 
 

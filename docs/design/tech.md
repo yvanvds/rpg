@@ -42,7 +42,9 @@ The engine, the tools and their versions.
     the physics too, as those who swim in it do.
   - **Who puts something elsewhere at once** calls `reset_physics_interpolation()` on it
     when it stands there, or it slides there for one step. `Player.leave_water()`,
-    `face()` and `load_state()` do that by themselves.
+    `face()` and `load_state()` do that by themselves. A test does it too: a frame in that
+    step shows the player in the floor between two rooms, which holds their camera for a
+    while, and whether there is such a frame differs from run to run (#559).
   - **What follows somebody on the screen** goes by where they are drawn:
     `Player.get_drawn_place()`, or `get_global_transform_interpolated()`. The rules of the game
     go by `global_position`.

@@ -71,6 +71,13 @@ func _open(arguments: String) -> void:
 	await wait_physics_frames(3)
 
 
+## Puts the player at [param at] at once, as the game does it: without the reset, a frame in between draws them on their way there, such as in the floor between two rooms, and that holds the camera for a while (#559).
+func _put(at: Vector3) -> void:
+	_player.global_position = at
+	_player.velocity = Vector3.ZERO
+	_player.reset_physics_interpolation()
+
+
 # -- The way --------------------------------------------------------------------
 
 func _door_between(a: String, b: String) -> HouseDoor:
