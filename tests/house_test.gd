@@ -80,6 +80,10 @@ func _put(at: Vector3) -> void:
 
 # -- The way --------------------------------------------------------------------
 
+func _front_door() -> HouseDoor:
+	return _house.doors().filter(func(door: HouseDoor) -> bool: return door.called == "Front door")[0]
+
+
 func _door_between(a: String, b: String) -> HouseDoor:
 	for door in _house.doors():
 		if door.leads == PackedStringArray([a, b]) or door.leads == PackedStringArray([b, a]):
@@ -119,7 +123,7 @@ func _rooms_between(from: String, to: String) -> PackedStringArray:
 
 func _walk_through() -> String:
 	_go_fast(FAST)
-	var front: HouseDoor = _house.doors().filter(func(door: HouseDoor) -> bool: return door.called == "Front door")[0]
+	var front := _front_door()
 	var here := front.leads[1]
 	var problem := await _go_through(front, true)
 	var seen := {here: true}
