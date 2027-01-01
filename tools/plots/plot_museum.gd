@@ -54,7 +54,7 @@ func _at_place(there: Transform3D, makes: Callable) -> void:
 		for i in range(before.get(name, 0), on.vertices.size()):
 			on.vertices[i] = there * on.vertices[i]
 			on.normals[i] = (there.basis * on.normals[i]).normalized()
-			var along := there.basis * Vector3(on.tangents[i * 4], on.tangents[i * 4 + 1], on.tangents[i * 4 + 2])
+			var along := (there.basis * Vector3(on.tangents[i * 4], on.tangents[i * 4 + 1], on.tangents[i * 4 + 2])).normalized()
 			for k in 3:
 				on.tangents[i * 4 + k] = along[k]
 	var larger := there.basis.get_scale().x
@@ -414,7 +414,8 @@ func _museum_boot(how: Dictionary) -> void:
 	_bees(Transform3D(Basis.IDENTITY, Vector3(0, 0.79, 0.16)), 30)
 
 
-func _boot(is_chewed: bool) -> void:
+## Out of doors [param on] is [constant MATTE], or the leather mirrors the sky.
+func _boot(is_chewed: bool, on := SHINY) -> void:
 	var s := 1.32
 	var mouth := 0.09 if is_chewed else 0.2
 	var rings := [[Vector3(0, 0.97, -0.13), Vector3(0.19, 0, 0), Vector3(0, 0.02, mouth)], [Vector3(0.01, 0.94, -0.13), Vector3(0.2, 0, 0), Vector3(0, 0.02, mouth + 0.01)], [Vector3(-0.01, 0.72, -0.14), Vector3(0.168, 0, 0), Vector3(0, 0, 0.18)],
@@ -424,7 +425,7 @@ func _boot(is_chewed: bool) -> void:
 	for one: Array in rings:
 		for k in 3:
 			one[k] *= s
-	tint(LEATHER, func() -> void: _loft(SHINY, rings, 16))
+	tint(LEATHER, func() -> void: _loft(on, rings, 16))
 	tint(LEATHER * 0.55, func() -> void:
 		# The sole and the heel; the seam round the top.
 		for one: Array in [[Vector3(0, 0.03, 0.3), Vector3(0.35, 0.05, 0.46)], [Vector3(0, 0.03, 0.02), Vector3(0.3, 0.05, 0.3)], [Vector3(0, 0.055, -0.16), Vector3(0.3, 0.13, 0.24)]]:

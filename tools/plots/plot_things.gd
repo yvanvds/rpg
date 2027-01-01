@@ -4,7 +4,8 @@ extends "res://tools/plots/plot_stuff.gd"
 ##
 ## Each stands with the ground at y = 0 and its front to +Z, and what reaches the ground goes on into it, so that it also stands on a slope.
 
-## What each is; and how it stands: "up" (upright, its feet in the ground), "lies" (as the ground lies there), or "wall" (against the house, as high as that says).
+## What each is; and how it stands: "up" (upright, its feet in the ground), "lies" (as the ground lies there), "wall" (against the house, as high as that says), or "spans" (upright, and each of
+## its feet as deep as the ground is there: for what is so large that there is a slope under it).
 const THINGS := {
 	# Bees.
 	"hive": "up", "hive_log": "up", "hive_log_hung": "up", "skep": "up", "hook_tree": "up", "hive_plinth": "up", "hive_half_done": "up",
@@ -33,6 +34,8 @@ const THINGS := {
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
+	# The walking boat of Reedby (plot_punctual.gd).
+	"punctual": "spans", "punctual_crane": "spans", "punctual_shin": "up", "punctual_parts": "up", "punctual_drawing": "up", "punctual_boots": "lies",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {

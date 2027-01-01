@@ -49,6 +49,10 @@ var moves: Array[Dictionary] = []
 var leaning: Array[PackedVector3Array] = []
 ## What it covers of the ground without being solid, such as a pond; no grass grows there.
 var covers := Rect2()
+## How high the ground is at (x, z), seen from where it stands: for what "spans" it (THINGS in plot_things.gd), each foot of which goes down to where the ground is there. Else it is flat.
+var under := func(_at: Vector2) -> float: return 0.0
+## Where what spans the ground has a foot on it.
+var feet: Array[Vector3] = []
 ## How tidy they are who made it, 0 to 1: how much it leans, sags and misses. Not even at 1 is anything straight.
 var tidy := 0.35
 

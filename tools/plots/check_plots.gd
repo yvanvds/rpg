@@ -203,6 +203,9 @@ static func _is_floor(one: Dictionary, solid: Dictionary, high: float) -> bool:
 ## [param ground] is what the corners of its foot stand on. Those may stick out over the edge of a deck, but its middle may not: that stands on [param planks], which say how high it is without any room beside a deck.
 static func _how_it_stands(one: Dictionary, ground: Callable, planks := Callable()) -> Array:
 	var foot: Rect2 = one.foot
+	if one.has("feet"):
+		# Each of its feet was made as long as it has to be; but it has to reach.
+		return one.feet.filter(func(at: Vector3) -> bool: return absf((one.at * at).y - float(ground.call(_flat_of(one.at * at)))) > FLOATS).map(func(at: Vector3) -> String: return "a foot of %s at %s, (%.1f, %.1f) from its middle, isn't on the ground" % [one.thing, _where(one), at.x, at.z])
 	var most := -INF
 	var least := INF
 	for corner: Vector2 in [foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y), foot.get_center()]:
@@ -214,6 +217,10 @@ static func _how_it_stands(one: Dictionary, ground: Callable, planks := Callable
 	if most > FLOATS - one.seen.position.y:
 		return ["%s at %s is %.2f m over the ground" % [one.thing, _where(one), most]]
 	return ["%s at %s is %.2f m in the ground" % [one.thing, _where(one), -least]] if least < -SINKS else []
+
+
+static func _flat_of(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 static func _where(one: Dictionary) -> String:

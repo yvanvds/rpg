@@ -4,8 +4,7 @@ For the owner, to get to know them (#499). The source is
 [`data/towns/reedby.json`](../../data/towns/reedby.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down).
-**The town is built** (#500), with all 20 houses, and nobody lives in it yet: [how it is laid out](../design/towns.md#a-town-on-a-lake). The walking boat
-is not there; its place is kept free. One can also walk through each house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
+**The town is built** (#500), with all 20 houses and the walking boat (#501), and nobody lives in it yet: [how it is laid out](../design/towns.md#a-town-on-a-lake). One can also walk through each house [on its own](../design/houses.md#to-walk-through-one). These people were Claude's proposal; the owner approved them on 2026-12-30.
 
 ## The town
 
@@ -43,6 +42,7 @@ other side.
 
 It stands on the shore, a hull as high in the air as a roof, on six legs with brass knees. It is
 called **The Punctual**. The name was painted on first. It was to be finished three years ago.
+**It is built** (#501), east of the Tumblewicks, and one can climb to its deck: [how it is made](../design/plots.md#the-punctual).
 
 **What it is for.** Six summers ago the lake fell by the height of a man, and the boats lay in the
 mud for seven weeks. Stephen Lovell went out on foot to save his nets, and the mud kept him. That

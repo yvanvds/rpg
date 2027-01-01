@@ -17,6 +17,7 @@ godot scenes/debug/house_look.tscn -- --house all                    # all of th
 godot scenes/debug/house_look.tscn -- --town reedby                  # those of one town
 godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house alone
 godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
+godot scenes/debug/house_look.tscn -- --house reedby_punctual --at gate   # the walking boat of Reedby; or --at stairs, list, crane, bench
 ```
 
 It is laid out anew each time, in 1 to 3 seconds, so after a change in its file one starts again and
@@ -229,6 +230,35 @@ A town on a lake (#500, Reedby) has yards of planks. What is new for that is in 
 
 A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it is a veil, so that it doesn't flicker.
 
+## The Punctual
+
+[The walking boat of Reedby](../towns/reedby.md#the-walking-boat) (#501) is a plot without a house, `data/plots/reedby_punctual.json`, and what it needs is in
+`tools/plots/plot_punctual.gd`: the boat, a crane, the leg that isn't on it yet, parts, a drawing and the boots that were tried under the pile. It tells its story without a text:
+
+- **From afar it is a hull in the air.** Its keel is 3.3 m over the ground and its funnel ends over the roofs. It is there from 480 m on, where other plots come at 150 m.
+- **From near one counts legs**: four are done, of iron with knees of brass; the fifth is tied up by its thigh, and the rest of it lies on trestles; and the sixth is a tree trunk. None of them stands as another does.
+- **Two sides, two owners.** On the side of the strand the tinkerers have their stairs, crane and bench, and a path between those. On the side of the lake the fishers have hung nets on her legs, and have a bench in her shade,
+  a rack with fish and a path that goes straight through under her. Her cabin has curtains, a bed somebody slept in and bread on the boiler: that part was ready first.
+- **What is written is a bonus**: her name on one plank, and the name of who paid on a larger one; the list of what is still to be done, which went on under its board on two planks and then on paper; and
+  [both sums](../../data/towns/reedby.json), one beside the other. All of it is in the town's file.
+- **Brass is dull, and copper and leather don't shine**: out of doors what shines is as blue as the sky.
+
+**What is so large that the land falls under it `spans` that** (`THINGS` in `plot_things.gd`). It stands upright, `under` says how high the ground is at any place below it, and each leg, post and stair goes down to there. What is made so writes down its `feet`, and
+`check_plots.gd` measures whether each is on the ground. Grass grows between them.
+
+**One climbs to her deck** by two flights of stairs along her side, over her rail and down two steps, and from there into the cabin. The door of the cabin is 2.08 m high, which is low for the tallest elves. What one could fall from has a rail.
+
+**The leg** ([`WalkingLeg`](../../scripts/world/walking_leg.gd)) is the one at the back, on the side of the strand:
+
+- **It is rare.** The boiler lets off steam every 55 to 130 seconds. One to three times that is all, and then the leg comes up after it: about 13 times in an hour, and never when one expects it.
+- **It is heavy.** It takes 2.4 s to come up, stretches, shakes its foot as somebody does whose leg was asleep, hangs there, and then falls in 0.3 s, with a thud, mud to all sides and steam out of its knee. Then it does that once more, less. All of it takes 14 s.
+  The knee is worked out from where the foot is, so the foot never slides.
+- **Nobody is hurt.** It doesn't begin while somebody is within about 1.5 m of where its foot is or goes, and when somebody comes, it stops where it is, in the air as well, until they have gone. So nobody is pushed through the ground, or held. Each part has a body of
+  its own: one can stand on the foot, and it stays down. Who is on the deck isn't in its way.
+- **Its sounds** (a hiss, a creak, a thud) are made in code, as the hum of [the bees](#bees), by another thread, and are heard up to 90 m off. The steam is a few puffs in one mesh (`scenes/world/steam_burst.gdshader`), which is hidden when it has gone.
+
+[`tests/test_punctual.gd`](../../tests/test_punctual.gd) sends the real player up, into the cabin and down, and stands them under the leg.
+
 ## What grows
 
 Besides the wild flowers and the crops there are thirteen plants for gardens, by
@@ -263,6 +293,9 @@ The museum has 218,000 triangles. It takes 0.2 to 0.5 ms on Medium at 1920 x 108
 the owner's effects at 2560 x 1440, from the gate and the middle (the same laptop and day, on its own field without the town).
 In Honeywell it makes 0.1 to 0.35 ms on Medium, where the GPU was not at work all of the time, so that is a rough guide, and from nothing to 0.5 ms with the owner's effects, from the gate, the middle and the path
 to it 50 m off, with 140 to 340 more draw calls.
+
+The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
+2560 x 1440, where the turns lay 1 ms apart. Who is on her deck gains 1.2 to 2.6 ms, as she hides what is behind her (the same laptop, 2027-01-01, in Reedby, with and without her).
 
 ## To check one
 
@@ -300,7 +333,7 @@ the real slope, and keeps it as `world_build/towns/<id>_plot.scn`. Only what cha
 and the trees, is made in the same way in pieces of 44 m: a plot without a house.
 
 - **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
-- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
+- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame. What one sees from farther off says so: `far` of the plot, in metres (the *Punctual*, 480).
 - **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread: as [`HandWords`](#what-is-written), or as a `Label3D` for what is engraved or printed. Godot's `Label3D` has the main thread draw it as
   soon as anything of it is set, also while it is outside the tree and another thread is still making it. Both then wrote in the same lists, and that gave an error now and then (`p_element->data != this`), or
   a crash. So no scene that another thread makes, a plot or the rooms of a house, may have a `Label3D` in it: `finish_towns.gd` stops when one has.

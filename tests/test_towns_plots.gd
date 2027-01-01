@@ -190,6 +190,21 @@ func test_it_comes_and_goes_with_the_player() -> void:
 	assert_almost_eq(Vector2(_continent.player.global_position.x, _continent.player.global_position.z), Vector2(gate.x, gate.z), Vector2.ONE * 0.1, "one arrives before its gate")
 
 
+## One that is as high as a house and stands by a lake is there from farther (#501).
+func test_one_that_says_how_far_comes_from_there() -> void:
+	var standing := {"name": "boat_plot", "house": "", "at": [0, 0, 0], "turn": 0.0, "reaches": [-1, -1, 2, 2], "stands": {}}
+	var plot: TownPlot = autofree(TownPlot.new(standing.merged({"far": 480}), "user://nowhere"))
+	plot.plot = Plot.new()
+	plot.add_child(plot.plot)
+	assert_false(plot.go_by(480.0))
+	assert_not_null(plot.plot)
+	assert_true(plot.go_by(480.0 * TownPlot.STAYS + 1.0))
+	var other: TownPlot = autofree(TownPlot.new(standing, "user://nowhere"))
+	other.plot = Plot.new()
+	other.add_child(other.plot)
+	assert_true(other.go_by(480.0), "any other is gone by then")
+
+
 func test_grass_grows_by_the_map_of_the_town() -> void:
 	await _start("with", "honeywell_green")
 	var towns := _continent.towns

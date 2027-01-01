@@ -15,7 +15,7 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
 	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
@@ -577,6 +577,11 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	if thing.thing == "lantern_post" and not is_borne and _water > float(_ground.call(at)):
 		# It stands in the bed beside a deck, and is so high over that, or over the water (#545).
 		how = how.merged({"high": float(how.get("high", 2.1)) + _over_water(at) - float(_ground.call(at))}, true)
+	var turned := Basis(Vector3.UP, faces)
+	var stands: String = PlotEdges.THINGS[thing.thing]
+	if stands == "spans":
+		var level: float = _ground.call(at)
+		stuff.under = func(spot: Vector2) -> float: return float(_ground.call(at + _flat(turned * Vector3(spot.x, 0, spot.y)))) - level
 	stuff.make(thing.thing, how)
 	# How far it reaches over the ground, by what is solid of it.
 	var foot := Rect2(-0.12, -0.12, 0.24, 0.24)
@@ -584,10 +589,8 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		var box: AABB = one.at * AABB(-one.size / 2.0, one.size)
 		if box.position.y < 0.25:
 			foot = foot.merge(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
-	var turned := Basis(Vector3.UP, faces)
 	var there: Transform3D
 	var up: float = thing.get("up", 0.0)
-	var stands: String = PlotEdges.THINGS[thing.thing]
 	if stands == "floats" and how.get("lies", "floats") != "floats":
 		# A boat on land: on its side it lies there, and else it stands on something (#543).
 		stands = "lies" if how.lies == "side" else "up"
@@ -595,13 +598,15 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		there = on * Transform3D(turned, Vector3(at.x, up, at.y))
 	elif stands == "wall":
 		there = Transform3D(turned, Vector3(at.x, up, at.y))
+	elif stands == "spans":
+		there = Transform3D(turned, Vector3(at.x, _ground.call(at), at.y))
 	elif stands == "floats" and _water > float(_ground.call(at)):
 		there = Transform3D(turned, Vector3(at.x, _water + up, at.y))
 	else:
 		# A pond lies as the land does, over all of that: or the ground comes up through the water at one end of it (#545).
 		there = _stand(at, turned, foot, 0.0 if stands == "lies" else _how_deep(stuff)) if not stuff.covers.has_area() else _stand(at, turned, stuff.covers, 0.001)
 		there.origin.y += up
-	if not is_borne and stands != "wall":
+	if not is_borne and stands not in ["wall", "spans"]:
 		# One foot has sunk since, or stood on a stone from the first.
 		var sinks := minf(deg_to_rad(2.2), 0.028 / maxf(foot.size.length() / 2.0, 0.1)) * lerpf(1.0, 0.5, _tidy)
 		there.basis = there.basis * Basis.from_euler(Vector3(_rng.randf_range(-sinks, sinks), 0.0, _rng.randf_range(-sinks, sinks)))
@@ -609,7 +614,17 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 	paint = _color(thing.get("paint", ""), paint)
 	var seen := _take(stuff, there, false, paint, true)
 	placed.append({"thing": thing.thing, "at": there, "solids": stuff.solids, "seen": seen, "foot": foot, "leaning": stuff.leaning, "borne": is_borne or up > 0.0 or stands in ["wall", "floats"]})
-	if not is_borne and stands != "wall":
+	if stands == "spans":
+		# The ground is free between its feet, and grass grows there.
+		placed[-1].feet = stuff.feet
+		for one in stuff.solids:
+			var box: AABB = one.at * AABB(-one.size / 2.0, one.size)
+			var middle := _flat(box.get_center())
+			if box.position.y < float(stuff.under.call(middle)) + 0.25:
+				var spot := {"at": at + _flat(turned * Vector3(middle.x, 0, middle.y)), "half": _flat(box.size) / 2.0, "turn": -faces}
+				_mow(spot.merged({"half": spot.half + Vector2.ONE * STAMP, "grass": 0.25, "soft": 0.2}, true))
+				_keep_free(spot.merged({"half": spot.half + Vector2.ONE * 0.1}, true))
+	elif not is_borne and stands != "wall":
 		_mow({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * STAMP, "turn": -faces, "grass": 0.25, "soft": 0.2})
 		_keep_free({"at": at + _flat(turned * Vector3(foot.get_center().x, 0, foot.get_center().y)), "half": foot.size / 2.0 + Vector2.ONE * 0.1, "turn": -faces})
 	if stuff.covers.has_area():

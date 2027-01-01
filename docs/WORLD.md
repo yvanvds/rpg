@@ -114,9 +114,10 @@ game yet; of their towns Honeywell and Reedby are built, and stand empty. Each t
 - [Reedby](towns/reedby.md) (#499): fishers and reed cutters, who need each other's half of the lake;
   a thatcher who hears everything; a pike that grew after it was caught; and the *Punctual*, a boat
   that was to walk three years ago, with the gnomes who are still building it.
-  **It is built** (#500), but for the boat: grey clay, black tar and thick reed on the shore, and from the landing the Planks
+  **It is built** (#500): grey clay, black tar and thick reed on the shore, and from the landing the Planks
   go out over the shallows to five houses on piles and one on a brass leg. All 20 houses can be entered, though a tall
-  one only looks in at the gnomes'. The place where the *Punctual* is to stand is kept free.
+  one only looks in at the gnomes'. The *Punctual* (#501) stands on the shore in the east,
+  a hull on legs as high as a roof. One can climb to her deck and into her cabin, and now and then she lets off steam, and one leg stamps.
 - [Goldthorpe](towns/goldthorpe.md) (#502): nearly all the wheat belongs to one family, whose mansion has a small old
   farmhouse in the middle that they would rather nobody noticed; the saddler, the smith, the baker and the two horse
   doctors do well by it; and in the Row live the people who mow. There is a race track, where everybody cheats but the

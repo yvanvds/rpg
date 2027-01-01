@@ -311,7 +311,8 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		for name: String in stuff.skin.surfaces:
 			count += stuff.skin.surfaces[name].indices.size() / 3
 			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
-		assert_between(count, 1, 12000, id)
+		# A boat with a cabin on it and stairs before it is as large as a house.
+		assert_between(count, 1, 60000 if id == "punctual" else 12000, id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
@@ -374,6 +375,23 @@ func test_the_check_knows_decks() -> void:
 	assert_string_contains(check.call([{"thing": "bench", "at": [-4, 9.5]}]), "stands in the lake", "one that is farther off stands on its bed")
 	assert_string_contains(check.call([], {"up": 0.9}), "deck stands before the door", "nobody steps up so high")
 	assert_string_contains(check.call([], {"line": [[-7, 4.4], [0, 4.2], [6.9, 4.5]], "wide": 1.6, "rail": ["left", "right"]}), "deck stands before the door", "its rail does")
+
+
+## What spans the ground (#501) stands upright on a slope, each of its feet as deep as the ground is there, and grass grows between them; and the check says it when one doesn't reach.
+func test_what_spans_the_ground_has_each_foot_on_it() -> void:
+	var hill := func(at: Vector2) -> float: return 0.12 * at.x + 0.2 * sin(at.y)
+	var made := _build({"household": "madder", "house": "sallow", "things": [{"thing": "punctual", "at": [30, 2], "faces": 97}]}, hill)
+	assert_eq(made[1].problems, PackedStringArray())
+	var boat: Dictionary = made[1].placed[0]
+	assert_almost_eq((boat.at as Transform3D).basis.y, Vector3.UP, Vector3.ONE * 0.0001)
+	assert_gt(boat.feet.size(), 4)
+	for foot: Vector3 in boat.feet:
+		var at: Vector3 = boat.at * foot
+		assert_almost_eq(at.y, float(hill.call(Vector2(at.x, at.z))), 0.03)
+	assert_eq(CheckPlots._how_it_stands(boat, hill), [])
+	boat.feet[0].y += 0.4
+	assert_string_contains("; ".join(CheckPlots._how_it_stands(boat, hill)), "a foot of punctual")
+	assert_eq((made[0] as Plot).find_children("*", "WalkingLeg", true, false).size(), 1, "and its leg can move")
 
 
 ## Nobody can be sent to a place in the house or in its wall (#562): in a room, and 0.3 m outside one. Before the wall they can stand.

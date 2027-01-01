@@ -3353,6 +3353,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at honeywell_museum           #
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_landing             # where the roads of Reedby end, before the Planks
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_planks --hour 20.5  # on the Planks, by the alehouse
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_june                # the grazing land in the middle of it, by its board
+godot --path . scenes/debug/world_walk.tscn -- --at reedby_strand              # before the walking boat; or --at punctual, at its stairs
 godot --path . scenes/debug/world_walk.tscn -- --at hobday --hour 18.5         # before the gate, in the evening
 godot --path . scenes/debug/world_walk.tscn -- --at hobday.landing             # upstairs
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      # from the fields, to walk to it
