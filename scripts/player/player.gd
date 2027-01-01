@@ -39,6 +39,9 @@ extends CharacterBody3D
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
 
+## The player is in this, for what stands in the world and waits for them.
+const GROUP := &"player"
+
 ## The height of the base body's neck, in metres, and its skeleton's motion scale.
 const BASE_NECK_HEIGHT := 1.54
 const BASE_MOTION_SCALE := 0.9676
@@ -181,6 +184,8 @@ var controls_enabled := true
 var inventory := Inventory.new()
 ## The inventions the player has made at the crafting bench.
 var recipe_book := RecipeBook.new()
+## How long their laps took, by the gnomes' clocks (#580).
+var lap_times := LapTimes.new()
 ## What the player wears: one item in each slot.
 var equipment := Equipment.new()
 ## Whether the lantern in the left hand burns ([method switch_lantern]), but for the time that it is in the water.
@@ -265,6 +270,7 @@ var _hidden_for := 0.0
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	inventory.max_slots = inventory_slots
 	if equipment.world == null:
 		equipment.world = get_node_or_null("/root/WorldData")

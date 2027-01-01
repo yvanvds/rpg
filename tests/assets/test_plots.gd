@@ -264,6 +264,16 @@ func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
 	assert_eq([hands.ahead, hands.stopped], [3.5, 9.0])
 	for called: String in ["Hours", "Minutes"]:
 		assert_gt(hands.get_node(called).find_children("*", "MeshInstance3D", true, false).size(), 0, called)
+	# And the clock of a race track (#580), which has to know where that goes.
+	var with_lap_clock: Plot = PlotBuilder.new().build({"household": "nobody", "town": "nowhere", "house": "none", "things": [{"thing": "lap_clock", "at": [5, 4], "faces": -40, "how": {"track": "a", "called": "THE LONG WAY ROUND THE MILL", "start": [[0, 5], [0, 9]], "gates": [[[9, 0], [14, 0]], [[0, -5], [0, -9]]]}}],
+		"stands": {"gate": [0, 12]}}, null, _slope)
+	assert_not_null(with_lap_clock)
+	add_child_autofree(with_lap_clock)
+	assert_eq(file.pack(with_lap_clock), OK)
+	var clock: LapClock = (autofree(file.instantiate()) as Plot).find_children("*", "LapClock", true, false)[0]
+	assert_eq([clock.track, clock.start, clock.finish, clock.gates.size(), clock.gates[1]], ["a", PackedVector2Array([Vector2(0, 5), Vector2(0, 9)]), PackedVector2Array(), 2, PackedVector2Array([Vector2(0, -5), Vector2(0, -9)])])
+	for part: String in ["Hand", "Minutes", "Pendulum", "Hat", "Now0", "Best3", "Arm1", "Bell2"]:
+		assert_gt(clock.get_node(NodePath(part)).find_children("*", "MeshInstance3D", true, false).size(), 0, part)
 
 
 ## Whoever lives in a hive has a number and a way of its own, and a hive looks the same without them (#531).
@@ -349,6 +359,17 @@ func test_it_says_what_is_wrong_with_a_description() -> void:
 		assert_null(made[0])
 		assert_string_contains("; ".join(made[1].problems), wrong[2])
 	assert_null(_build({})[0])
+
+
+## A track that nobody can run is named as words are that don't fit, and its clock stands still (#580).
+func test_a_clock_says_what_is_wrong_with_its_track() -> void:
+	for wrong: Array in [[{}, "it needs a 'track'"], [{"track": "a", "start": [[0, 0]]}, "go from one place to another"],
+			[{"track": "a", "start": [[0, 0], [0, 4]], "gates": [[[9, 0], [9, 4]]]}, "needs two gates"]]:
+		var plot := DYER.duplicate(true)
+		plot.things.append({"thing": "lap_clock", "at": [3, 7], "how": wrong[0]})
+		var made := _build(plot)
+		assert_string_contains("; ".join(made[1].problems), wrong[1])
+		assert_eq((made[0] as Plot).find_children("*", "LapClock", true, false).size(), 0)
 
 
 ## Every piece, as it is without a word about how.

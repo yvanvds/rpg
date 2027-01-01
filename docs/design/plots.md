@@ -18,6 +18,7 @@ godot scenes/debug/house_look.tscn -- --town reedby                  # those of 
 godot scenes/debug/house_look.tscn -- --house brindle --plot none    # the house alone
 godot scenes/debug/house_look.tscn -- --house beehive_museum --at gate    # a plot without a house; or --at 9, before hive number 9
 godot scenes/debug/house_look.tscn -- --house reedby_punctual --at gate   # the walking boat of Reedby; or --at stairs, list, crane, bench
+godot scenes/debug/house_look.tscn -- --house lap_trial --at gate         # the gnome's clock, and a small track to run
 ```
 
 It is laid out anew each time, in 1 to 3 seconds, so after a change in its file one starts again and
@@ -327,6 +328,55 @@ A plot is laid out on whatever ground there is: it asks how high that is at each
 thin skin over the land, with a ragged edge. A thing stands on the highest of the ground under it, and its feet reach
 down into the lower; where they are too short for the slope, it leans with that.
 
+## The gnome's clock
+
+A clock that times a lap by itself (#580), for any place where one runs in a circle. A gnome made it out of a barrel, a dial, some flap plates and whatever else there was, and gave it a hat. It is a thing of a plot, `lap_clock`, in
+`tools/plots/plot_clock.gd`; [`LapClock`](../../scripts/world/lap_clock.gd) makes it go, and [`LapRun`](../../scripts/world/lap_run.gd) has the rules.
+
+- **It starts when one comes over the start, and stops at the finish.** Nobody presses anything, and the time counts from the moment on the line, not from the next tick.
+- **A lap counts when one passed every gate**, in their order. Who missed one can go back for it. Who comes in without all of them hears a horn, and the plates say NOPE: nothing is written down. Going over the line the wrong way does nothing, and who steps back over it and comes again starts again.
+- **One sees how it stands**: the large hand goes round in a minute and the small one in ten; LAP has the time that runs, and after it that of the last lap; BEST the best one. For each gate (up to 8) a red arm goes up, so one sees how many
+  it heard. At a best time the bells play a tune and the hat flies up.
+- **On a round the next lap begins where one ends**, but the plates keep the time until its first gate: most who come in stop there to look.
+- **It gives up** after ten minutes, when one is 80 m outside the track, or is suddenly somewhere else.
+- **The times are the player's** ([`LapTimes`](../../scripts/player/lap_times.gd)), by the name of the track, and are [saved](saves.md). Two clocks with the same `track` show the same times.
+- It has two lanterns, so one can read it by night, and ticks only while it runs.
+
+### To place it
+
+With data alone, in `things` of a plot. All places are `[x, z]` of the plot, as everywhere in its file:
+
+```json
+{"thing": "lap_clock", "at": [6.3, 4.9], "faces": -49, "how": {
+	"track": "goldthorpe", "called": "THE RACES",
+	"start": [[1.9, 5.0], [2.3, 10.4]],
+	"gates": [[[12.5, -1.3], [18.1, -1.9]], [[3.7, -2.9], [3.1, -8.2]], [[-11.9, -3.8], [-17.3, -5.9]]]}},
+{"thing": "lap_line", "at": [2.1, 7.6], "faces": 86, "how": {"long": 3.3}},
+{"thing": "lap_post", "at": [17.5, -1.8], "faces": -84}
+```
+
+| In `how` | What it is |
+|---|---|
+| `track` | The id under which the times are saved. Never change it afterwards: the best times would be gone. |
+| `start` | A line over the track, from one side to the other. One runs towards the first gate. |
+| `finish` | The same, for a track that ends somewhere else. Without it one runs rounds, and the start is the finish. |
+| `gates` | The lines that one has to cross on the way, in their order. A round needs two or more. |
+| `called` | What the plate under it says, in capitals. About 25 letters fit. |
+
+- **Let each line go a metre or so over both edges of the track**, so that nobody who runs on it can miss one, and not so far that it catches who cuts the corner.
+- **Put a gate wherever one could cut across**, and the last one well past the middle, or it is shorter to turn round there and come back to the start than to run on.
+- **Show where they are**: a `lap_post` (a stick with an ear of brass, that listens to its front; `high`) at each gate, and a `lap_line` of white boards at the start, whose `faces` goes along the track, so that it lies across.
+- **The clock stands 3 to 6 m past the line, at the side**, and `faces` who comes in. It is 5 m high and 2.5 m wide, so that one reads it over one's own head.
+- **`"far"` of the plot has to be larger than the track**: when the plot goes, so does the lap that runs. The times stay.
+
+The plot tool refuses a track that can't be run, and says why. The small track where it is tried is `data/plots/lap_trial.json`, 78 m round:
+
+```sh
+godot scenes/debug/house_look.tscn -- --house lap_trial --at gate      # or --at line, clock, post, across, far; H for the next hour
+```
+
+[`tests/test_lap_clock.gd`](../../tests/test_lap_clock.gd) sends the real player round it, and then across.
+
 ## What it costs
 
 11,000 to 339,000 triangles for a whole plot, and 530,000 for the one of the mansion, with its 902 plants. Most of them are in walls and rows of barrels, with coarser meshes for farther away. All that
@@ -347,6 +397,9 @@ to it 50 m off, with 140 to 340 more draw calls.
 
 The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
 2560 x 1440, where the turns lay 1 ms apart. Who is on her deck gains 1.2 to 2.6 ms, as she hides what is behind her (the same laptop, 2027-01-01, in Reedby, with and without her).
+
+The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms
+by night (the same laptop, 2027-01-01, from the line, the clock and the far side, with and without the plot, on its own field). That is with 210 to 230 more draws, as each of its moving parts is one or more by itself; what lies close before it, such as the plates, casts no shadow for that reason.
 
 ## To check one
 

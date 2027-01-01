@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scripts/world/clock_hands.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scripts/world/clock_hands.gd", "scripts/world/lap_clock.gd", "scripts/world/lap_run.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -397,6 +397,7 @@ SECONDS = {
     "tests/test_plot.gd": 4,
     "tests/test_plot_walk.gd": 20,
     "tests/test_punctual.gd": 28,
+    "tests/test_lap_clock.gd": 14,
     "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,
@@ -454,7 +455,7 @@ SECONDS = {
     "tests/assets/test_generate_houses.gd": 110,
     "tests/assets/test_house_look.gd": 99,
     "tests/assets/test_houses_drawn.gd": 9,
-    "tests/assets/test_plots.gd": 6,
+    "tests/assets/test_plots.gd": 14,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 16,
     "tests/assets/test_worldgen_causes.gd": 16,

@@ -24,7 +24,9 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     [underwear](gear.md#underwear) slot is `null` when nothing is on there, and a
     save without that slot loads with the plain set on),
     `recipes` (the player's
-    [recipe book](crafting.md)), `pickups` (the gathered material pickups, by
+    [recipe book](crafting.md)), `laps` (the last and the best time they ran on each
+    track that has a [gnome's clock](plots.md#the-gnomes-clock), in seconds, by the track's id; a save
+    without it loads with none), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `goods` (the
     [owned goods](items.md) that were taken, by node path), `npcs` (each NPC's position,
     facing, goal, the place a reached goal holds it at, and its inventory),

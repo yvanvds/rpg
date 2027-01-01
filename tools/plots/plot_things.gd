@@ -46,6 +46,8 @@ const THINGS := {
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
 	# The walking boat of Reedby (plot_punctual.gd).
 	"punctual": "spans", "punctual_crane": "spans", "punctual_shin": "up", "punctual_parts": "up", "punctual_drawing": "up", "punctual_boots": "lies",
+	# At a race track (plot_clock.gd).
+	"lap_clock": "up", "lap_post": "up", "lap_line": "lies",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {
