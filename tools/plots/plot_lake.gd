@@ -1031,8 +1031,9 @@ func _nest_boxes(how: Dictionary) -> void:
 			for side: Array in [[Vector3(-0.19, 0.19, 0), Vector3(0.022, 0.38, 0.42)], [Vector3(0.19, 0.19, 0), Vector3(0.022, 0.38, 0.42)], [Vector3(0, 0.19, -0.2), Vector3(0.38, 0.38, 0.022)], [Vector3(0, 0.01, 0), Vector3(0.38, 0.022, 0.42)], [Vector3(0, 0.4, 0.02), Vector3(0.44, 0.024, 0.5)]]:
 				box(BOARDS, foot + turned * (side[0] as Vector3), side[1], turned)
 			box(BOARDS, foot + Vector3(0, 0.07, 0.2), Vector3(0.38, 0.12, 0.022), turned)
-			dark(foot + UP * 0.2, Vector3(0.34, 0.33, 0.34))
-			heap(STRAW, foot + Vector3(0, 0.03, 0.05), [Vector2(0.17, 0.0), Vector2(0.15, 0.09), Vector2(0.05, 0.12), Vector2(0.0, 0.11)], 0.2, 10)
+			dark(foot + Vector3(0, 0.2, -0.155), Vector3(0.34, 0.33, 0.06))
+			# A nest, with a hollow in it. It comes up over the front board, but not through it: that has the number on it (#577).
+			heap(STRAW, foot + Vector3(0, 0.02, 0.01), [Vector2(0.14, 0.0), Vector2(0.15, 0.08), Vector2(0.135, 0.13), Vector2(0.1, 0.155), Vector2(0.05, 0.145), Vector2(0.0, 0.135)], 0.22, 14, Vector3(1.15, 1.0, 1.0))
 			say(str(number), Transform3D(turned, foot + Vector3(0, 0.07, 0.215)), Vector2(0.38, 0.12), 0.064, "brush", "paint")
 			number += 1
 			x += 0.43

@@ -204,7 +204,7 @@ func test_words_that_do_not_fit_are_refused() -> void:
 ## No board or slate comes out through what is written on it (#575): a long one bends by more than its words lie before it. However it turned out, so each is made with many numbers of chance.
 func test_what_is_written_on_lies_behind_its_words() -> void:
 	for one: Array in [["slate", {"text": "FRIEND OF MINE\n...\nRAIN LIKELY", "letters": 0.07, "wide": 1.08, "high": 0.6}], ["slate", {"text": "WREN", "letters": 0.07}], ["crate", {"text": "NOT EGGS", "letters": 0.07}],
-			["hut", {}], ["sickles", {}], ["museum_opinions", {}], ["museum_invisible", {}]]:
+			["hut", {}], ["sickles", {}], ["museum_opinions", {}], ["museum_invisible", {}], ["nest_boxes", {"count": 5, "rows": 2}]]:
 		for chance in 16:
 			var stuff := PlotEdges.new(chance)
 			stuff.make(one[0], one[1])
