@@ -100,7 +100,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `gallery` | `all` when the gallery that one comes to from this room goes along all of the house. |
 | | `ridge`, `over`, `over_all`, `landing`, `at_end` | Which way the ridge of the first part goes (`x` or `z`); which room downstairs one upstairs also lies over, or that a room under the roof lies over all of the house; that one comes up in this room instead of on a landing; at which end of the house it is. |
 | | `clad`, `base`, `inner`, `limed` | The side that somebody tarred, such as `{"back": "tar"}`; how high the wet comes up a wall, from 0 to 1; `limewash` or `clay` on the inside; and lime over the clay, as in other towns. |
-| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with words, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
+| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with [words painted on it](plots.md#what-is-written), that have to fit, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
 
 What a house should look like is written in `looks` in the town's file. From before its front door one should be able to tell something about who lives there.
 

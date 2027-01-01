@@ -18,10 +18,12 @@ const GOLD := Color(0.72, 0.5, 0.16)
 const CUT := Color(0.06, 0.04, 0.025)
 const OLD_COPPER := Color(0.6, 0.31, 0.03)
 const PALE := Color(0.9, 0.86, 0.72)
-## Of a label: how high a capital is, how wide a line may be, and from one line to the next.
+const BUTTER := Color(0.88, 0.83, 0.66)
+## Of a label: how high a capital is, how wide a line may be, and from one line to the next. She writes as on a form.
+const HERS := "neat"
 const LETTERS := 0.05
 const LINE_WIDE := 1.08
-const LINE := 0.085
+const LINE := LETTERS * HandWords.LINE
 
 static var _labels := {}
 
@@ -216,12 +218,12 @@ static func about_hive(number: int) -> Dictionary:
 	return _labels.get(number, {})
 
 
-## [param text] in lines, none wider than [param wide] metres with capitals of [param high].
-static func in_lines(text: String, wide: float, high: float) -> PackedStringArray:
+## [param text] in lines, none wider than about [param wide] metres with capitals of [param high] by that [param hand].
+static func in_lines(text: String, wide: float, high: float, hand := HERS) -> PackedStringArray:
 	var lines := PackedStringArray([""])
 	for word in text.split(" "):
 		var longer := (lines[-1] + " " + word).strip_edges()
-		if SignTree.width_of(longer, high) > wide and not lines[-1].is_empty():
+		if HandWords.width_of(longer, hand, high) > wide and not lines[-1].is_empty():
 			lines.append(word)
 		else:
 			lines[-1] = longer
@@ -244,16 +246,10 @@ func _museum_label(how: Dictionary) -> void:
 	var top := size.y / 2.0 - 0.085
 	var wide := 0.2 + 0.035 * float(number > 9)
 	box(BRASS, front.call(top, 0.006).origin, Vector3(wide, 0.105, 0.01), turned)
-	_cut("No. %d" % number, front.call(top, 0.0145), 0.052)
-	_cut("\n".join(lines), front.call(-0.055, 0.0085), LETTERS, PALE)
+	cut("No. %d" % number, front.call(top, 0.0145), Vector2(wide, 0.105), 0.052, CUT)
+	say("\n".join(lines), front.call(-0.055, 0.0085), Vector2(size.x, size.y - 0.14), LETTERS, HERS, "paint", PALE)
 	solid(middle * 0.5 - UP * 0.1, Vector3(size.x * 0.75, middle.y + 0.2, 0.1))
 	solid(middle, Vector3(size.x + 0.05, size.y, 0.06), turned)
-
-
-## Words with strokes thick enough to be read from the path.
-func _cut(text: String, at: Transform3D, high: float, color := CUT) -> void:
-	say(text, at, high, color)
-	words[-1]["bold"] = true
 
 
 # -- Those that work ---------------------------------------------------------------------------
@@ -605,7 +601,7 @@ func _museum_export(_how: Dictionary) -> void:
 				skin.face(BOARDS, gable, Vector3(0, 0, turned), Vector3.RIGHT, Vector3.ZERO, HouseSkin.SEEN)
 		gable_roof("outside/slate", 0.76, 0.31, top - 0.02, top + 0.3, 0.13, 2, Transform3D(Basis(UP, PI / 2.0), Vector3.ZERO)))
 	# As he stencilled it on the front, so that nobody would put it down wrong.
-	_cut("THIS WAY UP", Transform3D(Basis(Vector3.BACK, 0.05), Vector3(0.0, y - 0.86, 0.316)), 0.062, RED)
+	cut("THIS WAY UP", Transform3D(Basis(Vector3.BACK, 0.05), Vector3(0.0, y - 0.86, 0.316)), Vector2(0.6, 0.28), 0.062, RED)
 	tint(RED, func() -> void:
 		for x: float in [-0.14, 0.15]:
 			board(MATTE, Vector3(x, y - 0.78, 0.31), Vector3(x - 0.005, y - 0.63, 0.31), 0.028, 0.012, Vector3.RIGHT)
@@ -702,8 +698,8 @@ func _museum_mayor(_how: Dictionary) -> void:
 		tint(WAX, func() -> void: ring(MATTE, Vector3(0, 0.2, 0.192), 0.045, 0.012, Vector3.BACK))
 		_honey(Vector3(0.02, 0.16, 0.2), Vector3(0.03, 0.03, 0.225), 0.012)
 		_bees(Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0.22)), 60, {"reach": 7.0}))
-	box(BRASS, Vector3(0, 0.12, 0.515), Vector3(0.44, 0.13, 0.014))
-	_cut("THE MAYOR", Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0.5235)), 0.05)
+	box(BRASS, Vector3(0, 0.12, 0.515), Vector3(0.49, 0.13, 0.014))
+	cut("THE MAYOR", Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0.5235)), Vector2(0.49, 0.13), 0.05, CUT)
 	solid_round(UP * -0.1, 1.02, 0.42)
 	solid_round(UP * 0.3, 0.86, 1.95)
 
@@ -936,8 +932,8 @@ func _museum_invisible(_how: Dictionary) -> void:
 		# Its lid leans against it.
 		for i in 3:
 			board(BOARDS, Vector3(-0.27 + 0.25 * i, -0.02, 0.62), Vector3(-0.26 + 0.25 * i, 0.72, 0.4), 0.235, 0.02, Vector3.RIGHT)
-		_cut("FRAGILE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.47, 0.489)), 0.085, RED)
-		_cut("1 INVISIBLE\nHIVE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.27, 0.549)), 0.06)
+		say("FRAGILE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.47, 0.489)), Vector2(0.72, 0.24), 0.085, "brush", "paint", RED)
+		say("1 INVISIBLE\nHIVE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.27, 0.549)), Vector2(0.72, 0.24), 0.06, "brush", "paint", CUT)
 		solid(Vector3(0, 0.3, 0.06), Vector3(0.82, 0.85, 0.95)))
 	solid(UP * 0.25, Vector3(0.95, 0.9, 0.86))
 	_bees(Transform3D(Basis.IDENTITY, Vector3(0, 0.92, 0.2)), 44)
@@ -1188,8 +1184,9 @@ func _museum_sign(how: Dictionary) -> void:
 		skin.box(PAINT, Vector3(leans + off(0.02), high + 0.2 + 0.19 * i, 0.059 + 0.004 * (i % 2)), Basis(Vector3.BACK, 0.007 + off(0.004)), Vector3(half * 2.0 - 0.1 + off(0.03), 0.2, 0.03), HouseSkin.SEEN, 0.0, 0)
 	for side: float in [1.0, -1.0]:
 		var at := Transform3D(Basis(UP, 0.0 if side > 0.0 else PI) * Basis(Vector3.BACK, 0.008 * side), Vector3(leans, high + 0.39, 0.0815 if side > 0.0 else 0.04))
-		_cut("THE COMPLETE MUSEUM" if side > 0.0 else "THANK YOU.", at.translated_local(UP * 0.12), 0.135, Color(0.88, 0.83, 0.66))
-		_cut("OF THE BEEHIVE" if side > 0.0 else "THE EGGS HAVE BEEN COUNTED.", at.translated_local(UP * -0.12), 0.135 if side > 0.0 else 0.1, Color(0.88, 0.83, 0.66))
+		var room := Vector2(half * 2.0 - 0.15, 0.28)
+		say("THE COMPLETE MUSEUM" if side > 0.0 else "THANK YOU.", at.translated_local(UP * 0.12), room, 0.135, "brush", "paint", BUTTER)
+		say("OF THE BEEHIVE" if side > 0.0 else "THE EGGS HAVE BEEN COUNTED.", at.translated_local(UP * -0.12), room, 0.135 if side > 0.0 else 0.1, "brush", "paint", BUTTER)
 	beam(Vector3(-0.42 + leans, high + 0.68, 0), Vector3(0.44 + leans, high + 0.69, 0), 0.12, 0.1, UP)
 	for i in 10:
 		var t := i / 9.0
@@ -1198,7 +1195,7 @@ func _museum_sign(how: Dictionary) -> void:
 	_hole(Vector3(leans, high + 0.84, 0.43), 0.07)
 
 
-## What visitors thought of it, on a board with a small roof, and what she thought of that. "opinions": [what one wrote, her answer, in red]…
+## What visitors thought of it, on a board with a small roof, and what she thought of that. "opinions": [what one wrote, her answer, in red, and the hand that the first is in (HandWords)]…
 func _museum_opinions(how: Dictionary) -> void:
 	var half := 0.72
 	for x: float in [-1.0, 1.0]:
@@ -1207,7 +1204,7 @@ func _museum_opinions(how: Dictionary) -> void:
 		board(BOARDS, Vector3(-half, 0.8 + 0.2 * i, 0.03), Vector3(half, 0.8 + 0.2 * i + off(0.008), 0.03), 0.196, 0.022)
 	gable_roof(BOARDS, half * 2.0 + 0.3, 0.16, 1.82, 1.96, 0.12, 1)
 	board(TIMBER, Vector3(-0.4, 1.7, 0.05), Vector3(0.4, 1.71, 0.05), 0.1, 0.018)
-	_cut("OPINIONS", Transform3D(Basis.IDENTITY, Vector3(0, 1.705, 0.0615)), 0.055)
+	say("OPINIONS", Transform3D(Basis.IDENTITY, Vector3(0, 1.705, 0.0615)), Vector2(0.8, 0.1), 0.055, "brush", "paint", CUT)
 	var opinions: Array = how.get("opinions", [["I have seen better.", "Where?"]])
 	var places := [Vector2(-0.38, 1.4), Vector2(0.33, 1.44), Vector2(-0.3, 0.98), Vector2(0.38, 0.99)]
 	for i in mini(opinions.size(), places.size()):
@@ -1215,8 +1212,9 @@ func _museum_opinions(how: Dictionary) -> void:
 		var at := Vector3(places[i].x, places[i].y, 0.049)
 		tint(PAPER.lightened(0.1 + 0.1 * (i % 2)), func() -> void: box(MATTE, at, Vector3(0.6 + off(0.03), 0.38, 0.005), turned))
 		lathe(BRASS, at + turned * Vector3(0.0, 0.17, 0.002), [Vector2(0.012, 0.0), Vector2(0.0, 0.009)] as Array[Vector2], 6, Vector3.BACK)
-		_cut("\n".join(in_lines(opinions[i][0], 0.53, 0.034)), Transform3D(turned, at + turned * Vector3(0, 0.055, 0.0045)), 0.034)
-		_cut("\n".join(in_lines(opinions[i][1], 0.53, 0.034)), Transform3D(turned, at + turned * Vector3(0, -0.11, 0.0045)), 0.034, RED)
+		var visitor: String = opinions[i][2] if (opinions[i] as Array).size() > 2 else "quick"
+		say("\n".join(in_lines(opinions[i][0], 0.5, 0.034, visitor)), Transform3D(turned, at + turned * Vector3(0, 0.055, 0.0045)), Vector2(0.58, 0.23), 0.034, visitor, "ink", CUT)
+		say("\n".join(in_lines(opinions[i][1], 0.5, 0.034)), Transform3D(turned, at + turned * Vector3(0, -0.11, 0.0045)), Vector2(0.58, 0.16), 0.034, HERS, "ink", RED)
 	solid(UP * 0.8, Vector3(half * 2.0 + 0.1, 2.1, 0.12))
 
 
@@ -1225,13 +1223,13 @@ func _museum_notice(how: Dictionary) -> void:
 	var lines := (how.get("text", "PLEASE KEEP\nTO THE PATH") as String).split("\n")
 	var wide := 0.0
 	for line in lines:
-		wide = maxf(wide, SignTree.width_of(line, 0.075))
-	var size := Vector2(wide + 0.16, 0.13 * lines.size() + 0.1)
+		wide = maxf(wide, HandWords.width_of(line, "brush", 0.075))
+	var size := Vector2(wide * 1.05 + 0.13, 0.075 * HandWords.LINE * lines.size() + 0.1)
 	var turned := Basis(Vector3.BACK, off(0.07))
 	beam(UP * -0.5, UP * (0.95 + size.y), 0.08, 0.07)
 	for i in 2:
 		skin.box(PAINT, UP * (0.9 + size.y / 2.0) + turned * Vector3(0, size.y * (i - 0.5) / 2.0, 0.052), turned, Vector3(size.x, size.y / 2.0 - 0.004, 0.025), HouseSkin.SEEN, 0.0, 0)
-	_cut("\n".join(lines), Transform3D(turned, Vector3(0, 0.9 + size.y / 2.0, 0.0675)), 0.075, Color(0.88, 0.83, 0.66))
+	say("\n".join(lines), Transform3D(turned, Vector3(0, 0.9 + size.y / 2.0, 0.0675)), size, 0.075, "brush", "paint", BUTTER)
 	solid(UP * 0.6, Vector3(0.14, 1.7, 0.14))
 
 

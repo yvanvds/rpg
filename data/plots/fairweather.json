@@ -31,7 +31,7 @@
 		{"thing": "slipper_rack", "at": [1.6, 4.35], "faces": 0, "how": {"pairs": 8}},
 		{"thing": "washing", "at": [10.9, -4.4], "faces": 80, "how": {"hangs": ["sheet", "pillow", "pillow:0.9", "sheet:0.8", "towel", "sheet:1.1", "cloth", "pillow"], "long": 6.6}},
 		{"thing": "washing", "at": [6.0, -8.2], "faces": 97, "how": {"hangs": ["shift", "stocking", "stocking", "sheet:0.95", "apron", "pillow", "shirt", "cloth"], "long": 5.0}},
-		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "letters": 0.05}},
+		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "hand": "child", "list": true, "letters": 0.05}},
 		{"thing": "bench", "at": [3.8, 12.2], "faces": -8, "how": {"of": "backed", "long": 2.0}},
 		{"thing": "bench", "at": [-4.6, 5.0], "faces": 3, "how": {"of": "plank", "long": 1.6}},
 		{"thing": "basket", "at": [-3.3, 5.3], "how": {"holds": "apples"}},

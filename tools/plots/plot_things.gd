@@ -562,7 +562,7 @@ func _woven(foot: Vector3, wide: float, high: float, is_empty := false) -> void:
 		pole(WICKER, path, [0.017, 0.017], 4, false)
 
 
-## "text" is burned in its side.
+## "text" is painted on its side, its capitals as high as "letters", by "hand" (HandWords).
 func _crate(how: Dictionary) -> void:
 	var size := Vector3(how.get("long", 0.9), how.get("high", 0.55), how.get("wide", 0.6))
 	for side: float in [-1.0, 1.0]:
@@ -575,7 +575,8 @@ func _crate(how: Dictionary) -> void:
 	for i in 3:
 		box(BOARDS, Vector3(0, size.y + 0.01, size.z * (i - 1) / 3.0), Vector3(size.x + 0.02, 0.02, size.z / 3.0 - 0.01), Basis(UP, 0.12 * float(i == 2 and how.get("loose", false))))
 	if how.has("text"):
-		say(how.text, Transform3D(Basis(Vector3.BACK, 0.03), Vector3(0, size.y * 0.5, size.z / 2.0 + 0.014)), 0.1, Color(0.32, 0.06, 0.04))
+		# Between the two posts that hold its boards.
+		say(how.text, Transform3D(Basis(Vector3.BACK, 0.03), Vector3(0, size.y * 0.5, size.z / 2.0 + 0.014)), Vector2(size.x - 0.14, size.y), how.get("letters", 0.1), how.get("hand", "brush"), "paint", Color(0.32, 0.06, 0.04))
 	solid(UP * size.y / 2.0, size)
 
 
@@ -940,7 +941,7 @@ func _hut(how: Dictionary) -> void:
 		var one := PackedVector3Array([Vector3(-half.x, eaves, z * (half.y + 0.02)), Vector3(half.x, eaves, z * (half.y + 0.02)), Vector3(0, top, z * (half.y + 0.02))])
 		for turned: float in [-1.0, 1.0]:
 			skin.face(BOARDS, one, Vector3(0, 0, turned), Vector3.RIGHT, Vector3.ZERO, HouseSkin.SEEN)
-	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.87, half.y + 0.056)), 0.075, Color(0.88, 0.85, 0.72))
+	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.87, half.y + 0.056)), Vector2(half.x * 2.0 + 0.1, 0.3), 0.075, "brush", "paint", Color(0.88, 0.85, 0.72))
 
 
 ## The well of a town: a ring of field stones with a small roof of thatch over it, that keeps the leaves out. Bees moved in under it, before anybody can remember (docs/towns/honeywell.md).
@@ -1740,7 +1741,7 @@ func _slipper_rack(how: Dictionary) -> void:
 	solid(UP * 0.32, Vector3(1.24, 0.84, 0.36))
 
 
-## A slate on a post, with "text" in chalk.
+## A slate on a post, "wide" and "high", with "text" in chalk, its capitals as high as "letters". The "hand" is that of who wrote it (HandWords), and a "list" begins each line at the same place.
 func _slate(how: Dictionary) -> void:
 	var size := Vector2(how.get("wide", 0.62), how.get("high", 0.78))
 	var low: float = how.get("low", 0.75)
@@ -1750,7 +1751,7 @@ func _slate(how: Dictionary) -> void:
 		board(TIMBER, Vector3(x * size.x / 2.0, low - 0.03, 0.055), Vector3(x * size.x / 2.0, low + size.y + 0.03, 0.055), 0.05, 0.035, Vector3.RIGHT)
 	for y: float in [low, low + size.y]:
 		board(TIMBER, Vector3(-size.x / 2.0, y, 0.055), Vector3(size.x / 2.0, y, 0.055), 0.05, 0.035)
-	say(how.get("text", ""), Transform3D(Basis.IDENTITY, Vector3(0, low + size.y / 2.0, 0.064)), how.get("letters", 0.032), CHALK)
+	say(how.get("text", ""), Transform3D(Basis.IDENTITY, Vector3(0, low + size.y / 2.0, 0.064)), size - Vector2.ONE * 0.05, how.get("letters", 0.032), how.get("hand", "quick"), "chalk", CHALK, how.get("list", false))
 	solid(Vector3(0, low, 0.02), Vector3(0.12, low * 2.0, 0.12))
 	solid(Vector3(0, low + size.y / 2.0, 0.04), Vector3(size.x, size.y, 0.08))
 
@@ -1882,11 +1883,15 @@ func _swing(how: Dictionary) -> void:
 	solid(Vector3(0, 0.5, 0.12), Vector3(0.54, 0.05, 0.2))
 
 
-## A small board on a stake, before what it says something about: "text".
+## A small board on a stake, before what it says something about: "text", by "hand" (HandWords).
 func _label(how: Dictionary) -> void:
 	beam(UP * -0.25, UP * 0.34, 0.03, 0.02)
-	tint(Color(0.86, 0.84, 0.76), func() -> void: box(MATTE, Vector3(0, 0.36, 0.02), Vector3(0.27, 0.12, 0.014), Basis(Vector3.RIGHT, -0.35)))
-	say(how.get("text", ""), Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.363, 0.03)), 0.03)
+	# Sawn for what comes on it.
+	var wide := 0.27
+	for line: String in (how.get("text", "") as String).split("\n"):
+		wide = maxf(wide, HandWords.width_of(line, how.get("hand", "quick"), 0.03) + 0.05)
+	tint(Color(0.86, 0.84, 0.76), func() -> void: box(MATTE, Vector3(0, 0.36, 0.02), Vector3(wide, 0.12, 0.014), Basis(Vector3.RIGHT, -0.35)))
+	say(how.get("text", ""), Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.363, 0.03)), Vector2(wide, 0.12), 0.03, how.get("hand", "quick"), "paint")
 
 
 ## The hat and the veil of a beekeeper, who isn't one.

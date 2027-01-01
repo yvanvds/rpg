@@ -107,6 +107,10 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var loose := shape.loose_flues()
 	if not loose.is_empty():
 		return [null, loose]
+	for one in shape.signs:
+		var over: String = HandWords.problem_of(one.text, one.hand, one.room, one.high) if one.has("hand") else CutWords.problem_of(one.text, one.room, one.high)
+		if not over.is_empty():
+			return [null, over]
 	var light: HouseLight = HouseLight.bake(shape, rays) if rays > 0 else null
 	var root := _scene_of(shape, light, house, data)
 	if data.has("scale"):
@@ -141,6 +145,8 @@ static func _shrink(root: House, by: float) -> void:
 			node.size *= by
 		elif node is Label3D:
 			node.pixel_size *= by
+		elif node is HandWords:
+			node.high *= by
 		elif node is HearthFire:
 			node.strength *= by
 	for room in root.rooms:
@@ -282,8 +288,17 @@ static func _ends_of(shape: HouseShape, rect: Rect2, way: Vector2, low: float, h
 	return [shape.skin.bend(Vector3(foot.x, low, foot.y)), shape.skin.bend(Vector3(top.x, high, top.y))]
 
 
-## Letters burned into a board.
+## Words that somebody wrote on the house, or that were printed on what it was built of.
 static func _add_sign(root: Node, one: Dictionary) -> void:
+	if one.has("hand"):
+		var written := _add(root, root, "Sign", HandWords.new()) as HandWords
+		written.transform = one.at
+		written.text = one.text
+		written.hand = one.hand
+		written.stuff = "paint"
+		written.high = one.high
+		written.color = Color(0.09, 0.06, 0.04)
+		return
 	var label := _add(root, root, "Sign", Label3D.new()) as Label3D
 	label.transform = one.at
 	label.text = one.text

@@ -132,6 +132,29 @@ and what may be said in `how` is written above the function of that thing.
 **A new trade** is a new file with things that exist. When a trade needs something that nobody has, it is
 one function in that file and one line in its `THINGS`; every plot can then have it.
 
+## What is written
+
+Nobody in these towns has a printer, so what is on a slate, a board or a crate was written by hand (#546): [`HandWords`](../../scripts/world/hand_words.gd). Each letter stands a little differently, a line sags
+and climbs, and the next one follows it, more or less.
+
+| `"hand"` | Who writes so | Font |
+|---|---|---|
+| `neat` | Who was taught to, and takes the time: Mr. Brack, Quillwort, the lady of the museum. | Architects Daughter |
+| `quick` | Who has something else to do. What says nothing of its hand is in this one. | Mansalva |
+| `child` | A child, or who never had much use for it. | Gloria Hallelujah |
+| `brush` | Anybody, with a flat brush and a pot of paint: boards and crates. | Chelsea Market |
+
+- **What it was written with** goes by what it is on. **Chalk** leaves the pits of the slate free, has dust round it, and under it is what a sleeve didn't wipe off. **Paint** has the streaks of the brush, and flaked here and there. **Ink**, on the
+  paper of the opinions, is a little thicker in one place than in another.
+- **What the letters say about who wrote them comes first**: a new slate says whose `"hand"` it is, and whether it is a `"list"`, which begins each line at the same place. A font of an unknown hand is a line in `HANDS`.
+- **The words fit** ([the owner's note](playtest-notes.md) about the Bracks' slate). `PlotStuff.say()` and `cut()` are told how much room there is, and a word that runs over the edge, or was written nearer to it than a third of a capital, is a mistake in the
+  description: `check_plots.gd` names it, with what it needs and what there is, and `build_towns.py` stops. Then the board gets larger (`"wide"`, `"high"`) or the letters smaller (`"letters"`), or the words go over more lines.
+  A label of a bed and the years on the oak in the lake get a board as wide as their words.
+- **Engraved, burned in or printed** is in the letters of a book ([`CutWords`](../../scripts/world/cut_words.gd)): the numbers of brass and the plate of the Mayor in the museum, and THIS WAY UP on the hive that came in the post.
+- **One reads them from as far as the letters of the books**, by day and by the moon: the strokes are thicker than in the font, and get more of their colour the farther away one is.
+- The fonts are drawn once for each hand, in 3 to 5 ms, by the thread that first asks how large words are or when the world is [warmed up](#in-the-world). The letters of one board are one mesh of two triangles each, in one draw.
+  With 18 boards before one in the museum, no cost could be measured on Medium at 1920 x 1080; with the owner's effects at 2560 x 1440 it was 0.8 ms of 24, in times that themselves went up and down by 1.4 ms (2027-01-01).
+
 ## The museum
 
 The Complete Museum of the Beehive (#498) is a plot without a house: `data/plots/beehive_museum.json`. Its middle is the middle of the field, so it can be put down and turned
@@ -263,7 +286,7 @@ and the trees, is made in the same way in pieces of 44 m: a plot without a house
 
 - **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
 - **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
-- **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread. Godot's `Label3D` has the main thread draw it as
+- **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread: as [`HandWords`](#what-is-written), or as a `Label3D` for what is engraved or printed. Godot's `Label3D` has the main thread draw it as
   soon as anything of it is set, also while it is outside the tree and another thread is still making it. Both then wrote in the same lists, and that gave an error now and then (`p_element->data != this`), or
   a crash. So no scene that another thread makes, a plot or the rooms of a house, may have a `Label3D` in it: `finish_towns.gd` stops when one has.
 - **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every

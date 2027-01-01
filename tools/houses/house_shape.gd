@@ -70,7 +70,8 @@ var fires: Array[Transform3D] = []
 var strengths := PackedFloat32Array()
 ## Of each candle, where it stands.
 var candles: Array[Vector3] = []
-## What turns with the wind: [{"at": Vector3, "skin": HouseSkin}]. And what is written on the house: [{"text", "at": Transform3D, "high": metres}].
+## What turns with the wind: [{"at": Vector3, "skin": HouseSkin}]. And what is written on the house: [{"text", "at": Transform3D, "high": metres, "room": how wide
+## and high what it is on is there, and "hand" ([HandWords]), or nothing for what was printed}].
 var vanes: Array[Dictionary] = []
 var signs: Array[Dictionary] = []
 ## Where the smoke comes out.

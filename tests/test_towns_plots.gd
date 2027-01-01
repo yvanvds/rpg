@@ -87,10 +87,10 @@ func test_what_is_written_on_it_is_made_when_it_comes_into_the_world() -> void:
 	var plot := _continent.towns.plot_of("hobday")
 	await wait_until(func() -> bool: return plot._made != null or plot.plot != null, 10.0)
 	var by_a_thread: Plot = autofree((load(plot._path) as PackedScene).instantiate())
-	assert_eq(by_a_thread.find_children("*", "Label3D", true, false), [], "a thread makes no words")
+	assert_eq(by_a_thread.find_children("*", "Label3D", true, false) + by_a_thread.find_children("*", "HandWords", true, false), [], "a thread makes no words")
 	await wait_until(func() -> bool: return plot.plot != null, 10.0)
-	var written := plot.plot.find_children("*", "Label3D", true, false)
-	assert_eq(written.map(func(label: Label3D) -> String: return label.text), ["LEEKS"])
+	var written := plot.plot.find_children("*", "HandWords", true, false)
+	assert_eq(written.map(func(words: HandWords) -> String: return words.text), ["LEEKS"])
 	assert_gt(written[0].get_aabb().size.x, 0.01, "and one can read them")
 
 	var with_words := Node3D.new()
@@ -103,11 +103,17 @@ func test_what_is_written_on_it_is_made_when_it_comes_into_the_world() -> void:
 func test_the_letters_are_drawn_before_one_comes_to_a_plot() -> void:
 	await _start("with", "honeywell_green")
 	_continent.towns.warm_up(_continent.player.get_node(^"%Camera3D"))
-	var labels := (_continent.towns.get_children().back() as Node).find_children("*", "Label3D", true, false)
-	assert_eq(labels.map(func(label: Label3D) -> bool: return label is CutWords), [false, true], "the plain ones and the bold ones")
-	for label: Label3D in labels:
+	var warms: Node = _continent.towns.get_children().back()
+	var words := warms.find_children("*", "CutWords", true, false)
+	assert_eq(words.size(), 1, "the engraved ones")
+	var hands := {}
+	for one: HandWords in warms.find_children("*", "HandWords", true, false):
+		hands[one.hand + one.stuff] = true
+		words.append(one)
+	assert_eq(hands.size(), HandWords.HANDS.size() * HandWords.STUFFS.size(), "and each hand, with all that it writes with")
+	for one in words:
 		for letter in "LEEKS":
-			assert_string_contains(label.text, letter)
+			assert_string_contains(one.text, letter)
 	assert_not_null((_continent.towns.get_children().back() as Node).get_node_or_null(^"All"), "and so are the bees")
 	await wait_process_frames(Towns.WARM_FRAMES + 2)
 	assert_eq(_continent.towns.find_children("WarmsUp*", "", false, false), [], "and then they are gone")

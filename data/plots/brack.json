@@ -22,7 +22,7 @@
 		{"thing": "bench", "at": [3.9, 7.0], "faces": 10, "how": {"of": "backed", "long": 1.8}},
 		{"thing": "barrel", "groups": [{"at": [5.6, 8.4], "count": 1, "faces": 12}, {"at": [8.6, 7.7], "count": 1, "faces": 2}, {"at": [7.0, 6.9], "count": 1, "faces": 40}, {"at": [13.2, 4.6], "count": 3, "faces": -70}, {"at": [13.4, 1.0], "count": 2, "faces": 100}], "apart": 0.98, "how": {"iron": true}},
 		{"thing": "barrel_rack", "at": [7.8, -5.6], "faces": 184, "how": {"count": 4, "high": 2, "years": [1, 1, 2]}},
-		{"thing": "slate", "at": [3.6, 11.8], "faces": -14, "how": {"text": "NO CREDIT\nNO FISH THAT MOVES", "letters": 0.055, "wide": 0.8, "high": 0.5}},
+		{"thing": "slate", "at": [3.6, 11.8], "faces": -14, "how": {"text": "NO CREDIT\nNO FISH THAT MOVES", "hand": "neat", "letters": 0.055, "wide": 0.94, "high": 0.5}},
 		{"thing": "rake", "at": [-6.31, 4.94], "faces": 8, "how": {"leans": true}},
 		{"thing": "broom", "at": [10.21, -3.19], "faces": 190},
 		{"thing": "planter", "at": [-1.7, 7.0], "faces": 10},

@@ -59,7 +59,7 @@
 		{"thing": "crate", "at": [-4093.4, 1850.3], "faces": 24, "how": {"long": 0.8}},
 		{"thing": "crate", "at": [-4092.4, 1849.3], "faces": 61, "how": {"long": 0.7}},
 		{"thing": "bench", "at": [-4090.6, 1859.6], "faces": 28, "how": {"of": "plank", "long": 2.1}},
-		{"thing": "slate", "at": [-4081.2, 1864.6], "faces": 160, "how": {"text": "THE POST\nUP A THUMB\nBETS: ASK MABEL", "letters": 0.055, "wide": 0.8, "high": 0.55}},
+		{"thing": "slate", "at": [-4081.2, 1864.6], "faces": 160, "how": {"text": "THE POST\nUP A THUMB\nBETS: ASK MABEL", "letters": 0.055, "wide": 0.86, "high": 0.55}},
 		{"thing": "wheelbarrow", "at": [-4084.2, 1857.4], "faces": 130},
 		{"thing": "lantern_post", "at": [-4081.6, 1866.9], "faces": -60, "how": {"high": 2.4}},
 		{"thing": "lantern_post", "at": [-4082.0, 1892.2], "faces": -90, "how": {"high": 2.2}},

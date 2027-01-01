@@ -215,11 +215,11 @@ TOOLS = {
                   "scripts/world/tree_field.gd", "scripts/world/hollow_trees.gd", "scripts/world/fallen_field.gd", "data/world/fallen.json", "scripts/world/rock_field.gd", "data/world/rocks.json", "assets/rocks/sizes.json",
                   "scripts/world/wonder_field.gd", "scripts/world/guard_tree.gd", "scripts/world/sign_tree.gd", "scripts/world/umbrella_tree.gd", "scripts/world/rest_plant.gd", "scripts/world/bed_bush.gd", "scripts/world/kettle_gourd.gd", "scripts/world/wind_thistle.gd", "scripts/world/day_lamp.gd", "scripts/world/wild_hedge.gd", "scripts/world/brass_label.gd", "data/world/wonders.json", "data/world/guard_trees.json", "data/world/resting_places.json", "assets/wonders/sizes.json", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "data/world/leaf_palettes.json", "scripts/world/procedural_tree.gd", "scripts/world/meadows.gd", "data/world/meadows.json",
                   "scripts/world/farmland.gd", "scripts/world/farm_things.gd", "scripts/world/crop_field.gd", "data/world/farmland.json",
-                  "scripts/world/towns.gd", "scripts/world/town_house.gd", "scripts/world/town_plot.gd", "scripts/world/town_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd"],
+                  "scripts/world/towns.gd", "scripts/world/town_house.gd", "scripts/world/town_plot.gd", "scripts/world/town_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd"],
     },
     "generate_houses": {
         "tests": ["test_generate_houses.gd"],
-        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", *MANIFEST_GD],
+        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", *MANIFEST_GD],
     },
     "house_look": {
         "tests": ["test_house_look.gd"],
@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],

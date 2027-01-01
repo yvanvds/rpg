@@ -106,6 +106,9 @@ static func _leans_on_nothing(placed: Array, house: House) -> Array:
 	var problems := []
 	var walls := PackedVector3Array()
 	for node: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false) if house != null else []:
+		if node.mesh == null:
+			# What is painted on it ([HandWords]) is made in the world.
+			continue
 		var there := node.transform
 		var over := node.get_parent()
 		while over != house:

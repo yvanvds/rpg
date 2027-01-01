@@ -690,6 +690,24 @@ func test_the_scene_has_every_stair_and_both_leaves_of_a_wide_door() -> void:
 	assert_eq(odd.get_node(^"Doors").get_children().filter(func(door: Node) -> bool: return door.has_node(^"Other")).size(), 1)
 
 
+## What is painted on a board stays on it (#546).
+func test_a_sign_is_painted_by_hand_and_has_to_fit() -> void:
+	var history: Array = SMALL.duplicate()
+	history.append({"kind": "porch", "years_ago": 2, "side": "front", "against": "room", "view": "the pond", "rooms": []})
+	var data := {"seed": SEED, "history": history, "built": {"room": {"sign": "NOT AN INN"}}, "hearths": "never", "scale": 0.8}
+	var made := GenerateHouses.make(data, 0)
+	assert_not_null(made[0], made[1])
+	var house: House = autofree(made[0])
+	var painted: HandWords = house.get_node(^"Sign")
+	assert_eq([painted.text, painted.stuff], ["NOT AN INN", "paint"])
+	assert_almost_eq(painted.high, 0.135 * 0.8, 0.0001, "smaller with the house")
+	assert_null(painted.mesh, "it is made in the world, not in the scene")
+	data.built.room.sign = "NOT AN INN AND NEVER WAS ONE"
+	made = GenerateHouses.make(data, 0)
+	assert_null(made[0])
+	assert_string_contains(made[1], "NEVER WAS ONE")
+
+
 func test_the_light_comes_in_by_the_windows() -> void:
 	var made := GenerateHouses.make({"seed": SEED, "history": SMALL, "hearths": "always", "door": "blue"}, 24)
 	var house: House = autofree(made[0])

@@ -119,8 +119,10 @@ func warm_up(camera: Camera3D) -> void:
 	house.set_process(false)
 	if not plots.is_empty():
 		var written := Plot.new()
-		for bold: bool in [false, true]:
-			written.words.append({"text": WARM_LETTERS, "at": Transform3D.IDENTITY, "high": 0.05, "color": Color.BLACK, "bold": bold})
+		written.words.append({"text": WARM_LETTERS, "at": Transform3D.IDENTITY, "high": 0.05, "color": Color.BLACK, "cut": true})
+		for hand: String in HandWords.HANDS:
+			for stuff in HandWords.STUFFS:
+				written.words.append({"text": WARM_LETTERS, "at": Transform3D.IDENTITY, "high": 0.05, "color": Color.BLACK, "hand": hand, "stuff": stuff})
 		there.add_child(written)
 		var bees := Bees.new()
 		there.add_child(bees.swarm())

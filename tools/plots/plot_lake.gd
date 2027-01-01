@@ -272,8 +272,10 @@ func _water_mark(how: Dictionary) -> void:
 		y += rng.randf_range(0.035, 0.15)
 	for year: Array in how.get("years", []):
 		var at := leans * float(year[0]) / high + Vector3(0.02, year[0], 0.265)
-		board(BOARDS, at - Vector3(0.21, off(0.02), 0), at + Vector3(0.22, off(0.02), 0), 0.13, 0.025)
-		say(year[1], Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 0.022)), 0.045, CHALK)
+		# A piece of whatever was long enough for what had to be said.
+		var half := maxf(0.21, HandWords.width_of(year[1], "quick", 0.045) / 2.0 + 0.04)
+		board(BOARDS, at - Vector3(half, off(0.02), 0), at + Vector3(half + 0.01, off(0.02), 0), 0.13, 0.025)
+		say(year[1], Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 0.022)), Vector2(half * 2.0, 0.13), 0.045, "quick", "paint", CHALK)
 	solid_round(UP * -1.4, 0.5, high + 1.4)
 
 
@@ -1031,7 +1033,7 @@ func _nest_boxes(how: Dictionary) -> void:
 			box(BOARDS, foot + Vector3(0, 0.07, 0.2), Vector3(0.38, 0.12, 0.022), turned)
 			dark(foot + UP * 0.2, Vector3(0.34, 0.33, 0.34))
 			heap(STRAW, foot + Vector3(0, 0.03, 0.05), [Vector2(0.17, 0.0), Vector2(0.15, 0.09), Vector2(0.05, 0.12), Vector2(0.0, 0.11)], 0.2, 10)
-			say(str(number), Transform3D(turned, foot + Vector3(0, 0.07, 0.215)), 0.07)
+			say(str(number), Transform3D(turned, foot + Vector3(0, 0.07, 0.215)), Vector2(0.38, 0.12), 0.064, "brush", "paint")
 			number += 1
 			x += 0.43
 	for x: float in [-1.0, 1.0]:

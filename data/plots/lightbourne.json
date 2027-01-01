@@ -37,7 +37,7 @@
 		{"thing": "hoops", "at": [-9.0, -9.2], "faces": 10},
 		{"thing": "bench", "at": [6.0, 6.1], "faces": -4, "how": {"of": "backed", "long": 1.9}},
 		{"thing": "broom", "at": [-9.4, 5.34], "faces": 0},
-		{"thing": "slate", "at": [11.7, 3.2], "faces": 20, "how": {"text": "CANDLES", "wide": 0.7, "high": 0.32, "low": 0.85, "letters": 0.085}}
+		{"thing": "slate", "at": [11.7, 3.2], "faces": 20, "how": {"text": "CANDLES", "hand": "neat", "wide": 0.7, "high": 0.32, "low": 0.85, "letters": 0.085}}
 	],
 	"beds": [
 		{"line": [[-3.6, 9.2], [-3.0, 11.4], [-4.2, 13.2], [-7.4, 13.8]], "wide": [1.2, 1.7, 1.5, 1.1], "rim": "stones", "high": 0.08, "rows": [{"plant": "garden_rose", "gap": 0.9}]},

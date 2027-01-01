@@ -920,6 +920,7 @@ func _take(stuff: PlotStuff, there: Transform3D, is_big: bool, paint: Color, by_
 		var word := one.duplicate()
 		word.at = there * (one.at as Transform3D)
 		_words.append(word)
+	problems.append_array(stuff.problems)
 	for at in stuff.lamps:
 		_lamps.append(there * at)
 	for one in stuff.moves:

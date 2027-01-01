@@ -16,7 +16,7 @@
 		{"thing": "sticks_sorted", "at": [-2.4, 4.6], "faces": -19, "how": {"count": 7}},
 		{"thing": "splitting_block", "at": [-3.9, 3.5], "faces": 30},
 		{"thing": "washing", "at": [-4.9, 0.6], "faces": 72, "how": {"size": 0.3, "long": 1.7, "hangs": ["shirt", "shift:0.8", "stocking", "stocking", "cloth", "trousers", "shirt:1.1", "apron", "sheet:0.8", "cloth"]}},
-		{"thing": "slate", "at": [2.0, 6.5], "faces": -6, "how": {"text": "OWING\n~~~~~~~~\nPellow   IIII\nHobday   II\nTunstall  I\nFlorian  IIII IIII", "letters": 0.036, "wide": 0.56, "high": 0.62, "low": 0.42}},
+		{"thing": "slate", "at": [2.0, 6.5], "faces": -6, "how": {"text": "OWING\n~~~~~~~~\nPellow   IIII\nHobday   II\nTunstall  I\nFlorian  IIII IIII", "hand": "neat", "list": true, "letters": 0.036, "wide": 0.56, "high": 0.62, "low": 0.42}},
 		{"thing": "bucket", "at": [3.5, 3.4], "how": {"holds": "water", "size": 0.6}},
 		{"thing": "firewood", "at": [-2.2, -3.6], "faces": 193, "how": {"long": 1.1, "high": 0.5}}
 	],
