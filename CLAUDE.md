@@ -460,85 +460,38 @@ status (`draft` or `approved`), in
 - **Python is allowed only under `tools/`**, because Blender's API and the AI
   asset pipeline are Python-only, and the world map tool needs numpy. The game
   itself stays GDScript.
-- **The world map** (#245): one command builds the coarse map of the
-  continent (height, biomes, water, features, settlements) and its previews from
-  [`data/world/layout.json`](data/world/layout.json) into `world_build/`
-  (gitignored). It needs numpy and Pillow, and takes about 12 s (2026-12-26, with
-  other work on 1 to 2 cores):
+- **The world builders**, all in `tools/worldgen/`, make the continent in
+  `world_build/`, which is output: never committed, and no gate builds it.
+  **Before you run or change one, read
+  [Building the world](docs/design/world-building.md#building-the-world)**: its
+  settings, time, memory and section. **Nobody builds the whole continent to see
+  one thing** (see "Look and feel before done"): try it on a few tiles, with only
+  the builder whose settings changed (`--only x3z3`; 1 and 3 have none). The
+  order, with what checks each:
 
-  ```sh
-  tools/worldgen/build_world.py          # layers, previews and summary.txt
-  tools/worldgen/build_world.py --docs   # and world_overview.jpg and world_features.jpg in docs/images/
-  ```
+  1. `build_world.py`, the coarse map: `check_world.py`, and look at its previews
+  2. `build_ground.py`, with brooks, roads, ways up and small lakes: `check_ground.py`, look at `relief.jpg`, `walk_lakes.gd`, `walk_climbs.gd`
+  3. `build_water.py`: checks itself
+  4. `build_trees.py`, the forests
+  5. `build_groves.py`, trees of the open land: `check_groves.py`, `walk_bridges.gd`
+  6. `build_rocks.py`: `check_rocks.py`
+  7. `build_wonders.py`, mushrooms, crystals, ice: `check_wonders.py`
+  8. `build_fields.py`: `walk_fields.gd`
+  9. `build_towns.py`, houses and plots: `walk_towns.gd`
+  10. `build_regions.py`, the painted ground: `check_regions.gd`
+  11. `build_meadows.py`, flowers, bushes, hedges
 
-  After a change to the layout, look at the previews, run
-  `tools/worldgen/check_world.py` on the result, build it with `--docs`,
-  and commit those images with the layout. The overview shows the roads only when the detailed
-  ground (below) is built with the same settlements, so build that first. The built world is output: no gate
-  builds or measures it
-  ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
-  [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
-- **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
-  map into the ground of the whole continent, a height every 2 m, with its brooks
-  (#291, set in [`data/world/streams.json`](data/world/streams.json)) and its roads (#382, set in
-  [`data/world/roads.json`](data/world/roads.json)), in 9 to 14
-  minutes and up to 16 GB of memory (measured before #304; with `--jobs 3`, on
-  2026-12-26, 13 minutes and 10.2 GB, or 3 to 4 when only the settlements, the brooks or the roads changed;
-  `--only x3z3` for one tile). Run
-  `tools/worldgen/check_ground.py` on the result, and look at
-  `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
-  outside the repo; the setup is in
-  [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
-- **The small lakes** (#443): `build_ground.py` presses them into that ground last, from
-  [`data/world/small_lakes.json`](data/world/small_lakes.json), so after a change to them build the ground and everything below again, in the order of
-  this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
-  [The small lakes](docs/design/world-building.md#the-small-lakes).
-- **A few tiles of the world** (#483): `build_ground.py`, `build_trees.py`, `build_groves.py`, `build_regions.py`, `build_rocks.py`, `build_wonders.py`, `build_fields.py` and
-  `build_meadows.py` take `--only x3z3` (repeatable). They build those tiles in the world that is there, the same as a build of all would, and leave the others. The densest tile takes 50 s for
-  the trees, 33 s for the trees of the open land and 5 to 18 s for each of the others, against 4 minutes and 20 to 100 s for the whole continent (2026-12-30, with other work on 4 to 8 cores; so are the
-  times below that have no date). Only the builder whose settings changed has to run for a try. A lane without a world copies one first: `cp -a --reflink=auto <main checkout>/world_build .`
-  What a tile can't know, such as which trees of a forest are the rare ones, and why `build_world.py` and `build_water.py` have no `--only`, is in
-  [A few tiles at a time](docs/design/world-building.md#a-few-tiles-at-a-time). The whole continent is built once per batch, in the order of this list.
-- **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
-  [`data/world/forests.json`](data/world/forests.json), in 4 to 6 minutes and up to 11.5 GB for all forests. After new models or textures
-  run `godot --headless --import` first, or it stops at its last step and says so. Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted
-  by the parts of the forest (#424): so after a change to the trees or the parts, build the regions again too. The same goes for the land round the settlements in the forests (#442), which it lays out by
-  [`data/world/clearings.json`](data/world/clearings.json). A new kind also needs its pictures from afar
-  (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
-- **The trees of the open land** (#414): `tools/worldgen/build_groves.py` adds small woods, rows, orchards and groups to those of the forests, by
-  [`data/world/groves.json`](data/world/groves.json), in about 45 s and up to 6 GB of memory; check them with
-  `tools/worldgen/check_groves.py`. Run it after every `build_trees.py`, before all that comes after the trees.
-  See [The trees of the open land](docs/design/world-building.md#the-trees-of-the-open-land).
-- **The rocks** outside the forests (#417): `tools/worldgen/build_rocks.py` lays them on that ground, by
-  [`data/world/rocks.json`](data/world/rocks.json), in about 100 s and up to 4 GB of memory; check them with `tools/worldgen/check_rocks.py`. Run it after `build_ground.py`
-  and `build_trees.py`: they keep clear of the roads, the water, the settlements and the forests that have trees, so run it again when one of
-  those changes. See [The rocks](docs/design/world-building.md#the-rocks).
-- **The mushrooms, the crystals and the ice** (#419): `tools/worldgen/build_wonders.py` places them between those, by
-  [`data/world/wonders.json`](data/world/wonders.json), in about a minute and up to 3.5 GB of memory; check them with `tools/worldgen/check_wonders.py`. Run it after `build_trees.py` and `build_rocks.py`, and again when one of those
-  changes: brackets grow on the trunks. See [Mushrooms, crystals and ice](docs/design/world-building.md#mushrooms-crystals-and-ice).
-- **The fields round the towns** (#496): `tools/worldgen/build_fields.py` lays them out between all that is there, with their hedges, footpaths, stiles and barns, by [`data/world/farmland.json`](data/world/farmland.json), in about 30 s and 0.5 GB of memory. Run it after the ground, the trees,
-  the groves, the rocks and the wonders, and again when one of those changes; and after it always `build_regions.py` and `build_meadows.py`, which take the fields along. `tools/worldgen/walk_fields.gd` sends the real player along every footpath. Only a town with an entry there has fields. See
-  [The farmland](docs/design/world-building.md#the-farmland).
-- **The houses of the towns** (#493): `tools/worldgen/build_towns.py` puts them on the ground that is there, by a file for each town in [`data/world/towns/`](data/world/towns/honeywell.json), in about 5 s, and 4 s more for each house that is new or was built again. Run it after the ground, the water, the trees, the groves, the rocks,
-  the wonders and the fields, and again when one of those, a town's file or a house in `assets/houses/` changed. Only when it says that what is dug changed, run `build_regions.py` and `build_meadows.py` after it, in that order. `tools/worldgen/walk_towns.gd` sends the real player to every door, in, up the stair, down into a cellar and out. Only a town with such a file has houses. See
-  [The towns](docs/design/world-building.md#the-towns).
-- **The meadows** (#416): `tools/worldgen/build_meadows.py` lays out the parts of the open land, with their flowers, and puts its bushes and hedges there, by
-  [`data/world/meadows.json`](data/world/meadows.json), in about 20 s and up to 5.5 GB of memory. Run it last of all, after the trees, the rocks, the wonders and the fields: the bushes keep clear of those, of the roads, the water and the settlements. After a change to what flowers in a part, how
-  much or how high its grass is, nothing needs to be built: the game reads that itself. See [The meadows](docs/design/world-building.md#the-meadows).
-- **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
-  that ground, with the parts of the forests, into Terrain3D's painted files, in `world_build/terrain/`, in about 40 s and up to 7.5 GB of memory; check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
-  where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
-  `tools/worldgen/preview_causes.py` draws the causes (#306). The
-  textures are generated assets, which **the owner approves**; see
-  [The ground's regions](docs/design/world-building.md#the-grounds-regions).
-- **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,
-  rivers and brooks for that ground, in 60 to 85 s (2026-12-26, with other work on
-  3 to 8 cores), and checks that they fit. Then
-  `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
-  continent, from any place of the layout or `x,z`; see
-  [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).
-  [The game itself](docs/design/world-building.md#the-game-on-the-continent) is played on that
-  world too (#378); the village is started by hand, with `godot scenes/world/village.tscn`.
+  **What changed is built again, and then all below it**, from the first builder
+  that reads the changed settings (the table there says which do). Except:
+  - only 3, 10 or 11 had to run: nothing after it;
+  - only 9 had to run (a house in a town's file, or its model): 10 and 11 only when it
+    says that what is dug, or a street, changed. After 1 to 8 they always run, but for 3;
+  - a street, a plot or a green changed: from 8 on;
+  - a new or rebuilt model, texture or house: `godot --headless --import` first;
+  - the layout changed: at the end `build_world.py --docs`, and commit its images with the layout.
+
+  The `walk_*` tools run headless with `--fixed-fps 60`, or they are very slow. The ground's textures are
+  approved by **the owner**.
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

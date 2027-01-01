@@ -145,7 +145,7 @@ tools/worldgen/build_world.py --docs   # and the overview and the features for t
 ```
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
-12 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
+12 s (2026-12-26, with other work on 1 to 2 cores). The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
 `layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py`,
 `courses.py` (how the [rivers](#the-rivers) grow and wind) and `render.py`. It writes,
 at 16 m a pixel (1024 × 1024; `--pixel` changes it):
@@ -199,6 +199,9 @@ tools/worldgen/build_world.py
 tools/worldgen/check_world.py    # rivers, features, Mossbrook's surroundings
 ```
 
+Look at the previews too. At the end build it with `--docs`, and commit those images (`world_overview.jpg` and `world_features.jpg` in `docs/images/`) with the
+layout. The overview shows the roads only when the detailed ground is built with the same settlements, so build that first.
+
 Of the rivers it checks that each runs down, on the ground, to the water it ends in; that
 none crosses itself or another, runs into the water of one it doesn't meet, or comes within
 40 m of a fixed point; that a river for ships is at least 100 m wide and 4 m deep from
@@ -218,6 +221,8 @@ tools/worldgen/build_ground.py                # the whole continent: 13 to 14 mi
 tools/worldgen/check_ground.py                # is it right? 20 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
+
+After a build, look at `world_build/ground/relief.jpg` too.
 
 It turns the layout into the ground of the whole continent, with a height every
 **2 m** (#265). It builds the coarse map too, so the two always belong together,
@@ -283,7 +288,7 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   which tiles are of an earlier layout or tool.
 - **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
   once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s, and the
-  brooks add about 1 minute. The roads (#382) take 40 to 75 s more, nearly all of it to find the ways. With everything eroded, a
+  brooks add about 1 minute. On 2026-12-26 all of it took 13 minutes and 10.2 GB with `--jobs 3`. The roads (#382) take 40 to 75 s more, nearly all of it to find the ways. With everything eroded, a
   build takes 2 min 48 s to 3 min 39 s and 4.6 GB (2026-12-26, three at once, with other work on the machine; 2 min 5 s before
   the roads). The
   pass over the continent takes 2 minutes of it and 6.3 GB, and each tile 3.1 GB.
@@ -784,6 +789,7 @@ A hundred small lakes and ponds, 17 to 250 m long and half of them shorter than 
   tools/worldgen/find_small_lakes.py --write --anew tarn
   ```
 
+- **After a change to them** build the ground again, and all that [comes after it](#building-the-world).
 - No bed is lower than the sea. **One without a brook** lies a hand lower than the lowest ground beside it, and that shapes its shore up to 46 m away. **One on a brook** has the level at which that leaves it: the brook ends in it, another begins in it (`begins_in` in `water.json`), and the beds of both are cut to its level.
   Rivers, roads and other lakes stay as they are, and so does the ground 46 m from a lake.
 - **The water is that of [the large lakes](#the-water)**, made by `build_water.py`: one wades, swims and splashes in it, and its shore has its grounds, its [plants](#the-water-plants) and its look [under water](#under-water) by the same code. Only the colour differs: where a vertex of a river says how wide that is, one of a small lake says how
@@ -821,6 +827,35 @@ from half of each kind of land at most:
 
 Their tests: [`test_worldgen_lakes.gd`](../../tests/assets/test_worldgen_lakes.gd) presses three into the small island, and [`test_worldgen_trees_lakes.gd`](../../tests/assets/test_worldgen_trees_lakes.gd) two into a wood.
 
+### Building the world
+
+The continent is built by eleven tools in `tools/worldgen/`, one after another, into `world_build/`. This is the order, with what each goes by. What has to be built again after which of them, and what checks it, is in
+[`CLAUDE.md`](../../CLAUDE.md#build-time-tools) (#555), and the details are in each one's section.
+
+| | Tool | Section | Settings, in `data/world/` | It comes after | Memory, up to |
+| - | - | - | - | - | - |
+| 1 | `build_world.py` | [The coarse map](#the-coarse-map) | `layout.json` | | |
+| 2 | `build_ground.py` | [The detailed ground](#the-detailed-ground) | `layout.json`, `streams.json`, `roads.json`, `climbs.json`, `small_lakes.json` | the layout: it builds the coarse map itself | in its section |
+| 3 | `build_water.py` | [The water](#the-water) | | the ground, and nothing else | |
+| 4 | `build_trees.py` | [The trees](#the-trees) | `forests.json`, `fallen.json`, `clearings.json` | the ground | in its section |
+| 5 | `build_groves.py` | [The trees of the open land](#the-trees-of-the-open-land) | `groves.json`, `root_bridges.json`, the regions in `meadows.json` | the trees: it adds to their files | in its section |
+| 6 | `build_rocks.py` | [The rocks](#the-rocks) | `rocks.json` | the ground and the trees | 4 GB |
+| 7 | `build_wonders.py` | [Mushrooms, crystals and ice](#mushrooms-crystals-and-ice) | `wonders.json`, `guard_trees.json`, `resting_places.json` | the trees and the rocks | 3.5 GB |
+| 8 | `build_fields.py` | [The farmland](#the-farmland) | `farmland.json`, and the plan in `towns/<settlement id>.json` | all of those | 0.5 GB |
+| 9 | `build_towns.py` | [The towns](#the-towns) | `towns/<settlement id>.json` | all of those | |
+| 10 | `build_regions.py` | [The ground's regions](#the-grounds-regions) | `ground_causes.json` | the ground, the parts of the forests, the fields and the towns | 7.5 GB |
+| 11 | `build_meadows.py` | [The meadows](#the-meadows) | `meadows.json` | all of those: last | 5.5 GB |
+
+**Some settings are read by more than one of them**, and a change to those begins at the first that does:
+
+- `ground_causes.json`, `beds_and_banks.json` and the list `painted` in `ground_mix.json` say what is painted where, and the trees, the groves, the rocks, the wonders and the meadows go by that. So when such a change is to stay, build from the trees on; to look at the ground alone, `build_regions.py` is enough.
+- `caves.json` is read from the ground on: no road goes over their mouths, and nothing stands in them.
+- The landmarks in `rocks.json` are kept free by the trees, and `fallen.json` is read by the groves and the wonders too. `small_lakes.json` and the layout are read by most.
+
+The `walk_*.gd` tools send the real player through what was built. Run them headless with `--fixed-fps 60`, as their sections show: without it they are very slow.
+
+How long each takes is in [A few tiles at a time](#a-few-tiles-at-a-time). What to reserve for one with `heavy-run` is in [`CLAUDE.md`](../../CLAUDE.md#parallel).
+
 ### A few tiles at a time
 
 Nobody has to wait for the continent to see one tree (#483). What is new goes through three steps, and only the last one needs all of it:
@@ -851,11 +886,11 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and
 | `build_ground.py` | 13 to 14 minutes | [not measured again](#the-detailed-ground) | | the same erosion; the rest goes over all of the ground |
 | `build_trees.py` | 243 s | 50 s | 87 s | the same, but for what is chosen in the whole of a forest: see below |
 | `build_groves.py` | 43 s | 33 s | 38 s | the same. It plans all of the open land each time, and grows only what is in the tiles. The lone magical trees there come last, by what stands in the other tiles now |
-| `build_regions.py` | 39 s | 5 s | 10 s | the same |
 | `build_rocks.py` | 97 s | 8 s | 13 s | the same |
 | `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
 | `build_fields.py` (#496) | 28 s, with Honeywell alone | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
 | `build_towns.py` (#493) | 4 to 9 s; with Honeywell laid out 60 to 85 s (#497) | | | the same: a town is laid out whole, when something of it is in the tile |
+| `build_regions.py` | 39 s | 5 s | 10 s | the same |
 | `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
 
 Measured once, on 2026-12-30, on the owner's machine with other work on 4 to 8 of its 24 cores. `x3z3` has the most trees of all, 100,000 of the Elderwood. In #483 the build of all became faster too: the trees took 676 s before it and the seven tools after the ground 30 minutes, with more other work going on,
@@ -1572,8 +1607,9 @@ asked for the rest in the same way. Since #424 they go by [the parts of the fore
 ```sh
 tools/worldgen/build_trees.py    # after build_ground.py: 4 to 6 minutes for all forests, and up to 11.5 GB
 tools/worldgen/build_groves.py   # always after it: the trees of the open land, 45 s
-tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
+
+After both, all that [comes after them](#building-the-world) is built again, the regions too: the ground is painted by the parts of the forest, its glades and [the land round the settlements](#the-land-round-a-settlement).
 
 It writes `world_build/trees/` and [`world_build/parts/`](#the-parts-of-a-forest), which are output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
 
@@ -2116,6 +2152,8 @@ tools/worldgen/build_rocks.py    # after build_ground.py and build_trees.py: abo
 tools/worldgen/check_rocks.py    # looks at every one of them, and counts them by region
 ```
 
+They keep clear of the roads, the water, the settlements and the forests that have trees, so run it again when one of those changes.
+
 **They go by region, and each region has parts of its own character**, some hundreds of metres wide, so that a region is not the same everywhere. [`rocks.json`](../../data/world/rocks.json) has them all:
 
 | Region | Its rock | Its parts |
@@ -2194,6 +2232,8 @@ What one comes upon now and then (#419): small mushrooms in troops and in rings,
 tools/worldgen/build_wonders.py    # after build_trees.py and build_rocks.py: about a minute
 tools/worldgen/check_wonders.py    # looks at every one of them, and counts them by region
 ```
+
+Run it again when the trees or the rocks change: brackets grow on the trunks.
 
 **[`wonders.json`](../../data/world/wonders.json) says which there are, where and how many**, in the way that `rocks.json` does for [the rocks](#the-rocks), by the same code (`rocks.py`). So they lie in sets too, sit in the ground, and keep away from roads,
 water, settlements and caves. What is different:
@@ -3136,8 +3176,8 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 [`tools/worldgen/build_fields.py`](../../tools/worldgen/build_fields.py) lays them out ([`farmland.py`](../../tools/worldgen/farmland.py)) by [`farmland.json`](../../data/world/farmland.json), and writes `world_build/fields/`. **`<town>.jpg` there is the map of the fields**: look at that first.
 `--only x2z4` does only the towns with fields or footpaths in that tile.
 
-- **When to run it**: after the ground, the trees, the groves, the rocks and the wonders, for the fields go round all of those; and then `build_regions.py` and `build_meadows.py`, in that order, which take what it found: the ploughed ground, the ditches and the paths, and what flowers there, with the hedges. So run the three
-  of them after a change to `farmland.json`, and after one to anything before them. For a try, all three with `--only` for the same tiles.
+- **When to run it**: after the ground, the trees, the groves, the rocks and the wonders, for the fields go round all of those; and then `build_regions.py` and `build_meadows.py`, in that order, which take what it found: the ploughed ground, the ditches and the paths, and what flowers there, with the hedges. So run them,
+  with [`build_towns.py`](#the-towns) before those two, after a change to `farmland.json`, and after one to anything before them. For a try, all of them with `--only` for the same tiles.
 - **A town gets fields by an entry in `towns`**, and no other way. A town without one has none.
 - **Nothing that was there moves.** No tree, rock, road or water is touched, the land stays in its shape but for ditches and banks, and a field ends where one of those is in the way, or where it gets too steep. A row of trees that stood there becomes a border.
 - **How they get their shape**: places in rows, each off its row and turned a little, and every bit of land goes to the nearest; the lines bend. Some two are made one, and what is too narrow to turn a plough on is left rough. What grows where goes by what it likes and by its neighbours, so that two of a kind seldom lie side by side.
@@ -3225,7 +3265,7 @@ The houses that stand on the land (#493): one walks in from the road, through th
 - **A plan makes it a town** (#497, [`town_plan.py`](../../tools/worldgen/town_plan.py)): with `streets` in its file, each house gets its [plot](plots.md#in-the-world), and the common land is built. Only those plots are built that changed, on all cores: all of Honeywell's in 25 s.
 - **What is of the town is painted by it**: its streets are roads for the ground, and between the houses the land is green, as grazed and watered land is, also where it would be dry.
 - **After a change to a street, a plot or a green, run `build_fields.py` before it**, for the fields go round the town. It reads the plan itself. So the order is fields, towns, regions, meadows.
-- **When to run it**: after the ground, the water, the trees, the groves, the rocks, the wonders and the fields, for it looks at all of those; and again when one of them, a file of a town or a house changed. **When it says that it dug, or that ground is to be as it was, run `build_regions.py` and `build_meadows.py` after it**, in that order; else nothing.
+- **When to run it**: after the ground, the water, the trees, the groves, the rocks, the wonders and the fields, for it looks at all of those; and again when one of them, a file of a town or a house changed. After a house was built again, run `godot --headless --import` before it. **When it says that what is dug, or a street, changed, run `build_regions.py` and `build_meadows.py` after it**, in that order; else nothing.
 - **For a try** `--only x2z4` does only the towns with something in that tile, and the two others take the same. All towns together take seconds, so it is seldom needed.
 - **It moves nothing.** It stops, and names the place, when a house would stand in a tree, a rock, a road, water, a footpath, a field or another house, or off the town's land. Then nothing is written, and the towns stay as they were. Turn the house or move it; the core of the fields in `farmland.json` is where there is room.
 - **How high it stands**: as high as the highest ground under it, less what fits under its floors. Where the ground falls away, its walls go on down in stones, and steps go down from its doors.
@@ -3430,6 +3470,8 @@ dark ground and in low sun. Who looks along the wind down a steep slope sees the
 ```sh
 tools/worldgen/build_water.py    # after build_ground.py: 1 to 2 minutes, and it checks its own work
 ```
+
+It took 60 to 85 s on 2026-12-26, with other work on 3 to 8 cores.
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
 (gitignored, 293 MB, of which 259 MB for the brooks, the steep rivers and their stones), from the heights and `water.json` of the
