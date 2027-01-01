@@ -21,6 +21,8 @@ const STEPS_UP := 0.3
 const SWINGS_OVER := 0.05
 ## Metres of an edge that may be as straight as a ruler. A string goes straight from stick to stick.
 const STRAIGHT := 6.0
+## A place that a plot names is this far from the rooms of the house: a wall is between them, and who is sent there is so wide.
+const FROM_ROOM := 0.6
 ## A corner of the described outline this near to a right one, in degrees, with both sides this near to an axis, was drawn on squared paper.
 const RIGHT := 5.0
 
@@ -87,6 +89,9 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	for one in things:
 		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
 			problems.append("%s at %s is in the house" % [one.thing, _where(one)])
+	for place: String in plot.get("stands", {}) if house != null else {}:
+		if _is_in(house, _point(plot.stands[place]), FROM_ROOM):
+			problems.append("the place %s at %s is in the house" % [place, plot.stands[place]])
 	for i in things.size():
 		for k in i:
 			if _is_in_other(things[i], things[k]):
@@ -223,8 +228,9 @@ static func _flat(box: AABB) -> Rect2:
 	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 
 
-static func _is_in(house: House, at: Vector2) -> bool:
-	return house.rooms.any(func(room: Dictionary) -> bool: return room.box.position.y < 1.0 and room.box.end.y > 0.5 and _flat(room.box).has_point(at))
+## Whether [param at] is in a room of [param house] on the ground, or closer to one than [param by].
+static func _is_in(house: House, at: Vector2, by := 0.0) -> bool:
+	return house.rooms.any(func(room: Dictionary) -> bool: return room.box.position.y < 1.0 and room.box.end.y > 0.5 and _flat(room.box).grow(by).has_point(at))
 
 
 ## What is borne, and what stands under a roof on posts, may be in the box of the other.

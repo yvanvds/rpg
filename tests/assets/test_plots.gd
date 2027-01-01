@@ -376,6 +376,21 @@ func test_the_check_knows_decks() -> void:
 	assert_string_contains(check.call([], {"line": [[-7, 4.4], [0, 4.2], [6.9, 4.5]], "wide": 1.6, "rail": ["left", "right"]}), "deck stands before the door", "its rail does")
 
 
+## Nobody can be sent to a place in the house or in its wall (#562): in a room, and 0.3 m outside one. Before the wall they can stand.
+func test_the_check_finds_a_place_in_the_house() -> void:
+	var house: House = (load("res://assets/houses/sallow.scn") as PackedScene).instantiate()
+	var left := INF
+	for room in house.rooms:
+		if room.box.position.y < 1.0 and room.box.end.y > 0.5 and room.box.position.z < 0.0 and room.box.end.z > 0.0:
+			left = minf(left, room.box.position.x)
+	house.free()
+	for case: Array in [[1.0, true], [-0.3, true], [-1.0, false]]:
+		var plot := {"household": "madder", "house": "sallow", "stands": {"gate": [0, 9], "garden": [left + case[0], 0.0]}}
+		var found := "; ".join(CheckPlots.measure(plot, 0.0)[1])
+		assert_eq("the place garden" in found, case[1], "%.1f m from the wall: %s" % [case[0], found])
+		assert_false("the place gate" in found)
+
+
 ## Two barrels side by side aren't in each other, however they are turned; two that are, are (#560).
 func test_what_is_round_or_turned_is_as_large_as_it_is() -> void:
 	var solid := {"at": Transform3D.IDENTITY, "size": Vector3(0.64, 0.9, 0.64), "round": true}
