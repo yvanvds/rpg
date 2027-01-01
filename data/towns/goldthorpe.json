@@ -543,7 +543,7 @@
 			"gone": [],
 			"house": {
 				"called": "The Left Foot", "kind": "cottage", "door": "brown, with a boot for a letterbox", "chimneys": "one",
-				"looks": "Small, with a window down at the height of the street, so that one sees only feet from inside. They have both said that it is enough to know people by. Over the door hangs one large wooden boot, a left one.",
+				"looks": "Small, with a window down at the height of the street, so that one sees only feet from inside. They have both said that it is enough to know people by. Beside the door hangs one large wooden boot, a left one.",
 				"history": [
 					{"kind": "first_room", "years_ago": 39, "for": ["solomon_pegler"], "why": "Dug half a step into the ground, because Solomon wanted to see shoes and not hats.",
 						"rooms": [{"id": "workshop", "name": "the workshop", "floor": 0, "use": "work", "hearth": true}]},

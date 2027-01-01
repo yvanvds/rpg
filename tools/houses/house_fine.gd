@@ -761,6 +761,9 @@ func build_stack(hearth: HousePlan.Hearth) -> void:
 			least = maxf(least, plan.ceiling(highest, middle + Vector2(x, z) * size))
 	# Under the roof it is as wide as its breast would be.
 	var start := minf(least + 0.1, starts)
+	if hearth.is_sham:
+		# No breast hides what comes through the ceiling.
+		start = maxf(start, least + 0.06)
 	shape.flues.append({"hearth": hearth, "rings": [Vector3(middle.x, start, middle.y), Vector3(middle.x, end, middle.y)] as Array[Vector3], "sizes": [size, size] as Array[Vector2], "is_round": false})
 	var ground := Rect2(middle - size / 2.0, size)
 	for side: String in HousePlan.WAYS:

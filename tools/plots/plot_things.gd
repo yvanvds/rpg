@@ -580,7 +580,7 @@ func _crate(how: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:
 		for row in 3:
 			var y: float = size.y * (row + 0.5) / 3.0
-			box(BOARDS, Vector3(0, y, side * size.z / 2.0), Vector3(size.x, size.y / 3.0 - 0.012, 0.02))
+			box(BOARDS, Vector3(0, y, side * size.z / 2.0), Vector3(size.x, size.y / 3.0 - 0.012, 0.02), Basis.IDENTITY, -1, 0.0, side > 0.0 and how.has("text"))
 			box(BOARDS, Vector3(side * size.x / 2.0, y, 0), Vector3(0.02, size.y / 3.0 - 0.012, size.z))
 		for x: float in [-1.0, 1.0]:
 			box(TIMBER, Vector3(x * (size.x / 2.0 - 0.04), size.y / 2.0, side * (size.z / 2.0 + 0.018)), Vector3(0.06, size.y, 0.02))
@@ -940,7 +940,7 @@ func _hut(how: Dictionary) -> void:
 		board(PAINT, Vector3(s + wide / 2.0, -0.35, half.y), Vector3(s + wide / 2.0, 0.95, half.y), wide - 0.01, 0.025, Vector3.RIGHT)
 		s += wide
 	board(TIMBER, Vector3(-half.x - 0.1, 1.0, half.y + 0.05), Vector3(half.x + 0.1, 1.0, half.y + 0.05), 0.4, 0.05, Vector3.BACK)
-	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025)
+	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025, UP, true)
 	solid(Vector3(0, 0.95, 0), Vector3(half.x * 2.0 + 0.1, 2.3, half.y * 2.0 + 0.1))
 	# The book for the opinions, the pen, and the basket for the eggs.
 	box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12))
@@ -1863,7 +1863,7 @@ func _slate(how: Dictionary) -> void:
 	var size := Vector2(how.get("wide", 0.62), how.get("high", 0.78))
 	var low: float = how.get("low", 0.75)
 	beam(UP * -0.5, UP * (low + size.y + 0.04), 0.08, 0.06)
-	tint(SLATE, func() -> void: box(MATTE, Vector3(0, low + size.y / 2.0, 0.05), Vector3(size.x, size.y, 0.02)), 0.0)
+	tint(SLATE, func() -> void: box(MATTE, Vector3(0, low + size.y / 2.0, 0.05), Vector3(size.x, size.y, 0.02), Basis.IDENTITY, -1, 0.0, true), 0.0)
 	for x: float in [-1.0, 1.0]:
 		board(TIMBER, Vector3(x * size.x / 2.0, low - 0.03, 0.055), Vector3(x * size.x / 2.0, low + size.y + 0.03, 0.055), 0.05, 0.035, Vector3.RIGHT)
 	for y: float in [low, low + size.y]:

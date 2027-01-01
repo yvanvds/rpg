@@ -1139,7 +1139,7 @@ func finish() -> Plot:
 		var at := _at(tree.at)
 		node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(tree.get("turn", 0.0)))).scaled(Vector3.ONE * float(tree.get("size", 1.0))), Vector3(at.x, float(_ground.call(at)) - 0.05 + float(tree.get("up", 0.0)), at.y))
 		_add(root, root, node)
-		placed.append({"thing": "tree", "at": node.transform, "solids": []})
+		placed.append({"thing": "tree", "tree": tree.tree, "node": node, "at": node.transform, "solids": []})
 	var plants: Array[Dictionary] = []
 	for plant in _plants:
 		plants.append({"plant": plant, "places": _plants[plant]})

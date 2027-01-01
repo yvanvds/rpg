@@ -667,7 +667,7 @@ func _left_boot(how: Dictionary) -> void:
 			solid(Vector3(0, 0.22 * size, 0), Vector3(0.14, 0.44, 0.3) * size)
 
 
-## The sign of a shoemaker: the largest boot that he ever made, over his door.
+## The sign of a shoemaker: the largest boot that he ever made, at his door.
 func _boot_sign(how: Dictionary) -> void:
 	_left_boot({"hangs": true, "size": how.get("size", 2.1), "color": how.get("color", "#6a4022")})
 
@@ -902,7 +902,7 @@ func _sickles(how: Dictionary) -> void:
 		beam(Vector3(x * (long / 2.0 - 0.05), -0.5, -0.05), Vector3(x * (long / 2.0 - 0.05), 1.72, -0.05), 0.1, 0.1)
 		solid(Vector3(x * (long / 2.0 - 0.05), 0.8, -0.05), Vector3(0.14, 1.7, 0.14))
 	for y: float in [1.1, 1.3, 1.5]:
-		board(BOARDS, Vector3(-long / 2.0, y, 0), Vector3(long / 2.0, y, 0), 0.19, 0.03)
+		board(BOARDS, Vector3(-long / 2.0, y, 0), Vector3(long / 2.0, y, 0), 0.19, 0.03, UP, true)
 	gable_roof(BOARDS, long + 0.2, 0.28, 1.66, 1.83, 0.05)
 	for i in count:
 		var x := lerpf(-long / 2.0 + 0.18, long / 2.0 - 0.18, float(i) / maxi(count - 1, 1))

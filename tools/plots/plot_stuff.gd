@@ -105,16 +105,17 @@ func solid_round(foot: Vector3, wide: float, high: float) -> void:
 
 # -- Pieces of a house ---------------------------------------------------------------
 
-func box(name: String, middle: Vector3, size: Vector3, turned := Basis.IDENTITY, grain := -1, soot := 0.0) -> void:
+## [param planed]: it is flat however long it is, because something is written on it or lies on it ([method say]).
+func box(name: String, middle: Vector3, size: Vector3, turned := Basis.IDENTITY, grain := -1, soot := 0.0, planed := false) -> void:
 	var along: int = size.max_axis_index()
 	if size[along] > 0.6 and (grain < 0 or grain == along) and maxf(size[(along + 1) % 3], size[(along + 2) % 3]) < size[along] * 0.6:
-		_plank(name, middle, size, turned, along, soot)
+		_plank(name, middle, size, turned, along, soot, planed)
 		return
 	skin.box(name, middle, turned, size, HouseSkin.SEEN, soot, grain)
 
 
-## A long piece, such as a board: a little hollow or round, turned in itself, nowhere quite as wide, its edges worn and its ends not cut square.
-func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: int, soot: float) -> void:
+## A long piece, such as a board: a little hollow or round, turned in itself, nowhere quite as wide, its edges worn and its ends not cut square. When it is [param planed], its face stays where it is told, and the rest is as it was.
+func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: int, soot: float, planed: bool) -> void:
 	var on := skin.surface(name)
 	var tile: float = HouseSkin.TILES[name.get_file()]
 	var is_board := name.get_file() in ["boards", "paint"]
@@ -134,6 +135,9 @@ func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: 
 	var parts := clampi(ceili(long / 0.7), 2, 6)
 	var bows := Vector2(off(0.007), off(0.009)) * minf(long, 2.6)
 	var twists := off(0.045) * minf(long, 2.0)
+	if planed:
+		bows.y = 0.0
+		twists = 0.0
 	var narrows := off(0.05)
 	var ends := Vector2(off(0.09), off(0.09)) * half.x
 	var before := PackedInt32Array()
@@ -144,7 +148,7 @@ func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: 
 		var a := wide.rotated(way, twists * (t - 0.5))
 		var b := out.rotated(way, twists * (t - 0.5))
 		var w := half.x * (1.0 + narrows * (t * 2.0 - 1.0) + off(0.022)) - 0.004 * float(is_end)
-		var d := half.y * (1.0 + off(0.05)) - 0.2 * half.y * float(is_end)
+		var d := half.y * (1.0 + off(0.05) * float(not planed)) - 0.2 * half.y * float(is_end)
 		var worn := minf(d * rng.randf_range(0.5, 0.8), 0.02)
 		var here := PackedInt32Array()
 		var points := PackedVector3Array()
@@ -177,11 +181,11 @@ func _plank(name: String, middle: Vector3, size: Vector3, turned: Basis, along: 
 		before = here
 
 
-## A board from [param from] to [param to], [param wide] along [param across].
-func board(name: String, from: Vector3, to: Vector3, wide: float, thick: float, across := UP) -> void:
+## A board from [param from] to [param to], [param wide] along [param across]; [param planed] as of [method box].
+func board(name: String, from: Vector3, to: Vector3, wide: float, thick: float, across := UP, planed := false) -> void:
 	var ahead := (to - from).normalized()
 	var side := (across - ahead * across.dot(ahead)).normalized()
-	box(name, (from + to) / 2.0, Vector3(from.distance_to(to), wide, thick), Basis(ahead, side, ahead.cross(side)), 0)
+	box(name, (from + to) / 2.0, Vector3(from.distance_to(to), wide, thick), Basis(ahead, side, ahead.cross(side)), 0, 0.0, planed)
 
 
 ## A squared timber.
@@ -471,6 +475,7 @@ func gable_roof(name: String, long: float, half: float, low: float, high: float,
 
 ## Words that the [param hand] of somebody wrote in the middle of something that has [param room] for them, metres wide and high; their middle is at [param at], seen from where that looks along +Z. [param stuff] is what
 ## it was written with; both are as [HandWords] has them. Words that come too near the edge are a problem ([member problems]).
+## They lie only millimetres before what they are on, and a long board bends by more: one that is written on is "planed" ([method box]), or it comes out through its letters (#575).
 func say(text: String, at: Transform3D, room: Vector2, high: float, hand: String, stuff: String, color := Color(0.09, 0.06, 0.04), list := false) -> void:
 	var time := _time()
 	var problem := HandWords.problem_of(text, hand, room, high, list, time)

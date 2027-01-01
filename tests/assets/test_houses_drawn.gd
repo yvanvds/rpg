@@ -276,6 +276,49 @@ func test_a_fine_room_is_flat_and_white_and_the_old_one_is_neither() -> void:
 	assert_true(floor_of.call("hall", Vector2(1.5, 8.0)) in ["inside/marble", "inside/flags"], "chequers, of white stone and dark")
 
 
+## How far before the right wall of the chamber its panels and its cornice are, at the middle of the hearth under it: [low, high].
+static func _before_the_wall(shape: HouseShape) -> Array[float]:
+	var room := shape.plan.room("chamber")
+	var faces := PackedVector3Array()
+	for name: String in shape.skin.surfaces:
+		for i in shape.skin.surfaces[name].indices if name.begins_with("inside/") else PackedInt32Array():
+			faces.append(shape.skin.surfaces[name].vertices[i])
+	var mesh := TriangleMesh.new()
+	mesh.create_from_faces(faces)
+	var found: Array[float] = []
+	for y: float in [room.y + 0.5, shape.plan.ceiling(room, Vector2(room.rect.end.x - 0.1, 7.45)) - 0.05]:
+		var hit := mesh.intersect_segment(shape.skin.bend(Vector3(room.rect.end.x - 2.0, y, 7.45)), shape.skin.bend(Vector3(room.rect.end.x + 0.3, y, 7.45)))
+		found.append(INF if hit.is_empty() else room.rect.end.x - shape.skin.bender.back(hit.position).x)
+	return found
+
+
+func test_a_room_over_a_sham_hearth_has_no_breast_but_the_chimney_is_on_the_roof() -> void:
+	var breast := _made.plan.room("chamber").breasts[0]
+	for before in _before_the_wall(_made):
+		assert_between(before, breast.size.x - 0.02, breast.size.x + 0.2, "over a real hearth they go round the breast")
+	var history := HISTORY.duplicate(true)
+	history[3].rooms[0].erase("hearth")
+	var hearths: Dictionary = DRAWN.hearths.duplicate(true)
+	hearths.parlour.sham = true
+	var sham := HouseShape.new(HousePlan.of(history, SEED, _with({"hearths": hearths})), SEED)
+	assert_eq(sham.plan.problem, "")
+	assert_eq(sham.plan.room("chamber").breasts.size(), 0)
+	assert_eq(sham.plan.room("chamber").taken.filter(func(taken: Rect2) -> bool: return taken.intersects(breast)), [], "its place is free")
+	for before in _before_the_wall(sham):
+		assert_between(before, -0.05, 0.2, "over a sham one they follow the wall")
+	assert_eq(sham.plan.room("old").breasts.size() + sham.plan.room("loft").breasts.size(), 1, "the real hearth beside it keeps its own")
+	assert_eq(sham.loose_flues(), "")
+	var top := func(shape: HouseShape) -> float:
+		var highest := -INF
+		for at in shape.skin.surfaces["outside/clay"].vertices:
+			var flat: Vector3 = shape.skin.bender.back(at)
+			if breast.grow(0.5).has_point(Vector2(flat.x, flat.z)):
+				highest = maxf(highest, flat.y)
+		return highest
+	assert_gt(top.call(sham), sham.plan.room("chamber").block.plate + 1.0, "its pots stand over the roof")
+	assert_almost_eq(top.call(sham), top.call(_made), 0.3, "as high as those of a real one")
+
+
 func test_the_words_in_the_beam_have_to_fit() -> void:
 	assert_eq(_made.signs.size(), 1)
 	assert_eq(_made.signs[0].text, "THE WET YEAR")

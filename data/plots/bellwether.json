@@ -20,7 +20,7 @@
 	],
 	"things": [
 		{"thing": "bench", "at": [-5.4, 4.45], "faces": 3, "how": {"of": "backed", "long": 2.1}},
-		{"thing": "nosebag", "at": [-2.4, 3.56], "faces": 0, "up": 2.72},
+		{"_comment": "On the post over the door, so high that an elf with a hat walks in under it.", "thing": "nosebag", "at": [-2.55, 3.575], "faces": 0, "up": 4.3},
 		{"thing": "barrel", "at": [4.7, 4.5], "how": {"years": 3}},
 		{"thing": "barrel", "at": [5.45, 4.75], "how": {"years": 2}},
 		{"thing": "barrel", "at": [13.1, 4.3], "how": {"years": 4}},

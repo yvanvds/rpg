@@ -15,7 +15,7 @@
 		{"of": "worn", "line": [[-2.5, -7.0], [-4.9, -6.4], [-7.0, -6.8]], "wide": 1.2}
 	],
 	"things": [
-		{"thing": "boot_sign", "at": [-0.5, 3.28], "faces": 0, "up": 3.0, "how": {"size": 1.0}},
+		{"_comment": "Beside the door: over it the thatch leaves no room for it above a tall head.", "thing": "boot_sign", "at": [0.4, 3.27], "faces": 0, "up": 2.3, "how": {"size": 1.0}},
 		{"thing": "lasts", "at": [-6.4, 4.35], "faces": 5, "how": {"count": 11, "long": 3.6}},
 		{"thing": "tub", "at": [4.0, 0.9], "faces": 50, "how": {"size": 1.1, "holds": "water"}},
 		{"thing": "soles", "at": [4.3, -1.5], "faces": 30, "how": {"count": 38}},

@@ -6,7 +6,9 @@ extends SceneTree
 ##     godot --headless -s tools/plots/check_plots.gd -- --only brindle --slope 8  # one, on steeper land
 
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
+const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HOUSE := "res://assets/houses/%s.scn"
 ## Metres that something may be over the ground at a corner of its foot, more than its feet reach into that; and how far it may be in it.
 const FLOATS := 0.06
@@ -16,6 +18,8 @@ const LEANS := 0.2
 ## Room before a door, and how much two things may be in each other.
 const BEFORE_DOOR := 0.95
 const IN_OTHER := 0.06
+## What hangs on the wall before a door is at least so high over its sill: the tallest elf, 2.44 m, walks in under it.
+const HEAD_ROOM := 2.5
 ## A deck may lie before a door, and be this much higher than its sill: one steps up. A door that opens outwards has to go over it.
 const STEPS_UP := 0.3
 const SWINGS_OVER := 0.05
@@ -23,6 +27,9 @@ const SWINGS_OVER := 0.05
 const STRAIGHT := 6.0
 ## A place that a plot names is this far from the rooms of the house: a wall is between them, and who is sent there is so wide.
 const FROM_ROOM := 0.6
+## A tree that stands nearer to a room than a wall is thick stands in that wall. And its boughs may come so far over the edge of a room, because walls are crooked.
+const WALL := HousePlan.WALL
+const BOUGHS_IN := 0.1
 ## A corner of the described outline this near to a right one, in degrees, with both sides this near to an axis, was drawn on squared paper.
 const RIGHT := 5.0
 
@@ -78,6 +85,11 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			for one in builder.placed:
 				if one.solids.any(func(solid: Dictionary) -> bool: return not _is_floor(one, solid, door.position.y + STEPS_UP) and _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
+			# What a wall bears is not solid (#574).
+			var way_in := AABB(free.position, Vector3(free.size.x, HEAD_ROOM, free.size.z))
+			for one in things:
+				if PlotEdges.THINGS[one.thing] == "wall" and ((one.at as Transform3D) * (one.seen as AABB)).intersects(way_in):
+					problems.append("%s at %s hangs in the way of the door of %s" % [one.thing, _where(one), " and ".join(door.leads)])
 			if door.leads[1] != "":
 				continue
 			# One that opens to the outside (#542) needs its room there.
@@ -89,6 +101,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	for one in things:
 		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
 			problems.append("%s at %s is in the house" % [one.thing, _where(one)])
+	problems.append_array(_trees_in(builder.placed, house) if house != null else [])
 	for place: String in plot.get("stands", {}) if house != null else {}:
 		if _is_in(house, _point(plot.stands[place]), FROM_ROOM):
 			problems.append("the place %s at %s is in the house" % [place, plot.stands[place]])
@@ -181,6 +194,56 @@ static func _too_neat(plot: Dictionary, placed: Array) -> Array:
 			if absf(absf(angle_difference(before, after)) - PI / 2.0) < off and absf(angle_difference(before, snappedf(before, PI / 2.0))) < off:
 				problems.append("the %s has a right angle at %s" % [edge.kind, edge.line[i]])
 	return problems
+
+
+## The trees that stand in [param house] or in its wall, and those of which a bough comes into a room, on any floor (#573). One may grow against a wall, and over a roof.
+static func _trees_in(placed: Array, house: House) -> Array:
+	var problems := []
+	var rooms := house.rooms.map(func(room: Dictionary) -> AABB: return (room.box as AABB).grow(-BOUGHS_IN))
+	for one: Dictionary in placed:
+		if one.thing != "tree":
+			continue
+		var called := "%s at %s" % [one.tree, _where(one)]
+		if _is_in(house, _flat_of(one.at.origin), WALL):
+			problems.append("%s stands in the house or its wall" % called)
+		var faces := _faces_near(one.node as Node3D)
+		for i in rooms.size():
+			if _comes_into(faces, one.at, rooms[i]):
+				problems.append("the boughs of %s reach into %s" % [called, house.rooms[i].id])
+	return problems
+
+
+## The triangles of [param tree] as one sees it from near by, where it is in itself.
+static func _faces_near(tree: Node3D) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for node: MeshInstance3D in tree.find_children("*", "MeshInstance3D", true, false):
+		if node.visibility_range_begin > 0.0:
+			continue
+		var there := node.transform
+		var over := node.get_parent()
+		while over != tree:
+			there = (over as Node3D).transform * there if over is Node3D else there
+			over = over.get_parent()
+		faces.append_array(there * node.mesh.get_faces())
+	return faces
+
+
+## Whether any of the triangles [param faces], which stand [param at] there, is in [param room]: a bunch of leaves is a large one, and can have all its corners outside.
+static func _comes_into(faces: PackedVector3Array, at: Transform3D, room: AABB) -> bool:
+	var there := at * faces
+	for i in range(0, there.size(), 3):
+		var piece := there.slice(i, i + 3)
+		if not AABB(piece[0], Vector3.ZERO).expand(piece[1]).expand(piece[2]).intersects(room):
+			continue
+		for axis in 3:
+			for side: float in [-1.0, 1.0]:
+				var out := Vector3.ZERO
+				out[axis] = side
+				if not piece.is_empty():
+					piece = Geometry3D.clip_polygon(piece, Plane(out, (room.end if side > 0.0 else room.position)[axis] * side))
+		if not piece.is_empty():
+			return true
+	return false
 
 
 static func _point(of: Array) -> Vector2:
