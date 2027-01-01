@@ -5,6 +5,7 @@ extends GutTest
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
 const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const PlotGround := preload("res://tools/plots/plot_ground.gd")
 const CheckPlots := preload("res://tools/plots/check_plots.gd")
 ## A dyer: nobody wrote a line for that trade.
 const DYER := {
@@ -119,6 +120,52 @@ func test_the_land_of_a_household_is_kept_short_where_nothing_stands_round_it() 
 	for wrong: Array in [[{"around": [[0, 0], [1, 1]]}, "three points"], [{"around": [[0, 0], [4, 1], [2, 5]], "of": "mud"}, "doesn't know 'of'"]]:
 		open["land"] = wrong[0]
 		assert_string_contains("; ".join(_build(open)[1].problems), wrong[1])
+
+
+## What beasts leave stands in tufts: as much of it as it says, as high as the grass elsewhere, in the land that is theirs and nowhere else (#548).
+func test_grazed_land_has_tufts_that_nothing_eats() -> void:
+	var shares: Array[float] = []
+	for rough: float in [0.0, 0.2, 0.5]:
+		var ground := PlotGround.new(_slope, 3)
+		ground.mown.append_array(PlotGround.parts_of({"around": PackedVector2Array([Vector2(-20, -20), Vector2(20, -20), Vector2(20, 20), Vector2(-20, 20)]), "grass": 0.2, "rough": rough}))
+		var made := ground.grass()
+		var high := 0
+		var count := 0
+		var least := 255
+		for i: int in (made[2] as PackedByteArray).size():
+			var at: Vector2 = made[0] + (Vector2(i % int(made[1]), i / int(made[1])) + Vector2.ONE * 0.5) * PlotGround.GRASS_CELL
+			if Rect2(-18, -18, 36, 36).has_point(at):
+				count += 1
+				high += int(made[2][i] > 128)
+				least = mini(least, int(made[2][i]))
+		assert_gt(least, 48, "it is nowhere shorter than it says")
+		shares.append(float(high) / count)
+	assert_eq(shares[0], 0.0)
+	assert_between(shares[1], 0.03, 0.3)
+	assert_between(shares[2], 0.3, 0.7)
+
+
+## A board with a hole for each name: what is written on it lies on the planks, not in them, and a peg stands out of the hole of who has a beast there.
+func test_the_pegs_of_a_board_are_those_that_it_is_told() -> void:
+	var reach := func(is_in: Array) -> float:
+		var stuff := PlotEdges.new(7)
+		stuff.make("peg_board", {"title": "THE GREEN", "rule": "Ask first.", "names": ["ASH", "TUMBLEWICKS", "ELM", "FIR", "OAK"], "in": is_in, "hands": {"ELM": "child"}})
+		assert_eq(stuff.problems, PackedStringArray())
+		assert_eq(stuff.words.size(), 7)
+		# A name begins beside its hole, a short one as well as a long one, and ends before the next hole, half a metre on.
+		var begins: Array = ["ASH", "TUMBLEWICKS"].map(func(name: String) -> float:
+			var word: Dictionary = stuff.words.filter(func(other: Dictionary) -> bool: return other.text == name)[0]
+			return word.at.origin.x - HandWords.size_of(name, word.hand, word.high, false, word.time).x / 2.0)
+		assert_almost_eq(begins[1] - begins[0], 0.5, 0.04)
+		for word: Dictionary in stuff.words:
+			assert_gt(word.at.origin.z, 0.0185, word.text)
+		var far := 0.0
+		for vertex: Vector3 in stuff.skin.surfaces[PlotEdges.TIMBER].vertices:
+			if vertex.x < 0.6 and vertex.y < 1.3:
+				far = maxf(far, vertex.z)
+		return far
+	assert_lt(reach.call([]), 0.06)
+	assert_gt(reach.call(["ASH"]), 0.08)
 
 
 func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file() -> void:

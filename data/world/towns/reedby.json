@@ -10,6 +10,13 @@
 	"greens": [
 		{"_comment": "Trodden clay, where both roads end. Whatever is too heavy to carry on lies here.", "id": "landing", "around": [[-4094, 1842], [-4084, 1840], [-4072, 1836], [-4067, 1841], [-4069, 1852], [-4072, 1862], [-4084, 1865], [-4095, 1863], [-4096, 1853]]}
 	],
+	"ditches": [
+		{"_comment": "The June's: from the wet place by Duck Lane to where the beasts drink.", "id": "june_ditch", "line": [[-4066.0, 1732.4], [-4061.2, 1739.5], [-4061.8, 1747.5], [-4066.8, 1755.8], [-4063.4, 1765.5], [-4057.6, 1775.2], [-4057.2, 1783.6], [-4061.8, 1792]], "wide": 5.2, "deep": 0.85},
+		{"id": "june_water", "line": [[-4067.0, 1796.0], [-4064.0, 1794.9], [-4060.6, 1793.3]], "wide": 9.5, "deep": 0.5}
+	],
+	"plots": [
+		{"_comment": "The June: the town's grazing land (#548), which is nobody's because it came out of the water too late to be shared out.", "id": "june", "plot": "reedby_june", "at": [-4076, 1772], "faces": 180}
+	],
 	"free": [
 		{"_comment": "For the walking boat.", "id": "walking_boat", "around": [[-4024, 1820], [-4014, 1812], [-4005, 1811], [-4001.6, 1818], [-4003, 1829], [-4010, 1836], [-4021, 1834]]}
 	],
@@ -99,7 +106,6 @@
 		{"tree": "alder", "at": [-4131.4, 1662.6], "size": 0.95, "turn": 300},
 		{"tree": "alder", "at": [-3955.6, 1803.6], "size": 0.9, "turn": 20},
 		{"tree": "willow_pollard", "at": [-3897.2, 1791.6], "size": 0.92, "turn": 150},
-		{"tree": "alder", "at": [-4043.8, 1744.6], "size": 0.8, "turn": 250},
 		{"tree": "willow_pollard", "at": [-4172.4, 1807.8], "size": 0.9, "turn": 80}
 	],
 	"places": [
@@ -108,6 +114,7 @@
 		{"id": "reedby_planks", "name": "Reedby, on the Planks", "at": [-4083.6, 1898.5], "looks": 350},
 		{"id": "reedby_planks_end", "name": "Reedby, at the end of the Planks", "at": [-4080.6, 1931], "looks": 342},
 		{"id": "reedby_west", "name": "Reedby, from the west road", "at": [-4172, 1812], "looks": 98},
+		{"id": "reedby_june", "name": "Reedby, at the June", "at": [-4112, 1756.5], "looks": 104},
 		{"id": "reedby_strand", "name": "Reedby, by the walking boat's place", "at": [-4027, 1812.5], "looks": 170}
 	]
 }

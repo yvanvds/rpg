@@ -27,6 +27,8 @@ What a stranger notices:
   everybody bets on the next notch.
 - **The Planks**: walkways over the shallows. The one plank before the alehouse shrieks, at the
   request of several wives.
+- **The June**: the open grass between the north road and the houses, with a board full of pegs
+  ([below](#the-june)).
 - **The Cut.** When the ice bears, the whole town cuts reed on it, fishers too, with sledges and fires.
 
 **What it lacks**: a smith and a mill (Goldthorpe), a healer (Brookholt), mead and a school
@@ -86,6 +88,35 @@ A board with **what still has to be done** began with 40 lines, and has 212:
 | 212 | Shorten the list. |
 
 Whether it will ever walk is left open.
+
+## The June
+
+The grazing land in the middle of the town (#548). In the year that the thaw came early the land was
+shared out in May, piece by piece, while they stood in boats. This piece came out of the water in
+June. By then everybody had one, and nobody wanted to begin again. So it is everybody's.
+
+**One house, one beast.** On a board by the road is a hole for each household, with its name. Whoever
+has a beast there puts a peg in. Two things had to be settled since, and Maud Stannard did:
+
+- **The ducks.** The Mallorys' two hundred count as one beast, as nobody has ever seen two of them
+  disagree. It is the only peg that is in all year.
+- **The donkeys.** The Pannells have three, and borrow the holes of Isaac Thole, who has no beast, and
+  of Bodkin Plum, who has no room for one.
+
+**What one sees.** The grass is short, except where there is dung, a thistle or a nettle. A path goes
+from the road to the water, past the post that they scratch themselves on, and others to the shelter,
+to Drake Path and between the Withers' and the Larkins' to the shore. None of them was made by
+somebody. A ditch with pollards comes down through it from Duck Lane and ends in the hole where they
+drink. The trough by the road is for who doesn't want to get his feet wet, which is the donkeys.
+
+**No fence.** What grazes there is on a rope, or is fetched when it stands in somebody's beans. Behind
+the Withers' is a bench. From there one sees all of it, and can bet on which lies down first.
+
+The Larkins, next to it, have a June of their own. She isn't named after it, says her father. It was
+the month.
+
+There are no beasts there yet: they come in an issue of their own, and there is room for them. That is
+why only the ducks' peg is in.
 
 ## By the walking boat
 

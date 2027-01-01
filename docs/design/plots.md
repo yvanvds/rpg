@@ -82,6 +82,7 @@ Asked for by the owner on 2026-12-31 (#547): "there is a lot of fences here".
 - **A fence keeps something in or out**, and one sees what: beasts, geese, carts, a neighbour. It stands on that side, and stops where the reason stops. It may end at the wall of the house, at a ditch or at the fence of a field.
 - **Where there is no such reason**, the edge is a path, longer grass, a few low stones, a bush, some flowers that nobody mows, or nothing.
 - **`land` says how far their land goes** when nothing stands round it: `grass`, 0.6 without a word, is how high that is up to there, and `wild` and `soft` how its rim wavers and fades. Beyond it the grass is as it likes, and that is the edge that one sees.
+  On land where beasts graze (#548), `rough` is the share of it, 0 to 1, that they leave: it stands in tufts of all sizes, as high as elsewhere.
   The fields stay off that land, and the edge doesn't count for them then. So a rail can go on to the fence of a field.
 - **A yard and a field have one fence between them.** Where the edges of a plot close it off all round, as the Brindles' hedge does, `build_fields.py` lets the fence of the field stop and go over to it. Elsewhere the fence of the field is the one at the back of the yard.
 - **Closed off all round are only** the Brindles' yard (eleven cows), the museum, its number 14 and the Mallorys' cabbages (two hundred ducks).
@@ -147,7 +148,7 @@ and climbs, and the next one follows it, more or less.
 - **What it was written with** goes by what it is on. **Chalk** leaves the pits of the slate free, has dust round it, and under it is what a sleeve didn't wipe off. **Paint** has the streaks of the brush, and flaked here and there. **Ink**, on the
   paper of the opinions, is a little thicker in one place than in another.
 - **What the letters say about who wrote them comes first**: a new slate says whose `"hand"` it is, and whether it is a `"list"`, which begins each line at the same place. A font of an unknown hand is a line in `HANDS`.
-- **The words fit** ([the owner's note](playtest-notes.md) about the Bracks' slate). `PlotStuff.say()` and `cut()` are told how much room there is, and a word that runs over the edge, or was written nearer to it than a third of a capital, is a mistake in the
+- **The words fit** ([the owner's note](playtest-notes.md) about the Bracks' slate). `PlotStuff.say()`, `say_from()` (words that begin at a place, such as a name beside its hole) and `cut()` are told how much room there is, and a word that runs over the edge, or was written nearer to it than a third of a capital, is a mistake in the
   description: `check_plots.gd` names it, with what it needs and what there is, and `build_towns.py` stops. Then the board gets larger (`"wide"`, `"high"`) or the letters smaller (`"letters"`), or the words go over more lines.
   A label of a bed and the years on the oak in the lake get a board as wide as their words.
 - **Engraved, burned in or printed** is in the letters of a book ([`CutWords`](../../scripts/world/cut_words.gd)): the numbers of brass and the plate of the Mayor in the museum, and THIS WAY UP on the hive that came in the post.

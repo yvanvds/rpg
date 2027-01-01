@@ -17,6 +17,8 @@ const THINGS := {
 	# What a trade has lying about.
 	"press": "up", "bottle_rack": "up", "bales": "up", "bleaching_table": "up", "drying_board": "up", "wick_rack": "up", "straw_coils": "lies", "stave_tower": "up", "stave_pile": "up", "hoops": "lies", "sweepings": "lies",
 	"beam_stack": "up", "rods": "lies", "sticks_sorted": "up", "firewood": "up", "wheel": "up", "cart": "lies", "harness_rack": "up", "hurdles": "up", "dung_heap": "lies", "haystack": "lies", "cheese_cage": "up", "goose_house": "up", "churn_wall": "up", "tie_rail": "up",
+	# Where beasts graze.
+	"rubbing_post": "up", "salt_lick": "up", "peg_board": "up", "cowpats": "lies",
 	# What belongs to a whole town.
 	"well": "up", "oven": "up",
 	"slipper_rack": "up", "slate": "up", 
@@ -1723,6 +1725,111 @@ func _tie_rail(how: Dictionary) -> void:
 	rope(Vector3(0.2, 1.04, 0.05), Vector3(0.26, 0.62, 0.06), 0.012)
 	ring(ROPE, Vector3(0.2, 1.03, 0), 0.066, 0.013, Vector3.RIGHT)
 	solid(UP * 1.03, Vector3(long, 0.12, 0.12))
+
+
+## An oak trunk for an itch: whoever had one leaned on it, and now it leans too. It is thin and shiny from the knee of a cow to her shoulder, with hair in the cracks.
+func _rubbing_post(how: Dictionary) -> void:
+	var high: float = how.get("high", 1.75)
+	var leans := Vector3(off(0.05), 0, rng.randf_range(0.07, 0.13))
+	var at := func(up: float) -> Vector3: return UP * up + leans * up + Vector3(0.025 * sin(up * 4.0), 0, 0.02 * sin(up * 3.0 + 1.0))
+	pole(BARK, PackedVector3Array([at.call(-0.6), at.call(0.0), at.call(0.3), at.call(0.47)]), [0.2, 0.185, 0.165, 0.135], 11)
+	pole(TIMBER, PackedVector3Array([at.call(0.42), at.call(0.6), at.call(0.85), at.call(1.1), at.call(1.3)]), [0.128, 0.105, 0.092, 0.101, 0.13], 11, false)
+	pole(BARK, PackedVector3Array([at.call(1.25), at.call(1.36), at.call(high * 0.9), at.call(high)]), [0.13, 0.15, 0.155, 0.14], 11, true, TIMBER)
+	stick(at.call(high * 0.84), (at.call(high * 0.84) as Vector3) + Vector3(0.3, 0.16, -0.06), 0.05, 0.035, BARK, 7)
+	for i in 7:
+		var up := rng.randf_range(0.5, 1.28)
+		var turn := rng.randf() * TAU
+		var out := Vector3(cos(turn), 0, sin(turn))
+		tuft(HAY, (at.call(up) as Vector3) + out * 0.095, out * 0.5 - UP, rng.randf_range(0.05, 0.1), 7, 0.02)
+	for i in 5:
+		var turn := i * 1.4 + off(0.5)
+		lump(STONE, Vector3(cos(turn), 0.0, sin(turn)) * rng.randf_range(0.24, 0.34), Vector3(rng.randf_range(0.14, 0.3), 0.17, rng.randf_range(0.12, 0.2)), 0.06, 0.03, Basis(UP, rng.randf() * TAU))
+	solid_round(UP * -0.1, 0.34, high + 0.1)
+
+
+## A block of salt on a stake, which tongues have made a saddle.
+func _salt_lick(_how: Dictionary) -> void:
+	pole(BARK, PackedVector3Array([UP * -0.5, UP * 0.3, UP * 0.62]), [0.1, 0.09, 0.085], 9, true, TIMBER)
+	box(TIMBER, Vector3(0, 0.64, 0), Vector3(0.42, 0.05, 0.34), Basis(UP, off(0.2)))
+	for side: float in [-1.0, 1.0]:
+		box(TIMBER, Vector3(0, 0.69, side * 0.16), Vector3(0.42, 0.07, 0.03))
+	tint(Color(0.83, 0.77, 0.72), func() -> void:
+		lump(MATTE, Vector3(-0.1, 0.74, 0.0), Vector3(0.14, 0.17, 0.23), 0.06, 0.02)
+		lump(MATTE, Vector3(0.0, 0.7, 0.01), Vector3(0.18, 0.1, 0.22), 0.05, 0.015)
+		lump(MATTE, Vector3(0.1, 0.735, -0.01), Vector3(0.12, 0.14, 0.22), 0.05, 0.02))
+	solid_round(UP * -0.1, 0.2, 0.9)
+	solid(UP * 0.7, Vector3(0.42, 0.2, 0.34))
+
+
+## Who may graze here: a board under a small roof, with "title" over it, a hole for each of the "names", and "rule" below. A peg is in the hole of who has a beast there now ("in"); the others hang in a bunch on
+## a nail. It was written by several people, whenever somebody came to live there: "hands" says who of the names writes otherwise than quickly, each with a brush or a paint of their own, and the rule is of who made it.
+func _peg_board(how: Dictionary) -> void:
+	var names: Array = how.get("names", [])
+	var has: Array = how.get("in", [])
+	var hands: Dictionary = how.get("hands", {})
+	const COLUMNS := 4
+	const PITCH := 0.5
+	var wide := COLUMNS * PITCH + 0.12
+	var low := 0.72
+	# One plank for what it is, one for each line of names, and one for what is allowed.
+	var planks: Array[float] = [0.27]
+	for i in ceili(names.size() / float(COLUMNS)):
+		planks.append(0.165 + off(0.012))
+	planks.append(0.2)
+	var high: float = planks.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0)
+	for x: float in [-1.0, 1.0]:
+		stick(Vector3(x * (wide / 2.0 - 0.07), -0.7, -0.07), Vector3(x * (wide / 2.0 - 0.09) + off(0.03), low + high + 0.22, -0.07), 0.07, 0.06, BARK, 9)
+	# Two boards, so that the rain goes to both sides of it.
+	for side: float in [-1.0, 1.0]:
+		board(BOARDS, Vector3(-wide / 2.0 - 0.13, low + high + 0.17, side * 0.13 - 0.03), Vector3(wide / 2.0 + 0.11, low + high + 0.19, side * 0.13 - 0.03), 0.32, 0.025, Vector3(0, -0.45, side))
+	# The planks are planed, because they are written on: one that bends, as of board(), goes through its letters.
+	var on := 0.023
+	var top := low + high
+	for i in planks.size():
+		var y := top - planks[i] / 2.0
+		top -= planks[i]
+		skin.box(BOARDS, Vector3(off(0.035), y + off(0.004), 0), Basis(Vector3.BACK, off(0.003)), Vector3(wide + off(0.04), planks[i] - 0.008, 0.035), HouseSkin.SEEN, 0.0, 0)
+		if i == 0:
+			say(how.get("title", ""), Transform3D(Basis(Vector3.BACK, off(0.01)), Vector3(-0.05, y, on)), Vector2(wide - 0.1, planks[i] - 0.008), 0.145, "brush", "paint")
+		elif i == planks.size() - 1:
+			say(how.get("rule", ""), Transform3D(Basis(Vector3.BACK, off(0.008)), Vector3(-0.13, y, on)), Vector2(wide - 0.3, planks[i] - 0.008), 0.078, "neat", "paint")
+		else:
+			for column in COLUMNS:
+				var number := (i - 1) * COLUMNS + column
+				if number < names.size():
+					_peg(names[number], names[number] in has, hands.get(names[number], "quick"), Vector2(PITCH - 0.07, planks[i] - 0.008), Vector3(-wide / 2.0 + 0.1 + column * PITCH + off(0.012), y + off(0.006), on))
+	var nail := Vector3(wide / 2.0 - 0.2, low + 0.11, 0.02)
+	pole(IRON, PackedVector3Array([nail - Vector3.BACK * 0.01, nail + Vector3.BACK * 0.05]), [0.005, 0.006], 5)
+	for i in maxi(names.size() - has.size(), 0) / 2:
+		var hangs := nail + Vector3(off(0.05), -0.1 - rng.randf() * 0.07, 0.02 + rng.randf() * 0.03)
+		rope(nail + Vector3.BACK * 0.035, hangs, 0.003)
+		pole(TIMBER, PackedVector3Array([hangs + UP * 0.012, hangs + Vector3(off(0.02), -0.085, off(0.008))]), [0.015, 0.011], 6)
+	solid(Vector3(0, low + high / 2.0, -0.02), Vector3(wide, high + 0.3, 0.16))
+	for x: float in [-1.0, 1.0]:
+		solid_round(Vector3(x * (wide / 2.0 - 0.07), -0.1, -0.07), 0.15, low + 0.1)
+
+
+## The hole of a household, with its peg if that "is_in", and the name beside it in the "hand" of who lives there, which begins there however long it is: a long one is written smaller, so that it ends before the next hole.
+func _peg(name: String, is_in: bool, hand: String, room: Vector2, at: Vector3) -> void:
+	tint(SOOT, func() -> void: pole(MATTE, PackedVector3Array([at - Vector3.BACK * 0.02, at - Vector3.BACK * 0.004]), [0.016, 0.016], 8), 0.0)
+	if is_in:
+		pole(TIMBER, PackedVector3Array([at - Vector3.BACK * 0.02, at + Vector3(off(0.008), -0.014, 0.1)]), [0.014, 0.019], 7)
+	var high := 0.05 + off(0.003)
+	high *= minf(1.0, (room.x - 2.0 * HandWords.MARGIN * high) * 0.97 / HandWords.width_of(name, hand, high))
+	var paints: Array[Color] = [Color(0.09, 0.06, 0.04), Color(0.05, 0.05, 0.06), Color(0.2, 0.07, 0.04), Color(0.06, 0.1, 0.16)]
+	say_from(name, Transform3D(Basis(Vector3.BACK, off(0.025)), at + Vector3(0.018, 0.0, 0.0)), room, high, hand, "paint", paints[hash(name) % paints.size()])
+
+
+## What a beast leaves: a "count" of them, one larger than the other, within "wide" metres. The oldest are pale and dry.
+func _cowpats(how: Dictionary) -> void:
+	var count := int(how.get("count", 3))
+	var far: float = float(how.get("wide", 2.4)) / 2.0
+	for i in count:
+		var at := Vector3.ZERO if count == 1 else Vector3(off(far), 0.0, off(far))
+		var size := rng.randf_range(0.11, 0.17)
+		var age := rng.randf()
+		tint(Color(0.2, 0.16, 0.08).lerp(Color(0.44, 0.38, 0.26), age), func() -> void:
+			heap(MATTE, at, [Vector2(size * 1.05, -0.06), Vector2(size, 0.012), Vector2(size * 0.84, 0.036), Vector2(size * 0.58, 0.042), Vector2(size * 0.46, 0.06), Vector2(0.0, 0.066)] as Array[Vector2], 0.16, 13, Vector3(1.0, 1.0, rng.randf_range(0.75, 0.95)), off(0.2)))
 
 
 ## Eight pairs in a rack, for guests that she doesn't have.

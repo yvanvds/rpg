@@ -20,6 +20,16 @@ high = np.fromfile(os.path.join(folder, 'towns/hamlet_grass.bin'), np.uint8).res
 columns, rows = np.floor((at - (about['x'], about['z'])) / about['cell']).astype(int).T
 print(json.dumps({'streets': [surface for surface, _ in built.streets()], 'kept': [float(kept[int(round((z + 100) / 2)), int(round((x + 400) / 2))]) for x, z in at], 'grass': [int(high[r, c]) for r, c in zip(rows, columns)]}))
 """
+## Prints how much higher the ground is made for the town at the places argv[3].
+const DUG := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import farmland, grids, tiles, towns
+folder = sys.argv[2]
+built = towns.Built(folder, tiles.Tiles.built(os.path.join(folder, 'ground'))[1]['input'])
+grid = grids.Grid(-400.0, -100.0, 2.0, 351)
+print(json.dumps({'dug': [float(farmland.at_places(grid, built.dug_at(grid), *[__import__('numpy').array([float(v)]) for v in at])[0]) for at in json.loads(sys.argv[3])]}))
+"""
 ## Prints how much of the town's land is sown, and how much is sown at all.
 const SOWN := """
 import json, os, sys
@@ -50,7 +60,7 @@ func before_all() -> void:
 	super()
 
 
-## A lane that goes by a house, and one from it to a green with a tree.
+## A lane that goes by a house, and one from it to a green with a tree; and a ditch that lies farther out than all of those.
 func _hamlet() -> Dictionary:
 	var at := Vector2(HAMLET.x, HAMLET.y)
 	var to := func(x: float, z: float) -> Array: return [at.x + x, at.y + z]
@@ -58,6 +68,7 @@ func _hamlet() -> Dictionary:
 		"streets": [{"id": "the_lane", "line": [to.call(-44, 22), to.call(-14, 26), to.call(12, 21), to.call(42, 27)], "width": 3.0, "surface": "earth"},
 				{"id": "to_the_green", "line": [to.call(12, 21), to.call(17, 6), to.call(25, -6)], "width": 1.4, "surface": "trail"}],
 		"greens": [{"id": "green", "around": [to.call(18, -8), to.call(34, -6), to.call(38, -20), to.call(24, -26), to.call(16, -18)]}],
+		"ditches": [{"id": "the_drain", "line": [to.call(84, -24), to.call(88, -8), to.call(85, 8)], "wide": 7.0, "deep": 0.8}],
 		"plots": [{"id": "fair", "plot": "show", "at": to.call(-60, -4), "faces": 180}],
 		"places": [{"id": "hamlet_green", "name": "The green", "at": to.call(27, -10), "looks": 300}],
 		"houses": [{"house": "hobday", "at": to.call(-8, 0), "faces": 187}],
@@ -133,6 +144,11 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	assert_between(float(found.grass[0]), 100.0, 230.0, "and kept short")
 	assert_lt(float(found.grass[1]), 120.0, "in the lane it is trodden")
 	assert_eq(_ask(ASK, [JSON.stringify([[green.x, green.y], [lane.x, lane.y]])]).kept.size(), 2)
+
+	var middle := Vector2(HAMLET.x + 87.5, HAMLET.y - 8)
+	var dug: Array = _ask(DUG, [JSON.stringify([[middle.x, middle.y], [middle.x + 6, middle.y], [middle.x, middle.y + 22]])]).dug
+	assert_between(float(dug[0]), -1.05, -0.5, "the ditch")
+	assert_eq([dug[1], dug[2]], [0.0, 0.0], "beside it and past its end the ground is as it was")
 
 	# What the game reads.
 	var towns: Towns = autofree(Towns.open(_scratch("world")))
@@ -221,6 +237,9 @@ func test_what_is_in_something_else_is_said() -> void:
 		[func(town: Dictionary) -> void: town.streets[1].id = "the_lane", ["twice"]],
 		[func(town: Dictionary) -> void: town.greens[0].around = [[1, 2]], ["green", "at least 3"]],
 		[func(town: Dictionary) -> void: town.moat = [], ["moat"]],
+		[func(town: Dictionary) -> void: town.ditches[0].deep = 3.0, ["the_drain", "0.1 to 1.2 deep"]],
+		[func(town: Dictionary) -> void: town.ditches[0].line = [[at.x - 20, at.y + 24], [at.x - 2, at.y + 24]], ["a ditch", "streets"]],
+		[func(town: Dictionary) -> void: town.ditches[0].line = [[at.x - 10, at.y - 2], [at.x - 4, at.y + 2]], ["the house hobday", "a ditch"]],
 		[func(town: Dictionary) -> void: town.plots[0].at = [at.x - 14, at.y + 24], ["streets", "that of fair"]],
 		[func(town: Dictionary) -> void: town.plots[0].id = "hobday", ["hobday", "a house too"]],
 		[func(town: Dictionary) -> void: town.plots[0].plot = "nowhere", ["no plot nowhere"]],

@@ -21,6 +21,7 @@
 		"reeds": "The reed beds, west of the town, and each year a little less west.",
 		"brook": "The mouth of Mead Brook, on the east side. A footpath goes up along it to Honeywell; carts have to go round by Cragfoot, which is twice as far.",
 		"fields": "Small wet fields with ditches and willows, on the north side.",
+		"june": "The June: the town's grazing land, open, between the north road and the houses, with a ditch through it and a hole at the end of that where beasts drink.",
 		"walking_boat": "The place on the shore where the walking boat stands, east of the landing."
 	},
 	"customs": [
@@ -29,7 +30,8 @@
 		{"id": "the_boot", "name": "The Boot", "what": "On the first morning of the year everybody who fishes draws a pebble from a boot, and has that stretch of the lake until the next. The boot was found in a pike. Nobody has ever asked for it."},
 		{"id": "the_cut", "name": "The Cut", "what": "When the ice bears, the whole town cuts reed, fishers too, with sledges and with fires on the ice. It is the one week in which nobody argues about it. The bundles are counted aloud, and what lies on the shore on the last evening is roofs."},
 		{"id": "the_wager", "name": "The wager", "what": "In February everybody bets on how high the water will stand at the Post on the first day of spring. Mabel Gudgeon keeps the book. One can also bet on other things, and does."},
-		{"id": "the_dry_chest", "name": "The Dry Chest", "what": "One coin for each barrel of fish goes into an iron chest at the reeve's, for a year without water. It took forty years to fill. It was emptied six years ago, in one evening."}
+		{"id": "the_dry_chest", "name": "The Dry Chest", "what": "One coin for each barrel of fish goes into an iron chest at the reeve's, for a year without water. It took forty years to fill. It was emptied six years ago, in one evening."},
+		{"id": "the_june", "name": "The June", "what": "In the first year the land was shared out in May, and the piece between the north road and the houses came out of the water in June, when everybody had one. So it is everybody's, and each household may graze one beast there. A board by the road has a hole for each, and a peg goes in for a beast. The reeve ruled that the Mallorys' two hundred ducks are one, as nobody has ever seen two of them disagree. The Pannells have three donkeys, and borrow the holes of Isaac Thole and Bodkin Plum."}
 	],
 	"has": [
 		{"what": "a lake reeve, who measures the nets with her thumb", "households": ["stannard"]},

@@ -143,7 +143,7 @@ def grass_of(plan, plots, made):
 
 def ground_of(some, tiles, plan=None):
     """The grid of whole places of the ground round those houses of the settings, and round all of the [plan]."""
-    at = np.array([one["at"] for one in some] + ([place for street in plan.streets for place in street["line"][:, :2]] + [place.at for _, place in plan.lots] if plan is not None else []), float)
+    at = np.array([one["at"] for one in some] + ([place for street in plan.streets + plan.ditches for place in street["line"][:, :2]] + [place.at for _, place in plan.lots] if plan is not None else []), float)
     low, high = at.min(axis=0) - 20.0 - MARGIN, at.max(axis=0) + 20.0 + MARGIN
     side, half = float(np.ceil(np.max(high - low) / 16.0) * 16.0), tiles.size / 2
     low = np.clip(np.floor(low / 16.0) * 16.0, -half, half - side)
@@ -257,7 +257,11 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
             if wrong:
                 raise stands.SettingsError(f"{id} does not fit there:\n  " + "\n  ".join(wrong))
             say(f"{id}: nothing of its {len(plans[id].streets)} streets and {len(plans[id].plots)} plots is in the way of another, or in a field or the water")
-        laid[id] = placed, ground, height, np.sum([house.dug for house in placed], axis=0).astype("<f4")
+        dug = np.sum([house.dug for house in placed], axis=0)
+        if plans[id] is not None:
+            # Where a house was dug in the ground stays as it is for that.
+            dug = np.where(dug == 0.0, plans[id].dug(*ground.places()), dug)
+        laid[id] = placed, ground, height, dug.astype("<f4")
 
     # All can stand where they should: only now what was there goes. Until this is whole, there is nothing.
     if os.path.exists(os.path.join(out, "towns.json")):
