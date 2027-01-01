@@ -60,6 +60,8 @@ const DUG_ROUND := 1.6
 const BANK := 5.0
 const SLOPE_FAR := 90.0
 const WATER := "res://assets/plots/water.tres"
+## So deep one goes into a lake without a deck or steps.
+const WADES := 0.3
 
 
 ## The water of a house in a lake.
@@ -84,6 +86,8 @@ var house: House
 var houses: Array[House] = []
 ## The plot of each of them that has one.
 var plots: Dictionary[House, Plot] = {}
+## What laid out the plot of the house that is there alone: it knows its decks ([method stands_at]).
+var _builder: PlotBuilder
 ## What is wrong with the arguments, or "".
 var problem := ""
 ## What the owner writes down while playing (#534), or null in a release.
@@ -263,6 +267,7 @@ func _lay_plot(one: House, id: String) -> void:
 		problem = "the plot %s is wrong: %s" % [id, "; ".join(builder.problems)]
 		return
 	plots[one] = plot
+	_builder = builder
 
 
 ## All at the same time, or one waits half a minute for them.
@@ -303,6 +308,17 @@ func ground_at(at: Vector2) -> float:
 	var land := -SLOPES.dot(at) * _slope - highest + 0.25 * sin(at.x * 0.31 + 1.0) * sin(at.y * 0.27)
 	var away := at.distance_to(at.clamp(box.position, box.end))
 	return lerpf(clampf(land, -LEVELLED, 0.0), land, smoothstep(DUG_ROUND, DUG_ROUND + BANK, away))
+
+
+## How high what one stands on is at [param at]: the planks of a deck of its plot, at least [param inside] metres from their edge, or else the ground. NAN where that is a lake too deep to wade in.
+func stands_at(at: Vector2, inside := 0.0) -> float:
+	var high := _builder.floor_at(at, -inside) if _builder != null else ground_at(at)
+	return NAN if has_lake() and high < float(_lake.level) - WADES else high
+
+
+## Whether its plot lies in or at a lake.
+func has_lake() -> bool:
+	return not _lake.is_empty()
 
 
 ## The box round all rooms of [param one].

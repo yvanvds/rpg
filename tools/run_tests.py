@@ -390,6 +390,7 @@ SECONDS = {
     "tests/test_house.gd": 20,
     "tests/test_house_gnome.gd": 32,
     "tests/test_house_walk.gd": 17,
+    "tests/test_lake_plot_walk.gd": 16,
     "tests/test_museum.gd": 1,
     "tests/test_museum_walk.gd": 19,
     "tests/test_plot.gd": 4,
