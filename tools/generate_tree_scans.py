@@ -119,7 +119,7 @@ SIDEWAYS = ["LeafSet030", "LeafSet019"]  # Their stems are to the right.
 # leaf that takes no palette, from its darkest to its lightest. "leaflets": a leaf is so many
 # of the scanned ones on one stalk, "in" so many pairs and one at the end; "leaflet": how long each is against
 # the whole. "berries": how many bunches hang on a card, how many "each" has, how large one is ("radius", metres),
-# and its colours; large ones are blackberries, unless they are "smooth", and so many metres "before" the twig they show between the leaves; those that "blush" are apples, red only on one side. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
+# and its colours; large ones are blackberries, unless they are "smooth", and so many metres "before" the twig they show between the leaves; those in "strings" hang below each other, the smallest at the end; those that "blush" are apples, red only on one side. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
 # picture, against those of the trees. "pairs_over": the share of its stalk that the pairs of leaflets are along. The "berries"
 # of a kind with "glow" are buds or berries that glow. "blossoms": how many open flowers a card has, how large one is, the colours of its petals and of its heart.
 # What hangs (#412) is drawn with its foot, from which it hangs, below, as any card has it, and is lit from the other side: "strands" are so many shoots
@@ -212,6 +212,11 @@ LEAVES = {
                     apart=0.032, bunch=4, droop=(-15, 40), fold=(0, 30), color=["#a34a5c", "#d27f8c", "#efb8b4"], twig=[0.17, 0.09, 0.10]),
     "osier": dict(scans=["LeafSet013"], seed=43, metres=1.4, long=(0.09, 0.145), wide=1.1, shoots=9, angle=(9, 22),
                   apart=0.026, bunch=2, droop=(-10, 40), fold=(0, 25), color=["#4d6236", "#7d9450", "#b6bf80"], twig=[0.42, 0.27, 0.09]),
+    # The red berries that one picks (#333), as redcurrants: they hang in strings.
+    "berry": dict(scans=["LeafSet014"], seed=44, whole=True, metres=0.75, long=(0.055, 0.1), wide=1.5, shoots=11, angle=(30, 66),
+                  apart=0.03, bunch=3, droop=(-5, 60), fold=(0, 38), color=["#2e471d", "#54752f", "#8ca34f"], twig=[0.24, 0.17, 0.11],
+                  berries=dict(bunches=13, each=(7, 13), radius=0.0088, spread=0.034, colors=["#c8160f", "#e0301c", "#8f0d12"], smooth=True, strings=True,
+                               stalk=[0.36, 0.34, 0.12])),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
@@ -477,9 +482,14 @@ class Cluster:
                 continue
             self.twig = np.array(look.get("stalk", twig))
             middle = foot + np.array([rng.normal(0, 0.4), -0.9, 0.6]) * look["spread"]
-            for _ in range(rng.integers(*look["each"])):
+            string = rng.normal(0, 0.28) if look.get("strings") else None
+            for one in range(many := rng.integers(*look["each"])):
                 away = rng.normal(0, 1, 3)
                 away = away / np.linalg.norm(away) * rng.random() ** 0.4 * look["spread"] * [1.0, 0.6, 0.6]
+                down = 0.0
+                if string is not None:
+                    down = (one + 1) / many
+                    away = np.array([string * down, 0.9 - 2.6 * down, 0]) * look["spread"] + rng.normal(0, 0.75, 3) * look["radius"] * (1.2 - down)
                 at = middle + away + [0, 0, 0.03 + look.get("before", 0.0)]
                 self.count += 1
                 self.stem(np.array([foot + [0, 0, 0.012], (foot + at) / 2 + [0, 0.1 * look["spread"], 0.01], at]), 0.0011, 0.0008)
@@ -487,7 +497,7 @@ class Cluster:
                 if look.get("glow"):
                     self.glowing.append(self.count)
                 own = colors[min(int(rng.random() ** 2 * len(colors)), len(colors) - 1)] * rng.uniform(0.8, 1.25)
-                r = look["radius"] * rng.uniform(0.8, 1.15)
+                r = look["radius"] * rng.uniform(0.8, 1.15) * (1.1 - 0.4 * down)
                 # A blackberry is many small drops.
                 bumps = 1 + (0.13 * np.sin(phi.ravel() * 6) * np.sin(theta.ravel() * 9) if r > 0.008 and not look.get("smooth") else 0)
                 if look.get("blush"):

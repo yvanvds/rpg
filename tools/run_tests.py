@@ -161,7 +161,7 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "addons/cosmo_tree_gen",
                   "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {

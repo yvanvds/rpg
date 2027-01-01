@@ -81,7 +81,7 @@ static func kind_of(path: String, entry: Dictionary) -> String:
 			if folder.ends_with("/assets/" + parent):
 				return {"gear": "gear", "hair": "hair", "mossbrook_props": "prop", "mossbrook_items": "item"}.get(parent, "")
 		"scn":
-			return "tree" if folder.ends_with("/assets/trees") else ""
+			return "tree" if folder.ends_with("/assets/trees") else "farm_thing" if folder.ends_with("/assets/farm") else ""
 		"png":
 			if folder.ends_with("/assets/trees/textures") or entry.get("tool") == TEXTURE_TOOL:
 				return "tree_texture"
@@ -160,11 +160,14 @@ static func check(path: String, kind: String, entry: Dictionary, stage: Node, re
 			Checks.generated(path, entry, report)
 		"base_body":
 			Checks.base_body(Checks.glb_json(path), report)
-		"prop", "item", "tree":
+		"prop", "farm_thing", "item", "tree":
 			var model := Checks.load_model(path)
 			if report.expect(model != null, "it does not load"):
 				if kind == "prop":
 					Checks.prop(model, report, id.begins_with("bush"))
+				elif kind == "farm_thing":
+					# The feet of what stands on uneven ground reach into it a little.
+					Checks.prop(model, report, true, Checks.SLIVER)
 				elif kind == "item":
 					Checks.item(model, report)
 				else:

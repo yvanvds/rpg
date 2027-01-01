@@ -16,7 +16,7 @@ const AssetManifest := preload("res://tools/asset_manifest.gd")
 const Fallen := preload("res://tools/generate_fallen.gd")
 const OUT := "res://assets/farm/%s.scn"
 const MATERIAL := "res://assets/farm/%s.tres"
-const KINDS: Array[String] = ["hurdle_a", "hurdle_b", "hurdle_c", "gate", "gate_open", "stile", "plank", "bridge_a", "bridge_b", "scarecrow", "haystack", "haycock_a", "haycock_b", "barn", "trough"]
+const KINDS: Array[String] = ["hurdle_a", "hurdle_b", "hurdle_c", "gate", "gate_open", "stile", "plank", "bridge_a", "bridge_b", "scarecrow", "haystack", "haycock_a", "haycock_b", "barn", "trough", "goods_rack"]
 ## Metres that a tile of the straw and of the cloth covers.
 const STRAW := 1.15
 const CLOTH := 0.62
@@ -81,6 +81,7 @@ static func make(id: String) -> Node3D:
 			"haycock_a", "haycock_b": _haycock(stuff)
 			"barn": _barn(stuff)
 			"trough": _trough(stuff)
+			"goods_rack": _goods_rack(stuff)
 		var mesh := ArrayMesh.new()
 		var surfaces := stuff.surfaces()
 		for material in surfaces:
@@ -334,6 +335,40 @@ static func _trough(stuff: Stuff) -> void:
 	stuff.hollow_log(long, 0.3, 0.42, "oak_bark", "wood")
 	stuff.sheet(PackedVector3Array([Vector3(-long / 2 + 0.16, 0.53, -0.2), Vector3(long / 2 - 0.16, 0.53, -0.2), Vector3(-long / 2 + 0.16, 0.53, 0.2), Vector3(long / 2 - 0.16, 0.53, 0.2)]), "pool", 2.0)
 	stuff.block(Vector3(-long / 2, 0.12, -0.29), Vector3(long / 2, 0.6, 0.29))
+
+
+## Two shelves for what one sells, 1.85 m wide and open to the front (+z), where a hand comes in: goods stand at 0.9 m, and below at 0.45 m (#333). Its posts are split from a log, its boards are what was left
+## of others, and wooden pegs hold them.
+static func _goods_rack(stuff: Stuff) -> void:
+	var rng := stuff.rng
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-0.215, 0.2]:
+			var x := side * 0.855 + rng.randf_range(-0.012, 0.012)
+			var high := 0.86 if z > 0 else (1.31 if side < 0 else 1.25)
+			var top := Vector3(x + rng.randf_range(-0.02, 0.02), high, z + rng.randf_range(-0.012, 0.008))
+			stuff.board(Vector3(x, -0.03, z + rng.randf_range(-0.01, 0.01)), top, rng.randf_range(0.078, 0.1), rng.randf_range(0.062, 0.075), Vector3.RIGHT, "wood", 0.014)
+	# What the shelves lie on, at each end from post to post.
+	for y: float in [0.45, 0.9]:
+		for side: float in [-1.0, 1.0]:
+			var x := side * 0.79
+			stuff.board(Vector3(x, y - 0.066 + rng.randf_range(-0.004, 0.002), -0.25), Vector3(x + rng.randf_range(-0.01, 0.01), y - 0.064, 0.235), 0.07, 0.04, Vector3.UP, "wood", 0.008)
+	# The boards of both, from the back to the front: how deep each is, and its middle. Above they reach over the posts in front, below they lie between those.
+	for shelf: Array in [[0.45, [[0.125, -0.108], [0.2, 0.06]]], [0.9, [[0.165, -0.088], [0.095, 0.046], [0.17, 0.183]]]]:
+		for own: Array in shelf[1]:
+			var reaches := Vector2(rng.randf_range(0.895, 0.94), rng.randf_range(0.895, 0.94))
+			var turned := rng.randf_range(-0.006, 0.006)
+			var y: float = shelf[0] - 0.0155 + rng.randf_range(-0.002, 0.002)
+			stuff.board(Vector3(-reaches.x, y, own[1] + turned), Vector3(reaches.y, y, own[1] - turned), own[0], 0.032, Vector3.BACK, "wood", 0.009)
+			for side: float in [-1.0, 1.0]:
+				var peg := Vector3(side * (0.79 + rng.randf_range(-0.008, 0.008)), y + 0.015, own[1] + rng.randf_range(-0.2, 0.2) * own[0])
+				if stuff.level == 0:
+					stuff.pole(PackedVector3Array([peg - Vector3(0, 0.02, 0), peg + Vector3(0.002, 0.0055, 0.001)]), 0.0115, 0.0105, "wood", 7)
+	# At the back a board that kept the edge of its tree, and a lath, so that nothing falls off behind.
+	stuff.board(Vector3(-0.93, 1.19, -0.166), Vector3(0.915, 1.165, -0.168), 0.15, 0.024, Vector3.UP, "wood", 0.034)
+	stuff.board(Vector3(-0.9, 1.015, -0.17), Vector3(0.94, 1.035, -0.168), 0.055, 0.02, Vector3.UP, "wood", 0.018)
+	# And a pole across, or it leans over with the first sack.
+	stuff.pole(PackedVector3Array([Vector3(-0.9, 0.1, -0.268), Vector3(-0.3, 0.34, -0.285), Vector3(0.28, 0.52, -0.27), Vector3(0.9, 0.81, -0.27)]), 0.024, 0.018, "wood", 7)
+	stuff.block(Vector3(-0.925, 0.0, -0.275), Vector3(0.925, 0.9, 0.275))
 
 
 ## Open to one side, where the cows look in: crooked posts, a roof of straw that sags between them, boards against the wind, and hay under it.

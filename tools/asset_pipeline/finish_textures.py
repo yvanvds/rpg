@@ -23,8 +23,8 @@ default in assets/generated/<batch>/, as its kind's finish says:
   this aspect (tools/generate_trees.gd).
 
 Each texture gets an .import file with mipmaps (and, for a cut-out, mipmaps
-that keep their alpha-test coverage), as tools/generate_tree_textures.gd
-gives its stand-ins, so run `godot --headless --import` afterwards.
+that keep their alpha-test coverage), as tools/generate_tree_scans.py
+gives its leaves, so run `godot --headless --import` afterwards.
 
 With the default --dest, each texture is an asset in
 tools/asset_manifest.json, listed as a draft with its provenance (the
@@ -191,7 +191,7 @@ def import_params(cut):
 
 def write_import(path, cut):
     """Sets import_params() in [path]'s .import file, made if missing, as
-    tools/generate_tree_textures.gd does; Godot fills in the rest when it
+    tools/generate_tree_scans.py does; Godot fills in the rest when it
     imports the texture."""
     params = import_params(cut)
     target = path + ".import"

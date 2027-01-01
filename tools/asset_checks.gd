@@ -16,6 +16,9 @@ const RACES: Array[String] = ["human", "elf", "dwarf", "gnome", "goblin"]
 ## bush may sink into it.
 const GROUND := 0.01
 const BUSH_SINK := 0.1
+## The smallest face (square metres) of a farm thing of which the winding counts: at the worn end of a board the normals
+## go smoothly round the edge, over faces smaller than this.
+const SLIVER := 0.0001
 ## The longest side of an item's model (metres).
 const ITEM_SIZE := 2.1
 
@@ -177,9 +180,11 @@ static func _thinned(mesh: Mesh) -> bool:
 
 
 ## A prop (tools/generate_props.gd): it has faces, all wound to face out, and
-## stands on y = 0. With [param sinks], a bush, it may sink in a little.
-static func prop(model: Node3D, report: Report, sinks := false) -> void:
+## stands on y = 0. With [param sinks], a bush, it may sink in a little. Of faces
+## smaller than [param sliver] (square metres) the winding is only noted.
+static func prop(model: Node3D, report: Report, sinks := false, sliver := 0.0) -> void:
 	var faces := 0
+	var slivers := 0
 	var inward := 0
 	for instance in _meshes(model):
 		for surface in instance.mesh.get_surface_count():
@@ -191,11 +196,17 @@ static func prop(model: Node3D, report: Report, sinks := false) -> void:
 				var a := vertices[indices[i]]
 				faces += 1
 				# Godot's front faces wind clockwise.
-				if (vertices[indices[i + 2]] - a).cross(vertices[indices[i + 1]] - a).dot(normals[indices[i]]) <= 0.0:
-					inward += 1
+				var out := (vertices[indices[i + 2]] - a).cross(vertices[indices[i + 1]] - a)
+				if out.dot(normals[indices[i]]) <= 0.0:
+					if out.length() / 2.0 < sliver:
+						slivers += 1
+					else:
+						inward += 1
 	if not report.expect(faces > 0, "it has no faces"):
 		return
 	report.expect(inward == 0, "%d of its %d faces are wound against their normals" % [inward, faces])
+	if slivers > 0:
+		report.note("%d faces under %.0f cm2 are wound against their normals" % [slivers, sliver * 10000.0])
 	var box := ItemVisuals.local_aabb(model)
 	report.note("%d triangles, %.2f x %.2f x %.2f m" % [faces, box.size.x, box.size.y, box.size.z])
 	var low := -GROUND - (BUSH_SINK if sinks else 0.0)
