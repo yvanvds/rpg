@@ -1,0 +1,15 @@
+{
+	"_comment": "Vavasour House: a hundred and thirty-one years old, tall, of brick under lime that comes off in plates. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/vavasour.scn from it.",
+	"town": "goldthorpe",
+	"household": "vavasour",
+	"seed": 6013,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.0, "kept_inside": 0.1, "ochre": 0.35, "hearth": "dressed", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "solid", "hearth_side": "left", "shoes": 1, "shoes_hang": "crooked"},
+		"old_hall": {"deep": 6.8, "long": 9.2, "pitch": 1.5, "eaves": 0.55, "chimney": "tall", "walls": 2.95},
+		"ballroom": {"deep": 8.0, "long": 7.0, "part": 4.6, "ends": {"right": "hip"}, "windows": 3, "from": -0.5},
+		"gallery_landing": {"walls": 2.5},
+		"kitchen": {"deep": 7.6, "long": 5.2, "part": 4.9, "chimney": "leaning"},
+		"mares_box": {"deep": 5.6, "long": 4.4, "door": "wide"}
+	}
+}

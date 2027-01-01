@@ -65,7 +65,7 @@ const ROOM := {"type": "object", "additionalProperties": false, "required": ["id
 	"use": {"type": "string", "enum": USES}, "hearth": {"type": "boolean"}, "sleeps": TEXTS, "over": TEXT}}
 const STEP := {"type": "object", "additionalProperties": false, "required": ["kind", "years_ago", "why", "rooms"], "properties": {
 	"kind": TEXT, "years_ago": YEARS, "why": TEXT, "side": {"type": "string", "enum": SIDES}, "against": TEXT,
-	"for": TEXTS, "stair": STAIR, "through": TEXT, "unfinished": TEXT, "sized_for": TEXT, "rooms": {"type": "array", "items": ROOM},
+	"for": TEXTS, "stair": STAIR, "stair_to": TEXT, "through": TEXT, "unfinished": TEXT, "sized_for": TEXT, "rooms": {"type": "array", "items": ROOM},
 	"built_of": {"type": "object", "additionalProperties": TEXT}, "sags": {"type": "string", "enum": CORNERS}, "view": TEXT}}
 const HOUSE := {"type": "object", "additionalProperties": false, "required": ["called", "kind", "door", "chimneys", "looks", "history"],
 	"properties": {"called": TEXT, "kind": {"type": "string", "enum": HOUSES}, "door": TEXT, "chimneys": TEXT, "looks": TEXT,
@@ -350,9 +350,10 @@ static func _check_house(household: Dictionary, all: Dictionary, found: PackedSt
 			found.append("%s: %s" % [name, "needs a side" if kind.side else "has no side"])
 		elif kind.side and kind.rooms:
 			var side := "the %s of %s" % [step.side, step.get("against", "")]
-			if sides.has(side):
+			sides[side] = sides.get(side, 0) + 1
+			# Behind a long house there is room for two, side by side.
+			if sides[side] > (2 if step.side == "back" else 1):
 				found.append("%s: %s is taken" % [name, side])
-			sides[side] = true
 		if kind.rooms == step.rooms.is_empty():
 			found.append("%s: %s" % [name, "has no room" if kind.rooms else "has no rooms of its own"])
 		if step.has("sags") and step.kind != "upper_floor":
@@ -398,6 +399,8 @@ static func _check_way_in(name: String, step: Dictionary, older: Dictionary, fou
 	var off_ground: Array = step.rooms.filter(func(room: Dictionary) -> bool: return room.floor != 0)
 	if step.has("stair") and not older.has(step.stair.from) and not step.rooms.any(func(room: Dictionary) -> bool: return room.id == step.stair.from):
 		found.append("%s: its stair begins in no room" % name)
+	if step.has("stair_to") and not (step.has("stair") and step.rooms.any(func(room: Dictionary) -> bool: return room.id == step.stair_to)):
+		found.append("%s: its stair leads to no room of it" % name)
 	if step.has("through") and not older.has(step.through):
 		found.append("%s: \"through\" names no older room" % name)
 	elif step.has("through") and not off_ground.is_empty() and older[step.through].floor != off_ground[0].floor:

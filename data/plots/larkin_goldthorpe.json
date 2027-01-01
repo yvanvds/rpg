@@ -1,0 +1,47 @@
+{
+	"_comment": "There is no edge, as nobody walks up to a mill by accident. What is pale on the ground is flour, and who walks through it at night has four feet.",
+	"household": "larkin",
+	"house": "larkin_goldthorpe",
+	"town": "goldthorpe",
+	"age": 0.5,
+	"tidy": 0.45,
+	"far": 520,
+	"land": {"around": [[-14.2, 19.6], [-5.4, 17.0], [3.6, 15.2], [12.0, 12.6], [16.8, 5.4], [16.2, -4.6], [11.0, -13.2], [0.4, -16.4], [-10.8, -13.8], [-21.6, -11.4], [-29.0, -4.8], [-31.2, 6.0], [-27.4, 15.8], [-20.6, 21.2]], "grass": 0.75, "wild": 0.2},
+	"paths": [
+		{"of": "worn", "line": [[-17.3, 20.5], [-13.0, 15.9], [-6.0, 11.8], [-0.4, 8.2], [0.9, 4.7]], "wide": 2.2},
+		{"of": "worn", "line": [[-13.2, 15.6], [-14.9, 11.6], [-16.4, 9.2]], "wide": 1.9},
+		{"of": "worn", "line": [[-1.0, 8.5], [4.2, 7.6], [7.6, 5.4], [7.9, 3.4]], "wide": 1.5},
+		{"of": "worn", "line": [[-15.6, 9.2], [-11.4, 8.3], [-6.2, 8.9], [-1.8, 8.6]], "wide": 1.0},
+		{"of": "worn", "line": [[-15.0, 2.6], [-14.1, -1.6], [-17.8, -4.0], [-22.8, -1.8], [-25.0, 3.2], [-23.0, 8.9], [-18.2, 10.4]], "wide": 1.2, "much": 0.5}
+	],
+	"ground": [
+		{"of": "gravel", "around": [[6.0, 6.2], [9.9, 6.0], [10.4, 3.4], [6.1, 3.3]], "soft": 1.4, "much": 0.3}
+	],
+	"things": [
+		{"thing": "windmill", "at": [-19.5, 4.0], "faces": -62},
+		{"_comment": "The table, as it was worn too thin to grind with.", "thing": "millstone", "at": [-5.9, 9.7], "faces": 20, "how": {"as": "table", "wide": 1.45}},
+		{"thing": "stump", "at": [-7.5, 10.1], "faces": 30},
+		{"thing": "stump", "at": [-5.5, 11.3], "faces": 80},
+		{"thing": "bench", "at": [-5.3, 8.0], "faces": 12, "how": {"of": "plank", "long": 1.3}},
+		{"thing": "millstone", "at": [1.05, 4.5], "faces": 8, "how": {"as": "step", "wide": 1.3}},
+		{"_comment": "The cat's. She was called after what she sat on.", "thing": "millstone", "at": [-11.9, -7.1], "faces": 24, "how": {"as": "grave", "wide": 0.52, "text": "SIEVE", "letters": 0.07}},
+		{"_comment": "For donkeys: it is low.", "thing": "tie_rail", "at": [4.3, 10.6], "faces": -19},
+		{"thing": "sacks", "at": [9.95, 4.0], "faces": -14, "how": {"count": 5}},
+		{"thing": "trough", "at": [11.9, 7.4], "faces": -62, "how": {"of": "wood", "long": 1.5, "holds": "water"}},
+		{"thing": "cart", "at": [-23.9, 14.4], "faces": 117},
+		{"thing": "barrel", "at": [-5.9, 4.6], "how": {"open": true, "holds": "water"}},
+		{"thing": "firewood", "at": [-3.9, -4.75], "faces": 178, "how": {"long": 2.8, "high": 1.1}},
+		{"thing": "washing", "at": [6.9, -8.8], "faces": 12, "how": {"long": 6.5, "hangs": ["apron", "apron", "shirt", "trousers", "shirt:0.7", "towel"]}}
+	],
+	"beds": [
+		{"line": [[-6.4, -9.2], [-1.7, -10.4], [3.0, -9.9]], "wide": [1.6, 2.3, 1.7], "rim": "none", "weeds": 0.9, "rows": [{"plant": "beans", "gap": 0.4}, {"plant": "cabbages", "gap": 0.6}, {"plant": "onion", "gap": 0.22}]}
+	],
+	"patches": [
+		{"plant": "poppy", "at": [-14, -8], "size": [13, 8], "gap": 0.42, "strays": 0.5},
+		{"plant": "poppy", "line": [[-28.6, 1.6], [-26.5, 11.0], [-21.4, 17.2]], "wide": 2.6, "gap": 0.5, "strays": 0.5},
+		{"plant": "poppy", "at": [1.5, -11.2], "size": [12, 5.5], "gap": 0.75, "strays": 0.6},
+		{"plant": "poppy", "at": [-9.5, 14.2], "size": [5, 3.4], "gap": 0.6},
+		{"plant": "wheat", "at": [13.3, -2.2], "size": [3.6, 5], "gap": 0.35, "strays": 0.6}
+	],
+	"stands": {"gate": [-18.2, 21.8], "door": [1.0, 7.6], "yard": [-9.6, 11.2], "garden": [-1.9, -7.6], "back": [-7.0, -7.0], "mill": [-16.0, 11.4]}
+}

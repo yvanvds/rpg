@@ -11,6 +11,7 @@ extends SceneTree
 const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const WayRound := preload("res://tools/houses/way_round.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
+const ACROSS := 9.0  # Metres over a green at once, round what stands there.
 const REACH := 0.35  # Metres to a point at which one goes on to the next.
 const AT_LADDER := 0.2  # The same before a stair that is as narrow as a ladder,
 const LADDER := 3.6  # which is one that goes up over fewer metres than this.
@@ -83,6 +84,10 @@ func _run() -> void:
 		RenderingServer.render_loop_enabled = false
 		process_frame.connect(_count)
 	var wrong := 0
+	var known: Array = _walk.towns.houses.map(func(one: TownHouse) -> String: return one.id) + _walk.towns.plots.map(func(plot: TownPlot) -> String: return plot.id)
+	for id: String in only:
+		if id not in known:
+			return _fail("there is no house or plot %s" % id)
 	for one: TownHouse in _walk.towns.houses:
 		if not only.is_empty() and one.id not in only:
 			continue
@@ -316,10 +321,11 @@ func _come_in(plot: TownPlot, from_road: bool) -> String:
 		await physics_frame
 	_times.clear()
 	_last = 0
-	for at in ways:
-		# On planks beside what stands there; a street is free.
-		var there := Vector3(at.x, 0.0, at.y)
-		var wrong := await _walk_out(there) if _player.water != null and _player.water.at(there) != null else await _walk_to(there)
+	for i in ways.size():
+		var there := Vector3(ways[i].x, 0.0, ways[i].y)
+		# On planks beside what stands there, and over a green round it; a street is free.
+		var is_open := i > 0 and ways[i].distance_to(ways[i - 1]) > EVERY + MEETS
+		var wrong := await _walk_over(ways[i - 1], ways[i]) if is_open else await _walk_out(there) if _player.water != null and _player.water.at(there) != null else await _walk_to(there)
 		if not wrong.is_empty():
 			return wrong + ", on the street"
 	var problem := await _walk_out(gate)
@@ -356,6 +362,7 @@ func _streets_to(town: String, at: Vector2) -> PackedVector2Array:
 		var net := AStar2D.new()
 		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_walk.world.path_join("towns/%s.json" % town)))
 		var lines: Array = about.streets.map(func(street: Dictionary) -> Array: return street.line)
+		lines.append_array(about.get("bridges", []))
 		var streets := lines.size()
 		# Over the water one walks on along the planks (#500).
 		for plot: TownPlot in _walk.towns.plots:
@@ -377,6 +384,8 @@ func _streets_to(town: String, at: Vector2) -> PackedVector2Array:
 						net.connect_points(number, other)
 				before = number
 		_first_plank[town] = on_planks if lines.size() > streets else net.get_point_count()
+		for green: Array in about.get("greens", []):
+			_join_over(net, PackedVector2Array(green.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
 		_nets[town] = net
 	var net_ := _nets[town]
 	var found := net_.get_id_path(0, net_.get_closest_point(at))
@@ -389,9 +398,22 @@ func _streets_to(town: String, at: Vector2) -> PackedVector2Array:
 			net_.set_point_disabled(number, false)
 	var some := PackedVector2Array()
 	for i in found.size():
-		if i % EVERY == 0 or i == found.size() - 1 or found[i] >= _first_plank[town]:
-			some.append(_nets[town].get_point_position(found[i]))
+		var here := net_.get_point_position(found[i])
+		var is_by_gap := i > 0 and net_.get_point_position(found[i - 1]).distance_to(here) > MEETS or i < found.size() - 1 and net_.get_point_position(found[i + 1]).distance_to(here) > MEETS
+		if i % EVERY == 0 or i == found.size() - 1 or is_by_gap or found[i] >= _first_plank[town]:
+			some.append(here)
 	return some
+
+
+## Lets one go on over [param green], which streets come to and none crosses, from each place of a street to each that one sees over it.
+static func _join_over(net: AStar2D, green: PackedVector2Array) -> void:
+	for round_it: PackedVector2Array in Geometry2D.offset_polygon(green, MEETS):
+		var on_it := Array(net.get_point_ids()).filter(func(number: int) -> bool: return Geometry2D.is_point_in_polygon(net.get_point_position(number), round_it))
+		for a: int in on_it:
+			for b: int in on_it:
+				var line := PackedVector2Array([net.get_point_position(a), net.get_point_position(b)])
+				if a < b and Geometry2D.clip_polyline_with_polygon(line, round_it).is_empty():
+					net.connect_points(a, b)
 
 
 ## The places of [param line], and between those that are farther apart one for each metre.
@@ -419,13 +441,36 @@ func _stands_on(there: Vector3) -> Vector3:
 	return on
 
 
+## [method WayRound.turns], without what that takes in the times: there it is this tool that thinks, not the game (#505).
+func _turns(point: Vector3, looks_round: float, cell: float, steps_over: float, on_floor: Callable) -> Array[Vector3]:
+	var before := Time.get_ticks_usec()
+	var found := WayRound.turns(_player, point, looks_round, cell, steps_over, on_floor, _tall())
+	if _last > 0:
+		_last += Time.get_ticks_usec() - before
+	return found
+
+
 ## Walks to [param point] out of doors, round what stands between.
 func _walk_out(point: Vector3) -> String:
-	for at: Vector3 in WayRound.turns(_player, _stands_on(point), ROUND_OUTSIDE, 0.22, 0.25, _stands_on, _tall()):
+	for at: Vector3 in _turns(_stands_on(point), ROUND_OUTSIDE, 0.22, 0.25, _stands_on):
 		var wrong := await _walk_to(at, AT_TURN)
 		if not wrong.is_empty():
 			return wrong
 	return await _walk_to(point)
+
+
+## Walks over a green from [param a] to [param b], a piece at a time, round what stands there.
+func _walk_over(a: Vector2, b: Vector2) -> String:
+	var is_free := WayRound.freedom(_player, 0.25, _stands_on, _tall())
+	var parts := ceili(a.distance_to(b) / ACROSS)
+	for i in range(1, parts + 1):
+		var at := a.lerp(b, float(i) / parts)
+		var there := Vector3(at.x, 0.0, at.y)
+		if i == parts or is_free.call(there):
+			var wrong := await _walk_out(there)
+			if not wrong.is_empty():
+				return wrong
+	return ""
 
 
 ## Where one can come from in a straight line, at most [param far] metres away, or Vector3.INF.
@@ -474,7 +519,7 @@ func _open(door: HouseDoor, way: Vector3, at: Vector3) -> String:
 ## Walks to [param point], straight or, in a house, round what stands between ([param goes_round]).
 func _walk_to(point: Vector3, reach := REACH, goes_round := false) -> String:
 	if goes_round:
-		for at: Vector3 in WayRound.turns(_player, point, 4.0, 0.125, 0.4, Callable(), _tall()):
+		for at: Vector3 in _turns(point, 4.0, 0.125, 0.4, Callable()):
 			var wrong := await _walk_to(at, AT_TURN)
 			if not wrong.is_empty():
 				return wrong

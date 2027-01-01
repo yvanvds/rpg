@@ -15,7 +15,7 @@ const SOLID := 2
 const SHADES := 4
 const ALL := SEEN | SOLID | SHADES
 ## Metres that the texture of a surface is wide.
-const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
+const TILES := {"limewash": 2.6, "ochre": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
 		"sail": 1.7, "clay": 2.6, "tar": 2.4, "reed": 2.5, "enamel": 2.6, "blue": 2.6, "green": 2.6, "rose": 2.6, "marble": 1.6, "ashlar": 2.6, "cut": 1.6,
 		# And what stands round a house (tools/plots/).
 		"straw": 1.15, "hay": 1.15, "dark": 0.8, "bark": 0.9, "wicker": 0.5, "soil": 1.6, "matte": 1.0, "cloth": 1.0, "shiny": 1.0, "water": 2.0}
@@ -106,6 +106,28 @@ func bend(at: Vector3) -> Vector3:
 	return bender.at(at) if bender != null else at
 
 
+## Where the pieces of a flight are whose foot is on the ground or in a cellar: [param place] gives them by how far along it they are, how high and how far aside. The ground stays where it is, and the
+## floor it goes up to doesn't (HouseBend), so a flight as [method bend] makes it has all of that in one step, which is then too high to climb (#505). Here every step takes its share. [param run] is how
+## far along and [param high] how high its top is.
+func shared(place: Callable, run: float, high: float, aside: float) -> Callable:
+	var end: Vector3 = place.call(run, high, aside)
+	var lifts := bend(end).y - end.y
+	if absf(lifts) < 0.1:
+		return place
+	return func(along: float, up: float, off: float) -> Vector3:
+		var at: Vector3 = place.call(along, up, off)
+		var wanted := at.y + lifts * clampf(along / run, 0.0, 1.0) * clampf(up / 0.6, 0.0, 1.0)
+		var low := wanted - 0.5
+		var most := wanted + 0.5
+		for i in 12:
+			var middle := (low + most) / 2.0
+			if bend(Vector3(at.x, middle, at.z)).y < wanted:
+				low = middle
+			else:
+				most = middle
+		return Vector3(at.x, (low + most) / 2.0, at.z)
+
+
 func _bent_way(at: Vector3, normal: Vector3) -> Vector3:
 	return bender.way(at, normal) if bender != null else normal
 
@@ -119,13 +141,15 @@ func piece() -> Vector2:
 func _whole(name: String) -> Vector2:
 	if hand == null:
 		return PLAIN
-	if name.ends_with("limewash") or name.ends_with("clay"):
+	if name.ends_with("limewash") or name.ends_with("clay") or name.ends_with("ochre"):
 		return Vector2(hand.wash, hand.wash_age.y if name.begins_with("inside") else hand.wash_age.x)
 	return Vector2(0.5, hand.age)
 
 
 func surface(name: String) -> Surface:
 	name = instead.get(name, name)
+	if name == "outside/limewash" and hand != null and hand.lime == "ochre":
+		name = "outside/ochre"
 	if not surfaces.has(name):
 		surfaces[name] = Surface.new()
 	return surfaces[name]

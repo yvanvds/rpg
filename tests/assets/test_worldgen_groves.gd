@@ -166,6 +166,31 @@ func test_woods_rows_orchards_and_groups_stand_in_the_open_land() -> void:
 	assert_eq(checked[0], 0, checked[1])
 
 
+## What a town keeps free for what comes later (#505) is free: no tree stands there, and every other stays where it was.
+func test_no_tree_stands_on_the_land_that_a_town_keeps_free() -> void:
+	if not _has_land():
+		return
+	assert_eq(_plant(_groves())[0], 0)
+	var before := _standing(false)
+	# Round one of the trees beside the road, which are the only ones that are near it.
+	var of_road: String = Array(before).filter(func(one: String) -> bool: return KINDS.get(one.get_slice("@", 0)) == "roads")[0]
+	var at := of_road.get_slice("@", 1).split_floats(",")
+	var around := [[at[0] - 9.0, at[1] - 4.0], [at[0] + 8.0, at[1] - 5.0], [at[0] + 10.0, at[1] + 4.0], [at[0] - 7.0, at[1] + 5.0]]
+	DirAccess.make_dir_recursive_absolute(_scratch("kept"))
+	_write("kept/hamlet.json", {"houses": [], "free": [{"id": "fair_ground", "around": around}]})
+	var built := _run(GROVES, _groves(), ["--jobs", "2", "--godot", OS.get_executable_path(), "--towns", _scratch("kept")] as Array[String])
+	assert_eq(built[0], 0, built[1])
+	var ground := PackedVector2Array(around.map(func(corner: Array) -> Vector2: return Vector2(corner[0], corner[1])))
+	var is_in := func(one: String) -> bool:
+		var place := one.get_slice("@", 1).split_floats(",")
+		return Geometry2D.is_point_in_polygon(Vector2(place[0], place[1]), ground)
+	var there := Array(before).filter(is_in)
+	assert_has(there, of_road)
+	assert_lt(there.size(), 6, "it is a small piece")
+	assert_string_contains(built[1], "hamlet keeps fair_ground free: %d trees go" % there.size())
+	assert_eq(Array(before).filter(func(one: String) -> bool: return not is_in.call(one)), Array(_standing(false)), "the others stand as they did")
+
+
 ## "A few tiles at a time" (#483).
 func test_a_tile_is_as_in_a_build_of_all_and_the_others_stay() -> void:
 	if not _has_land():

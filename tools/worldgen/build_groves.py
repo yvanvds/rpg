@@ -7,7 +7,8 @@ and single trees; the windharps on the ways up into the mountains (#457); and th
     tools/worldgen/build_groves.py --only x3z3   # only those of a tile of the ground (repeatable), to try something
     tools/worldgen/build_groves.py --only-parts  # only the parts and the map of them, without trees
 
-data/world/groves.json says what stands where (groves.py). They keep clear of the land of the forests, whose trees stay as they are, of the water, the roads and the settlements. They go
+data/world/groves.json says what stands where (groves.py). They keep clear of the land of the forests, whose trees stay as they are, of the water, the roads and the settlements, and of what a town
+keeps free (data/world/towns/). They go
 in the files of build_trees.py, world_build/trees/, beside those of the forests, which it left in raw/ there: so all that reads the trees has them. Run it again after build_trees.py,
 and as often as you like: it always begins with the forests alone. In world_build/groves/ it writes for itself:
 
@@ -56,6 +57,8 @@ import some_tiles  # noqa: E402
 import stands  # noqa: E402
 import streams  # noqa: E402
 import ribbons  # noqa: E402
+import town_plan  # noqa: E402
+import towns as town_files  # noqa: E402
 
 GROUND = 8.0  # metres from place to place where it is looked at which ground is painted
 SMALLEST_WOOD = 7  # old trees: with fewer it isn't a wood
@@ -498,7 +501,7 @@ def picture(path, builder, found, world):
     image.save(path, quality=92)
 
 
-def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, godot, only=None, only_parts=False, bridges=root_bridges.SETTINGS):
+def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, godot, only=None, only_parts=False, bridges=root_bridges.SETTINGS, towns=town_files.SETTINGS):
     global _builder
     start = time.perf_counter()
 
@@ -592,6 +595,12 @@ def build(world, layout, caves, forests, what, which_meadows, what_fell, jobs, g
     trees = stands.Trees(found[:, 0], found[:, 1], mine, found[:, groves.Found.SIZE])
     good = stands._apart(trees, found[:, groves.Found.APART] * crown[mine] * trees.size, free[mine] * trees.size, found[:, groves.Found.FIRST])
     found, height, slope, mine, trees = found[good], height[good], slope[good], mine[good], trees.only(good)
+    # What a town keeps free is for what comes there later. Last of all, so that no tree elsewhere takes the room of one that goes.
+    for town, place, around in town_plan.kept_free(towns):
+        good = ~town_plan.filled(around, trees.x, trees.z)
+        if not good.all():
+            say(f"{town} keeps {place} free: {(~good).sum()} trees go")
+            found, height, slope, mine, trees = found[good], height[good], slope[good], mine[good], trees.only(good)
     columns, rows = np.rint(trees.x * 100.0), np.rint(trees.z * 100.0)
     turn, high, luck = (stands.chances(columns, rows, settings["seed"], which) for which in range(40, 43))
     more = np.column_stack([columns / 100.0, height, rows / 100.0, 2.0 * np.pi * turn, trees.size, trees.size * (1.0 + stands.HIGHER * (2.0 * high - 1.0)), np.tan(np.radians(slope)), luck * settings["seen_afar"]["others"], np.zeros(len(trees))])
@@ -764,6 +773,7 @@ def main():
     parser.add_argument("--meadows", default=meadows.SETTINGS, help="which regions there are, and where")
     parser.add_argument("--fallen", default=fallen.SETTINGS, help="the dead wood and the boulders that there are")
     parser.add_argument("--bridges", default=root_bridges.SETTINGS, help="the bridges of living roots, with their trees")
+    parser.add_argument("--towns", default=town_files.SETTINGS, help="the folder with the file of each town: on the land that one keeps free no tree stands")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many at once (default 8)")
     some_tiles.add_to(parser)
     parser.add_argument("--only-parts", action="store_true", help="only lay out the parts and draw them; the trees stay as they are")
@@ -775,7 +785,7 @@ def main():
         print(f"{PROG}: `{args.godot}` is not on PATH", file=sys.stderr)
         return 2
     try:
-        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.groves, args.meadows, args.fallen, args.jobs, args.godot, args.only, args.only_parts, args.bridges)
+        return build(os.path.abspath(args.world), args.layout, args.caves, args.forests, args.groves, args.meadows, args.fallen, args.jobs, args.godot, args.only, args.only_parts, args.bridges, args.towns)
     except finished.NotFinished as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 1

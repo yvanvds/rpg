@@ -59,6 +59,10 @@ func build() -> void:
 			_put_on_door(plan.how(room.id, "on_door", ""))
 		if plan.how(room.id, "barrels", 0) > 0:
 			_put_barrels(room, int(plan.how(room.id, "barrels", 0)))
+	# Last, so that the dice fall for the rest of the house as if they were not there.
+	if plan.how("house", "small_door", "") != "":
+		_cut_small_door(plan.how("house", "small_door", ""))
+	_nail_shoes(int(plan.how("house", "shoes", 0)), plan.how("house", "shoes_hang", "up"))
 
 
 func _astray(most: float) -> float:
@@ -223,6 +227,7 @@ func _build_stair(stair: HousePlan.Outside) -> void:
 	var rise := top / RISERS
 	var wide := HousePlan.LANDING_WIDE
 	var run := HousePlan.STEPS * HousePlan.TREAD
+	place = skin.shared(place, run, top, wide / 2.0)
 	var basis := Basis(way, UP, way.cross(UP))
 	for i in HousePlan.STEPS:
 		var high := (i + 1) * rise
@@ -262,7 +267,8 @@ func _build_stair(stair: HousePlan.Outside) -> void:
 	for side: Vector3 in [out, -out]:
 		skin.face("outside/timber", PackedVector3Array([place.call(0.0, 0.0, rail), place.call(run, top - rise, rail), place.call(run, top - rise + high + 0.1, rail), place.call(0.0, high + 0.1, rail)]), side, way, Vector3.ZERO, HouseSkin.SOLID)
 	shape.build_railing(place.call(run + 0.02, top, rail), place.call(run + size - 0.05, top, rail), out, "outside/timber")
-	shape.build_railing(place.call(run + size - 0.05, top, 0.08), place.call(run + size - 0.05, top, rail), way, "outside/timber")
+	if not plan.galleries.any(func(gallery: HousePlan.Gallery) -> bool: return gallery.flight == stair):
+		shape.build_railing(place.call(run + size - 0.05, top, 0.08), place.call(run + size - 0.05, top, rail), way, "outside/timber")
 
 
 ## A floor on posts before a door upstairs, with a rail round it.
@@ -302,6 +308,9 @@ func _build_gallery(gallery: HousePlan.Gallery) -> void:
 	var rail := far - 0.07
 	shape.build_railing(place.call(span.x + 0.06, y, rail), place.call(span.y - 0.06, y, rail), out, "outside/timber")
 	for end: float in [span.x + 0.06, span.y - 0.06]:
+		if gallery.flight != null and (end < (span.x + span.y) / 2.0) == (gallery.flight.way.x + gallery.flight.way.y > 0.0):
+			# There one comes up.
+			continue
 		shape.build_railing(place.call(end, y, 0.1), place.call(end, y, rail), along * (-1.0 if end < span.y - 1.0 else 1.0), "outside/timber")
 
 
@@ -536,6 +545,52 @@ func _put_on_door(what: String) -> void:
 				for i in 7:
 					var wide := 0.3 * sqrt(maxf(1.0 - pow(i / 7.2, 2.4), 0.05))
 					leaf.box("inside/timber", at + UP * (0.045 * i - 0.12) + out * 0.004, basis, Vector3(wide, 0.036, 0.016), HouseSkin.SEEN, 0.35)
+
+
+## The shoes of horses over the front door, [param count] of them, by people who have luck to keep in (#505): with their ends "up", or "down", or one "crooked", on its last nail.
+func _nail_shoes(count: int, hangs: String) -> void:
+	if count == 0:
+		return
+	var door: HousePlan.Opening = plan.front_door
+	skin.hand = plan.hands[0]
+	var how := _way_of(door)
+	var head := how[0] + how[1] * door.middle + how[2] * (HousePlan.WALL / 2.0 + 0.105) + UP * (door.y + door.high + 0.27)
+	for i in count:
+		var at := head + how[1] * ((i - (count - 1) / 2.0) * 0.21 + _astray(0.012)) + UP * (_astray(0.02) - 0.03 * absf(i - (count - 1) / 2.0))
+		var turn: float = {"up": 0.0, "down": PI, "crooked": 2.35}.get(hangs, 0.0) + _astray(0.14)
+		var flat := Basis(how[1], UP, how[1].cross(UP)) * Basis(Vector3.BACK, turn)
+		var before := Vector3.INF
+		for k in 10:
+			var round := PI * (1.0 + 0.16) * (k / 9.0 - 0.5) - PI / 2.0
+			var there := at + flat * Vector3(cos(round) * 0.062, sin(round) * 0.075 + 0.01, 0.0)
+			if before != Vector3.INF:
+				var way := (there - before).normalized()
+				skin.box("outside/iron", (there + before) / 2.0, Basis(way, how[2].cross(way), how[2]), Vector3(there.distance_to(before) + 0.008, 0.024 - 0.008 * absf(k / 4.5 - 1.0), 0.014), HouseSkin.SEEN, 0.2, 0)
+			before = there
+
+
+## A small door that stands in the lower half of the front door, for the small people who live there (#505): painted [param paint] (HouseSkin.TILES), with a frame, a knob and a step of its own. Both doors open as one.
+func _cut_small_door(paint: String) -> void:
+	for door: Dictionary in shape.doors:
+		if door.opening != plan.front_door:
+			continue
+		var opening: HousePlan.Opening = door.opening
+		var how := _way_of(opening)
+		var leaf: HouseSkin = door.skin
+		var into := how[2] * (-1.0 if (opening.into == 0) == (how[2].x + how[2].z > 0.0) else 1.0)
+		var out := -into
+		var wide := opening.wide * 0.5
+		var high := opening.high * 0.47
+		var foot := how[0] + how[1] * (opening.middle - opening.wide * 0.06) + into * (opening.thick / 2.0 - 0.06 - 0.012) + UP * (opening.y + 0.09)
+		var basis := Basis(how[1], UP, how[1].cross(UP))
+		for i in 4:
+			var tall := high - 0.035 * absf(i - 1.5) * absf(i - 1.5)
+			leaf.box("inside/" + paint, foot + how[1] * ((i - 1.5) * wide / 4.0) + UP * tall / 2.0 + out * 0.018, basis, Vector3(wide / 4.0 - 0.005, tall, 0.03), HouseSkin.SEEN, 0.0, 1)
+		for side: float in [-1.0, 1.0]:
+			leaf.box("inside/timber", foot + how[1] * side * (wide / 2.0 + 0.025) + UP * high / 2.0 + out * 0.02, basis, Vector3(0.045, high + 0.02, 0.05), HouseSkin.SEEN, 0.0, 1)
+			leaf.box("inside/iron", foot + how[1] * -wide * 0.24 + UP * high * (0.5 + 0.3 * side) + out * 0.036, basis, Vector3(wide * 0.5, 0.03, 0.012), HouseSkin.SEEN)
+		leaf.box("inside/timber", foot + UP * (high + 0.035) + out * 0.025, basis, Vector3(wide + 0.13, 0.055, 0.065), HouseSkin.SEEN, 0.0, 0)
+		leaf.lathe("inside/brass", foot + how[1] * wide * 0.36 + UP * high * 0.52 + out * 0.034, [Vector2(0.012, 0.0), Vector2(0.012, 0.02), Vector2(0.03, 0.035), Vector2(0.026, 0.055), Vector2(0.0, 0.062)], 10, out)
 
 
 ## Barrels, under the stair on the outside.

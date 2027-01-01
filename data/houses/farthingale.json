@@ -1,0 +1,14 @@
+{
+	"_comment": "The Mash House: low, at the end of the Hall's stables, with a hatch to a horse. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/farthingale.scn from it.",
+	"town": "goldthorpe",
+	"household": "farthingale",
+	"seed": 6011,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.7, "hearth": "arch", "stair_rail": "bars", "stair_steps": "boards", "hearth_side": "right", "shoes": 4, "shoes_hang": "crooked"},
+		"harness_room": {"deep": 6.0, "long": 8.4, "pitch": 1.1, "eaves": 1.0, "ends": {"right": "hip"}, "chimney": "narrow"},
+		"mash_kitchen": {"deep": 3.9, "long": 6.2, "hearth": "blocks", "chimney": "wide", "door": "wide", "out": ["back"]},
+		"chamber": {"deep": 5.4, "long": 4.6, "ends": {"left": "half_hip"}},
+		"robins_loft": {"stair_at": "back"}
+	}
+}

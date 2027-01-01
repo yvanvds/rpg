@@ -51,6 +51,8 @@ func build(stair: HousePlan.Stair) -> void:
 	var closed := across.dot(low_corner if open.x + open.z > 0.0 else high_corner)
 	var wide := absf(front - closed)
 	var place := func(along: float, high: float, z: float) -> Vector3: return foot + UP * y + way * along + UP * high + across * z
+	if stair.from.floor_number < 0:
+		place = skin.shared(place, (steps - 1) * tread_deep, stair.high, (closed + front) / 2.0)
 	for i in steps - 1:
 		var from := i * tread_deep
 		var high := (i + 1) * rise

@@ -1,0 +1,34 @@
+{
+	"_comment": "Small and in pairs. The row of lasts is for who died with unfinished shoes; the path is for who is about to pay.",
+	"household": "pegler",
+	"town": "goldthorpe",
+	"age": 0.45,
+	"tidy": 0.6,
+	"land": {"around": [[-11.9, 4.4], [-4.6, 5.3], [3.6, 5.4], [10.8, 4.6], [15.0, 0.0], [17.6, -7.6], [10.6, -13.4], [-1.6, -14.4], [-12.4, -11.8], [-12.6, -4.0]], "grass": 0.5},
+	"paths": [
+		{"of": "worn", "line": [[-0.9, 6.0], [-0.3, 4.8], [-0.5, 3.9]], "wide": 1.3},
+		{"_comment": "Six kinds of ground. Nobody has tried a seventh.", "of": "cobbles", "line": [[2.6, 4.6], [4.6, 3.9], [6.1, 2.6]], "wide": 1.2},
+		{"of": "gravel", "line": [[6.4, 2.2], [7.6, 0.4], [7.9, -1.6]], "wide": 1.25},
+		{"of": "mud", "line": [[7.9, -2.1], [7.4, -4.0], [6.2, -5.4]], "wide": 1.3},
+		{"of": "flags", "line": [[5.8, -5.8], [4.0, -6.7], [2.2, -6.8]], "wide": 1.2},
+		{"of": "straw", "line": [[1.7, -6.8], [-0.2, -6.5], [-2.0, -6.9]], "wide": 1.3},
+		{"of": "worn", "line": [[-2.5, -7.0], [-4.9, -6.4], [-7.0, -6.8]], "wide": 1.2}
+	],
+	"things": [
+		{"thing": "boot_sign", "at": [-0.5, 3.28], "faces": 0, "up": 3.0, "how": {"size": 1.0}},
+		{"thing": "lasts", "at": [-6.4, 4.35], "faces": 5, "how": {"count": 11, "long": 3.6}},
+		{"thing": "tub", "at": [4.0, 0.9], "faces": 50, "how": {"size": 1.1, "holds": "water"}},
+		{"thing": "soles", "at": [4.3, -1.5], "faces": 30, "how": {"count": 38}},
+		{"thing": "left_boot", "at": [1.1, 4.1], "faces": 24, "how": {"size": 1.5, "color": "#5a3a22"}, "grows": {"plant": "sweet_pea", "count": 4, "high": 0.38, "wide": 0.14, "scale": 0.4}},
+		{"thing": "left_boot", "at": [1.75, 4.35], "faces": -12, "how": {"size": 1.3, "color": "#3d2c22"}, "grows": {"plant": "daisy", "count": 4, "high": 0.34, "wide": 0.12, "scale": 0.7}},
+		{"thing": "left_boot", "at": [-2.3, 4.0], "faces": 8, "how": {"size": 1.2, "color": "#6b4a2c"}, "grows": {"plant": "daisy", "count": 4, "high": 0.3, "wide": 0.12, "scale": 0.7}},
+		{"thing": "bench", "at": [-3.9, -3.75], "faces": 178, "how": {"of": "plank", "long": 1.5}},
+		{"thing": "barrel", "at": [-9.5, -1.6], "how": {"open": true, "holds": "water"}},
+		{"thing": "firewood", "at": [0.6, -3.7], "faces": 176, "how": {"long": 2.2, "high": 1.0}},
+		{"thing": "washing", "at": [-7.6, -9.6], "faces": -14, "how": {"long": 4.6, "hangs": ["stocking", "stocking", "shirt", "stocking", "stocking", "apron"]}}
+	],
+	"beds": [
+		{"line": [[9.9, 0.2], [11.9, -3.2], [11.4, -7.6]], "wide": [1.3, 2.3, 1.5], "rim": "stones", "rows": [{"plant": "borage", "gap": 0.5, "label": "COMFREY"}, {"plant": "borage", "gap": 0.5}, {"plant": "onion", "gap": 0.2}]}
+	],
+	"stands": {"gate": [-0.9, 7.2], "door": [-0.5, 5.3], "yard": [5.9, 5.2], "garden": [9.0, -2.0], "back": [-3.6, -5.6]}
+}

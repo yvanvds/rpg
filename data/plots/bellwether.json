@@ -1,0 +1,51 @@
+{
+	"_comment": "The house itself is the edge, and the wall goes on where the house had no money left. Carts go in by the arch and out by either gate, without turning. It is swept before the fair, and after it with a shovel.",
+	"household": "bellwether",
+	"town": "goldthorpe",
+	"age": 0.55,
+	"tidy": 0.5,
+	"land": {"around": [[-14.6, 4.2], [-6.4, 5.0], [4.0, 6.2], [12.6, 7.9], [17.0, 7.2], [20.9, 1.0], [24.2, -5.6], [23.6, -13.6], [19.4, -19.8], [9.0, -21.9], [-3.6, -21.0], [-12.4, -19.2], [-16.6, -11.6], [-15.9, -3.4]], "grass": 0.35},
+	"edge": [
+		{"_comment": "From the arch to the road, and round behind. It is as old as what was fetched in that year.", "kind": "stone_wall", "high": 1.55, "thick": 0.5, "line": [[11.3, 1.3], [14.6, 2.5], [18.2, 1.7], [20.9, -2.6], [22.9, -7.6], [22.4, -13.3], [18.7, -18.9], [13.6, -20.1], [8.4, -20.8], [4.1, -19.6], [0.9, -17.0]], "gates": [{"at": [22.0, -5.1], "kind": "boards", "wide": 3.4, "two": true, "open": 82, "paint": "#6e2a22"}, {"at": [11.2, -20.5], "kind": "boards", "wide": 3.2, "two": true, "open": 78, "paint": "#6e2a22"}]}
+	],
+	"paths": [
+		{"of": "cobbles", "line": [[8.9, 7.0], [8.6, 3.4], [8.5, -0.6], [9.1, -4.4]], "wide": 3.1},
+		{"of": "cobbles", "line": [[-8.2, 5.0], [-2.6, 5.2], [3.0, 5.6], [8.4, 6.3]], "wide": 1.9},
+		{"of": "worn", "line": [[23.4, -5.4], [18.6, -6.4], [12.4, -6.2]], "wide": 2.9, "ruts": true},
+		{"of": "worn", "line": [[11.4, -21.6], [12.0, -16.6], [11.6, -10.4]], "wide": 2.7, "ruts": true},
+		{"of": "worn", "line": [[3.2, -18.4], [-1.4, -14.2], [-4.4, -11.7], [-8.6, -11.2]], "wide": 0.9}
+	],
+	"ground": [
+		{"of": "straw", "around": [[7.0, -3.2], [13.4, -1.4], [19.2, -2.2], [20.9, -9.0], [19.6, -14.9], [13.2, -18.2], [8.3, -17.6], [7.2, -11.0]], "soft": 1.1, "much": 0.55}
+	],
+	"things": [
+		{"thing": "bench", "at": [-5.4, 4.45], "faces": 3, "how": {"of": "backed", "long": 2.1}},
+		{"thing": "nosebag", "at": [-2.4, 3.56], "faces": 0, "up": 2.72},
+		{"thing": "barrel", "at": [4.7, 4.5], "how": {"years": 3}},
+		{"thing": "barrel", "at": [5.45, 4.75], "how": {"years": 2}},
+		{"thing": "barrel", "at": [13.1, 4.3], "how": {"years": 4}},
+		{"thing": "wall_rings", "at": [6.42, -10.4], "faces": 90, "how": {"long": 4.4}},
+		{"thing": "trough", "at": [14.3, -2.3], "faces": -11, "how": {"of": "wood", "long": 3.7, "holds": "water"}},
+		{"thing": "tie_rail", "at": [17.3, -11.2], "faces": 62},
+		{"thing": "cart", "at": [16.4, -15.5], "faces": -38},
+		{"thing": "bales", "at": [9.2, -15.6], "faces": 14},
+		{"thing": "wheelbarrow", "at": [18.7, -2.1], "faces": 40},
+		{"thing": "dung_heap", "at": [20.6, -12.4], "faces": 250},
+		{"_comment": "Empty, and going back.", "thing": "barrel_rack", "at": [3.9, -17.9], "faces": 24, "how": {"count": 3, "high": 2, "years": [2, 1, 3]}},
+		{"thing": "barrel", "at": [-0.2, -8.3], "how": {"open": true, "holds": "water"}},
+		{"thing": "firewood", "at": [-7.6, -6.3], "faces": -88, "how": {"long": 3.2, "high": 1.5}},
+		{"thing": "tree_table", "at": [-9.2, -14.6], "faces": 20, "how": {"hole": 0.95, "wide": 2.6}},
+		{"thing": "bench", "at": [-11.6, -14.1], "faces": 84, "how": {"of": "log", "long": 1.5}},
+		{"thing": "bench", "at": [-8.7, -16.9], "faces": 174, "how": {"of": "log", "long": 1.4}},
+		{"thing": "bench", "at": [-6.9, -14.0], "faces": -80, "how": {"of": "log", "long": 1.2}},
+		{"thing": "washing", "at": [-13.2, -7.2], "faces": 74, "how": {"long": 7.5, "hangs": ["sheet", "sheet", "sheet", "sheet", "sheet"]}},
+		{"thing": "washing", "at": [-11.2, -7.0], "faces": 82, "how": {"long": 8.6, "hangs": ["sheet", "sheet", "sheet", "sheet", "sheet"]}}
+	],
+	"beds": [
+		{"line": [[-5.8, -10.3], [-3.5, -10.9], [-1.6, -10.5]], "wide": [1.0, 1.4, 1.0], "rim": "stones", "weeds": 0.1, "rows": [{"plant": "caraway", "gap": 0.2, "scale": 0.42, "label": "PARSLEY"}, {"plant": "caraway", "gap": 0.2, "scale": 0.38}, {"plant": "chives", "gap": 0.22}]}
+	],
+	"trees": [
+		{"tree": "beech_airy", "at": [-9.2, -14.6], "size": 0.72, "turn": 140}
+	],
+	"stands": {"gate": [0.6, 7.6], "door": [-2.4, 6.2], "yard": [12.4, -8.6], "garden": [-4.6, -13.6], "back": [-0.9, -16.4], "arch": [8.8, 5.6]}
+}

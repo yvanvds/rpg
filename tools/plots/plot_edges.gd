@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_grand.gd"
+extends "res://tools/plots/plot_town.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.

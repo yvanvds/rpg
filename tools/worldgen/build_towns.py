@@ -220,7 +220,7 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         if not ones:
             raise stands.SettingsError(f"{id}.json has no houses: a town without them needs no file")
         for one in ones:
-            if np.hypot(*(np.array(one["at"]) - there.places[id]["at"])) > there.places[id].get("radius", 100.0) + (towns.OVER_THE_WATER if "over" in one else 0.0):
+            if not towns.is_of(one, there.places[id], plans[id]):
                 raise stands.SettingsError(f"{one['id']} stands outside the land of {id}")
         if some is None or id not in before["towns"] or some.reach(ground_of(ones, tiles, plans[id])):
             again.append(id)
@@ -293,6 +293,8 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
         if plans[id] is not None:
             about["streets"] = [{"id": one["id"], "surface": one["surface"], "line": np.round(one["line"], 2).tolist()} for one in plans[id].streets]
             about["places"] = plans[id].about.get("places", [])
+            about["greens"] = [one["around"] for one in plans[id].greens]  # with the bridges, how one goes on where no street does
+            about["bridges"] = [[one["from"], one["to"]] for one in plans[id].about.get("bridges", [])]
         was = some_tiles.read_json(os.path.join(out, f"{id}.json"))
         # The streets are painted on the ground.
         changed |= (was or {}).get("streets") != about.get("streets")

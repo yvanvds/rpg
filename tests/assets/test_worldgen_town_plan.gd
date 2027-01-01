@@ -54,6 +54,16 @@ away = [farmland._away_from(np.vstack([line, line[:1]]), (one['at'][0], one['at'
 print(json.dumps({'low': sorted(town_plan.LOW), 'near': sum(one < 8.0 for one in away), 'all': len(away), 'joined': min(away, default=99.0), 'fields': built['fields']}))
 """
 
+## Prints of each place of argv[3] whether a house there is one of a settlement at 0, 0 of 50 m, without a plan and with one that has a street to the east; and what towns that aren't there keep free.
+const WHOSE := """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import town_plan, towns
+plan = town_plan.Plan('hamlet', {'streets': [{'id': 'lane', 'line': [[0, 0], [70, 8], [140, -6]], 'width': 3.0, 'surface': 'earth'}]}, towns.Place)
+here = {'at': [0, 0], 'radius': 50}
+print(json.dumps({'of': [[towns.is_of({'at': at}, here, one) for one in (None, plan)] for at in json.loads(sys.argv[3])], 'free': town_plan.kept_free(sys.argv[2] + '/no_towns')}))
+"""
+
 
 func before_all() -> void:
 	swells = 1.0
@@ -183,6 +193,16 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 		again = _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
 		assert_eq(again[0], 0, "and it fits between them: %s" % again[1])
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
+
+
+## The land of a settlement is a circle, and a town isn't (#505): where its streets go its houses can stand.
+func test_a_house_is_of_the_town_whose_street_it_is_on() -> void:
+	if not _has_world():
+		return
+	DirAccess.make_dir_recursive_absolute(_scratch("world"))
+	var found := _ask(WHOSE, [JSON.stringify([[-30, 20], [-60, 0], [-70, 0], [130, 40], [130, 80]])])
+	assert_eq(found.of, [[true, true], [false, true], [false, false], [false, true], [false, false]])
+	assert_eq(found.free, [], "without towns nothing is kept free")
 
 
 ## One fence between a yard and a field, and not two (#547): that of the field goes over to the rails that are round the yard. Round a yard without any it goes on, and the fields are the same.

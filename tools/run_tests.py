@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -452,7 +452,7 @@ SECONDS = {
     "tests/assets/test_cleanup_shadows.gd": 120,
     "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_generate_houses.gd": 110,
-    "tests/assets/test_house_look.gd": 60,
+    "tests/assets/test_house_look.gd": 99,
     "tests/assets/test_houses_drawn.gd": 9,
     "tests/assets/test_plots.gd": 6,
     "tests/assets/test_vast_session.gd": 15,

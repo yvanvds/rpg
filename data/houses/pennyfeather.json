@@ -1,0 +1,17 @@
+{
+	"_comment": "The Scales: brick below, limewash above, slate on top, in the order in which it was paid. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/pennyfeather.scn from it.",
+	"town": "goldthorpe",
+	"household": "pennyfeather",
+	"seed": 6016,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.85, "hearth": "dressed", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "painted", "hearth_side": "right", "shoes": 1},
+		"counting_room": {"deep": 6.2, "hearth_at": "left", "pitch": 1.3, "eaves": 0.5, "chimney": "narrow"},
+		"parlour": {"deep": 6.8, "long": 4.8, "chimney": "narrow", "ends": {"right": "half_hip"}, "windows": 2},
+		"landing": {"walls": 2.15, "deep": 4.0},
+		"sitting_room": {"over": "parlour", "chimney": "narrow"},
+		"granary": {"deep": 7.4, "long": 5.0, "walls": 2.8, "clad": {"back": "tar"}},
+		"upper_granary": {"stair_at": "left"},
+		"eugenes_room": {"over_all": true, "walls": 0.2, "dormers": {"front": 1}}
+	}
+}

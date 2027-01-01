@@ -1,0 +1,16 @@
+{
+	"_comment": "The steward's house: brick and slate, upright and narrow, with a window to each side. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/grieve.scn from it.",
+	"town": "goldthorpe",
+	"household": "grieve",
+	"seed": 6010,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.95, "hearth": "dressed", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "painted", "hearth_side": "left", "shoes": 1},
+		"kitchen": {"deep": 5.2, "long": 6.4, "hearth_at": "left", "pitch": 1.35, "eaves": 0.45, "chimney": "tall", "windows": 2, "windows_at": ["front", "back", "left"], "base": 0.3},
+		"waiting_room": {"long": 3.5, "chimney": "tall"},
+		"office": {"long": 2.9},
+		"landing": {"walls": 2.2},
+		"chamber": {"windows": 2},
+		"delphines_room": {"windows": 1}
+	}
+}

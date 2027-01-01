@@ -18,8 +18,18 @@ static func walls(words: String) -> String:
 	return _find(WALLS, words, USUAL_WALLS)
 
 
+## What of [param words], about the houses of a town, holds for one of which its history says nothing: the first sentence. What comes after that is about others, as who is rich and has brick.
+static func usual(words: String) -> String:
+	return words.get_slice(". ", 0)
+
+
 static func roof(words: String) -> String:
 	return _find(ROOFS, words, USUAL_ROOF)
+
+
+## What the outer walls are washed with: lime as it is, or with "ochre" in it, as they have it in towns in the wheat (#505).
+static func lime(words: String) -> String:
+	return "ochre" if "ochre" in words.to_lower() else "limewash"
 
 
 ## Whether what stands on [param words] has nothing but air under its floor, or water: piles, one leg, or blocks.

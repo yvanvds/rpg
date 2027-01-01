@@ -88,6 +88,8 @@ static func make(data: Dictionary, rays := HouseLight.RAYS) -> Array:
 	var whole: Dictionary = built.get_or_add("house", {})
 	if not whole.has("kept"):
 		whole.kept = HouseHand.KEPT.get(means, 0.0)
+	if not whole.has("ochre"):
+		whole.ochre = HouseHand.OCHRE.get(means, 0.5)
 	var plan := HousePlan.of(house.get("history", []), number, built, builds_with)
 	if not plan.problem.is_empty():
 		return [null, plan.problem]

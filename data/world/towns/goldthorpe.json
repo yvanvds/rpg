@@ -1,0 +1,118 @@
+{
+	"_comment": "How Goldthorpe lies (#505; the format is in docs/design/towns.md, \"How a town is laid out\"; who lives where, and why, is in docs/towns/goldthorpe.md). The pound for stray cattle came first, and it is still what everything opens on to: wide where the north road and the east road bring the carts, and narrow at the other end, where the toll-keeper can see who leaves. Round it stand the inn, the saddler, the tailor, the baker and who lives from scales and bets, each where there was still room, and no two of them in one line. The smithy is where the east road comes in, with a road between it and everybody's thatch. From the neck of the Pound the good lane climbs to the Hall, whose servants live below its gate and behind its stables, and the other lane goes down to the brook. The mill has the highest ground and nobody beside it. West of the Pound the Row begins, low and out of sight of the Hall: its lane is there, and so are those to the brook and to the track, but the twenty-one houses on them are still to come (the issues that go on with #505 say which and where), and until then the wheat comes up to them. It is a town without hedges and with one tree that matters, which stands at the inn.",
+	"streets": [
+		{"id": "north_road", "line": [[-4966, 2613], [-4966, 2626], [-4969, 2640], [-4967, 2656], [-4962.5, 2671], [-4964, 2686], [-4970, 2698], [-4974, 2708]], "width": 4.4, "surface": "earth"},
+		{"id": "east_road", "line": [[-4871, 2695], [-4884, 2697], [-4897, 2703], [-4911, 2706], [-4925, 2711], [-4938, 2710], [-4951, 2714], [-4962, 2717], [-4972, 2716]], "width": 4.2, "surface": "earth"},
+		{"id": "row", "line": [[-5006, 2738], [-5016, 2739.5], [-5027, 2744], [-5038, 2743], [-5049, 2747], [-5061, 2754], [-5072, 2752], [-5083, 2744], [-5096, 2741], [-5108, 2735], [-5120, 2725], [-5134, 2721], [-5150, 2712]], "width": 3.2, "surface": "earth"},
+		{"id": "hall_lane", "line": [[-4984, 2757], [-4973, 2759], [-4961, 2766], [-4950, 2774], [-4941, 2785], [-4931, 2796], [-4919, 2808], [-4906, 2821], [-4899, 2835], [-4902, 2851], [-4898, 2868], [-4894, 2884], [-4888, 2899], [-4887, 2912], [-4889, 2920.6]], "width": 3.6, "surface": "earth"},
+		{"id": "headland_way", "line": [[-4889.6, 2931.6], [-4892.5, 2936], [-4896, 2940.5]], "width": 2.8, "surface": "earth"},
+		{"id": "brook_lane", "line": [[-5000, 2782], [-4998.5, 2791], [-4993, 2802], [-4995, 2815], [-5001, 2828], [-4999, 2842], [-4991, 2855], [-4988, 2869], [-4991, 2884], [-4985, 2899], [-4981, 2913], [-4983, 2927], [-4982.5, 2934.5]], "width": 3.0, "surface": "earth"},
+		{"id": "over_the_brook", "line": [[-4983, 2943], [-4981.5, 2947], [-4980, 2950.5]], "width": 2.2, "surface": "trail"},
+		{"id": "finish_lane", "line": [[-4938, 2711], [-4940, 2722], [-4935.5, 2735], [-4937, 2748], [-4942, 2761], [-4945, 2777]], "width": 2.2, "surface": "trail"},
+		{"id": "low_path", "line": [[-5066, 2754], [-5063, 2768], [-5069, 2784], [-5063, 2801], [-5066, 2819], [-5059, 2836], [-5062, 2853], [-5055, 2871], [-5059, 2889], [-5057, 2906], [-5063, 2921], [-5064, 2932], [-5066, 2940]], "width": 1.5, "surface": "trail"},
+		{"id": "hawtreys_path", "line": [[-5067, 2952.4], [-5073, 2960], [-5085, 2967]], "width": 1.5, "surface": "trail"},
+		{"id": "washing_path", "line": [[-5057.4, 2907], [-5045, 2911], [-5032, 2906], [-5018, 2910], [-5004, 2907], [-4983, 2909]], "width": 1.3, "surface": "trail"},
+		{"id": "cats_way", "line": [[-4965, 2663], [-4976, 2667], [-4990, 2667], [-5003, 2671], [-5015, 2681], [-5021, 2694], [-5029, 2706], [-5032, 2719], [-5029.5, 2731], [-5031, 2743]], "width": 1.7, "surface": "trail"}
+	],
+	"greens": [
+		{"_comment": "The Pound: trodden clay with cobbles round the edge, wide at one end and narrow at the other, like a sack that somebody is holding by the neck. The horse fair is held here.", "id": "pound", "around": [[-5007, 2702.5], [-4997, 2700.5], [-4987, 2699.5], [-4977, 2701], [-4970, 2705], [-4969.5, 2713], [-4971, 2722], [-4970.5, 2732], [-4973.5, 2742], [-4979, 2750], [-4984.5, 2758], [-4990, 2767], [-4995, 2776], [-4998, 2783], [-5002.5, 2784], [-5006, 2778], [-5007, 2770], [-5006, 2760], [-5008.5, 2750], [-5010, 2740], [-5012, 2730], [-5010.5, 2720], [-5012, 2711]]}
+	],
+	"free": [
+		{"_comment": "The Headland, where the races are (#506): over the brook, on the flat land below the Hall, which looks down on it. About 205 x 100 m. Nothing is built or sown on it, and no tree stands on it, until the track comes.", "id": "headland", "around": [[-5018, 2962], [-5004, 2949], [-4985, 2952], [-4962, 2949], [-4938, 2951], [-4914, 2946], [-4893, 2943], [-4887, 2935], [-4879, 2934], [-4862, 2936], [-4838, 2941], [-4822, 2955], [-4812, 2978], [-4813, 3003], [-4824, 3026], [-4843, 3043], [-4866, 3051], [-4889, 3050], [-4908, 3038], [-4925, 3022], [-4942, 3006], [-4962, 2999], [-4985, 2992], [-5006, 2982]]},
+		{"_comment": "What the Hall had cut down, to see the finish from its windows. People at the track see the Hall too, which wasn't the plan.", "id": "halls_view", "around": [[-4931, 2881], [-4924, 2879], [-4913, 2889], [-4903, 2901], [-4894, 2913], [-4892.5, 2921], [-4901, 2922.5], [-4909, 2914], [-4918, 2903], [-4928, 2891]]}
+	],
+	"ditches": [
+		{"_comment": "What keeps the cows out of the Hall's lawn, and can't be seen from its windows. The three long ponds of the plot lie in it.", "id": "halls_ditch", "line": [[-4885.5, 2744.0], [-4877.5, 2746.5], [-4868.5, 2751.0], [-4860.0, 2758.5], [-4851.0, 2766.5], [-4842.5, 2775.5], [-4834.0, 2784.0], [-4824.0, 2790.5], [-4815.0, 2797.5]], "wide": 6.0, "deep": 0.75}
+	],
+	"bridges": [
+		{"_comment": "The Hall's, for its carriage and for the winner.", "from": [-4889, 2920.6], "to": [-4889.6, 2931.6]},
+		{"_comment": "The one that the town goes over, on the day of the race.", "from": [-4982.5, 2934.5], "to": [-4983, 2943]},
+		{"_comment": "The Row's.", "from": [-5066, 2940], "to": [-5067, 2952.4]}
+	],
+	"houses": [
+		{"house": "bellwether", "at": [-4991, 2694.5], "faces": 170},
+		{"house": "thimblerigg", "at": [-5014.2, 2707.4], "faces": 116},
+		{"house": "cobb", "at": [-5017, 2727.3], "faces": 86},
+		{"house": "selvedge", "at": [-5014.5, 2750.5], "faces": 98},
+		{"house": "surcingle", "at": [-5014.4, 2764.0], "faces": 73},
+		{"house": "tolliver", "at": [-5010.4, 2792.5], "faces": 37},
+		{"house": "coalbraid", "at": [-4952.4, 2701.5], "faces": 199},
+		{"house": "pennyfeather", "at": [-4963.5, 2731.5], "faces": 272},
+		{"house": "pegler", "at": [-4986, 2772.5], "faces": 302},
+		{"house": "vavasour", "at": [-4983, 2644], "faces": 104},
+		{"house": "larkin_goldthorpe", "at": [-4874, 2662], "faces": 156},
+		{"house": "gildersleeve", "at": [-4866, 2793], "faces": 222},
+		{"house": "farthingale", "at": [-4921, 2766], "faces": 236},
+		{"house": "grieve", "at": [-4922, 2853.5], "faces": 73}
+	],
+	"things": [
+		{"_comment": "Where the cattle were watered that gave the Pound its name.", "thing": "horse_pump", "at": [-4990.6, 2729.6], "faces": 62},
+		{"thing": "trough", "at": [-4988.7, 2731.0], "faces": 48, "how": {"of": "stone", "long": 2.6, "holds": "water"}},
+		{"thing": "trough", "at": [-4987.9, 2727.4], "faces": 128, "how": {"of": "wood", "long": 2.2, "holds": "water"}},
+		{"_comment": "The prices of the week, in sacks.", "thing": "slate", "at": [-4977.4, 2722.6], "faces": -76, "how": {"text": "WHEAT 1\nGOOSE A THIRD\nHAIRCUT A PINCH\nHORSE ASK", "letters": 0.07, "wide": 1.0, "high": 0.72, "hand": "neat", "list": true}},
+		{"thing": "tie_rail", "at": [-4995.3, 2711.6], "faces": -8},
+		{"thing": "tie_rail", "at": [-4989.8, 2710.9], "faces": 7},
+		{"thing": "tie_rail", "at": [-4979.6, 2747.2], "faces": 118},
+		{"thing": "mounting_block", "at": [-4983.3, 2709.6], "faces": 30},
+		{"thing": "bench", "at": [-4992.4, 2727.6], "faces": -130, "how": {"of": "log", "long": 2.2}},
+		{"thing": "cart", "at": [-4981.4, 2706.9], "faces": 128},
+		{"thing": "bales", "at": [-4974.8, 2711.9], "faces": 24},
+		{"thing": "barrel", "at": [-5003.9, 2721.2], "faces": 0, "how": {"years": 3}},
+		{"thing": "crate", "at": [-5003.0, 2719.9], "faces": 33, "how": {"long": 0.8}},
+		{"thing": "wheelbarrow", "at": [-5004.4, 2743.9], "faces": 205},
+		{"thing": "dung_heap", "at": [-4974.3, 2737.6], "faces": 250},
+		{"_comment": "At the corner where the north road comes in.", "thing": "notice", "at": [-4978.9, 2703.6], "faces": -38, "how": {"title": "GOLDTHORPE", "lines": ["HORSES ARE ASKED TO WALK", "CARTS TO THE LEFT, BOTH WAYS", "FAIR: THE WEEK AFTER THE LAST SHEAF"], "letters": 0.06, "wide": 2.1, "low": 0.95, "hand": "neat"}},
+		{"_comment": "Left of the last fair, and too heavy to be worth a walk.", "thing": "hurdles", "at": [-4999.5, 2765.8], "faces": 74, "how": {"count": 4}},
+		{"_comment": "Three were eaten, each a little higher up than the one before.", "thing": "slate", "at": [-4991.6, 2747.3], "faces": 41, "how": {"text": "THE FOURTH TREE\nTIE NOTHING TO IT", "letters": 0.06, "wide": 0.95, "high": 0.4, "hand": "neat"}},
+		{"thing": "lantern_post", "at": [-4959.0, 2675.9], "faces": 250, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-5000.4, 2703.7], "faces": 20, "how": {"high": 2.3}},
+		{"thing": "lantern_post", "at": [-4976.6, 2728.0], "faces": -80, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-5007.9, 2735.2], "faces": 110, "how": {"high": 2.5}},
+		{"thing": "lantern_post", "at": [-4984.4, 2752.6], "faces": 200, "how": {"high": 2.3}},
+		{"thing": "lantern_post", "at": [-5002.4, 2777.6], "faces": 60, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-4970.4, 2711.2], "faces": 120, "how": {"high": 2.2}},
+		{"thing": "lantern_post", "at": [-4909.3, 2709.3], "faces": 190, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-4965.8, 2671.7], "faces": 80, "how": {"high": 2.2}},
+		{"thing": "lantern_post", "at": [-4942.8, 2777.7], "faces": 130, "how": {"high": 2.4}},
+		{"thing": "lantern_post", "at": [-4900.9, 2823.6], "faces": -60, "how": {"high": 2.6}},
+		{"thing": "lantern_post", "at": [-5029.0, 2741.0], "faces": 20, "how": {"high": 2.1}},
+		{"thing": "lantern_post", "at": [-4992.0, 2817.5], "faces": -70, "how": {"high": 2.2}}
+	],
+	"edges": [
+		{"_comment": "What is left of the pound itself, where a stray cow waited until somebody missed it. The rest is in nine cellars.", "kind": "stone_wall", "high": 0.82, "line": [[-4989.3, 2750.3], [-4990.6, 2752.7], [-4993.2, 2754.4], [-4996.4, 2754.1], [-4999.2, 2752.2], [-5000.3, 2749.3]]},
+		{"kind": "stone_wall", "high": 0.46, "line": [[-5000.1, 2747.6], [-4998.9, 2745.2], [-4996.6, 2743.6]]}
+	],
+	"ground": [
+		{"_comment": "The clay, trodden by everything that was ever for sale here: round the old pound, where the grass has stayed.", "of": "worn", "around": [[-5003, 2707], [-4993, 2704.4], [-4982, 2704], [-4974.5, 2707.5], [-4974, 2719], [-4975.3, 2730.6], [-4979.2, 2731.9], [-4982.3, 2734.8], [-4982.8, 2738.6], [-4980.6, 2741.3], [-4979.4, 2743.6], [-4982.5, 2749], [-4985.6, 2753], [-4987.6, 2748.5], [-4990, 2743.6], [-4994.6, 2741.6], [-4999.6, 2742.6], [-5002, 2747], [-5003, 2752.5], [-5004.4, 2751], [-5006.5, 2739], [-5007.5, 2728], [-5007, 2723.4], [-5003.1, 2722.3], [-4999.4, 2719.2], [-4998.7, 2715.3], [-5001.2, 2712.2], [-5004.6, 2711.9]], "much": 0.9, "soft": 2.2},
+		{"of": "worn", "around": [[-4981, 2745], [-4984, 2750.5], [-4989.5, 2759], [-4994, 2768], [-4998.5, 2777], [-5001, 2779.5], [-5003, 2773], [-5002.4, 2761], [-5004.3, 2750], [-5005.6, 2744], [-5002.4, 2746], [-5002.2, 2751.6], [-4999, 2755.6], [-4993.6, 2756.4], [-4989, 2753.6], [-4987, 2748], [-4984.6, 2743.6]], "much": 0.9, "soft": 2.2},
+		{"_comment": "The way that the carts of stone took, until the stones were used up.", "of": "cobbles", "around": [[-4979.4, 2709.6], [-4981.6, 2714.6], [-4985.4, 2719.8], [-4988.6, 2724.6], [-4991.4, 2724.9], [-4990.2, 2720.1], [-4986.2, 2715.3], [-4983.4, 2710.2], [-4981.6, 2708.2]], "much": 0.85, "soft": 0.9},
+		{"of": "cobbles", "around": [[-4986.0, 2726.1], [-4985.5, 2730.4], [-4988.3, 2733.9], [-4992.2, 2733.3], [-4994.4, 2730.1], [-4993.6, 2725.9], [-4990.6, 2724.1]], "soft": 0.7},
+		{"of": "cobbles", "around": [[-4995.9, 2733.1], [-4999.1, 2736.4], [-5003.9, 2739.0], [-5008.9, 2739.5], [-5008.4, 2736.9], [-5003.3, 2735.9], [-4999.4, 2733.5], [-4996.9, 2731.1]], "much": 0.85, "soft": 0.9},
+		{"of": "gravel", "at": [-4978.4, 2714.8], "size": [8.6, 6.8], "turn": -20, "soft": 2.0, "much": 0.5},
+		{"_comment": "Cobbles round the edge, laid by whoever lived there, and with what was left.", "of": "cobbles", "around": [[-5006.5, 2703.6], [-4999, 2701.6], [-4990, 2700.6], [-4981, 2700.4], [-4973.5, 2702.6], [-4975, 2705.9], [-4983, 2703.9], [-4992, 2704.9], [-5000, 2705.6], [-5005.4, 2707.4]], "soft": 0.5},
+		{"of": "cobbles", "around": [[-4970.9, 2719], [-4970.4, 2727], [-4971.8, 2735], [-4974.6, 2742.6], [-4978.2, 2741.4], [-4976.2, 2734], [-4974.6, 2726.6], [-4975.2, 2719.6]], "soft": 0.5},
+		{"of": "cobbles", "around": [[-4980, 2750.5], [-4985, 2758.2], [-4990.5, 2767], [-4993.3, 2765.6], [-4988.6, 2757], [-4983.8, 2749.3]], "soft": 0.5},
+		{"of": "cobbles", "around": [[-5011.4, 2713], [-5010.4, 2721], [-5011.6, 2730], [-5009.9, 2737.6], [-5006.8, 2736.6], [-5008, 2729], [-5006.2, 2721], [-5008, 2714.4]], "soft": 0.5},
+		{"of": "cobbles", "around": [[-5008.3, 2746], [-5007.3, 2753], [-5005.4, 2761], [-5006.3, 2770.5], [-5002.6, 2770.9], [-5002.0, 2761], [-5003.6, 2752.6], [-5004.5, 2745.6]], "soft": 0.5},
+		{"_comment": "Where it runs over, round the pump.", "of": "mud", "at": [-4987.4, 2731.6], "size": [4.6, 3.2], "turn": 38, "soft": 1.1, "much": 0.8},
+		{"of": "mud", "at": [-4999.2, 2771.4], "size": [3.4, 6.6], "turn": 18, "soft": 1.2},
+		{"of": "mud", "at": [-4982.6, 2715.8], "size": [7.4, 3.0], "turn": -24, "soft": 1.2},
+		{"of": "mud", "at": [-4985.4, 2757.6], "size": [2.6, 5.6], "turn": -28, "soft": 1.1},
+		{"of": "straw", "at": [-4992.4, 2708.9], "size": [9.5, 3.4], "turn": 3, "soft": 1.2, "much": 0.5},
+		{"of": "straw", "at": [-4976.3, 2711.2], "size": [4.4, 4.0], "turn": 20, "soft": 1.1, "much": 0.45}
+	],
+	"trees": [
+		{"tree": "oak_young", "at": [-4995.4, 2749.2], "size": 0.8, "turn": 70}
+	],
+	"places": [
+		{"id": "goldthorpe_road", "name": "Goldthorpe, where the north road comes in", "at": [-4965.5, 2622], "looks": 188},
+		{"id": "goldthorpe_pound", "name": "Goldthorpe, on the Pound", "at": [-4986, 2742], "looks": 334},
+		{"id": "goldthorpe_neck", "name": "Goldthorpe, in the neck of the Pound", "at": [-4999, 2778], "looks": 18},
+		{"id": "goldthorpe_east", "name": "Goldthorpe, where the east road comes in", "at": [-4874, 2695.5], "looks": 262},
+		{"id": "goldthorpe_mill", "name": "Goldthorpe, at the mill", "at": [-4898, 2700], "looks": 28},
+		{"id": "goldthorpe_hall", "name": "Goldthorpe, before the gate of the Hall", "at": [-4903, 2826], "looks": 42},
+		{"id": "goldthorpe_headland", "name": "Goldthorpe, on the Headland, below the Hall", "at": [-4918, 2962], "looks": 20},
+		{"id": "goldthorpe_brook", "name": "Goldthorpe, at the bridge of the brook lane", "at": [-4982, 2925], "looks": 352},
+		{"id": "goldthorpe_row", "name": "Goldthorpe, from the Row's lane", "at": [-5060, 2754], "looks": 72}
+	]
+}

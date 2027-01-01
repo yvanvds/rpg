@@ -213,6 +213,20 @@ One sees the mansion over the wheat, so its stables, its dovecote and its gate a
 
 **What is formal nearly holds**, as in the front of the house: the beds of the garden lie in pairs, and of each pair one is a little longer, or its yew is a third higher. Behind the house nothing is in pairs.
 
+## A town of wheat and horses
+
+Goldthorpe (#505) has trades that the other two towns don't. What is new for them is in `tools/plots/plot_town.gd`; the script says above each thing what it is and what one may ask for.
+
+- **The `windmill`** is a thing and not a house: tarred boards on a round foot of field stones, and over 18 m to the tip of a sail. Its `Sails` go round as hard as [the wind](wind.md) blows, and stand in a calm
+  ([`MillSails`](../../scripts/world/mill_sails.gd)). It is higher than anything else in the plain, so its plot is there from 520 m (`far`), and one knows the way to the town by it.
+- **Each trade by what lies about**: at the smithy an `anvil`, a `horseshoe_tree`, `wheel_rims`, `ploughshares` past mending and `iron_daisies` by a child; at the saddler's a `wooden_horse` on a chain, a `standing`, `hides` and a `wax_frame`; at the
+  corn merchant's the `weighing` scales and `sacks`; a `bread_rack` at the baker's, a `dummy` at the tailor's, `lasts`, `soles` and a `boot_sign` at the shoemaker's, and a `booth` that says what it isn't.
+- **What a wall bears**: `wall_rings`, `knot_ropes`, a `fair_bell`, a `nosebag`, which is the sign of the inn.
+- **Rich and poor by how it is kept**, and by nothing that says so: the foreman's yard is swept, and has his `sickles` in the order of their numbers. Lady Vavasour's has a `carriage` in which hens live and two
+  `hare_pier`s without a gate.
+- **A `notice`** is a board on two posts with a `title` and `lines`. What it says has to fit, as on a slate ([What is written](#what-is-written)).
+- **Coats** hang on a line too (`"hangs": ["coat"]`), at the tailor's. At dusk they are somebody.
+
 ## Over the water
 
 A town on a lake (#500, Reedby) has yards of planks. What is new for that is in `tools/plots/plot_lake.gd`:

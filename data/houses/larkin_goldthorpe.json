@@ -1,0 +1,15 @@
+{
+	"_comment": "Sixteenth Sack: the millers' house, broad and low, white with flour. The mill is on its plot. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/larkin_goldthorpe.scn from it.",
+	"town": "goldthorpe",
+	"household": "larkin",
+	"seed": 6012,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.9, "ochre": 0.0, "hearth": "hood", "stair_side": "boards", "stair_rail": "sawn", "stair_steps": "boards", "hearth_side": "left", "shoes": 1, "shoes_hang": "down"},
+		"kitchen": {"deep": 7.0, "long": 9.8, "pitch": 1.05, "eaves": 0.95, "ends": {"left": "half_hip"}, "chimney": "cowl"},
+		"flour_store": {"deep": 5.2, "long": 4.8, "door": "wide", "ends": {"right": "hip"}},
+		"chamber": {"deep": 4.5, "long": 7.7, "from": -0.5, "windows": 2},
+		"ediths_room": {"windows": 1},
+		"brothers_room": {"dormers": {"front": 1}}
+	}
+}

@@ -104,7 +104,7 @@ the Moss Fens to Snow Cup, high in the Frostspine.
 ### The people of the towns
 
 A town starts from who lives there, so its people are made up first. They are nowhere in the
-game yet; of their towns Honeywell and Reedby are built, and stand empty. Each town has a page of its own:
+game yet; of their towns Honeywell, Reedby and the middle of Goldthorpe are built, and stand empty. Each town has a page of its own:
 
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
@@ -123,7 +123,10 @@ game yet; of their towns Honeywell and Reedby are built, and stand empty. Each t
   doctors do well by it; and in the Row live the people who mow. There is a race track, where everybody cheats but the
   bookmaker. Most of the small farms are gone, and nobody tells how that went. **Its wheat is there** (#503): past the
   river, on the road from Reedby, the hedges stop, and it goes on to the sea. Here and there stands a bit of old hedge
-  in it, and a gate that is shut with nothing on either side. The town itself isn't built yet.
+  in it, and a gate that is shut with nothing on either side. **Of the town the middle is built** (#505): the north road comes
+  in past the windmill and the good yellow houses, and opens on the Pound, where the horse fair is held, with the inn, the smithy, the
+  bakery, the saddler and the grain dealer round it. Over the brook lies the Headland, still bare, where the races will be (#506), and the
+  Hall looks down on it. The Hall and 13 houses can be entered. The Row has its lane and no houses yet.
 
 ### The Complete Museum of the Beehive
 
