@@ -66,6 +66,7 @@ func before_each() -> void:
 	_conversation.close()
 	_turns.clear()
 	_conversation.timeout_sec = 0.0
+	_conversation.provider = _fake
 	_fake.replies.clear()
 	_clock.paused = true
 	for npc in _spawner.get_npcs():
@@ -240,6 +241,43 @@ func test_a_timeout_gives_the_fallback_line_and_the_ui_stays_usable() -> void:
 	turn = await _wait_turn()
 	assert_false(turn.fallback, turn.error)
 	assert_string_contains(_conversation.get_transcript_text(), "Marta Hollyhock: Sorry, love, miles away.")
+
+
+## The real provider with a stand-in `claude` that stays after its reply, as the
+## real one does for about 0.7 s (#565): the player can answer at once.
+func test_the_player_can_answer_while_the_claude_process_is_still_there() -> void:
+	var dir := OS.get_user_data_dir().path_join("test_conversation_cli_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var envelope := {"type": "result", "subtype": "success", "is_error": false, "result": "",
+			"structured_output": {"mood": "happy", "speech": "Morning, love.", "actions": []}}
+	var file := FileAccess.open(dir.path_join("reply.jsonl"), FileAccess.WRITE)
+	file.store_line(JSON.stringify(envelope))
+	file.close()
+	var script := dir.path_join("claude")
+	file = FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("#!/bin/sh\ncat \"%s/reply.jsonl\"\nexec sleep 30\n" % dir)
+	file.close()
+	FileAccess.set_unix_permissions(script, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_EXECUTE_OWNER)
+	var cli := ClaudeCliProvider.new()
+	cli.path_env = dir
+	add_child_autofree(cli)
+	_conversation.provider = cli  # before_each() puts the fake one back.
+
+	await _open_with(_marta)
+	for text: String in ["Good morning!", "And how is the tavern?"]:
+		await _say(text)
+		var turn := await _wait_turn()
+		assert_false(turn.fallback, turn.error)
+		assert_eq(turn.speech, "Morning, love.")
+		assert_false(_conversation.busy)
+		assert_true(_conversation.get_node("%MessageInput").editable, "the player can answer")
+		assert_true(cli._ending.any(func(ending: Dictionary) -> bool:
+			return ending.pid > 0 and OS.is_process_running(ending.pid)), "while the process is still there")
+
+	_conversation.close()
+	for path in ["claude", "reply.jsonl"]:
+		DirAccess.remove_absolute(dir.path_join(path))
+	DirAccess.remove_absolute(dir)
 
 
 func test_the_clock_is_paused_while_the_conversation_is_open() -> void:

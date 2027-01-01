@@ -361,6 +361,7 @@ SECONDS = {
     "tests/test_check_scripts_py.gd": 29,
     "tests/test_continent.gd": 90,
     "tests/test_ci_import_cache_py.gd": 16,
+    "tests/test_claude_cli_provider.gd": 5,
     "tests/test_conversation.gd": 33,
     "tests/test_fallen_field.gd": 16,
     "tests/test_fallen_solid.gd": 17,

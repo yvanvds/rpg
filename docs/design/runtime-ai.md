@@ -91,6 +91,23 @@ Therefore runtime AI calls must be:
   as two; until 2026-12-21 it was 10 to 36 times. What streaming gives the player
   is the start of the reply about 1.5 s after asking, while the rest is still
   being written, and that is what `tests/test_conversation_live.gd` checks.
+- **A request ends with the reply, not with the process** (#565). The CLI stays
+  alive for a while after its last line, the `result` envelope: 0.66 to 0.72 s in
+  four requests on 2027-01-01 (Claude Code 2.1.358), of about 3 s in all. So
+  `ClaudeCliProvider` finishes a request, streamed or not, as soon as that line is
+  there, and the player can answer while the process ends by itself: in three
+  turns after the change the reply was whole after 2.5 s, and the process lived
+  3.0 to 3.1 s.
+  - **The exit code doesn't matter once there is an envelope.** One without an
+    error is the whole reply, and it is checked against the schema as always; what
+    goes wrong in the process after that only gives a warning in the log. Without
+    an envelope the exit code and stderr make the error, as before.
+  - **A process that is ending doesn't count against the 2 requests at once**, or
+    a next turn could have to wait for it.
+  - **None stays behind.** One that is still there at its request's timeout is
+    killed; so is the oldest when more than 2 (`max_concurrent`) are ending, so
+    that a CLI that hangs can't fill the memory; and all of them when the game
+    quits.
 - **Isolation findings** (Claude Code 2.1.353; #188 recorded the requests with
   a local server in place of the API and a scratch `CLAUDE_CONFIG_DIR`, and
   `tests/test_claude_cli_live.gd` repeats that with canary words, each with a
