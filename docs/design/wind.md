@@ -42,6 +42,7 @@ Its strength is a number from 0 (nothing moves) to 1 (the worst storm), in five 
 |---|---|---|---|---|
 | Its gusts cross the land at | 1.4 to 2.5 m/s | 5 to 5.5 m/s | 5.5 m/s | 6.6 to 8.3 m/s |
 | [Grass](world-building.md#the-grass) and [leaves](trees-and-foliage.md) bend | hardly | as approved with the grass (#283) | a third more | up to 1.9 times as far |
+| [Wheat](world-building.md#open-wheat) and the other crops (#503) | stand nearly still | lean and come up again, in waves | lie over, and come up less far | lie over, and hardly come up |
 | [Snow and sand](world-building.md#glints-and-what-the-wind-blows) blow | not, nor in a breeze | a little, and seldom | as approved with them (#336) | half as much again, most of the time |
 
 Between these it goes gradually (`PACE`, `BENDS`, `BLOWS_ON`, `DRIVES` and `DRIVES_FROM` in `wind.gd`). In a storm the wind hardly drops between

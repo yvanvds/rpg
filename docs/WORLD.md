@@ -117,6 +117,12 @@ game yet; of their towns Honeywell and Reedby are built, and stand empty. Each t
   **It is built** (#500), but for the boat: grey clay, black tar and thick reed on the shore, and from the landing the Planks
   go out over the shallows to five houses on piles and one on a brass leg. All 20 houses can be entered, though a tall
   one only looks in at the gnomes'. The place where the *Punctual* is to stand is kept free.
+- [Goldthorpe](towns/goldthorpe.md) (#502): nearly all the wheat belongs to one family, whose mansion has a small old
+  farmhouse in the middle that they would rather nobody noticed; the saddler, the smith, the baker and the two horse
+  doctors do well by it; and in the Row live the people who mow. There is a race track, where everybody cheats but the
+  bookmaker. Most of the small farms are gone, and nobody tells how that went. **Its wheat is there** (#503): past the
+  river, on the road from Reedby, the hedges stop, and it goes on to the sea. Here and there stands a bit of old hedge
+  in it, and a gate that is shut with nothing on either side. The town itself isn't built yet.
 
 ### The Complete Museum of the Beehive
 

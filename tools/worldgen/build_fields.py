@@ -15,7 +15,7 @@ moves. So run it again after any of those. For each town it writes in world_buil
 - <town>_dug.bin and <town>.npz: how much higher or lower the ground is made, and the rest that the tools need (farmland.Built);
 - <town>.jpg: the map of its fields, to look at.
 
-And fields.json, which is written last: which towns there are, and on which ground.
+And for all of them together afar.bin, the colour that the crops give the land from afar (#503), and fields.json, which is written last: which towns there are, and on which ground.
 
 The same input gives the same. It needs what build_ground.py needs, and takes some seconds for a town.
 """
@@ -36,6 +36,8 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 from scipy import ndimage  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
+
+from noise import smoothstep  # noqa: E402
 
 import build_trees  # noqa: E402
 import build_wonders  # noqa: E402
@@ -59,6 +61,10 @@ INTO_TOWN = 25.0  # metres outside the circle of a town at which a road that end
 MARGIN = 60.0  # metres round the fields and the footpaths in which the land is looked at
 COLOURS = {"wheat": (226, 186, 88), "barley": (214, 204, 122), "flax": (120, 140, 214), "beans": (72, 116, 58), "cabbages": (120, 168, 140), "clover": (206, 130, 158), "hay": (164, 178, 74),
            "mown": (196, 196, 120), "pasture": (120, 160, 82), "fallow": (150, 120, 84)}
+PICTURE = 2600  # how many pixels the map of a large farm is wide, about
+AFAR_CELL, AFAR_SIDE = 2.0, 2048  # metres from place to place of the colours from afar, and how many there are along them at most: then they are farther apart
+SOWN = 1.5  # metres of room over which what is sown takes the land over, in that
+HIGHEST = 2.0  # metres that the highest crop can be, in that
 LINES = {"hedge": (24, 70, 26), "bank": (120, 100, 50), "ditch": (60, 90, 200), "fence": (130, 80, 40), "baulk": (170, 190, 120)}
 
 
@@ -76,18 +82,32 @@ class World:
         with open(groves.SETTINGS, encoding="utf-8") as f:
             self.groves = json.load(f)["seed"]
 
-    def around(self, id, settings, footpaths=()):
-        """The farmland.Around of the town [id], with the [footpaths] that others laid before it."""
+    def around(self, id, settings, footpaths=(), fields=()):
+        """The farmland.Around of the town [id], with the [footpaths] that others laid before it, and clear of the [fields] that they have, as farmland.Farm.number with its grid."""
         town, at = settings["towns"][id], np.array(self.places[id]["at"], float)
         reach = np.ceil((town["reach"] * 1.12 + settings["fields"]["long"][1] / 2) / 8.0) * 8.0
         first = np.floor((at - reach) / 8.0) * 8.0
+        if town["outline"]:
+            # Open land is where its outline says, and not round the town (#503).
+            low, high = np.min(town["outline"], axis=0) - 2 * farmland.OUTLINE[0], np.max(town["outline"], axis=0) + 2 * farmland.OUTLINE[0]
+            reach = np.ceil(np.max(high - low) / 16.0) * 8.0
+            first = np.floor((low + (high - low) / 2 - reach) / 8.0) * 8.0
         grid = grids.Grid(first[0], first[1], farmland.PIXEL, int(2 * reach / farmland.PIXEL) + 1)
+        taken = None
+        for number, of in fields:
+            if abs(of.x0 - grid.x0) < of.count + grid.count and abs(of.z0 - grid.z0) < of.count + grid.count:
+                x, z = grid.places()
+                inside = (x >= of.x0) & (z >= of.z0) & (x <= of.x0 + of.count - 1) & (z <= of.z0 + of.count - 1)
+                if inside.any():
+                    away = ndimage.distance_transform_edt(number == farmland.ROUGH) * of.pixel
+                    taken = np.zeros(grid.shape, bool) if taken is None else taken
+                    taken[inside] |= farmland.at_places(of, away, x[inside], z[inside]) < farmland.OF_OTHERS
         # The paths can go on to other towns: to the edge of their land.
         towns = {}
         for other, place in self.places.items():
             way = at - place["at"]
             towns[other] = np.array(place["at"]) + way / max(np.hypot(*way), 1e-9) * place.get("radius", 100.0) * 0.96
-        places = [first, first + 2 * reach] + [np.array(towns[one] if isinstance(one, str) else one, float) for path in town["paths"] for one in path["through"] if one != "town"]
+        places = [first, first + 2 * reach] + [np.array(towns[one] if isinstance(one, str) else one, float) for path in (*town["paths"], *town["tracks"]) for one in path["through"] if one != "town"]
         low, high = np.min(places, axis=0) - MARGIN, np.max(places, axis=0) + MARGIN
         half = self.tiles.size / 2
         side = float(np.max(high - low))
@@ -107,7 +127,7 @@ class World:
             for end in (line[0], line[-1]):
                 if np.hypot(*(end[:2] - at)) < self.places[id].get("radius", 100.0) + INTO_TOWN:
                     roads.append(np.array([end, [*(end[:2] + (at - end[:2]) * 0.6), end[2]]]))
-        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan, town_files.lake_of(self.folder, plan), footpaths)
+        return farmland.Around(at, grid, ground, height, self.water, roads, trees, rocks, wood_of(grid, trees), groves.way_of_fields(self.groves, *at), towns, plan, town_files.lake_of(self.folder, plan), footpaths, taken)
 
     def standing(self, near):
         """What stands and lies at the places of which [near] says so: the trees, with the room that they need, and the rocks and the like, each as x, z and its radius."""
@@ -163,14 +183,18 @@ def write(out, farm, bushes):
     def of(some):
         return {"x": some.x0, "z": some.z0, "cell": some.pixel, "count": some.count}
 
+    if farm.count > 255:
+        raise stands.SettingsError(f"farmland.json: {farm.id} has {farm.count} fields, and no more than 255 have a number; make them larger")
     crops = [name for name, about in farm.settings["grows"].items() if about.get("rows")]
-    fields = [{"grows": farm.grows[i], "at": [round(v, 1) for v in farm.middle[i]], "size": round(float(farm.size[i])), "way": round(farm.ways[i], 4)} for i in range(1, farm.count + 1)]
+    tall = farm.town["tall"]
+    fields = [{"grows": farm.grows[i], "at": [round(v, 1) for v in farm.middle[i]], "size": round(float(farm.size[i])), "way": round(farm.ways[i], 4), **({"tall": tall[farm.grows[i]]} if farm.grows[i] in tall else {})} for i in range(1, farm.count + 1)]
     names = list(bushes)
     with open(os.path.join(out, f"{farm.id}.json"), "w", encoding="utf-8") as f:
         json.dump({
             "id": farm.id, "at": [float(v) for v in farm.around.at], "map": of(grid), "ground": of(ground), "parts": farm.parts, "fields": fields,
             "edges": [{"kind": edge["kind"], "beside": edge["beside"], "fields": edge["fields"], "line": np.round(edge["line"][::3], 1).tolist()} for edge in farm.edges],
             "paths": {path["id"]: np.round(np.column_stack([path["line"], np.full(len(path["line"]), farm.settings["paths"]["width"])]), 2).tolist() for path in farm.paths if path["id"] is not None},
+            **({"tracks": {track["id"]: np.round(track["line"], 2).tolist() for track in farm.tracks}} if farm.tracks else {}),
             "things": [{**one, "at": [round(one["at"][0], 3), level(*one["at"]), round(one["at"][1], 3)], **banks(one)} for one in farm.things],
             "bushes": [[round(row[0], 2), round(row[1], 2), names[int(row[2])], round(row[3], 3), round(row[4], 3), round(row[5], 3)] for row in farm.hedges(bushes)],
         }, f, separators=(",", ":"), default=float)
@@ -189,9 +213,61 @@ def write(out, farm, bushes):
     farm.dug.astype("<f4").tofile(os.path.join(out, f"{farm.id}_dug.bin"))
 
 
+def afar(out, towns, settings):
+    """Writes what the crops of all the [towns] make of the land from afar (#503), where the game's ground takes their place. Of each place the light that comes from them, as 'afar' in
+    farmland.json has their colour, times how much of it they take up, and that share; and after those for all places how high they stand, in HIGHEST / 255 metres, and how far the wind bends
+    them, both times that share too. So they can be mixed. Returns where that map lies."""
+    farms = []
+    for id in towns:
+        about = some_tiles.read_json(os.path.join(out, f"{id}.json"))
+        side = int(about["map"]["count"])
+        farms.append((about, np.fromfile(os.path.join(out, f"{id}_crops.bin"), np.uint8).reshape(side, side, 2)))
+    if not farms:
+        return None
+    low = np.min([[about["map"]["x"], about["map"]["z"]] for about, _ in farms], axis=0)
+    high = np.max([[about["map"]["x"] + side.shape[0], about["map"]["z"] + side.shape[0]] for about, side in farms], axis=0)
+    cell = max(AFAR_CELL, float(np.max(high - low)) / AFAR_SIDE)
+    side = int(np.ceil(np.max(high - low) / cell))
+    found, much = np.zeros((side, side, 6), np.float32), np.zeros((side, side), np.float32)
+    for about, crops in farms:
+        # Of each field its light, how high it stands, how far it bends, and the room that it leaves at its edge.
+        looks = np.zeros((len(about["fields"]) + 1, 6))
+        for i, field in enumerate(about["fields"], 1):
+            looks[i] = look_afar(settings["grows"][field["grows"]], i, field.get("tall", 1.0))
+        number, room = crops[..., 0], crops[..., 1] / 10.0
+        share = smoothstep((room - looks[number, 5]) / SOWN + 0.5) * (looks[number, 3] > 0.0)
+        rows, columns = ((np.arange(len(crops)) * about["map"]["cell"] + about["map"][axis] - start) // cell for axis, start in (("z", low[1]), ("x", low[0])))
+        at = (rows[:, None] * side + columns[None, :]).astype(int).ravel()
+        for i, values in enumerate((*(looks[:, :3].T), np.ones(len(looks)), looks[:, 3], looks[:, 4])):
+            found[..., i] += np.bincount(at, (values[number] * share).ravel(), side * side).reshape(side, side)
+        # The land of two towns can overlap, and what is sown there cannot: so it is the metres that count, once.
+        much = np.maximum(much, np.bincount(at, minlength=side * side).reshape(side, side))
+    found = np.rint(np.clip(found / np.maximum(much, 1.0)[..., None], 0.0, 1.0) * 255.0).astype(np.uint8)
+    with open(os.path.join(out, "afar.bin"), "wb") as f:
+        f.write(found[..., :4].tobytes())
+        f.write(found[..., 4:].tobytes())
+    return {"x": float(low[0]), "z": float(low[1]), "cell": cell, "count": side, "highest": HIGHEST}
+
+
+def look_afar(grows, number, tall):
+    """What afar() keeps of the field with this [number] in its town, in which that [grows], so many times as [tall] as elsewhere. Each field has its own shade, as crops.glsl gives it."""
+    if not grows.get("rows"):
+        return np.zeros(6)
+    one, other = (np.array(colour) ** 2.2 for colour in grows.get("colours", [[1.0, 1.0, 1.0]] * 2))
+    own = 0.3 * ((number * 0.618 % 1.0) * 7.31 % 1.0 - 0.5)
+    shade = (one + (other - one) * (0.5 + own)) / ((one + other) / 2.0)
+    return np.array([*(light_of(grows["afar"]) * shade), grows["high"] * tall / HIGHEST, grows.get("gives", 1.0), grows.get("edge", SOWN)])
+
+
+def light_of(colour):
+    """A colour as screens have it, as light."""
+    colour = np.asarray(colour, float)
+    return np.where(colour <= 0.04045, colour / 12.92, ((colour + 0.055) / 1.055) ** 2.4)
+
+
 def picture(path, farm, bushes):
-    """The map of the fields, three pixels to the metre."""
-    scale, grid, around = 3, farm.grid, farm.around
+    """The map of the fields, three pixels to the metre, or one where there are many metres."""
+    scale, grid, around = 3 if farm.grid.count * 3 <= PICTURE * 1.5 else max(round(PICTURE / farm.grid.count), 1), farm.grid, farm.around
     x, z = grid.places()
     height = farmland.at_places(around.ground, around.height + farm.dug, x, z)
     light = np.clip(1.0 + 2.2 * (np.gradient(height, axis=0) + np.gradient(height, axis=1)), 0.5, 1.5)
@@ -210,19 +286,21 @@ def picture(path, farm, bushes):
             draw.ellipse([px - wide, pz - wide, px + wide, pz + wide], fill=colour)
 
     for line in around.water:
-        draw.line(at(line), fill=(60, 110, 220), width=8)
-    for line in around.roads:
-        draw.line(at(line), fill=(236, 200, 90), width=12)
-    dots(around.trees, 4, (20, 92, 34))
-    dots(around.rocks, 3, (110, 110, 110))
+        draw.line(at(line), fill=(60, 110, 220), width=max(8 * scale // 3, 2))
+    for line in farm.roads:
+        draw.line(at(line), fill=(236, 200, 90), width=4 * scale)
+    dots(around.trees, 4 * scale / 3, (20, 92, 34))
+    dots(around.rocks, scale, (110, 110, 110))
     for edge in farm.edges:
+        if edge["kind"] == farmland.NOTHING:
+            continue
         for line in farm.pieces(edge):
             draw.line(at(line), fill=LINES[edge["kind"]], width={"hedge": 6, "baulk": 2}.get(edge["kind"], 4))
     rows = farm.hedges(bushes)
     trees = [i for i, name in enumerate(bushes) if name.split("_")[0] in ("oak", "beech", "cherry", "hazel", "willow", "apple")]
-    dots(rows[np.isin(rows[:, 2], trees)], 7, (10, 60, 14))
+    dots(rows[np.isin(rows[:, 2], trees)], 7 * scale / 3, (10, 60, 14))
     for one in farm.paths:
-        draw.line(at(one["line"]), fill=(255, 250, 225), width=4)
+        draw.line(at(one["line"]), fill=(255, 250, 225), width=max(4 * scale // 3, 2))
     for one in farm.things:
         if one["kind"] != "hurdle":
             (px, pz), = at([one["at"]])
@@ -255,7 +333,7 @@ def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS, pl
     for id in settings["towns"]:
         # The footpaths of the towns before it can come through its fields (#500).
         others = [line for other in built for line in some_tiles.read_json(os.path.join(out, f"{other}.json"))["paths"].values()]
-        around = there.around(id, settings, others)
+        around = there.around(id, settings, others, [fields_of(out, other) for other in built])
         if some is not None and id in before["towns"] and not some.reach(around.ground):
             built.append(id)
             continue
@@ -269,16 +347,24 @@ def build(world, layout, forests, what, only=None, towns=town_files.SETTINGS, pl
         counts = sorted({one["kind"] for one in farm.things})
         say("  with " + ", ".join(f"{sum(one['kind'] == kind for one in farm.things)} {kind}" for kind in counts))
         built.append(id)
+    colours = afar(out, built, settings)
     # What a town that has no fields any more left behind.
     for name in os.listdir(out):
-        if name != "fields.json" and not any(name in (f"{id}.json", f"{id}.npz", f"{id}.jpg", f"{id}_crops.bin", f"{id}_ground.bin", f"{id}_dug.bin") for id in built):
+        if name not in ("fields.json", "afar.bin") and not any(name in (f"{id}.json", f"{id}.npz", f"{id}.jpg", f"{id}_crops.bin", f"{id}_ground.bin", f"{id}_dug.bin") for id in built):
             os.remove(os.path.join(out, name))
     with open(os.path.join(out, "fields.json.part"), "w", encoding="utf-8") as f:
-        json.dump({"ground": there.ground["input"], "towns": built}, f, indent=1)
+        json.dump({"ground": there.ground["input"], "towns": built, "afar": colours}, f, indent=1)
         f.write("\n")
     os.replace(os.path.join(out, "fields.json.part"), os.path.join(out, "fields.json"))
     say(f"written to {out}")
     return 0
+
+
+def fields_of(out, id):
+    """Which field each place of the town [id] is in, and the grid of that, as they were written."""
+    about = some_tiles.read_json(os.path.join(out, f"{id}.json"))["map"]
+    with np.load(os.path.join(out, f"{id}.npz")) as arrays:
+        return arrays["number"], grids.Grid(about["x"], about["z"], about["cell"], about["count"])
 
 
 def bushes_of(settings):

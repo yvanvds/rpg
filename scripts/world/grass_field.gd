@@ -279,7 +279,7 @@ func _process(delta: float) -> void:
 		plants.fill(numbers, _camera.global_position, _feet(), _seed)
 		water_plants.fill(numbers, _camera.global_position, _feet(), _seed)
 		meadows.fill(numbers, _camera.global_position, _feet(), _seed)
-		crops.fill(numbers, _camera.global_position, _feet(), _seed)
+		crops.fill(numbers, _camera.global_position, _feet(), _seed, Vector3(Wind.SPEED * _blown, GUSTS * _bends, _blows_on))
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,

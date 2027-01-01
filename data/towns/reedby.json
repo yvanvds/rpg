@@ -56,6 +56,7 @@
 	"lacks": [
 		{"what": "a smith", "go_to": "goldthorpe", "how": "For horseshoes and anchors. The gnomes would do a hinge gladly, but it comes back with a spring in it."},
 		{"what": "a mill", "go_to": "goldthorpe", "how": "The land is too flat for a wheel. The flour comes home at noon, on tired donkeys."},
+		{"what": "a saddler", "go_to": "goldthorpe", "how": "For the packs of the donkeys. He measured the three of them, and not Philippa Pannell, who was paying."},
 		{"what": "a healer", "go_to": "brookholt", "how": "Mercy Blandish is nearer, but whatever one has, she says: a leech."},
 		{"what": "mead", "go_to": "honeywell", "how": "Twenty minutes up the brook. The way back takes longer."},
 		{"what": "a school", "go_to": "honeywell", "how": "Mr Crake teaches there on three mornings a week. Only Ivo Blandish goes. The others say that it is too far, and are at the brook all day."},
@@ -813,7 +814,7 @@
 		{"settlement": "honeywell", "kind": "kin", "households": ["sallow"], "what": "Jem, the eldest, who married Posy Hobday last year. They think that he works on the brook, because he wrote that he had found work and that one hears the water. Abel has told the whole alehouse. The child comes in winter, and the cradle that hangs there already is the one that he made for Jem."},
 		{"settlement": "honeywell", "kind": "quarrel", "households": ["dace", "sallow"], "what": "Damaris Pellow rinses her mead tubs in the brook, and on those days the perch swim in circles. Luke Dace has sent her word every year that it is a disgrace. The word is so worded that she will be offended and go on. They have not asked her to stop."},
 		{"settlement": "honeywell", "kind": "trade", "households": ["reddaway", "rushworth", "gudgeon"], "what": "Silas Reddaway in spring, with reed for the roofs, and Bronwen Maddock's cart for more of it. It is paid in mead, since they have no coin there, and the Dry Foot sells it by the cup."},
-		{"settlement": "goldthorpe", "kind": "trade", "households": ["pannell", "brack", "larkin", "reddaway"], "what": "Fish, eels and thatch, for flour, iron and straw rope. In the week of the horse fair the Reeks smoke day and night."},
+		{"settlement": "goldthorpe", "kind": "trade", "households": ["pannell", "brack", "larkin", "reddaway", "gudgeon"], "what": "Fish, eels and thatch, for flour, iron and straw rope. In the week of the horse fair the Reeks smoke day and night, and Mabel Gudgeon sends over what Reedby has bet on the race."},
 		{"settlement": "goldthorpe", "kind": "kin", "households": ["larkin"], "what": "Rupert's brother, who has the mill, and thinks that Rupert will be back when he has had enough of the damp."},
 		{"settlement": "cragfoot", "kind": "trade", "households": ["pannell", "rushworth"], "what": "Whetstones for the sickles. The goblins there buy the fish heads that Winifred has no use for, and once sent one back, because it looked unhappy."},
 		{"settlement": "samphire", "kind": "trade", "households": ["brack"], "what": "The salt, twice a year, by cart. The carters there greet Septimus by name, and he goes along for the last mile."},

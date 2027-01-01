@@ -89,9 +89,15 @@ func test_elowen_gives_the_player_a_healing_salve() -> void:
 	assert_string_contains(_conversation.get_transcript_text(), "Elowen Thistlewood gives you")
 	_conversation.close()
 
+	# The pack is not empty when a game starts (the lantern, #507).
+	var stacks := _player.inventory.stacks()
+	var slot := stacks.find_custom(func(stack: Dictionary) -> bool: return stack.item.id == "healing_salve")
+	assert_gte(slot, 0, "the salve has a slot")
+	if slot < 0:
+		return
 	assert_true(_village.inventory_screen.open(), "the inventory opens")
-	assert_eq(_village.inventory_screen.get_slot_icon(0).texture.resource_path,
+	assert_eq(_village.inventory_screen.get_slot_icon(slot).texture.resource_path,
 			"res://assets/mossbrook_items/icons/potion.png", "the salve shows with the potion icon")
-	_village.inventory_screen.select(0)
+	_village.inventory_screen.select(slot)
 	assert_string_contains(_village.inventory_screen.get_tooltip().get_text(), "Healing salve")
 	_village.inventory_screen.close()

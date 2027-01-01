@@ -15,6 +15,8 @@ const TONES := 0.8
 const FIELD := Rect2(80, 80, 60, 50)
 const PATH_Z := 105.0
 const WAY := 0.4
+## How high the wheat stands there, against what is usual.
+const TALL := 1.3
 const HIGH := 3.0
 const ROWS := Vector2(0.6, 0.5)
 
@@ -24,7 +26,7 @@ var _player: Player
 ## Settings with three crops, of which the wheat stands far enough apart to see its rows.
 static func _data() -> Dictionary:
 	return {"tones": TONES, "grows": {
-		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [ROWS.x, ROWS.y], "edge": 1.0, "wavers": 0.0, "size": [1.0, 1.0], "missing": 0.0},
+		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [ROWS.x, ROWS.y], "edge": 1.0, "wavers": 0.0, "size": [1.0, 1.0], "missing": 0.0, "high": 1.0, "gives": 0.8},
 		"clover": {"ground": "green", "part": "clover"},
 		"beans": {"ground": "ploughed", "part": "in_crop"}}}
 
@@ -43,7 +45,7 @@ static func _farmland(things: Array = []) -> Farmland:
 	farmland.data = _data()
 	farmland.ground = "g"
 	farmland.farms = [{"id": "made_up", "at": [110.0, 105.0], "map": {"x": 20.0, "z": 20.0, "cell": 1.0, "count": 200}, "cell_of_ground": 2.0, "fields_map": fields, "ground_map": heights,
-			"fields": [{"grows": "clover", "at": [0, 0], "size": 0, "way": 0.0}, {"grows": "wheat", "at": [110, 105], "size": 3000, "way": WAY}], "things": things, "paths": {}, "edges": [], "bushes": []}]
+			"fields": [{"grows": "clover", "at": [0, 0], "size": 0, "way": 0.0}, {"grows": "wheat", "at": [110, 105], "size": 3000, "way": WAY, "tall": TALL}], "things": things, "paths": {}, "edges": [], "bushes": []}]
 	return farmland
 
 
@@ -67,6 +69,8 @@ func test_the_settings_of_the_game_fit() -> void:
 		assert_true(parts.has(data.grows[id].part), "%s: the open land has no part %s" % [id, data.grows[id].part])
 	for id: String in crops:
 		var crop: Dictionary = CropField.CROP.merged(data.grows[id], true)
+		var high := (load(CropField.MESH % [id, ""]) as Mesh).get_aabb().end.y
+		assert_between(crop.high, 0.75 * high, 1.1 * high, "%s: the ground that takes its place is as high as it is" % id)
 		assert_gt(minf(crop.rows[0], crop.rows[1]), CropField.PITCH[0] * sqrt(2.0), "%s: a cell has more than one" % id)
 		for detail in CropField.DETAILS:
 			assert_true(ResourceLoader.exists(CropField.MESH % [id, detail]), id + detail)
@@ -90,7 +94,9 @@ func test_the_shader_takes_them_as_they_are_given() -> void:
 	assert_lte(numbers.size(), 65536)
 	var of_field := numbers.slice(numbers.size() - 16 * CropField.MAX_FIELDS).to_vector4_array()
 	assert_eq([of_field[0].x, of_field[1].x, of_field[2].x], [-1.0, -1.0, 0.0], "none, clover, which is no crop, and wheat")
-	assert_almost_eq(of_field[2].y, cos(WAY), 1e-5)
+	assert_almost_eq(of_field[2].y, WAY, 1e-5)
+	assert_almost_eq(of_field[2].z, TALL, 1e-5)
+	assert_almost_eq(numbers.to_vector4_array()[7].w, 0.8, 1e-5, "how far the wheat bends in the wind")
 	assert_almost_eq(numbers.to_vector4_array()[3].w, TONES, 1e-5)
 	for given: Dictionary in [Farmland.read(), Meadows.read(), PlantField.read()]:
 		assert_between(given.tones, 0.05, 1.0, "how much the leaves of each differ")
@@ -103,8 +109,60 @@ func test_one_knows_what_is_sown_where() -> void:
 	assert_eq(farmland.crop_at(FIELD.position.x + 0.3, 95), "", "nor on the rim")
 	assert_eq(farmland.crop_at(60, 95), "")
 	assert_eq(farmland.crop_at(-600, 95), "", "off the map")
-	assert_eq([farmland.nearest(Vector3(110, 0, 300), 500.0), farmland.nearest(Vector3(110, 0, 3000), 500.0)], [0, -1])
 	assert_null(Farmland.open("res://no_such_world"))
+
+
+func test_every_town_is_there_whose_fields_are_near() -> void:
+	var farmland := _farmland()
+	farmland.farms.append(farmland.farms[0].duplicate())
+	farmland.farms[1].map = {"x": 320.0, "z": 20.0, "cell": 1.0, "count": 200}
+	assert_eq(farmland.near(Vector3(-20, 0, 100), 50.0), [0] as Array[int])
+	assert_eq(farmland.near(Vector3(270, 0, 100), 60.0), [0, 1] as Array[int])
+	assert_eq(farmland.near(Vector3(560, 0, 100), 50.0), [1] as Array[int])
+	assert_eq(farmland.near(Vector3(110, 0, 400), 50.0), [] as Array[int])
+
+
+# -- From afar ---------------------------------------------------------------------
+
+## A world whose one town has those fields, with [param bytes] for how all look from afar.
+func _write_world(bytes: PackedByteArray, highest := Farmland.HIGHEST) -> String:
+	var world := "user://test_farmland_world"
+	DirAccess.make_dir_recursive_absolute(world.path_join("fields"))
+	FileAccess.open(world.path_join("fields/fields.json"), FileAccess.WRITE).store_string(
+			JSON.stringify({"ground": "g", "towns": [], "afar": {"x": -40.0, "z": 8.0, "cell": 2.0, "count": 2, "highest": highest}}))
+	FileAccess.open(world.path_join("fields/afar.bin"), FileAccess.WRITE).store_buffer(bytes)
+	return world
+
+
+func test_it_knows_how_they_look_from_afar() -> void:
+	var bytes := PackedByteArray()
+	bytes.resize(4 * 6)
+	for i in 4:
+		bytes[4 * i + 3] = 50 * i
+		bytes[4 * 4 + 2 * i] = 60 * i
+	var farmland := Farmland.open(_write_world(bytes), _data())
+	assert_eq([farmland.afar.x, farmland.afar.z, farmland.afar.cell, farmland.afar.count], [-40.0, 8.0, 2.0, 2.0])
+	assert_eq([farmland.afar.tones.get_pixel(1, 0).a8, farmland.afar.tones.get_pixel(1, 1).a8], [50, 150])
+	assert_eq([farmland.afar.heights.get_pixel(1, 0).r8, farmland.afar.heights.get_pixel(1, 1).r8], [60, 180])
+	assert_null(Farmland.open(_write_world(bytes.slice(1)), _data()), "not whole")
+	assert_null(Farmland.open(_write_world(bytes, 3.0), _data()), "of a tool that means other metres")
+	assert_push_error_count(2)
+
+
+## What [param code] has of the function [param named], with what it is about.
+func _function(code: String, named: String) -> String:
+	var at := code.find("\nfloat %s(" % named)
+	return code.substr(at, code.find("\n}", at) - at) if at >= 0 else ""
+
+
+func test_the_ground_that_takes_their_place_has_their_waves_and_their_height() -> void:
+	var ground := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
+	var crops := FileAccess.get_file_as_string("res://scenes/world/crops.glsl")
+	assert_ne(_function(ground, "crop_wave"), "")
+	assert_eq(_function(ground, "crop_wave"), _function(crops, "crop_wave"), "a wave goes on from what stands there to the ground")
+	assert_string_contains(ground, "const float CROP_HIGHEST = %.1f;" % Farmland.HIGHEST)
+	for named: String in ["crop_tones", "crop_heights", "crop_lies", "crop_wind"]:
+		assert_true(ProjectSettings.has_setting("shader_globals/" + named), named)
 
 
 # -- What stands there -----------------------------------------------------------
@@ -195,6 +253,26 @@ func test_they_stand_on_the_slope_and_the_same_way_each_time() -> void:
 
 # -- What grows there -------------------------------------------------------------
 
+## Flat ground.
+func _terrain() -> Terrain3D:
+	var terrain := Terrain3D.new()
+	terrain.vertex_spacing = SPACING
+	terrain.free_editor_textures = false
+	GroundMix.lay_on(terrain, 0.0)
+	add_child_autofree(terrain)
+	terrain.set_clipmap_target(terrain)
+	terrain.change_region_size(SIDE)
+	var region := Terrain3DRegion.new()
+	region.location = Vector2i.ZERO
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	region.height_map.fill(Color(HIGH, 0, 0))
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	return terrain
+
+
 func _grass(terrain: Terrain3D, over: Vector2) -> GrassField:
 	var water := WaterLevel.new()
 	water.terrain = terrain
@@ -216,7 +294,7 @@ func _grass(terrain: Terrain3D, over: Vector2) -> GrassField:
 ## The tone of the leaves of each tuft of wheat, by its place.
 func _tones(grass: GrassField) -> Dictionary:
 	var found := {}
-	for of_mesh: PackedFloat32Array in grass.crops._lists.drawn().slice(0, 2):
+	for of_mesh: PackedFloat32Array in grass.crops.numbers_drawn().slice(0, 2):
 		for i in range(0, of_mesh.size(), GpuLists.NUMBERS):
 			found[Vector2(of_mesh[i + 3], of_mesh[i + 11]).snappedf(0.01)] = of_mesh[i + 19]
 	return found
@@ -227,22 +305,7 @@ func test_the_wheat_stands_in_its_rows_and_not_on_the_path() -> void:
 	if RenderingServer.get_rendering_device() == null:
 		pass_test("headless: the crops are listed only with a display")
 		return
-	var terrain := Terrain3D.new()
-	terrain.vertex_spacing = SPACING
-	terrain.free_editor_textures = false
-	GroundMix.lay_on(terrain, 0.0)
-	add_child_autofree(terrain)
-	terrain.set_clipmap_target(terrain)
-	terrain.change_region_size(SIDE)
-	var region := Terrain3DRegion.new()
-	region.location = Vector2i.ZERO
-	region.region_size = SIDE
-	region.vertex_spacing = SPACING
-	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
-	region.height_map.fill(Color(HIGH, 0, 0))
-	region.calc_height_range()
-	terrain.data.add_region(region)
-	var grass := _grass(terrain, Vector2(100, 100))
+	var grass := _grass(_terrain(), Vector2(100, 100))
 	await wait_process_frames(4)
 	var counts := grass.crops.count()
 	assert_eq(counts.size(), CropField.MAX_CROPS * CropField.DETAILS.size())
@@ -282,3 +345,40 @@ func test_the_wheat_stands_in_its_rows_and_not_on_the_path() -> void:
 	grass.sow(null)
 	await wait_process_frames(2)
 	assert_eq(grass.crops.count().size(), 0, "none without fields")
+
+
+## How far the tops of the wheat that is drawn are from above where it stands, along the way of the wind and across it, against how high they are: the middle of all.
+func _leans(grass: GrassField) -> Vector2:
+	var along := []
+	var across := []
+	for places: Array in grass.crops.drawn().slice(0, 2):
+		for stands: Transform3D in places:
+			var top := Vector2(stands.basis.y.x, stands.basis.y.z) / stands.basis.y.y
+			along.append(top.dot(Wind.WAY))
+			across.append(top.dot(Wind.WAY.orthogonal()))
+	along.sort()
+	across.sort()
+	return Vector2(along[along.size() / 2], across[across.size() / 2])
+
+
+## Worked out on the GPU, so only with a display.
+func test_the_wheat_lies_over_before_a_storm_and_stands_up_in_a_calm() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the crops are listed only with a display")
+		return
+	var wind := Wind.new()
+	wind.fixed = Wind.LEVELS.calm
+	add_child_autofree(wind)
+	var grass := _grass(_terrain(), Vector2(100, 100))
+	grass.wind = wind
+	await wait_process_frames(4)
+	var calm := _leans(grass)
+	assert_between(calm.length(), 0.0, 0.06)
+	var high: Array = grass.crops.drawn()[1].map(func(stands: Transform3D) -> float: return stands.basis.y.length())
+	assert_between(high.max(), 0.95 * TALL, 1.05 * TALL, "as high as the field has it")
+	wind.fixed = Wind.LEVELS.storm
+	wind.strength = wind.fixed
+	await wait_process_frames(4)
+	var storm := _leans(grass)
+	assert_gt(storm.x, calm.x + 0.2, "the way that the wind goes")
+	assert_almost_eq(storm.y, calm.y, 0.08, "and not across it")

@@ -5,6 +5,7 @@ extends GutTest
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const HONEYWELL := "honeywell"
 const REEDBY := "reedby"
+const GOLDTHORPE := "goldthorpe"
 
 
 ## A town of two households with nothing wrong in it: old Ann with her son Bo, and next door her daughter Cy with Di, who has a stair.
@@ -218,3 +219,59 @@ func test_two_towns_name_the_same_ties() -> void:
 	there.beyond[0].kind = "kin"
 	assert_eq(Array(TownRecords.disagreements([here, there])),
 		["ham names a tie of trade with farport, which doesn't", "farport names a tie of kin with ham, which doesn't"])
+
+
+func test_goldthorpe_has_a_mansion_and_people_who_work_for_it() -> void:
+	var town := TownRecords.read(GOLDTHORPE)
+	assert_between(town.households.size(), 32, 38, "about 35 households")
+	var means := {}
+	var kinds := {}
+	var races := {}
+	for household: Dictionary in town.households:
+		means[household.means] = true
+		kinds[household.house.kind] = true
+		for person: Dictionary in household.people:
+			races[person.race] = true
+	for how: String in ["poor", "getting_by", "comfortable", "well_off", "rich"]:
+		assert_has(means, how)
+	for kind: String in ["hovel", "cottage", "house", "farmhouse", "mansion"]:
+		assert_has(kinds, kind)
+	races.erase("human")
+	assert_eq_deep(races, {"gnome": true, "dwarf": true})
+
+	var hall: Dictionary = town.households[0].house
+	assert_eq(hall.kind, "mansion")
+	assert_eq(hall.history[0].rooms.size(), 1, "it began as one room")
+	assert_gt(hall.history.size(), 8, "it grew addition by addition")
+	var rooms := 0
+	for step: Dictionary in hall.history:
+		rooms += step.rooms.size()
+	assert_between(rooms, 25, 40, "about thirty rooms")
+
+	var work_for_it := 0
+	for tie: Dictionary in town.ties:
+		if tie.kind == "works_for" and tie.between[1] == town.households[0].id:
+			work_for_it += 1
+	assert_gt(work_for_it, 7, "many work for the mansion")
+
+	var everyone := TownRecords.everyone(town)
+	for horse: Dictionary in town.big_thing.horses:
+		assert_true(everyone.has(horse.owner), "%s has an owner here" % horse.name)
+	for cheat: Dictionary in town.big_thing.cheating:
+		assert_true(everyone.has(cheat.who) and not everyone[cheat.who].has("how"), "%s lives here" % cheat.who)
+		assert_ne(cheat.trace, "", "one can find out about %s" % cheat.who)
+
+
+func test_honeywell_and_reedby_find_at_goldthorpe_what_they_lack() -> void:
+	var there := ""
+	for trade: Dictionary in TownRecords.read(GOLDTHORPE).has:
+		there += trade.what + "\n"
+	for id: String in [HONEYWELL, REEDBY]:
+		var town := TownRecords.read(id)
+		var goes := 0
+		for need: Dictionary in town.lacks:
+			if need.get("go_to", "") == GOLDTHORPE:
+				goes += 1
+				var trade: String = str(need.what).get_slice(" ", 1)
+				assert_string_contains(there, trade, "%s goes to Goldthorpe for %s" % [town.name, need.what])
+		assert_gt(goes, 1, "%s needs Goldthorpe" % town.name)

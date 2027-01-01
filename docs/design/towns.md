@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). The people of [Reedby](../towns/reedby.md) (#499) are written. What is not written here is not
+(#495). The people of [Reedby](../towns/reedby.md) (#499) and [Goldthorpe](../towns/goldthorpe.md) (#502) are written. What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -31,9 +31,9 @@ decided; what we know to be open is [at the end](#still-open).
   the middle of fields; a larger town fills most of its circle.
 - **The rest** is gardens, orchards, farmland, or something large and odd.
 - **Farmland is small, irregular fields** with hedges and footpaths. Goldthorpe is
-  the exception, with open wheat. What a town grows is in its entry in
+  the exception, with [open wheat](world-building.md#open-wheat) to the horizon (#503). What a town grows is in its entry in
   [`farmland.json`](../../data/world/farmland.json), and how the fields are laid out in
-  [The farmland](world-building.md#the-farmland) (#496). So far Honeywell has them.
+  [The farmland](world-building.md#the-farmland) (#496). So far Honeywell, Reedby and Goldthorpe have them.
 
 ## The plot
 

@@ -332,7 +332,7 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | `build_regions.py` | 7.4 GB | 8G |
   | `build_rocks.py`, `build_wonders.py` | 3.8 GB | 5G |
   | `build_meadows.py` | 5.3 GB | 6G |
-  | `build_fields.py` | 0.5 GB | 1G |
+  | `build_fields.py` | 1.3 GB | 2G |
   | `build_towns.py` | 0.4 GB with 13 houses | 2G |
   | `build_water.py` | 1.9 GB | 3G |
   | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |

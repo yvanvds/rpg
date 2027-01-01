@@ -319,6 +319,31 @@ func test_streaming_request_passes_partials_on_before_the_reply_is_done() -> voi
 	assert_string_contains(result.json.speech, "Hearth & Hollow")
 
 
+## The API sends its pieces in bursts (#558): the start of the speech must show
+## after the first burst, however few updates there are.
+func test_a_reply_that_comes_in_two_bursts_shows_its_start_after_the_first() -> void:
+	var fixture := ProjectSettings.globalize_path(FIXTURES + "stream_schema.jsonl")
+	# The second burst comes only once the test has seen the first.
+	var provider := _provider_with_fake_cli(
+			"head -n 30 \"%s\"\nwhile [ ! -e \"%s/go\" ]; do sleep 0.02; done\ntail -n +31 \"%s\"" % [fixture, _dir, fixture])
+	var partials: Array[String] = []
+	var box := {"result": null}
+	var run := func() -> void:
+		box.result = await provider.request("s", "m", AiProvider.TIER_SMART, STREAM_SCHEMA, 10.0,
+				func(text: String) -> void: partials.append(text))
+	run.call()
+	await wait_until(func() -> bool:
+		return not partials.is_empty() and NpcBrain.partial_speech(partials[-1]) != "", 5.0, "the first burst")
+	assert_null(box.result, "the reply is not done")
+	var start := NpcBrain.partial_speech(partials[-1]) if not partials.is_empty() else ""
+	assert_ne(start, "", "its first words are there")
+	FileAccess.open(_dir.path_join("go"), FileAccess.WRITE).close()
+	await wait_until(func() -> bool: return box.result != null, 5.0, "the reply")
+	assert_true(box.result != null and box.result.ok, str(box.result))
+	if box.result != null and box.result.ok:
+		assert_true(box.result.json.speech.begins_with(start) and box.result.json.speech != start, "a part of it: " + start)
+
+
 func test_no_streaming_without_a_partial_callback_or_when_turned_off() -> void:
 	var fixture := ProjectSettings.globalize_path(FIXTURES + "success_schema.json")
 	var provider := _provider_with_fake_cli(

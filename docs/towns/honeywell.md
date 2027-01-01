@@ -30,8 +30,8 @@ What a stranger notices:
   It is surprising how often it rains on that evening.
 - **Bees in the well roof.** One says good day before one lets the bucket down.
 
-**What it lacks**: a smith and a mill (Goldthorpe), a wheelwright and a healer (Brookholt), a
-thatcher (Reedby), and an inn. For stings nobody goes anywhere: everybody has an onion in a pocket.
+**What it lacks**: a smith, a mill and a shoemaker (Goldthorpe), a wheelwright and a healer
+(Brookholt), a thatcher (Reedby), and an inn. For stings nobody goes anywhere: everybody has an onion in a pocket.
 
 **What it worries about**: the syrup from Gearhaven, boiled out of beets with steam, for half of
 what honey costs. Nobody says so aloud, but everybody has tasted it, and it isn't bad.

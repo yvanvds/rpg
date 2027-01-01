@@ -178,7 +178,7 @@ def in_the_way(house, others, dug, ground, there, fields):
     # The room of a tree is for its crown, and that can be over a roof's edge.
     trees = trees * (1.0, 1.0, 0.5)
     things = [[one["at"][0], one["at"][2], max(one.get("long", 1.0), one.get("wide", 1.0)) / 2] for about, *_ in fields.farms for one in about["things"]]
-    for points, more, what in ((along(there.roads), towns.OFF["road"], "a road"), (along(there.water), towns.OFF["water"], "the water"), (along(fields.paths()), towns.OFF["path"], "a footpath"),
+    for points, more, what in ((along([*there.roads, *fields.tracks()]), towns.OFF["road"], "a road"), (along(there.water), towns.OFF["water"], "the water"), (along(fields.paths()), towns.OFF["path"], "a footpath"),
                                (trees, towns.OFF["tree"], "a tree"), (rocks, towns.OFF["rock"], "a rock"), (things, towns.OFF["rock"], "what stands between the fields")):
         found = near(points, more, what)
         if found:
