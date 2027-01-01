@@ -902,7 +902,7 @@ func _sickles(how: Dictionary) -> void:
 		beam(Vector3(x * (long / 2.0 - 0.05), -0.5, -0.05), Vector3(x * (long / 2.0 - 0.05), 1.72, -0.05), 0.1, 0.1)
 		solid(Vector3(x * (long / 2.0 - 0.05), 0.8, -0.05), Vector3(0.14, 1.7, 0.14))
 	for y: float in [1.1, 1.3, 1.5]:
-		board(BOARDS, Vector3(-long / 2.0, y, 0), Vector3(long / 2.0, y, 0), 0.19, 0.03)
+		board(BOARDS, Vector3(-long / 2.0, y, 0), Vector3(long / 2.0, y, 0), 0.19, 0.03, UP, true)
 	gable_roof(BOARDS, long + 0.2, 0.28, 1.66, 1.83, 0.05)
 	for i in count:
 		var x := lerpf(-long / 2.0 + 0.18, long / 2.0 - 0.18, float(i) / maxi(count - 1, 1))

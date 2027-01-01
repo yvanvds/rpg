@@ -201,6 +201,40 @@ func test_words_that_do_not_fit_are_refused() -> void:
 	assert_true((built[0] as Plot).words.any(func(word: Dictionary) -> bool: return word.text == slate.how.text and word.stuff == "chalk"))
 
 
+## No board or slate comes out through what is written on it (#575): a long one bends by more than its words lie before it. However it turned out, so each is made with many numbers of chance.
+func test_what_is_written_on_lies_behind_its_words() -> void:
+	for one: Array in [["slate", {"text": "FRIEND OF MINE\n...\nRAIN LIKELY", "letters": 0.07, "wide": 1.08, "high": 0.6}], ["slate", {"text": "WREN", "letters": 0.07}], ["crate", {"text": "NOT EGGS", "letters": 0.07}],
+			["hut", {}], ["sickles", {}], ["museum_opinions", {}], ["museum_invisible", {}]]:
+		for chance in 16:
+			var stuff := PlotEdges.new(chance)
+			stuff.make(one[0], one[1])
+			var written := stuff.words.filter(func(word: Dictionary) -> bool: return word.has("hand"))
+			assert_gt(written.size(), 0, one[0])
+			for word: Dictionary in written:
+				assert_lt(_comes_out(stuff, word), 0.0, "'%s' on the %s made with %d" % [word.text, one[0], chance])
+
+
+## How far what [param stuff] is made of comes out before its [param word], in metres: less than 0 when all of it lies behind that.
+func _comes_out(stuff: PlotEdges, word: Dictionary) -> float:
+	var half := HandWords.size_of(word.text, word.hand, word.high, word.list, word.time) / 2.0
+	var into := (word.at as Transform3D).affine_inverse()
+	var out := -1.0
+	for surface: PlotEdges.HouseSkin.Surface in stuff.skin.surfaces.values():
+		var at := into * surface.vertices
+		for i in range(0, surface.indices.size(), 3):
+			var corners: Array[Vector3] = [at[surface.indices[i]], at[surface.indices[i + 1]], at[surface.indices[i + 2]]]
+			var box := AABB(corners[0], Vector3.ZERO).expand(corners[1]).expand(corners[2])
+			if box.position.x > half.x or box.end.x < -half.x or box.position.y > half.y or box.end.y < -half.y or box.end.z < 0.0 or box.position.z > 0.1:
+				continue
+			for x in 11:
+				for y in 5:
+					var spot := Vector3(lerpf(-half.x, half.x, x / 10.0), lerpf(-half.y, half.y, y / 4.0), 0.1)
+					var hit: Variant = Geometry3D.segment_intersects_triangle(spot, spot + Vector3.FORWARD * 0.1, corners[0], corners[1], corners[2])
+					if hit != null:
+						out = maxf(out, (hit as Vector3).z)
+	return out
+
+
 ## A plot may have no house, and something on it may move by itself (#498): that is there again when it comes out of a file, with its parts and what was said of them.
 func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
 	var made: Plot = PlotBuilder.new().build({"household": "nobody", "town": "nowhere", "house": "none", "things": [{"thing": "museum_clockwork", "at": [1, 2], "faces": 30, "how": {"size": 1.2}}],

@@ -932,7 +932,7 @@ func _museum_invisible(_how: Dictionary) -> void:
 		tuft(STRAW, Vector3(0.1, 0.48, 0.1), Vector3(0.2, 1, 0.3), 0.32, 14, 0.18)
 		# Its lid leans against it.
 		for i in 3:
-			board(BOARDS, Vector3(-0.27 + 0.25 * i, -0.02, 0.62), Vector3(-0.26 + 0.25 * i, 0.72, 0.4), 0.235, 0.02, Vector3.RIGHT)
+			board(BOARDS, Vector3(-0.27 + 0.25 * i, -0.02, 0.62), Vector3(-0.26 + 0.25 * i, 0.72, 0.4), 0.235, 0.02, Vector3.RIGHT, true)
 		say("FRAGILE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.47, 0.489)), Vector2(0.72, 0.24), 0.085, "brush", "paint", RED)
 		say("1 INVISIBLE\nHIVE", Transform3D(Basis(Vector3.RIGHT, -0.289), Vector3(-0.01, 0.27, 0.549)), Vector2(0.72, 0.24), 0.06, "brush", "paint", CUT)
 		solid(Vector3(0, 0.3, 0.06), Vector3(0.82, 0.85, 0.95)))
@@ -1202,9 +1202,9 @@ func _museum_opinions(how: Dictionary) -> void:
 	for x: float in [-1.0, 1.0]:
 		beam(Vector3(x * half, -0.5, 0), Vector3(x * half + off(0.02), 1.86, 0), 0.085, 0.08)
 	for i in 5:
-		board(BOARDS, Vector3(-half, 0.8 + 0.2 * i, 0.03), Vector3(half, 0.8 + 0.2 * i + off(0.008), 0.03), 0.196, 0.022)
+		board(BOARDS, Vector3(-half, 0.8 + 0.2 * i, 0.03), Vector3(half, 0.8 + 0.2 * i + off(0.008), 0.03), 0.196, 0.022, UP, true)
 	gable_roof(BOARDS, half * 2.0 + 0.3, 0.16, 1.82, 1.96, 0.12, 1)
-	board(TIMBER, Vector3(-0.4, 1.7, 0.05), Vector3(0.4, 1.71, 0.05), 0.1, 0.018)
+	board(TIMBER, Vector3(-0.4, 1.7, 0.05), Vector3(0.4, 1.71, 0.05), 0.1, 0.018, UP, true)
 	say("OPINIONS", Transform3D(Basis.IDENTITY, Vector3(0, 1.705, 0.0615)), Vector2(0.8, 0.1), 0.055, "brush", "paint", CUT)
 	var opinions: Array = how.get("opinions", [["I have seen better.", "Where?"]])
 	var places := [Vector2(-0.38, 1.4), Vector2(0.33, 1.44), Vector2(-0.3, 0.98), Vector2(0.38, 0.99)]
