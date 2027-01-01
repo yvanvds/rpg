@@ -82,6 +82,15 @@ Therefore runtime AI calls must be:
   string out of the incomplete JSON. Measured on the smart tier (Sonnet,
   Claude Code 2.1.346): the first words show after about 1.2 s, the whole
   reply after 3–4 s.
+  **How many pieces it comes in is not ours to decide** (#558). The API sends
+  them in bursts: in six replies on 2027-01-01 (Sonnet 5.6, Claude Code 2.1.358)
+  a speech had 17 to 24 pieces, and 7 to 11 of them arrived together, after
+  0.25 to 0.4 s of nothing. The bytes reach the CLI's socket that way, so neither
+  the CLI nor the machine holds them back. All that is there when a frame is
+  drawn shows at once, so the line grew only 4 to 16 times, and it can be as few
+  as two; until 2026-12-21 it was 10 to 36 times. What streaming gives the player
+  is the start of the reply about 1.5 s after asking, while the rest is still
+  being written, and that is what `tests/test_conversation_live.gd` checks.
 - **Isolation findings** (Claude Code 2.1.353; #188 recorded the requests with
   a local server in place of the API and a scratch `CLAUDE_CONFIG_DIR`, and
   `tests/test_claude_cli_live.gd` repeats that with canary words, each with a
