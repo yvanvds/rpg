@@ -18,7 +18,7 @@ func after_each() -> void:
 func test_every_household_has_a_plot_of_its_own() -> void:
 	var gardens := {}
 	var edges := {}
-	var in_town := {"honeywell": 0, "reedby": 0}
+	var in_town := {"honeywell": 0, "reedby": 0, "goldthorpe": 0}
 	for file in DirAccess.get_files_at("res://assets/houses"):
 		if not file.ends_with(".scn"):
 			continue
@@ -41,7 +41,8 @@ func test_every_household_has_a_plot_of_its_own() -> void:
 			assert_false(gardens.has(kinds), "%s has the garden of %s" % [id, gardens.get(kinds, "")])
 			gardens[kinds] = id
 		edges[str(plot.get("edge", []).map(func(edge: Dictionary) -> String: return edge.kind))] = true
-	assert_eq(in_town, {"honeywell": 13, "reedby": 20})
+	# Of Goldthorpe only the mansion is made (#504).
+	assert_eq(in_town, {"honeywell": 13, "reedby": 20, "goldthorpe": 1})
 	assert_gt(gardens.size(), 24, "over the water some have none")
 	assert_gt(edges.size(), 9, "what stands round them differs")
 

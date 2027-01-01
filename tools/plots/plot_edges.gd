@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_punctual.gd"
+extends "res://tools/plots/plot_grand.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.
@@ -265,8 +265,11 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 
 
 ## Of iron, with points, as in a city: bought in lengths that are straight, and put up by somebody for whom the ground was not.
-func _edge_railings(track: Track, high: float, _how: Dictionary) -> void:
+func _edge_railings(track: Track, high: float, how: Dictionary) -> void:
 	var at := track.marks(1.5, 2.3, rng)
+	var low: float = how.get("wall", 0.0)
+	if low > 0.0:
+		_edge_bricks(track, low, how)
 	var ups := PackedFloat32Array()
 	for i in at.size():
 		ups.append(high + 0.055 * _sway(at[i] * 1.7, 2.0) - (0.09 if _is_off(9.0) else 0.0))
@@ -274,7 +277,7 @@ func _edge_railings(track: Track, high: float, _how: Dictionary) -> void:
 		pole(IRON, PackedVector3Array([_on(track.at(at[i]), -0.4), top + UP * 0.08]), [0.032, 0.032], 6)
 		lathe(IRON, top + UP * 0.06, [Vector2(0.03, 0.0), Vector2(0.055, 0.05), Vector2(0.03, 0.1), Vector2(0.0, 0.17)], 8)
 	for i in at.size() - 1:
-		for y: float in [0.16, -0.14]:
+		for y: float in [0.16 + low, -0.14]:
 			var a := _lean(track, at[i], y if y > 0.0 else ups[i] + y)
 			var b := _lean(track, at[i + 1], y if y > 0.0 else ups[i + 1] + y)
 			beam(a, b, 0.05, 0.02, UP, IRON)
@@ -283,7 +286,7 @@ func _edge_railings(track: Track, high: float, _how: Dictionary) -> void:
 			if _is_off(60.0):
 				continue
 			var t := float(k) / count
-			var foot := _lean(track, at[i], 0.08).lerp(_lean(track, at[i + 1], 0.08), t)
+			var foot := _lean(track, at[i], 0.08 + low).lerp(_lean(track, at[i + 1], 0.08 + low), t)
 			var top := _lean(track, at[i], ups[i] + 0.0).lerp(_lean(track, at[i + 1], ups[i + 1]), t)
 			var knocked := _flat3(track.aside(at[i])) * (off(0.13) if _is_off(16.0) else off(0.008))
 			pole("outside/iron_thin", PackedVector3Array([foot, foot.lerp(top, 0.55) + knocked * 0.4, top + knocked - UP * 0.03, top + knocked * 1.25 + UP * 0.07]), [0.011, 0.011, 0.011, 0.003], 4, false)

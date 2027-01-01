@@ -218,7 +218,7 @@ TOOLS = {
                   "scripts/world/towns.gd", "scripts/world/town_house.gd", "scripts/world/town_plot.gd", "scripts/world/town_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd"],
     },
     "generate_houses": {
-        "tests": ["test_generate_houses.gd"],
+        "tests": ["test_generate_houses.gd", "test_houses_drawn.gd"],
         "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", *MANIFEST_GD],
     },
     "house_look": {
@@ -451,8 +451,9 @@ SECONDS = {
     "tests/assets/test_cleanup_props.gd": 170,
     "tests/assets/test_cleanup_shadows.gd": 120,
     "tests/assets/test_cleanup_shapes.gd": 195,
-    "tests/assets/test_generate_houses.gd": 60,
+    "tests/assets/test_generate_houses.gd": 110,
     "tests/assets/test_house_look.gd": 60,
+    "tests/assets/test_houses_drawn.gd": 9,
     "tests/assets/test_plots.gd": 6,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 16,

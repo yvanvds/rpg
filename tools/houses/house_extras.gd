@@ -309,7 +309,7 @@ func _build_gallery(gallery: HousePlan.Gallery) -> void:
 func _build_underside(block: HousePlan.Block) -> void:
 	skin.hand = plan.builder(block)
 	var rect := block.outer()
-	var y := HousePlan.floor_y(block.low) - HousePlan.BOARDS
+	var y := block.level(block.low) - HousePlan.BOARDS
 	var xs := HouseSkin.lines(rect.position.x, rect.end.x, 0.7)
 	var zs := HouseSkin.lines(rect.position.y, rect.end.y, 0.7)
 	skin.sheet("outside/boards", xs, zs, func(_at: Vector2) -> float: return y, false, Callable(), HouseSkin.ALL)

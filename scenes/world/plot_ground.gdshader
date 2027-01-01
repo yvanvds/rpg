@@ -25,6 +25,8 @@ uniform vec4 worn_tint : source_color = vec4(1.0, 0.97, 0.9, 1.0);
 uniform vec4 mud_tint : source_color = vec4(0.85, 0.78, 0.7, 1.0);
 uniform vec4 cobbles_tint : source_color = vec4(1.4, 1.36, 1.26, 1.0);
 uniform vec4 gravel_tint : source_color = vec4(1.25, 1.2, 1.1, 1.0);
+// How white the gravel is: 1 is limestone that somebody paid for (#504).
+instance uniform float gravel_white : hint_range(0.0, 1.0) = 0.0;
 // So much nearer to the eye than where it is, as a share: or the ground under it would show through from afar.
 const float LIFTED = 0.004;
 
@@ -72,7 +74,8 @@ void fragment() {
 	}
 	if (lies.a > 0.01) {
 		at = place.xz / tile.w;
-		albedo += lies.a * gravel_tint.rgb * textureGrad(gravel_albedo, at, ddx / tile.w, ddy / tile.w).rgb;
+		vec3 stones = gravel_tint.rgb * textureGrad(gravel_albedo, at, ddx / tile.w, ddy / tile.w).rgb;
+		albedo += lies.a * mix(stones, vec3(1.0, 0.95, 0.84) * (0.19 + 1.4 * dot(stones, vec3(0.333))), gravel_white);
 		lean += lies.a * textureGrad(gravel_normal, at, ddx / tile.w, ddy / tile.w).rgb;
 	}
 	// Where many feet went it is paler, and where water stands darker.

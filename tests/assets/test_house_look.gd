@@ -143,9 +143,24 @@ func test_the_probes_do_not_grow_with_the_number_of_houses() -> void:
 		player.global_position = one.middle_of(one.rooms[0].id)
 		look._process(0.0)
 		var there: Array = look.houses.map(func(house: House) -> int: return house.find_children("*", "ReflectionProbe", true, false).size())
-		assert_eq(there[look.houses.find(one)], one.rooms.size() + 1, "the rooms light who is in them: %s" % one.name)
+		assert_eq(there[look.houses.find(one)], mini(one.rooms.size(), House.MOST_LIT) + 1, "the rooms light who is in them: %s" % one.name)
 		assert_eq(there.count(0), look.houses.size() - Towns.MOST_SHOWN, "only the nearest have any")
 		assert_lt(there.reduce(func(sum: int, count: int) -> int: return sum + count, 0), 40, "in all, at %s: Godot has room for 64" % one.name)
+
+
+## Of a house with more rooms than that, such as the mansion with its 36 (#504), those near whoever walks through it.
+func test_of_a_large_house_the_nearest_rooms_light_who_is_in_them() -> void:
+	var look := _open("--house gildersleeve")
+	var player: Player = look.get_node(^"Player")
+	var one: House = look.houses[0]
+	assert_gt(one.rooms.size(), House.MOST_LIT)
+	for room in one.rooms:
+		player.global_position = one.middle_of(room.id)
+		one._process(0.0)
+		var probes := one.find_children("*", "ReflectionProbe", true, false)
+		assert_eq(probes.size(), House.MOST_LIT + 1, room.id)
+		var middle := (room.box as AABB).get_center()
+		assert_true(probes.any(func(probe: ReflectionProbe) -> bool: return probe.reflection_mask != House.RENDER_LAYER and probe.position.distance_to(middle) < 0.01), "its own: %s" % room.id)
 
 
 func test_no_more_probes_come_before_the_first_frame() -> void:

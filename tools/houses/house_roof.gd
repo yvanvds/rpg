@@ -67,10 +67,14 @@ var stuff := "thatch"
 var outs: Array[Rect2] = []
 ## Of a little one on another: (Vector2) -> whether that is over it there.
 var hides := Callable()
+## Of a house that was drawn (#504): the roofs of the other parts, each with what it stands on: [Rect2, this class]. Where one of those is higher, this one ends in it.
+var beside: Array[Array] = []
 var thick := THICK
 ## The insides of the walls under it: there it has no underside. The rooms' ceiling there: (Vector2) -> height.
 var walls: Array[Rect2] = []
 var ceiling := Callable()
+## Of a house that was drawn: what its eaves keep above where they reach over another part: (Vector2) -> heights.
+var keeps_over := Callable()
 var noise := FastNoiseLite.new()
 
 
@@ -133,11 +137,16 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 					part.gives_side = -1.0 if plan.sags.begins_with("back") else 1.0
 		if one.hips[0 if part.gives_way < 0 else 1] == 1.0:
 			part.gives_way = 0
-		part.age = plan.builder(one).age
+		if plan.is_drawn:
+			# Its ridge can go on into a higher roof. And only the oldest part has given way.
+			part.ground = part.ground.grow_individual(one.goes_on.x, 0.0, one.goes_on.y, 0.0) if part.ridge == "x" else part.ground.grow_individual(0.0, one.goes_on.x, 0.0, one.goes_on.y)
+			part.reach = part.reach.merge(part.ground)
+			part.gives_way = part.gives_way if one == plan.blocks[0] else 0
+		part.age = plan.builder(one).age if is_nan(one.roof_age) else one.roof_age
 		part.points = plan.builder(one).points
 		part.ends = Vector2(reach.position.x, reach.end.x) if part.ridge == "x" else Vector2(reach.position.y, reach.end.y)
 		for opening in plan.openings:
-			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean():
+			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean() and plan.builder(one).walls != "limed_brick":
 				var inside: HousePlan.Room = opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1]
 				if inside.block == one and inside.floor_number == one.floors - 1:
 					part.brows.append_array([opening.middle, signf(opening.at - part.middle)])
@@ -154,7 +163,21 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 			if one.floor_number == one.block.floors - 1 and (one.block in family or one.block.parent == block) and one.rect.grow(HousePlan.WALL * 0.6).has_point(at):
 				high = maxf(high, plan.ceiling(one, at) if not plan.is_in_dormer(one, at) else minf(one.block.slope(at), one.block.collar))
 		return high
+	if plan.is_drawn:
+		roof.keeps_over = func(at: Vector2) -> Array[float]: return _in_others(plan, family, at)
 	return roof
+
+
+## How high the rooms and the doorways are at a place that lie beside those of [param family]. What is drawn stands so close that the eaves of one part reach into the next (#504).
+static func _in_others(plan: HousePlan, family: Array, at: Vector2) -> Array[float]:
+	var found: Array[float] = []
+	for one in plan.rooms:
+		if one.block not in family and one.floor_number == one.block.floors - 1 and one.rect.grow(0.05).has_point(at):
+			found.append(plan.ceiling(one, at))
+	for opening in plan.openings:
+		if opening.kind == "door" and not opening.is_outside() and opening.rooms[0].block != opening.rooms[1].block and opening.rect().grow(0.12).has_point(at):
+			found.append(opening.y + opening.high)
+	return found
 
 
 ## How far into the room the ceiling is higher than the slope, behind a window in that.
@@ -257,6 +280,17 @@ static func _jut(whole: Rect2, block: HousePlan.Block, side: String, off: float)
 
 ## How high the outside of the thatch is.
 func top(at: Vector2) -> float:
+	var high := _own_top(at)
+	if keeps_over.is_valid():
+		for below: float in keeps_over.call(at):
+			# One that is far below is under that floor, and ends there anyway.
+			if high > below + 0.08 + thick - 0.8:
+				high = maxf(high, below + 0.08 + thick)
+	return high
+
+
+## The same, whatever lies beside it.
+func _own_top(at: Vector2) -> float:
 	var high := -INF
 	for part in parts:
 		var here := _top_of(part, at)
@@ -281,6 +315,17 @@ func top(at: Vector2) -> float:
 
 func under(at: Vector2) -> float:
 	return top(at) - thick
+
+
+## Ends it where a roof of [member beside] is higher.
+func end_in_others() -> void:
+	# So far it still goes on in that, or one would see where it ends; and so far inside the outer wall it is gone.
+	const INTO := 0.22
+	const IN_WALL := -0.12
+	hides = func(at: Vector2) -> bool:
+		return beside.any(func(other: Array) -> bool: return (other[0] as Rect2).grow(IN_WALL).has_point(at) and _own_top(at) < other[1]._own_top(at) - INTO)
+	for other in beside:
+		walls.append((other[0] as Rect2).grow(IN_WALL))
 
 
 func _far_from_end(part: Part, at: Vector2) -> float:
@@ -464,7 +509,7 @@ func _ridge_stones(skin: HouseSkin, part: Part) -> void:
 	while s < to - 0.05:
 		var long := minf(skin.rng.randf_range(0.32, 0.5), to - s)
 		var at := Vector2(s + long / 2.0, part.middle) if part.ridge == "x" else Vector2(part.middle, s + long / 2.0)
-		if not outs.any(func(out: Rect2) -> bool: return out.has_point(at)) and top(at) < _top_of(part, at) + 0.1:
+		if not outs.any(func(out: Rect2) -> bool: return out.has_point(at)) and top(at) < _top_of(part, at) + 0.1 and (beside.is_empty() or not hides.call(at)):
 			skin.lump("outside/stone", Vector3(at.x, top(at) + 0.03, at.y), Basis(Vector3(way.x, 0.0, way.y), Vector3.UP, Vector3(way.x, 0.0, way.y).cross(Vector3.UP)), Vector3(long - 0.015, 0.16, 0.3), 0.07, 0.01, HouseSkin.SEEN)
 		s += long
 
@@ -535,7 +580,7 @@ func _cap(skin: HouseSkin, part: Part, of: String) -> void:
 	var from := part.ground.position.x if part.ridge == "x" else part.ground.position.y
 	var to := part.ground.end.x if part.ridge == "x" else part.ground.end.y
 	# Not in a room that stands on it.
-	var is_free := func(at: Vector2) -> bool: return not outs.any(func(out: Rect2) -> bool: return out.grow(0.05).has_point(at))
+	var is_free := func(at: Vector2) -> bool: return not outs.any(func(out: Rect2) -> bool: return out.grow(0.05).has_point(at)) and (beside.is_empty() or not hides.call(at))
 	if part.crowns != Vector2.ZERO:
 		# As far as the ridge goes, and a little over where it slopes back.
 		from += maxf(part.crowns.x - 0.3, 0.0)

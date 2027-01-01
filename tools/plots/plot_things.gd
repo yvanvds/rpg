@@ -31,6 +31,8 @@ const THINGS := {
 	"boat": "floats", "raft": "floats", "mooring_post": "floats", "water_mark": "floats", "landing_steps": "up", "slip": "up", "oars": "up",
 	"net_rack": "up", "net_heap": "lies", "eel_trap": "lies", "fish_rack": "up", "fishing_rods": "up", "reed_tent": "lies", "reed_stack": "lies", "rushes": "lies", "mats": "up",
 	"teaching_roof": "up", "scale": "up", "jars": "up", "pond": "lies", "nest_boxes": "up", "hoist": "up", "fog_voice": "up", "tray_rails": "lies", "crane": "lies", "covered": "lies",
+	# Round a grand house (plot_grand.gd).
+	"stable": "up", "mounting_block": "up", "horse_pump": "up", "yew": "up", "gate_pier": "up", "dovecote": "up", "chair": "up",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
