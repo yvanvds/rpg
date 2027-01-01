@@ -1,0 +1,40 @@
+{
+	"_comment": "The Coulters' house, which is the end of a stable. (#579; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/coulter.scn from it.",
+	"town": "goldthorpe",
+	"household": "coulter",
+	"seed": 6060,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.35,
+			"ochre": 0.3,
+			"hearth": "blocks",
+			"hearth_side": "left",
+			"stair_rail": "sticks"
+		},
+		"kitchen": {
+			"deep": 5.7,
+			"long": 5.4,
+			"pitch": 1.35,
+			"walls": 2.6,
+			"eaves": 0.7,
+			"chimney": "wide",
+			"ends": {
+				"right": "half_hip"
+			},
+			"hearth_at": "back"
+		},
+		"chamber": {
+			"deep": 2.9,
+			"long": 4.6,
+			"from": 0.8
+		},
+		"blossoms_box": {
+			"long": 4.3,
+			"sign": "BLOSSOM"
+		},
+		"loft": {
+			"stair_at": "left"
+		}
+	}
+}

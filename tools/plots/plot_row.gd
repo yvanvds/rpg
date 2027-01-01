@@ -98,7 +98,7 @@ func _last_sheaf(how: Dictionary) -> void:
 	tint(Color(how.get("color", "#8c2f22")), func() -> void:
 		ring(MATTE, Vector3(0, long * 0.16, 0.13), 0.068, 0.014, UP)
 		for side: float in [-1.0, 1.0]:
-			board(CLOTH, Vector3(side * 0.02, long * 0.15, 0.2), Vector3(side * 0.09, -long * 0.12, 0.23), 0.045, 0.004, Vector3.RIGHT))
+			board(MATTE, Vector3(side * 0.02, long * 0.15, 0.2), Vector3(side * 0.09, -long * 0.12, 0.23), 0.045, 0.004, Vector3.RIGHT))
 
 
 ## Straw from [param foot] to [param top], tied in the middle, where it is so [param thick]; its ears are at the top.
@@ -515,8 +515,9 @@ func _bared_bales(how: Dictionary) -> void:
 
 # -- Who had a farm --------------------------------------------------------------------------
 
-## A plough, oiled and dry, as if it were needed tomorrow: a beam, two handles, the knife, the share and the board that turns the earth.
-func _plough(_how: Dictionary) -> void:
+## A plough, oiled and dry, as if it were needed tomorrow: a beam, two handles, the knife, the share and the board that turns the earth. Or one that "lies" on its side, where the horses were taken out of it (#579).
+func _plough(how: Dictionary) -> void:
+	var lies: bool = how.get("lies", false)
 	# It stands on its sole, and its beam lies on a block.
 	var nose := Vector3(0.03, 0.56, 1.45)
 	var root := Vector3(0.0, 0.34, -0.3)
@@ -527,7 +528,8 @@ func _plough(_how: Dictionary) -> void:
 	for x: float in [-1.0, 1.0]:
 		pole(TIMBER, PackedVector3Array([Vector3(x * 0.03, 0.1, -0.34), Vector3(x * 0.16, 0.55, -0.86), Vector3(x * 0.27, 0.88, -1.3), Vector3(x * 0.3, 0.9, -1.5)]), [0.034, 0.03, 0.024, 0.024], 7)
 	stick(Vector3(-0.17, 0.56, -0.88), Vector3(0.17, 0.57, -0.88), 0.018, 0.018, TIMBER, 6, 0.0)
-	_loft(SHINY, [[Vector3(0.02, 0.05, 0.74), Vector3(0.008, 0, 0), Vector3(0, 0.008, 0)], [Vector3(0.05, 0.07, 0.5), Vector3(0.07, -0.015, 0), Vector3(0, 0.03, 0.01)], [Vector3(0.09, 0.11, 0.24), Vector3(0.13, -0.05, 0), Vector3(0.008, 0.035, 0)]], 8)
+	# Its share, which the ground has polished.
+	tint(Color(0.4, 0.38, 0.35), func() -> void: _loft(SHINY, [[Vector3(0.02, 0.05, 0.74), Vector3(0.008, 0, 0), Vector3(0, 0.008, 0)], [Vector3(0.05, 0.07, 0.5), Vector3(0.07, -0.015, 0), Vector3(0, 0.03, 0.01)], [Vector3(0.09, 0.11, 0.24), Vector3(0.13, -0.05, 0), Vector3(0.008, 0.035, 0)]], 8))
 	# The board, which twists as it goes back.
 	tint(Color(0.34, 0.3, 0.26), func() -> void:
 		_loft(SHINY, [[Vector3(0.07, 0.13, 0.36), Vector3(0.02, 0.07, 0), Vector3(0.012, -0.004, 0)], [Vector3(0.12, 0.2, 0.08), Vector3(0.05, 0.14, 0), Vector3(0.012, -0.006, 0)], [Vector3(0.21, 0.25, -0.24), Vector3(0.12, 0.15, 0), Vector3(0.011, -0.01, 0)], [Vector3(0.33, 0.27, -0.5), Vector3(0.17, 0.1, 0), Vector3(0.007, -0.01, 0)]], 10))
@@ -535,8 +537,23 @@ func _plough(_how: Dictionary) -> void:
 	box(IRON, Vector3(0.02, 0.63, 0.63), Vector3(0.14, 0.1, 0.09))
 	pole(IRON, PackedVector3Array([nose, nose + Vector3(0, 0.02, 0.1)]), [0.03, 0.03], 7)
 	ring(IRON, nose + Vector3(0.0, -0.02, 0.16), 0.055, 0.012, Vector3.RIGHT)
+	if lies:
+		_laid(Transform3D(Basis(Vector3.BACK, deg_to_rad(83.0)), Vector3(0.35, 0.2, 0)))
+		solid(Vector3(-0.05, 0.25, 0.0), Vector3(0.95, 0.5, 2.7))
+		return
 	box(TIMBER, Vector3(0.03, 0.22, 1.3), Vector3(0.34, 0.5, 0.2), Basis(UP, 0.2))
 	solid(Vector3(0, 0.35, 0.1), Vector3(0.45, 0.75, 2.6))
+
+
+## Puts all that was made so far of this thing somewhere else, as [param there].
+func _laid(there: Transform3D) -> void:
+	for surface: HouseSkin.Surface in skin.surfaces.values():
+		for i in surface.vertices.size():
+			surface.vertices[i] = there * surface.vertices[i]
+			surface.normals[i] = there.basis * surface.normals[i]
+			var along := there.basis * Vector3(surface.tangents[i * 4], surface.tangents[i * 4 + 1], surface.tangents[i * 4 + 2])
+			for k in 3:
+				surface.tangents[i * 4 + k] = along[k]
 
 
 ## Of old oak, from some other house, and much wider than the door behind it ("wide", 2.1): hollow in the middle from the feet of people who don't live here.

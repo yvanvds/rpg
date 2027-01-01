@@ -40,6 +40,8 @@ class Part:
 	var ends := Vector2.ZERO  # Of its ridge.
 	var pitch := 1.0
 	var sags := 0.0
+	## How deep the dips are in a roof that goes up and down along its ridge like a hill (#579).
+	var hills := 0.0
 	var gives_way := 0  # -1 or 1: at the start or the end of its ridge.
 	var gives_side := 1.0  # And on which side of it.
 	var age := 0.5  # How old its reed looks (HouseHand).
@@ -127,6 +129,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		if one.is_lean():
 			part.sags = 0.0
 		else:
+			part.hills = plan.how(one.id, "hills", 0.0)
 			# A new roof is still straight.
 			part.sags = SAGS * clampf(plan.builder(one).age / 0.9, 0.12, 1.0) if one.parent == null else SAGS_NEW
 			if one.host != null or one.is_round or part.stuff in ["slate", "hull"]:
@@ -364,6 +367,11 @@ func _top_of(part: Part, at: Vector2) -> float:
 		return high
 	var a := absf(part.across(at))
 	var is_lean := part.sags == 0.0
+	if part.hills > 0.0:
+		# Of two crests, and never of the same height: as land is that somebody has walked over for long.
+		# At the walls there is nothing of it, for the plate that the rafters lie on is straight.
+		var along := part.along(at)
+		high -= part.hills * (0.5 - 0.5 * cos(TAU * along / 6.4 + 0.9) + 0.35 * sin(along * 0.55)) * (1.0 - minf(a / part.half, 1.0))
 	if not is_lean:
 		high -= part.pitch * (sqrt(a * a + part.sharp) - a)
 		var t := clampf(inverse_lerp(part.ends.x, part.ends.y, part.along(at)), 0.0, 1.0)

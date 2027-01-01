@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses, the Hall (#505), the trades of its east road (#569) and the near half of the Row (#571). What is not written here is not
+(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses, the Hall (#505), the trades of its east road (#569), the Row (#571, #579) and the last farm over the brook (#579). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -86,7 +86,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 
 | In the file | What it is |
 |---|---|
-| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). |
+| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). One that is `sunk` stands so many metres deeper than its land, in a level place that `build_towns.py` digs for it, as the Fitchews' in the bank of the brook (#579); the earth round its walls is part of [the house](houses.md#what-makes-a-house-its-own) (`banked`). |
 | `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
 | `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
@@ -148,18 +148,23 @@ New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell 
 
 **A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
 
-**Built so far** are the plan with all its streets, the Pound, and the houses of 24 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
+**Built so far** are the plan with all its streets, the Pound, and the houses of 29 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
 the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. And the trades of the east road (#569): the Felloes, who make wheels, beside the smithy, as they share the pit where the iron goes on;
-the Drenches, who doctor horses, and the Deepmortars, who build, farther out on it; and behind the square the Quennells with the school and the Fidgewheels with their clocks. And the near half of the Row (#571): the Maltbys' alehouse, the Swathes, the Sparrows, the Yelms and the Tillotsons. The streets of the others are there, and where
-they end the wheat still comes up to them. Those come with #570 (by the brook and at the track) and #579 (the far end of the Row), where it says for each where it can stand.
+the Drenches, who doctor horses, and the Deepmortars, who build, farther out on it; and behind the square the Quennells with the school and the Fidgewheels with their clocks. And the near half of the Row (#571): the Maltbys' alehouse, the Swathes, the Sparrows, the Yelms and the Tillotsons. And its far end (#579): the Coulters with the plough stable, the Mudges and Philomena Gleed; on the low path along the brook the Fitchews' hole, and over the brook Hawtrey's farm.
+The streets of the other six are there, and where they end the wheat still comes up to them. Those come with #570 (by the brook and at the track), where it says for each where it can stand.
 
-**The Row** (#571) is poor by how it is built and kept, and by nothing that says so:
+**The Row** (#571, #579) is poor by how it is built and kept, and by nothing that says so:
 
 - **Low and close together**, on both sides of a lane that bends. Each house stands at another angle to it, one with its back, and no two fronts are in a line.
 - **Of what there was**: sods, barrels, bales, a board of another door. Each house has run out of something else. What is better than the rest was left over at the Hall, or came along from a better house.
 - **Hardly any ochre** is left on the walls (`ochre` and `kept` of the [house](houses.md#how-well-the-walls-are-kept)), on one less than on the next.
 - **A yard is of the lane** where nobody had a reason for a fence: the alehouse is open to it at two sides, and the Swathes' forty guests stand in it.
 - **The threshing floor** ([`goldthorpe_threshing_floor.json`](../../data/plots/goldthorpe_threshing_floor.json)) belongs to all of them, so it is a plot without a house, as [the June](#grazing-land) is. It lies where the wind comes in from the sea, and its chaff lies along the Row, less and less of it.
+- **What is large belongs to somebody else**: at the end of the lane the stable is twice as long as the house of who works in it, built of stone and better kept. It is of the Hall (#579).
+- **Farther down there is less of it all**: the two houses at the low end are the smallest of the town, one of clay with a roof of sods, one that leans on an elder. The Fitchews have only a front, and the rest is the bank. Each has one thing that is done with care.
+- **The low path to the brook has no other houses on it.** Who comes down it sees a green hill with a chimney, and a dormer in it; the door is on the other side.
+
+**Hawtrey's** (#579) shows what was there before the wheat: a house, a cowshed and a barn under one roof, with a hedge all round, the last of it. Nothing of it was made for the Hall, and it has the yellow of the good houses on the side that one sees from the road, and not on the other two.
 
 **The Headland** is the land for the race track (#506): `free`, about 205 by 100 m round `-4905,2990`, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Nothing is on it but grass.
 

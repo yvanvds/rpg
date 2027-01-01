@@ -381,8 +381,12 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		for name: String in stuff.skin.surfaces:
 			count += stuff.skin.surfaces[name].indices.size() / 3
 			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
+			# What has its colour in its corners got one: without, it is a red that nobody could make (#579).
+			if name in [PlotEdges.MATTE, PlotEdges.SHINY, PlotEdges.CLOTH]:
+				assert_false(Array(stuff.skin.surfaces[name].colors).any(func(color: Color) -> bool: return color.r == 1.0 and color.g == 0.0), "%s of %s has no colour" % [name, id])
 		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505), and a lime kiln is a small building of stones (#569).
-		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000}.get(id, 12000), id)
+		# What only rises from the ground is no mesh of its own (#579).
+		assert_between(count, int(stuff.moves.is_empty()), {"punctual": 60000, "stable": 50000, "team_stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
@@ -432,6 +436,71 @@ func test_a_threshold_is_a_step_and_bales_and_hurdles_are_an_edge() -> void:
 		stuff.ground = func(_at: Vector2) -> float: return 0.0
 		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(2, 0.4), Vector2(5, 0)]), {})
 		assert_gt(top.call(stuff), 0.5, kind)
+
+
+## Of the far end of the Row (#579): trunks stop who walks into them, and so does a string with rags on it, from which the rags hang down.
+func test_trunks_are_an_edge_and_rags_hang_from_a_string() -> void:
+	var edge := func(kind: String, how: Dictionary) -> PlotEdges:
+		var stuff := PlotEdges.new(7)
+		stuff.ground = func(_at: Vector2) -> float: return 0.0
+		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(3, 0.5), Vector2(7, 0)]), how)
+		return stuff
+	assert_gt((edge.call("trunks", {}) as PlotEdges).solids.size(), 0)
+	var rags := func(how: Dictionary) -> int: return (edge.call("string", how) as PlotEdges).skin.surfaces.get(PlotEdges.CLOTH, PlotEdges.HouseSkin.Surface.new()).vertices.size()
+	assert_eq(rags.call({}), 0)
+	assert_gt(rags.call({"rags": true}), 20)
+
+
+## A plough that lies on its side is as long as one that stands, and no longer as high.
+func test_a_plough_lies_on_its_side() -> void:
+	var size := func(how: Dictionary) -> AABB:
+		var stuff := PlotEdges.new(7)
+		stuff.make("plough", how)
+		var all := AABB(stuff.skin.surfaces[PlotEdges.TIMBER].vertices[0], Vector3.ZERO)
+		for name: String in stuff.skin.surfaces:
+			for at: Vector3 in stuff.skin.surfaces[name].vertices:
+				all = all.expand(at)
+		return all
+	var stands: AABB = size.call({})
+	var lies: AABB = size.call({"lies": true})
+	assert_almost_eq(lies.size.z, stands.size.z, 0.15)
+	assert_lt(lies.size.y, stands.size.y * 0.85)
+	assert_between(lies.position.y, -0.12, 0.0, "it lies on the ground")
+
+
+## What is written on the boards of the far end is what the plot says, and a horse walks into each of the stalls.
+func test_what_the_far_end_writes_and_where_its_horses_go() -> void:
+	var made := func(id: String, how: Dictionary) -> PlotEdges:
+		var stuff := PlotEdges.new(7)
+		stuff.make(id, how)
+		assert_eq(Array(stuff.problems), [], id)
+		return stuff
+	var said := func(stuff: PlotEdges) -> Array: return stuff.words.map(func(one: Dictionary) -> String: return one.text)
+	assert_eq(said.call(made.call("named_cans", {"names": ["MUDGE", "YELM", "GLEED"]})), ["MUDGE", "YELM", "GLEED"])
+	assert_has(said.call(made.call("numbered_cart", {"number": "5"})), "5")
+	var names := ["DUMPLING", "PUDDING", "BARGE"]
+	var stable: PlotEdges = made.call("team_stable", {"names": names})
+	assert_eq(said.call(stable), names)
+	var body := StaticBody3D.new()
+	for one in stable.solids:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = one.size
+		shape.transform = one.at
+		body.add_child(shape)
+	add_child_autofree(body)
+	await wait_physics_frames(2)
+	var space := body.get_world_3d().direct_space_state
+	# At the height of the legs, where the boards between two of them are: from the yard to the manger.
+	var stalls := 0
+	var is_open := false
+	for i in 200:
+		var x := -5.0 + i * 0.05
+		var behind := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 0.8, 4.0), Vector3(x, 0.8, -3.5)))
+		var free: bool = not behind.is_empty() and behind.position.z < 0.2
+		stalls += int(free and not is_open)
+		is_open = free
+	assert_eq(stalls, 3)
 
 
 ## Over the water (#500): a deck is the floor for what stands on it, what floats lies on the water, and the piles and the steps go down into the lake.

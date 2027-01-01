@@ -27,6 +27,8 @@ FALLS = 0.8
 MOST_DUG = 2.5
 # On a slope no more than so much is dug away while the ground under its lower side can be raised, by at most so much: people level a place with what they dug.
 DUG_FIRST, MOST_RAISED = 1.8, 1.4
+# A house in a bank is "sunk" so far into the ground, in metres, at least and at most: under 0.3 m one doesn't see it, and over 1.6 m the bank round its yard is higher than who stands there.
+SUNK = (0.3, 1.6)
 # What is dug away goes on for so many metres round the house, and then up again by so much in a metre.
 ROUND, BANK = 1.6, 0.6
 # How near a house is to what it may not stand in, in metres: the edge of a road and of the water, what stands or lies somewhere, a field, and another house.
@@ -56,12 +58,14 @@ def read_settings(folder=SETTINGS, layout=None):
         town_plan.check(name, about)
         for one in houses:
             what = f"{name}: {one.get('house', 'a house without a name') if isinstance(one, dict) else one}"
-            if not isinstance(one, dict) or set(one) - {"id", "over"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
-                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\" and be \"over\" the water, and nothing else")
+            if not isinstance(one, dict) or set(one) - {"id", "over", "sunk"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
+                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", be \"over\" the water or \"sunk\" into the land, and nothing else")
             if not (isinstance(one["at"], list) and len(one["at"]) == 2 and all(isinstance(v, (int, float)) for v in [*one["at"], one["faces"]])):
                 raise SettingsError(f"{what}: \"at\" is x and z, and \"faces\" the degrees from north over east that its front looks")
             if "over" in one and not (isinstance(one["over"], (int, float)) and 0.2 <= one["over"] <= 4.0):
                 raise SettingsError(f"{what}: \"over\" is how many metres it stands over its lake, on piles: 0.2 to 4")
+            if "sunk" in one and ("over" in one or not (isinstance(one["sunk"], (int, float)) and SUNK[0] <= one["sunk"] <= SUNK[1])):
+                raise SettingsError(f"{what}: \"sunk\" is how many metres it lies lower than it would stand, on land: {SUNK[0]} to {SUNK[1]}")
             one["id"] = one.get("id", one["house"])
             if one["id"] in known:
                 raise SettingsError(f"{what}: there are two {one['id']}; a house that stands twice needs an \"id\" of its own")
@@ -198,10 +202,10 @@ class House:
         self.falls = self.level - near.min()
         too_much = max(self.falls - FALLS, 0.0)
         raised = float(np.clip(too_much - DUG_FIRST, 0.0, MOST_RAISED))
-        self.level -= too_much - raised
+        self.level -= too_much - raised + one.get("sunk", 0.0)
         # The ground of a square of the grid is as high as its corners make it.
         most = self.level + UNDER - 0.03 + np.maximum(self.away - ROUND - ground.pixel / 2, 0.0) * BANK
-        self.dug = np.minimum(most - height, 0.0) if self.falls > FALLS else np.zeros(ground.shape)
+        self.dug = np.minimum(most - height, 0.0) if self.falls > FALLS or "sunk" in one else np.zeros(ground.shape)
         if raised:
             least = self.level - FALLS - np.maximum(self.away - ROUND, 0.0) * 1.5 * BANK
             self.dug += np.maximum(least - height, 0.0)

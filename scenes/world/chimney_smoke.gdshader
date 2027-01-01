@@ -1,5 +1,5 @@
 // The smoke of a chimney (#492; House): puffs that come out of it, rise slowly, grow, go with the wind, and are gone. Each is a card that turns to the camera, as the steam of a kettle gourd is
-// (steam.gdshader).
+// (steam.gdshader). What rises from a warm heap (#579; WarmHeap) is the same, lower and slower.
 //
 // UV is -1 to 1 over the card, the corners of which all lie where the smoke comes out; UV2.y a chance.
 shader_type spatial;
@@ -14,6 +14,9 @@ uniform vec2 wind_way = vec2(0.86, 0.5);
 // Metres that it rises before it is gone, and seconds that takes.
 uniform float rises = 7.0;
 uniform float lasts = 13.0;
+// How wide a puff is when it comes out and when it goes, and how far the wind takes it.
+uniform vec2 grows = vec2(0.22, 1.5);
+uniform float drifts = 2.6;
 uniform float thick : hint_range(0.0, 1.0) = 0.3;
 instance uniform float smokes : hint_range(0.0, 1.0) = 1.0;
 
@@ -32,8 +35,8 @@ void vertex() {
 	lot = chance_of(turn + 91.0 * UV2.y);
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	place.y += rises * (age * (1.3 - 0.3 * age)) * mix(0.8, 1.15, lot);
-	place.xz += wind_way * (0.7 + 5.0 * wind_bends) * age * age * 2.6 + 0.45 * vec2(sin(5.0 * age + 0.2 * TIME + 6.0 * lot), cos(4.0 * age + 0.17 * TIME + 9.0 * lot)) * age;
-	float wide = mix(0.22, 1.5, pow(age, 0.8)) * mix(0.8, 1.25, lot);
+	place.xz += wind_way * (0.7 + 5.0 * wind_bends) * age * age * drifts + 0.45 * vec2(sin(5.0 * age + 0.2 * TIME + 6.0 * lot), cos(4.0 * age + 0.17 * TIME + 9.0 * lot)) * age;
+	float wide = mix(grows.x, grows.y, pow(age, 0.8)) * mix(0.8, 1.25, lot);
 	float spin = (lot - 0.5) * 1.5 * age + 6.3 * lot;
 	vec2 on = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * UV;
 	place += (INV_VIEW_MATRIX[0].xyz * on.x + INV_VIEW_MATRIX[1].xyz * on.y) * wide;

@@ -1,0 +1,49 @@
+{
+	"_comment": "The Hole, half in the bank of the brook. (#579; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/fitchew.scn from it.",
+	"town": "goldthorpe",
+	"household": "fitchew",
+	"seed": 6063,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.0,
+			"hearth": "cobbles",
+			"small_door": "paint",
+			"banked": [
+				"back",
+				"left"
+			],
+			"roof_tree": false
+		},
+		"den": {
+			"deep": 5.6,
+			"long": 5.6,
+			"pitch": 0.8,
+			"walls": 2.0,
+			"chimney": "narrow",
+			"hearth_at": "back",
+			"windows_at": [
+				"front"
+			],
+			"ends": {
+				"left": "hip"
+			}
+		},
+		"ferret_room": {
+			"deep": 2.6,
+			"out": [
+				"front"
+			],
+			"hutches": 14,
+			"windows": 0,
+			"door": "narrow"
+		},
+		"vixies_hole": {
+			"walls": 0.5,
+			"stair_at": "left",
+			"dormers": {
+				"front": 1
+			}
+		}
+	}
+}

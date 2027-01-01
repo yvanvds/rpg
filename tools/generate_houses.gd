@@ -31,6 +31,8 @@ const UNPAINTED := Color(0.42, 0.31, 0.21)
 const CANDLE := Vector2(0.24, 0.3)
 ## What grows on a roof of turf, how many of each, and how large; and the young tree on it, how large against its own size, and how far along the ridge.
 const ON_TURF := {"daisy": [40, 0.8], "buttercup": [26, 0.8], "yarrow": [20, 0.8], "ling": [16, 0.9]}
+## And on the bank that a house was dug into (#579).
+const ON_BANK := {"daisy": [70, 0.9], "buttercup": [60, 0.9], "clover": [60, 0.9], "yarrow": [40, 0.9], "nettle": [36, 0.8], "foxglove": [9, 0.8], "fern_young": [14, 0.8]}
 const ON_TURF_TREE := ["res://assets/trees/birch_sapling.scn", 0.7, 0.25]
 
 
@@ -218,6 +220,10 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 	var solid := ConcavePolygonShape3D.new()
 	solid.set_faces(shape.solid())
 	(_add(root, body, "Shape", CollisionShape3D.new()) as CollisionShape3D).shape = solid
+	if not shape.bank.is_empty():
+		var bank := ConcavePolygonShape3D.new()
+		bank.set_faces(shape.bank.solid)
+		(_add(root, body, "Bank", CollisionShape3D.new()) as CollisionShape3D).shape = bank
 	var doors := _add(root, root, "Doors", Node3D.new())
 	for door in shape.doors:
 		_add_door(root, doors, shape, door, paint)
@@ -332,25 +338,41 @@ static func _plant_roof(root: Node, shape: HouseShape) -> void:
 	var all := SurfaceTool.new()
 	all.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var material: Material
+	var places: Array = []
 	for id: String in ON_TURF:
-		var plant: Mesh = load("res://assets/plants/%s.res" % id)
-		material = plant.surface_get_material(0)
 		for i: int in ON_TURF[id][0]:
-			var at: Vector3 = on_roof.call(ground.position + ground.size * Vector2(rng.randf(), rng.randf()))
-			var arrays := plant.surface_get_arrays(0)
-			# As scenes/world/plant.gdshader has it, without any stalks left out.
-			var moves: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-			for k in moves.size():
-				moves[k].y = 0.0
-			arrays[Mesh.ARRAY_TEX_UV2] = moves
-			var one := ArrayMesh.new()
-			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			all.append_from(one, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * ON_TURF[id][1] * rng.randf_range(0.8, 1.2)), at))
+			places.append([id, ON_TURF[id][1], on_roof.call(ground.position + ground.size * Vector2(rng.randf(), rng.randf()))])
+	if not shape.bank.is_empty():
+		var around: Rect2 = shape.bank.around
+		for id: String in ON_BANK:
+			# Each kind in its own places, as it seeds itself.
+			var nests: Array[Vector2] = []
+			for i in 5:
+				nests.append(around.position + around.size * Vector2(rng.randf(), rng.randf()))
+			for i: int in ON_BANK[id][0]:
+				var there := nests[i % nests.size()] + Vector2(rng.randfn(0.0, 1.1), rng.randfn(0.0, 1.1))
+				if around.has_point(there) and not shape.bank.leaves_out.call(there):
+					places.append([id, ON_BANK[id][1], shape.skin.bend(Vector3(there.x, shape.bank.high.call(there) - 0.05, there.y))])
+	for place: Array in places:
+		var plant: Mesh = load("res://assets/plants/%s.res" % place[0])
+		material = plant.surface_get_material(0)
+		var at: Vector3 = place[2]
+		var arrays := plant.surface_get_arrays(0)
+		# As scenes/world/plant.gdshader has it, without any stalks left out.
+		var moves: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		for k in moves.size():
+			moves[k].y = 0.0
+		arrays[Mesh.ARRAY_TEX_UV2] = moves
+		var one := ArrayMesh.new()
+		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		all.append_from(one, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * place[1] * rng.randf_range(0.8, 1.2)), at))
 	var plants := _add(root, root, "Flowers", MeshInstance3D.new()) as MeshInstance3D
 	plants.mesh = all.commit()
 	plants.mesh.surface_set_material(0, material)
 	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plants.visibility_range_end = 60.0
+	if shape.plan.how("house", "roof_tree", true) == false:
+		return
 	var tree := _add(root, root, "Tree", (load(ON_TURF_TREE[0]) as PackedScene).instantiate()) as Node3D
 	var part := roof.parts[0]
 	tree.position = on_roof.call(Vector2(lerpf(part.ends.x, part.ends.y, ON_TURF_TREE[2]), part.middle + part.half * 0.3))

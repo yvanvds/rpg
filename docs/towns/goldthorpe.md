@@ -6,8 +6,9 @@ who sleeps where, what stands in the yards. A test checks that names and ages he
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **The
 middle of the town is built** (#505): all its streets, [the Pound](../design/towns.md#a-town-with-a-square), the Hall and 13 more
 houses round it, and so are the five trades of the east road (#569): the Felloes, the Drenches, the Deepmortars, the Quennells and
-the Fidgewheels. And so is the near half of the Row (#571): the Maltbys, the Swathes, the Sparrows, the Yelms and the Tillotsons, with the threshing floor.
-Nobody lives in any of them yet. The other 11 still have to come: who lives by the brook and at the track (#570), and the far end of the Row (#579). [The
+the Fidgewheels. And so is the Row: its near half (#571), the Maltbys, the Swathes, the Sparrows, the Yelms and the Tillotsons, with the threshing floor,
+and its far end (#579), the Coulters, the Mudges, Philomena Gleed, the Fitchews at the brook and the Hawtreys over it.
+Nobody lives in any of them yet. The other 6 still have to come: who lives by the brook and at the track (#570). [The
 wheat](../design/world-building.md#open-wheat) is there too (#503). These people are Claude's proposal, and
 the owner hasn't judged them yet.
 
@@ -580,6 +581,12 @@ horse.
 *The house* is at the end of the great plough stable. Duncan and Lorna sleep in what was a horse
 box. The name on the door is Blossom, and they have left it.
 
+*Round it* most of the yard is for the six. Their stable is of stone, with slates, and over each
+stall is a name, painted by somebody who can: DUMPLING, PUDDING, BARGE, NORA, THE OTHER, BISHOP. For
+the Hall it is a number. Their turnips are washed every evening, and those for the people are not.
+One of them stood in the wet clay for an afternoon once, and that is the pond now. It has the shape
+of a hoof. The dung heap is the only thing of theirs that smokes in summer.
+
 ### The Sparrows
 
 *Getting by. Reapers, and Kit, who rides for the Hall. A cottage like its neighbours, with a very
@@ -655,6 +662,12 @@ which field. **Elsie** (2) is passed on. Nan, the eldest, is at the Hall.
 *The house* is made of the earth from the hole that is now the duck pond. So house and pond are the
 same size.
 
+*Round it* is a gate that somebody gave them, and it is a good one. There is no fence. Everybody
+goes round it, and it is shut, as one shuts a gate. STEWARD, which is the crow, has a branch of his
+own with his name on it, and pays for it with what he finds: a tin lid, a copper, a spoon. The spoon
+is the Hall's. The cart for the stones was a cradle before, and is both now. One heap of stones
+is one copper, and this one isn't paid yet.
+
 ### Philomena Gleed
 
 *Poor. Gleaning. The smallest house of the town, leaning on an elder.*
@@ -668,6 +681,10 @@ again, has rung a good deal later than it used to. Nobody has thanked Mortimer, 
 *The house* was built by her husband **Jonas** for one winter. He said: next year a real one. He
 said it for thirty years, and she misses it. He died 22 years ago.
 
+*Round it* all is little, and in its place. Her ears hang in bundles on a pole between two forks, a
+bundle for each field; two of them are thicker than one can glean. She has a mill for one hand, with which two turns are a spoon. The stool is the cat's. Along the path hangs a
+string with rags, against the Steward, and he has been through it. It isn't clear which of the two.
+
 ### The Fitchews
 
 *Poor. Rats, and now and then a ferret, lent out. A burrow in the bank of the brook.*
@@ -679,6 +696,11 @@ have another smell.
 
 *The house* was dug by a badger. He asked it, he says. One can walk over the roof without noticing,
 and a voice below says good evening.
+
+*Round it* hang the tails, in tens, as that is how they are paid, and the Hall counts them too. All of
+his traps are mended, and none is set. Two ends of a pipe come out of the ground, for the ferrets to
+practise, and who puts an ear to it hears somebody coming. Along the side of the house are fourteen
+small doors. Before the big one grows mint, against the smell, and it has done well.
 
 ## Outside
 
@@ -698,6 +720,11 @@ or what he had answered. Nobody of the other farms visited after that. He died 2
 *The house* is the fifth of the nine farms. The beam over its hearth came from the same oak as the
 one in the middle of the Hall. At the back is a barn for the corn of six fields, built 39 years ago.
 It is a large barn for one.
+
+*Round it* is everything that the others had: four cows' worth of short grass, apples,
+a press, hay that is stacked before a barn with room for six times as much, and skirret, which nobody
+else grows. The cart still has its number on it, which is 5. Before the house stand the cans of who
+can't pay, with MUDGE, YELM, GLEED and DUNNOCK on them, and it isn't talked about.
 
 ### The Hindmarshes
 

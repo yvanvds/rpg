@@ -51,7 +51,7 @@ const STACKS := {
 	"": {"size": Vector2.ONE}, "fat": {"size": Vector2(1.5, 1.45), "over": 0.15}, "wide": {"size": Vector2(1.55, 1.0)}, "tall": {"size": Vector2(0.8, 0.95), "over": 0.9}, "narrow": {"size": Vector2(0.6, 0.72), "over": 0.6, "leans": 0.0},
 	"leaning": {"size": Vector2(0.85, 0.95), "over": 0.35, "leans": 3.2}, "cowl": {"size": Vector2(0.85, 0.95), "over": 0.1, "leans": 0.3}, "round": {"round": 0.58, "over": 0.1, "leans": 0.5},
 	"clay": {"round": 0.42, "over": -0.25, "leans": 1.6, "of": "clay"}, "stork": {"size": Vector2(0.9, 0.95), "over": 0.15, "leans": 0.6}, "teacup": {"round": 0.13, "over": -0.45, "leans": 2.0, "of": "clay"},
-	"barrel": {"round": 0.27, "over": 0.1, "leans": 0.9, "of": "clay"}, "turf": {"round": 0.44, "over": -0.3, "leans": 1.3, "of": "turf"},
+	"barrel": {"round": 0.27, "over": 0.1, "leans": 0.9, "of": "clay"}, "turf": {"round": 0.44, "over": -0.3, "leans": 1.3, "of": "turf"}, "pot": {"round": 0.21, "over": -0.85, "leans": 0.5, "of": "clay"},
 }
 
 ## How far before an older outer wall the plaster of a newer room is: what is on that wall comes out so far.
@@ -88,6 +88,10 @@ var _roof_of: Dictionary[HousePlan.Block, HouseRoof] = {}
 var _corners_done := {}
 ## Where bees go in and out.
 var bees: Array[Transform3D] = []
+## Of a house dug into a bank (#579): "around", the Rect2 that the bank is in, "leaves_out" (x, z) where it isn't, and "high" (x, z) how high it is. Nothing of another.
+var bank := {}
+## How many small doors stand in its walls for what lives there (HouseExtras._build_hutches()).
+var hutches := 0
 var _fine: HouseFine
 
 
@@ -794,7 +798,7 @@ func _build_stack(hearth: HousePlan.Hearth) -> void:
 		return [rings[-1], sizes[-1]]
 	if round_of > 0.0:
 		_build_round_stack(rings, sizes, tall, maxf(starts, over_front), end, round_of, style.get("of", "stone"))
-		if hearth.style in ["barrel", "turf"]:
+		if hearth.style in ["barrel", "turf", "pot"]:
 			smokes.append(skin.bend(HouseExtras.new(self).cap_chimney(hearth.style, rings[-1], round_of)))
 			return
 		smokes.append(skin.bend(rings[-1] + UP * 0.1))
@@ -1370,8 +1374,10 @@ func _close_over_older(block: HousePlan.Block) -> void:
 	_fill(Frame.new(), origin, along, out, span, low, high, holes, [], low, 0.15)
 
 
-## Who built a wall of [param block], [param hand], with what he put on that side of it: the "clad" of its room says so.
+## Who built a wall of [param block], [param hand], with what he put on that side of it: the "clad" of its room says so. And paler on the sides where the house is "pale" (#579).
 func _clad_as(block: HousePlan.Block, side: String, hand: HouseHand) -> HouseHand:
+	if side in plan.how("house", "pale", []):
+		hand = hand.paled()
 	var of: String = plan.how_all(block.id, "clad", {}).get(side, "")
 	return hand if of.is_empty() or hand.fashion == "boards" and of != "brick" else hand.clad_in(of)
 
@@ -1949,13 +1955,16 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 		all += widths[-1]
 	var gone := -wide / 2.0
 	var is_fine: bool = opening.rooms.any(_fine.is_fine)
-	if is_fine:
+	var is_hurdle: bool = opening == plan.front_door and plan.how("house", "door_leaf", "") == "hurdle"
+	if is_hurdle:
+		HouseExtras.new(self).weave_hurdle(leaf, middle, along, into, wide, opening.high)
+	elif is_fine:
 		_fine.dress_leaf(leaf, middle, along, into, wide, opening.high, LEAF, -hinge_way)
-	for one in widths if not is_fine else PackedFloat32Array():
+	for one in widths if not is_fine and not is_hurdle else PackedFloat32Array():
 		var own := wide * one / all
 		leaf.box(name, middle + along * (gone + own / 2.0) + UP * (opening.high / 2.0 + 0.004), basis, Vector3(own - 0.007, opening.high - 0.03, LEAF - 0.012 + leaf.rng.randf_range(-0.005, 0.005)), HouseSkin.SEEN, 0.0, 1, Vector2.INF, parts)
 		gone += own
-	if is_fine:
+	if is_fine or is_hurdle:
 		pass
 	elif parts == 1:
 		leaf.box(name, middle + UP * opening.high / 2.0, basis, Vector3(wide, opening.high - 0.012, LEAF * 0.5), HouseSkin.ALL, 0.5, 1)
@@ -1975,11 +1984,11 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 	# On the side of the room, also when it opens out of that.
 	var inner := into if opening.rooms[opening.into] != null else -into
 	# Ledges on the side of the room, straps of iron on the hinges, and a ring to pull it by.
-	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3] if not is_fine else []:
+	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3] if not is_fine and not is_hurdle else []:
 		across.call(name, middle + inner * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), leaf.rng.randf_range(-0.012, 0.012), Vector3(wide - 0.08, 0.16, 0.034))
-	for y: float in [0.45, opening.high - 0.45] if not is_fine else []:
+	for y: float in [0.45, opening.high - 0.45] if not is_fine and not is_hurdle else []:
 		across.call("inside/iron", middle - inner * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, 0.0, Vector3(wide * 0.72, 0.055, 0.014))
-	for side: float in [-1.0, 1.0] if not is_fine else []:
+	for side: float in [-1.0, 1.0] if not is_fine and not is_hurdle else []:
 		var at := middle + inner * side * (LEAF / 2.0 + (0.035 if side > 0.0 else 0.012)) - along * hinge_way * (half - 0.13) + UP * HANDLE
 		leaf.box("inside/iron", at, basis, Vector3(0.09, 0.2, 0.012), HouseSkin.SEEN)
 		var ring := PackedVector3Array()

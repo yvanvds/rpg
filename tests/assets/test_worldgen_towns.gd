@@ -126,6 +126,31 @@ func test_where_it_is_steep_a_little_is_dug() -> void:
 	assert_null(Towns.open(_scratch("world")))
 
 
+## A house that is half in the ground (#579): it stands that much lower, and a yard is dug before it also where the land is flat.
+func test_a_house_is_sunk_into_a_bank() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	_settings([{"house": "hobday", "at": [HAMLET.x, HAMLET.y], "faces": 90}])
+	assert_eq(_stand("world")[0], 0)
+	var before := float(_town("world").houses[0].at[1])
+	_settings([{"house": "hobday", "at": [HAMLET.x, HAMLET.y], "faces": 90, "sunk": 0.9}])
+	var built := _stand("world")
+	assert_eq(built[0], 0, built[1])
+	assert_string_contains(built[1], "is dug away")
+	assert_almost_eq(float(_town("world").houses[0].at[1]), before - 0.9, 0.3, "as it may have been dug a little already")
+	var found := _ask("world")
+	assert_lt(float(found.most), -0.5, "%s" % found)
+	assert_lt(found.over, 0.2, "no earth in its rooms")
+	for wrong: Dictionary in [{"sunk": 3.0}, {"sunk": 0.9, "over": 1.0}]:
+		_settings([{"house": "hobday", "at": [HAMLET.x, HAMLET.y], "faces": 90}.merged(wrong)])
+		built = _stand("world")
+		assert_ne(built[0], 0)
+		assert_string_contains(built[1], "\"sunk\"")
+	_settings([])
+	_stand("world")
+
+
 func test_what_it_would_stand_in_is_said() -> void:
 	if not _has_world():
 		return

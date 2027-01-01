@@ -45,6 +45,9 @@ const THINGS := {
 	"barn_table": "up", "skittles": "lies", "wall_board": "wall", "blank_sign": "up", "last_sheaf": "wall", "hop_wall": "wall", "bench_stack": "up", "wall_sickles": "wall", "straw_seam": "wall", "pigsty": "up", "riding_barrel": "up", "flails": "up",
 	"hen_course": "lies", "hat_stack": "lies", "rope_wheel": "up", "wall_collars": "wall", "drying_hats": "up", "bared_bales": "wall", "plough": "up", "oak_threshold": "lies", "wall_key": "wall",
 	"chaff": "lies", "thresh_rows": "lies", "winnow_sheet": "up",
+	# What those have who live at the far end of that, and at its brook (plot_bank.gd).
+	"team_stable": "up", "hoof_pond": "lies", "steam": "up", "turnips": "lies", "field_stones": "lies", "cradle_cart": "lies", "crow_perch": "up", "lone_gate": "up", "duck_house": "up",
+	"ear_bundles": "up", "hand_mill": "lies", "cat_stool": "up", "tail_line": "up", "traps": "lies", "drainpipe": "lies", "named_cans": "up", "numbered_cart": "lies", "pomace": "lies",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
@@ -953,7 +956,7 @@ func _hut(how: Dictionary) -> void:
 	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025, UP, true)
 	solid(Vector3(0, 0.95, 0), Vector3(half.x * 2.0 + 0.1, 2.3, half.y * 2.0 + 0.1))
 	# The book for the opinions, the pen, and the basket for the eggs.
-	box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12))
+	tint(Color(0.36, 0.16, 0.1), func() -> void: box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12)))
 	tint(PAPER, func() -> void: box(MATTE, Vector3(0.28, 1.06, half.y + 0.06), Vector3(0.34, 0.035, 0.24), Basis(UP, -0.12)))
 	_woven(Vector3(-0.42, 1.02, half.y + 0.05), 0.3, 0.13)
 	_fill("eggs", Vector3(-0.42, 1.14, half.y + 0.05), 0.13)

@@ -170,6 +170,15 @@ func keep(outside: float, inside: float) -> void:
 	inner = "clay" if walls in HouseStuff.COVERS and inside < LIMED else "limewash"
 
 
+## The same hand on a side for which too little of the ochre was left (#579).
+func paled() -> RefCounted:
+	var hand := clad_in("")
+	for what: String in ["fashion", "walls", "tar", "posts", "braces", "rail", "rails"]:
+		hand.set(what, get(what))
+	hand.wash *= 0.12
+	return hand
+
+
 ## So much ochre is in the wash of the part, where the town has it: [param much] of the whole house, and a little more or less than in the wall beside it.
 func colour(much: float) -> void:
 	if lime == "ochre":

@@ -1482,3 +1482,65 @@ func test_a_porch_in_the_colours_of_the_hall_is_grey_and_gold() -> void:
 	for name: String in ["outside/grey", "outside/gold"]:
 		assert_eq([plain.skin.surfaces.has(name), painted.skin.surfaces.has(name)], [false, true], name)
 	assert_lt(painted.skin.surfaces["outside/timber"].vertices.size(), plain.skin.surfaces["outside/timber"].vertices.size(), "its timber has been painted, and that of the house not")
+
+
+# What the houses of the far end of the Row brought (#579).
+
+
+func _leaf_of(shape: HouseShape) -> HouseSkin:
+	for door: Dictionary in shape.doors:
+		if door.opening == shape.plan.front_door:
+			return door.skin
+	return null
+
+
+func test_a_front_door_is_a_hurdle_or_of_two_halves() -> void:
+	var of := func(built: Dictionary) -> HouseSkin: return _leaf_of(HouseShape.new(HousePlan.of(SMALL, SEED, {"house": built}), SEED))
+	var plain: HouseSkin = of.call({})
+	assert_false(plain.surfaces.has("inside/reed"))
+	assert_true((of.call({"door_leaf": "hurdle"}) as HouseSkin).surfaces.has("inside/reed"), "stuffed with straw")
+	var halves: HouseSkin = of.call({"halves": true})
+	assert_gt(halves.surfaces["inside/iron"].vertices.size(), plain.surfaces["inside/iron"].vertices.size(), "where it is cut, and its bolt")
+
+
+func test_a_pot_is_a_chimney() -> void:
+	var of := func(style: String) -> HouseShape: return HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"chimney": style}}), SEED)
+	var shape: HouseShape = of.call("pot")
+	assert_gt(_top_of(shape, "outside/clay"), _top_of(of.call("narrow"), "outside/clay"), "of clay, on the roof")
+	assert_gt(shape.smokes[-1].y, _top_of(shape, "outside/clay") - 0.25, "the smoke comes out of it")
+
+
+func test_a_ridge_goes_up_and_down_like_a_hill() -> void:
+	var spread := func(built: Dictionary) -> float:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"long": 8.0}.merged(built)}), SEED)
+		var block: HousePlan.Block = shape.plan.blocks[0]
+		var roof: HouseRoof = shape._roof_of[block]
+		var heights := []
+		for i in 13:
+			heights.append(roof.top(Vector2(lerpf(block.rect.position.x + 0.8, block.rect.end.x - 0.8, i / 12.0), block.rect.get_center().y)))
+		return heights.max() - heights.min()
+	assert_gt(spread.call({"hills": 0.4}), spread.call({}) + 0.08)
+
+
+## A house dug into a bank has earth up to its roof on those sides, and none before its door. One walks up over it, and where the house stands in the world it doesn't count as the house.
+func test_a_bank_stands_against_a_house_that_was_dug_into_it() -> void:
+	var history: Array[Dictionary] = [SMALL[0]]
+	var plan := HousePlan.of(history, SEED, {"house": {"banked": ["back", "left"], "roof_tree": false}, "room": {"walls": 2.0, "pitch": 0.8}})
+	assert_eq(plan.problem, "")
+	var shape := HouseShape.new(plan, SEED)
+	var walls: Rect2 = plan.blocks[0].outer()
+	var behind := Vector2(walls.get_center().x, walls.position.y - 0.4)
+	var before := Vector2(walls.get_center().x, walls.end.y + 1.0)
+	assert_false(shape.bank.leaves_out.call(behind))
+	assert_gt(shape.bank.high.call(behind), 1.4, "as high as the eaves")
+	assert_true(shape.bank.leaves_out.call(before), "one gets to the door")
+	assert_lt(shape.bank.high.call(behind - Vector2(0, 3.0)), shape.bank.high.call(behind) - 1.5, "and it goes down to the land")
+	assert_gt((shape.bank.solid as PackedVector3Array).size(), 100)
+	assert_eq(HouseShape.new(HousePlan.of(SMALL, SEED), SEED).bank, {})
+
+
+func test_hutches_stand_beside_the_door_and_not_before_it() -> void:
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "lean_to", "years_ago": 9, "side": "right", "against": "room", "rooms": [{"id": "pen", "name": "the pen", "floor": 0, "use": "animals"}]}]
+	var plan := HousePlan.of(history, SEED, {"pen": {"hutches": 9}})
+	assert_eq(plan.problem, "")
+	assert_eq(HouseShape.new(plan, SEED).hutches, 9)

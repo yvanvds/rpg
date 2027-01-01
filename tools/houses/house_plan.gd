@@ -475,6 +475,11 @@ func _split_floors() -> void:
 		_steps.insert(i + 1, above)
 
 
+## The sides on which the bank that it was dug into stands against it up to its roof (#579).
+func banked() -> Array[String]:
+	return Array(how("house", "banked", []), TYPE_STRING, "", null)
+
+
 ## What is said of the room [param id] about [param what], or [param usual].
 func how(id: String, what: String, usual: Variant) -> Variant:
 	return built.get(id, {}).get(what, usual)
@@ -1581,7 +1586,7 @@ func _open_ways() -> void:
 				return
 			if step.kind == "lean_to" and one.use in ["work", "store", "animals"] and how(one.id, "out", null) == null:
 				_open_back(one)
-			elif step.kind == "shed" or one.use == "animals":
+			elif step.kind == "shed" or one.use == "animals" and (step.kind != "lean_to" or how(one.id, "out", []).is_empty()):
 				_open_out(one)
 			if step.kind == "porch_room":
 				front_door = _add_opening("door", one, null, step.side, one.rect.get_center().x, _door)

@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_clock.gd"
+extends "res://tools/plots/plot_bank.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.
@@ -17,6 +17,8 @@ const KINDS := {
 	"wheels": {"high": 0.95, "thick": 0.12, "stops": true}, "dry_wall": {"high": 0.9, "thick": 0.44, "stops": true}, "hands": {"high": 0.55, "thick": 0.05, "stops": true},
 	# Of the Row (#571).
 	"bales": {"high": 0.8, "thick": 0.56, "stops": true}, "leaning": {"high": 1.0, "thick": 0.3, "stops": true},
+	# Of the far end of the Row (#579).
+	"trunks": {"high": 0.92, "thick": 0.26, "stops": true},
 }
 ## And of gates.
 const GATES := {"wattle": true, "pickets": true, "boards": true, "bars": true, "iron": true, "gap": false}
@@ -242,7 +244,10 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 	var count := maxi(1, ceili(track.long / 0.6))
 	var long := track.long / count
 	for i in count:
-		var s := (i + 0.5) * long
+		# It stays within the leaves at its ends, where a gate is.
+		var from := i * long + (0.12 if i == 0 else -0.1)
+		var to := (i + 1) * long - (0.12 if i == count - 1 else -0.1)
+		var s := (from + to) / 2.0
 		var at := track.at(s)
 		var flat := _flat3(track.way(s))
 		var now := _hedge_is(at, high, thick, uneven)
@@ -252,7 +257,7 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 				foot = float(hole[2])
 		var top := now.y - 0.07 - 0.12 * float(uneven > 0.12)
 		if top > foot:
-			dark(_on(at, (top + foot) / 2.0), Vector3(long + 0.2, top - foot, maxf(now.x * 2.0 - 0.2, 0.2)), Basis(flat, UP, flat.cross(UP)))
+			dark(_on(at, (top + foot) / 2.0), Vector3(maxf(to - from, 0.1), top - foot, maxf(now.x * 2.0 - 0.2, 0.2)), Basis(flat, UP, flat.cross(UP)))
 	leaves(ceili(track.long * (2.0 * high + thick) * many), func() -> Array:
 		var there := _on_hedge(track, high, thick, uneven)
 		for i in 6:
@@ -437,7 +442,7 @@ func _edge_hoops(track: Track, high: float, _how: Dictionary) -> void:
 
 
 ## Sticks and a string, that was a bit too long.
-func _edge_string(track: Track, high: float, _how: Dictionary) -> void:
+func _edge_string(track: Track, high: float, how: Dictionary) -> void:
 	var line := track.points
 	var tops := PackedVector3Array()
 	for at in line:
@@ -446,12 +451,54 @@ func _edge_string(track: Track, high: float, _how: Dictionary) -> void:
 		solid_round(_on(at), 0.06, high)
 		ring("plot/rope_thin", tops[-1], 0.022, 0.006)
 	for i in line.size() - 1:
-		rope(tops[i], tops[i + 1], 0.0065, rng.randf_range(0.1, 0.34), "plot/rope_thin")
+		var sags := rng.randf_range(0.1, 0.34)
+		rope(tops[i], tops[i + 1], 0.0065, sags, "plot/rope_thin")
+		if how.get("rags", false):
+			_rags(tops[i], tops[i + 1], sags)
 	# What was over of it.
 	var tail := PackedVector3Array([tops[-1]])
 	for i in 7:
 		tail.append(_on(line[-1] + Vector2(0.07 * i + off(0.05), 0.12 * sin(i * 1.7)), maxf(high * (0.75 - 0.3 * i), 0.01)))
 	pole("plot/rope_thin", tail, [0.0065, 0.0065], 4, false)
+
+
+## Rags on a string that goes from [param from] to [param to] and [param sags]: of everything that was worn in a house for fifty years, each as long as it still was.
+func _rags(from: Vector3, to: Vector3, sags: float) -> void:
+	var along := (to - from).normalized()
+	var s := rng.randf_range(0.12, 0.3)
+	var long := from.distance_to(to)
+	while s < long - 0.1:
+		var t := s / long
+		var top := from.lerp(to, t) + Vector3.DOWN * sags * 4.0 * t * (1.0 - t)
+		var down := rng.randf_range(0.13, 0.36)
+		var wide := rng.randf_range(0.035, 0.09)
+		var folds := rng.randf() * 9.0
+		var color: Color = [Color(0.5, 0.2, 0.15), Color(0.72, 0.67, 0.55), Color(0.27, 0.33, 0.4), Color(0.6, 0.45, 0.22), Color(0.36, 0.4, 0.29), Color(0.55, 0.38, 0.36)][rng.randi() % 6]
+		cloth(func(u: float, v: float) -> Vector4:
+			var at := top + along * ((u - 0.5) * wide * (0.35 + 0.9 * v)) + Vector3.DOWN * v * down * (1.0 - 0.16 * absf(sin(u * 5.0 + folds))) + along.cross(UP) * 0.014 * sin(v * 6.0 + u * 7.0 + folds)
+			return Vector4(at.x, at.y, at.z, 0.11 * v), 3, 5, color)
+		ring("plot/rope_thin", top, 0.012, 0.006, along)
+		s += rng.randf_range(0.14, 0.52)
+
+
+## One trunk after another, as thick as a leg and peeled by who rubbed against it, on forks that are as thick: who leans on it weighs as much as a house.
+func _edge_trunks(track: Track, high: float, _how: Dictionary) -> void:
+	var at := track.marks(2.6, 4.4, rng)
+	for i in at.size():
+		var top := _lean(track, at[i], high - 0.12)
+		stick(_on(track.at(at[i]), -0.6), top, 0.115, 0.1, BARK, 10)
+		for side: float in [-1.0, 1.0]:
+			stick(top - UP * 0.1, top + _flat3(track.aside(at[i])) * side * 0.17 + UP * rng.randf_range(0.22, 0.34), 0.055, 0.04, BARK, 7)
+	for i in at.size() - 1:
+		# The thin end of one lies on the thick one of the next.
+		var a := _lean(track, at[i] - rng.randf_range(0.15, 0.5), high + off(0.03))
+		var b := _lean(track, at[i + 1] + rng.randf_range(0.1, 0.4), high + 0.06 + off(0.05))
+		var middle := a.lerp(b, 0.5) + Vector3.DOWN * rng.randf_range(0.02, 0.09) + _flat3(track.aside(at[i])) * off(0.07)
+		pole(TIMBER, PackedVector3Array([a, a.lerp(middle, 0.5) + off3(0.018), middle, middle.lerp(b, 0.5) + off3(0.018), b]), [0.105, 0.1, 0.092, 0.084, 0.072], 11)
+		for k in 2:
+			var t := rng.randf_range(0.15, 0.85)
+			var aside := (_flat3(track.aside(at[i])) * (1.0 if k else -1.0) + UP * off(0.6)).normalized()
+			pole(TIMBER, PackedVector3Array([a.lerp(b, t) + aside * 0.07, a.lerp(b, t) + aside * rng.randf_range(0.11, 0.15)]), [0.034, 0.026], 7)
 
 
 ## For a man who doesn't see much, with knots that say how far he is.

@@ -77,6 +77,7 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
 - **By who has a trade** (#569): `wheels` on end and half in the ground, each tied to the next; a `dry_wall`, without mortar and without a stone that moves, level along its top; and the `hands` of clocks on a rail.
   `rails` can be `chewed`, where horses have stood and waited, and of `pickets` one board can hang on a single nail, so many metres along (`aside`), for who doesn't use the gate.
 - **Of what was there** (#571): `bales` of straw, which stand otherwise each week, and hurdles that are `leaning`, each on the last one.
+- **By who works with what is heavy, or has nothing** (#579): `trunks`, as thick as a leg, on forks, which horses can rub against; and a `string` with `rags` on it.
 
 It follows the ground, step by step, and goes into it.
 
@@ -90,7 +91,7 @@ Asked for by the owner on 2026-12-31 (#547): "there is a lot of fences here".
   On land where beasts graze (#548), `rough` is the share of it, 0 to 1, that they leave: it stands in tufts of all sizes, as high as elsewhere.
   The fields stay off that land, and the edge doesn't count for them then. So a rail can go on to the fence of a field.
 - **A yard and a field have one fence between them.** Where the edges of a plot close it off all round, as the Brindles' hedge does, `build_fields.py` lets the fence of the field stop and go over to it. Elsewhere the fence of the field is the one at the back of the yard.
-- **Closed off all round are only** the Brindles' yard (eleven cows), the museum, its number 14 and the Mallorys' cabbages (two hundred ducks).
+- **Closed off all round are only** the Brindles' yard (eleven cows), the museum, its number 14, the Mallorys' cabbages (two hundred ducks), and Hawtrey's (#579), whose hedge is the last one of Goldthorpe: that is what one should see.
 
 | Whose | What stands there still, and why |
 |---|---|
@@ -257,6 +258,17 @@ Where the reapers of Goldthorpe live (#571) nothing was bought to stand in a yar
 
 **No yard has all that it could have.** What lies about says what somebody does; a third thing of the same kind says nothing more.
 
+### The far end of the Row
+
+Who lives there, at the brook and over it (#579) is as poor, each in another way. Their things are in `tools/plots/plot_bank.gd`.
+
+- **Who ploughs**: in a `team_stable` each horse has a stall as wide as she is, with her name over it. The horses are out: no beast is placed yet. A `hoof_pond` is the print of one of them, full of water. `turnips` are `washed` for the horses and not for the people.
+  `steam` rises from a dung heap: a lot before the sun is on it, a little by day (`scripts/world/warm_heap.gd`).
+- **Who has nothing**: `field_stones` by the cart, a `cradle_cart` made of a cradle, a `duck_house` of a cask. A `lone_gate` is shut, with no fence on either side. A `crow_perch` has the crow's name on it, and what he brought.
+- **Who gleans**: `ear_bundles`, a `hand_mill` and a `cat_stool`, each small, and each in its place.
+- **Who catches rats**: a `tail_line` with tails in tens, `traps` that are mended and not set, and a `drainpipe` that goes into the ground here and comes out there.
+- **Who has the last farm**: `named_cans` for who can't pay, a `numbered_cart` from when the farms had a number, and `pomace` by the press.
+
 ## Over the water
 
 A town on a lake (#500, Reedby) has yards of planks. What is new for that is in `tools/plots/plot_lake.gd`:
@@ -321,9 +333,9 @@ A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it 
 
 ## What grows
 
-Besides the wild flowers and the crops there are thirteen plants for gardens, by
+Besides the wild flowers and the crops there are fourteen plants for gardens, by
 `tools/generate_garden_plants.gd`: onion, leek, borage, marrow, thyme, marjoram, mint, sage, strawberry, chives,
-sweet pea, caraway and garden rose. Each has a light form for farther away than 13 m, and is gone at 75 m.
+sweet pea, caraway, garden rose and turnip. Each has a light form for farther away than 13 m, and is gone at 75 m.
 
 **No two plants are quite the same green** (asked for by the owner on 2026-12-31). `Plot.tone_at()` gives each a tone by its place: neighbours,
 which share soil and water, are much alike, each differs a little from the next, and one in twenty is drying up. It is the 4th
@@ -391,7 +403,7 @@ godot scenes/debug/house_look.tscn -- --house lap_trial --at gate      # or --at
 
 ## What it costs
 
-11,000 to 339,000 triangles for a whole plot, and 530,000 for the one of the mansion, with its 902 plants. Most of them are in walls and rows of barrels, with coarser meshes for farther away. All that
+11,000 to 345,000 triangles for a whole plot, and 530,000 for the one of the mansion, with its 902 plants. Most of them are in walls and rows of barrels, with coarser meshes for farther away. All that
 is of one kind is one mesh, so a plot takes 10 to 30 draws, and one for each kind of plant in each square of 7 m.
 Low things are gone from 62 m on, and what is thinner than a pixel from 34 m: from there it would only flicker.
 
