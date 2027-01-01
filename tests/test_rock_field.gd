@@ -84,6 +84,7 @@ func test_one_cannot_walk_through_a_block_the_size_of_a_house() -> void:
 func test_one_does_not_get_stuck_and_walks_over_a_pebble() -> void:
 	var middle := (TOUCHING[0] + TOUCHING[1]) / 2.0
 	var came := await _run_north(middle + Vector3(0, 0.1, 5), 120)
+	assert_gt(came.z, middle.z, "not up between two that touch")
 	var back := await _run_north(came, 60, PI)
 	assert_gt(back.z, came.z + 2.0, "and back from between two that touch")
 	came = await _run_north(PEBBLE + Vector3(0, 0.1, 3), 90)

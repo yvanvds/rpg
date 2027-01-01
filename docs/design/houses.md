@@ -447,7 +447,8 @@ Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained n
 ## What is tested
 
 - **The game** ([`test_house.gd`](../../tests/test_house.gd), [`test_house_gnome.gd`](../../tests/test_house_gnome.gd)): the real player, as the tallest elf and as a gnome, goes in at the front door,
-  through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls.
+  through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls. They also go up the
+  stair looking 15 and 45 degrees aside, along its walls (#554).
 - **The family** ([`test_house_walk.gd`](../../tests/test_house_walk.gd)): the same walk through the Tunstalls', with a stair outside, a gallery and a door of two leaves. **After a change to the
   houses, walk through all of them by hand**, which takes some minutes: `RPG_WALK_HOUSES=all godot --headless -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/test_house_walk.gd -gexit`.
 - **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on small histories of its own: the same house

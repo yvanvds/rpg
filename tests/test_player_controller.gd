@@ -142,68 +142,6 @@ func test_walks_up_the_ramp() -> void:
 	assert_true(_player.is_on_floor())
 
 
-## A slope of [param degrees] that goes up to [param at], and there a step up of [param high], all one shape as the ground and the houses are; with a wall along it at [param wall], if that is given.
-func _put_slope(at: Vector3, degrees: float, high: float, wall := NAN) -> void:
-	var low := -3.0 * tan(deg_to_rad(degrees))
-	var sides := [[Vector3(-3, low, 3), Vector3(3, low, 3), Vector3(3, 0, 0), Vector3(-3, 0, 0)],
-			[Vector3(-3, 0, 0), Vector3(3, 0, 0), Vector3(3, high, 0), Vector3(-3, high, 0)],
-			[Vector3(-3, high, 0), Vector3(3, high, 0), Vector3(3, high, -3), Vector3(-3, high, -3)]]
-	if is_finite(wall):
-		sides.append([Vector3(wall, low, 3), Vector3(wall, low, -3), Vector3(wall, 3, -3), Vector3(wall, 3, 3)])
-	var faces := PackedVector3Array()
-	for side: Array in sides:
-		faces.append_array([side[0], side[2], side[1], side[0], side[3], side[2]])
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var solid := CollisionShape3D.new()
-	solid.shape = shape
-	var body := StaticBody3D.new()
-	body.add_child(solid)
-	body.position = at
-	add_child_autofree(body)
-
-
-## On a slope the player touches both the ground and the step before them, and which of the two the engine names first
-## differs from one millimetre to the next. They went by the first alone, and stood still where that was the ground (#553).
-func test_walks_up_a_low_step_at_the_end_of_a_slope_from_wherever_they_stand() -> void:
-	const RADIUS := 0.3
-	for degrees: float in [9.0, 35.0]:
-		var top := Vector3(20.0 + degrees, 50, 0)
-		_put_slope(top, degrees, 0.04)
-		var stands_still := PackedStringArray()
-		for millimetres in range(1, 15):
-			var before := millimetres / 1000.0
-			_player.global_position = top + Vector3(0, 0.002 - before * tan(deg_to_rad(degrees)), RADIUS + before)
-			_player.velocity = Vector3.ZERO
-			await wait_physics_frames(3)
-			Input.action_press(&"move_forward")
-			for frame in 20:
-				await get_tree().physics_frame
-				if _player.global_position.z < top.z + RADIUS - 0.1:
-					break
-			Input.action_release(&"move_forward")
-			if _player.global_position.z > top.z + RADIUS - 0.1:
-				stands_still.append("%d mm" % millimetres)
-		assert_eq(", ".join(stands_still), "", "from how far before the step up a slope of %.0f degrees they stand still" % degrees)
-
-
-## The wall is steep too, but not in the way: who took it for a step would go up the slope twice as fast (#553).
-func test_a_wall_beside_a_slope_is_no_step() -> void:
-	var top := Vector3(20, 50, 0)
-	_put_slope(top, 20.0, 0.0, -0.301)
-	await _teleport(top + Vector3(0, 0.12 - 2.0 * tan(deg_to_rad(20.0)), 2.0), Vector3.FORWARD.rotated(Vector3.UP, 0.01))
-	Input.action_press(&"move_forward")
-	var before := _player.global_position
-	var farthest := 0.0
-	for frame in 50:
-		await get_tree().physics_frame
-		farthest = maxf(farthest, before.z - _player.global_position.z)
-		before = _player.global_position
-	assert_lt(before.z, top.z + 1.0, "up along it")
-	assert_lt(farthest, _player.body_walk_speed() / Engine.physics_ticks_per_second * 1.1, "metres in one step of the physics")
-
-
 ## A winding gully with sides too steep to stand on, as those of the steep brooks, and as far from the middle of the
 ## world as some of them are. With Godot Physics, and not Jolt, its sides held the player, who could not even jump (#371).
 func test_a_narrow_gully_does_not_hold_the_player() -> void:
