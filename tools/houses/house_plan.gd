@@ -858,12 +858,13 @@ func _go_on_up(hearth: Hearth) -> void:
 
 ## A chimney has a breast in every other room that it goes through too, or it would hang there out of the roof (#541): where the low wall under the roof stands right before that of the room below, on the
 ## second floor over its hearth, and in the upper room of a wing. There it is as wide as below, and so deep that the chimney, which goes to the ridge, is in it (HouseShape.loose_flues looks whether it is).
+## A sham hearth has none (#576): its chimney only begins over the highest ceiling.
 func _take_flues() -> void:
 	const BEFORE_LOW := 0.26
 	const EACH_FLOOR := 0.14
 	const LEAST := 0.25
 	for hearth in hearths:
-		for one in rooms if hearth.has_stack else []:
+		for one in rooms if hearth.has_stack and not hearth.is_sham else []:
 			var up := one.floor_number - hearth.room.floor_number
 			if up < 1 or one.block != hearth.room.block or one.is_bare or one.taken.any(func(taken: Rect2) -> bool: return hearth.rect.grow(0.05).encloses(taken)):
 				continue
