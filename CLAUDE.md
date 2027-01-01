@@ -79,6 +79,9 @@ measurable criteria pass (#280).
   flicker only when a film shows it. An issue can ask for more when the result
   would change a decision.
 - **It reports what is still visibly wrong in play**, in the PR.
+- **The owner writes down faults while playing** (F2), with the place and a
+  picture: `tools/playtest_notes.py` lists the open notes, and `--done ID`
+  removes one that is handled ([Playtest notes](docs/design/playtest-notes.md)).
 - **The owner judges new looks**, and gets an early look: once the first version
   works, make a short film, send its path to the orchestrator (`SendMessage` to
   `main`), and carry on without waiting. Do the tests and docs before the
@@ -317,7 +320,8 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   | Gate 2, or both gates in one command | 7.9 GB | 8G |
   | The same, with the tests of `worldgen` and `world_walk` | 14.1 GB | 15G |
   | Gate 1 alone | 6.5 GB | 7G |
-  | One render, film or timing in Godot | 3.4 GB (97 %) | 3G |
+  | One render, film or timing of a small scene in Godot | 3.4 GB (97 %) | 3G |
+  | The same of the built world, at 2560 x 1440 | 6.8 GB | 7G |
   | One or a few GUT scripts | 2.3 GB (97 %) | 2G; 5G for the worldgen tools |
   | `godot --headless --import` | 3.0 GB | 3G |
   | `build_detailed_props.py` | 6.5 GB | 7G |
