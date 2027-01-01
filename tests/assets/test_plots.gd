@@ -415,6 +415,20 @@ func test_the_check_finds_a_place_in_the_house() -> void:
 		assert_false("the place gate" in found)
 
 
+## A sign hangs over the door or beside it, and not where one walks in (#574).
+func test_the_check_finds_a_sign_in_the_doorway() -> void:
+	var house: House = (load("res://assets/houses/sallow.scn") as PackedScene).instantiate()
+	var front := house.doors().filter(func(one: HouseDoor) -> bool: return "" in one.leads and one.position.y < 1.5 and absf(one.way.z) > 0.9 and one.position.z > 0.0)
+	assert_gt(front.size(), 0, "it has a door at the front")
+	var middle: Vector3 = front[0].position + front[0].basis * Vector3(front[0].size.x / 2.0, 0, 0)
+	house.free()
+	# The bag hangs 0.9 m down from its bracket.
+	for case: Array in [[0.0, 2.4, true], [0.0, 3.9, false], [1.5, 2.4, false]]:
+		var plot := {"household": "madder", "house": "sallow", "things": [{"thing": "nosebag", "at": [middle.x + case[0], middle.z + 0.1], "faces": 0, "up": middle.y + case[1]}]}
+		var found := "; ".join(CheckPlots.measure(plot, 0.0)[1])
+		assert_eq("nosebag at" in found and "hangs in the way of the door" in found, case[2], "%.1f m aside, %.1f m up: %s" % [case[0], case[1], found])
+
+
 ## A tree stands in no wall, and none of its boughs comes into a room (#573). It may grow against the wall, and one beside the house is no matter.
 func test_the_check_finds_a_tree_in_the_house() -> void:
 	var house: House = (load("res://assets/houses/sallow.scn") as PackedScene).instantiate()

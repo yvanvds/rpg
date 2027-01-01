@@ -6,6 +6,7 @@ extends SceneTree
 ##     godot --headless -s tools/plots/check_plots.gd -- --only brindle --slope 8  # one, on steeper land
 
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
+const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HOUSE := "res://assets/houses/%s.scn"
@@ -17,6 +18,8 @@ const LEANS := 0.2
 ## Room before a door, and how much two things may be in each other.
 const BEFORE_DOOR := 0.95
 const IN_OTHER := 0.06
+## What hangs on the wall before a door is at least so high over its sill: the tallest elf, 2.44 m, walks in under it.
+const HEAD_ROOM := 2.5
 ## A deck may lie before a door, and be this much higher than its sill: one steps up. A door that opens outwards has to go over it.
 const STEPS_UP := 0.3
 const SWINGS_OVER := 0.05
@@ -82,6 +85,11 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			for one in builder.placed:
 				if one.solids.any(func(solid: Dictionary) -> bool: return not _is_floor(one, solid, door.position.y + STEPS_UP) and _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
+			# What a wall bears is not solid (#574).
+			var way_in := AABB(free.position, Vector3(free.size.x, HEAD_ROOM, free.size.z))
+			for one in things:
+				if PlotEdges.THINGS[one.thing] == "wall" and ((one.at as Transform3D) * (one.seen as AABB)).intersects(way_in):
+					problems.append("%s at %s hangs in the way of the door of %s" % [one.thing, _where(one), " and ".join(door.leads)])
 			if door.leads[1] != "":
 				continue
 			# One that opens to the outside (#542) needs its room there.

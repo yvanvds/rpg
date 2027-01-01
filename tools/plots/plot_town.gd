@@ -667,7 +667,7 @@ func _left_boot(how: Dictionary) -> void:
 			solid(Vector3(0, 0.22 * size, 0), Vector3(0.14, 0.44, 0.3) * size)
 
 
-## The sign of a shoemaker: the largest boot that he ever made, over his door.
+## The sign of a shoemaker: the largest boot that he ever made, at his door.
 func _boot_sign(how: Dictionary) -> void:
 	_left_boot({"hangs": true, "size": how.get("size", 2.1), "color": how.get("color", "#6a4022")})
 
