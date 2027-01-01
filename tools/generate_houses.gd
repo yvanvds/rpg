@@ -235,9 +235,13 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 		turns.position = vane.at
 		turns.mesh = _mesh(vane.skin, "outside/")
 	for one in shape.signs:
-		_add_sign(root, one)
+		if not one.has("is_cut"):
+			_add_sign(root, one)
 	if shape.plan.hands[0].roof == "turf":
 		_plant_roof(root, shape)
+	for at in shape.bees:
+		var bees := _add(root, root, "Bees", Bees.new()) as Bees
+		bees.transform = Transform3D(at.basis, shape.skin.bend(at.origin))
 	var smoke := _add(root, root, "Smoke", Node3D.new())
 	for at in shape.smokes:
 		var puffs := _add(root, smoke, "Puffs", MeshInstance3D.new()) as MeshInstance3D
@@ -363,6 +367,8 @@ static func _outline(shape: HouseShape, rect: Rect2, y: float) -> PackedVector2A
 
 ## A place on the floor of [param room] that is in nobody's way, as near to its middle as there is.
 static func _free_place(room: HousePlan.Room) -> Vector2:
+	if room.middle.is_finite():
+		return room.middle
 	var best := room.rect.get_center()
 	var far := INF
 	for i in range(1, 12):

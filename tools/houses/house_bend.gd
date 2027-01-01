@@ -127,6 +127,8 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		elif is_x and block.parent == plan.blocks[0] and plan.builder(block).roof in ["slate", "reed"]:
 			_slates_at[1 if way > 0.0 else 0] = edge
 			_over = func(place: Vector2) -> float: return plan.blocks[0].slope(place) - 0.25
+	for one in plan.turns:
+		_hinges.append({"is_x": one.is_x, "way": one.way, "at": one.at, "middle": 0.0, "deep": 10.0, "turns": one.turns, "far": 0.0, "sinks": 0.0, "rises": 0.0, "plate": 99.0})
 	if not plan.blocks[0].raised or _round > 0.0:
 		return
 	levels = Vector2(HousePlan.floor_y(1) - HousePlan.BOARDS, HousePlan.floor_y(1) - 0.01)

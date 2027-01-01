@@ -107,6 +107,25 @@ func test_in_a_house_they_have_all_but_the_lists() -> void:
 	assert_eq(light.light_cull_mask, 0xFFFFFFFF, "and it lights all that it did")
 
 
+## To the renderer the walls of a plot are one thing, within reach of every fire in its house (#504).
+func test_what_lies_round_a_house_is_in_no_shadow_of_its_fires() -> void:
+	var plot := Plot.new()
+	plot.plants = [{"plant": "leek", "places": PackedFloat32Array([1, 0, 2, 0, 1])}]
+	var walls := MeshInstance3D.new()
+	walls.mesh = BoxMesh.new()
+	plot.add_child(walls)
+	add_child_autofree(plot)
+	var fire := HearthFire.new()
+	add_child_autofree(fire)
+	var lantern := Lantern.new()
+	add_child_autofree(lantern)
+	var all := plot.find_children("*", "GeometryInstance3D", true, false)
+	assert_gt(all.size(), 1)
+	for node: GeometryInstance3D in all:
+		assert_eq(node.layers & (fire.get_node(^"Light") as Light3D).shadow_caster_mask, 0, "%s and a hearth" % node.name)
+		assert_ne(node.layers & lantern.light.shadow_caster_mask, 0, "%s and who walks there with a lantern" % node.name)
+
+
 func test_in_the_open_they_have_what_is_near() -> void:
 	var lantern := Lantern.new()
 	add_child_autofree(lantern)

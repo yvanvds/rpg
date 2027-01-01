@@ -105,6 +105,7 @@ A gate is `at` a place on the line, `wide` at least 1.2 m, so that the camera co
 `wattle`, `pickets`, `boards`, `bars`, `iron`, or `gap` for an opening alone. It works as the doors of a
 house do, and turns towards the house. `open`: people left it so. `closes_after`: it closes by itself after
 so many seconds, when nobody stands in it. `lantern`: one that is lit at dusk.
+`two`: two leaves, and `piers`: a pier of stone at each side ([Round a grand house](#round-a-grand-house)).
 
 ## The things
 
@@ -197,6 +198,21 @@ so that one can draw water.
 - **What they cost** is less than one can measure: on the green of Honeywell (68 hives in the world, 7 awake) and between the Hobdays' (30 awake), a frame takes the graphics card as long with them as without, within 0.2 ms, on Medium at
   1920 x 1080 and with the owner's effects at 2560 x 1440 (RTX 5070 laptop, 2026-12-31). On Medium the card was at work for only 70 % of the time, so that is a rough guide.
 
+## Round a grand house
+
+The Gildersleeves' mansion (#504) has a forecourt, a formal garden, stables, and behind it still a farmyard with a sty. What is new for that is in `tools/plots/plot_grand.gd`:
+
+- **A gate for carriages**: `two` leaves that one opens one by one, `piers` of cut stone with a ball on each, and with `lantern` a lamp on an iron arm on each pier.
+- **Railings on a wall**: `wall` says how high the bricks under them are. One sees the front through them from the road.
+- **`"gravel": "white"`** for a whole plot: crushed pale stone, which somebody brought there. At dusk it still shows the way to the door.
+- **A `stable`** for as many horses as it has `boxes`, under one roof of slate, with `names` on brass beside the doors and `shoes` over how many of them the iron of a winner hangs. Both halves of each door stand open, and one can go in. Where the
+  land falls off along the row, a ramp goes up to each door, since a horse doesn't take steps.
+- **`yew`**, clipped to a `shape` (`cone`, `egg`, `drum` or `tiers`), no two the same size, and what stands between them: a `dovecote`, a `horse_pump`, a `mounting_block`, a `chair`.
+
+One sees the mansion over the wheat, so its stables, its dovecote and its gate are there from as far as the *Punctual* is (`"far": 480`).
+
+**What is formal nearly holds**, as in the front of the house: the beds of the garden lie in pairs, and of each pair one is a little longer, or its yew is a third higher. Behind the house nothing is in pairs.
+
 ## Over the water
 
 A town on a lake (#500, Reedby) has yards of planks. What is new for that is in `tools/plots/plot_lake.gd`:
@@ -282,12 +298,16 @@ down into the lower; where they are too short for the slope, it leans with that.
 
 ## What it costs
 
-11,000 to 339,000 triangles for a whole plot, most of them in walls and rows of barrels, with coarser meshes for farther away. All that
+11,000 to 339,000 triangles for a whole plot, and 530,000 for the one of the mansion, with its 902 plants. Most of them are in walls and rows of barrels, with coarser meshes for farther away. All that
 is of one kind is one mesh, so a plot takes 10 to 30 draws, and one for each kind of plant in each square of 7 m.
 Low things are gone from 62 m on, and what is thinner than a pixel from 34 m: from there it would only flicker.
 
-Merrydew's, the heaviest, takes 0.7 to 1.1 ms of the graphics card on Medium at 1920 x 1080, and 0.4 to 1.8 ms with the owner's effects at
+Merrydew's, the heaviest but for the mansion's, takes 0.7 to 1.1 ms of the graphics card on Medium at 1920 x 1080, and 0.4 to 1.8 ms with the owner's effects at
 2560 x 1440 (RTX 5070 laptop, 2026-12-31, with and without the plot, from the gate, the yard and 48 m off).
+
+What lies round the mansion takes 0.4 to 1.7 ms on Medium at 1920 x 1080, and 0.5 to 3.0 ms with the owner's effects at 2560 x 1440 (2027-01-01, from the gate, the front door, the hall and the great kitchen, by day and by night). By night it was
+5.9 and 6.7 ms from the gate, because each of the eight fires in the house had all of the plot drawn for its shadows. Since #504 a fire in a house leaves it out ([why](world-building.md#the-shadows-of-lamps-and-fires)), on all plots.
+From 190 m off it takes 0.2 ms on Medium and 0.3 ms with the owner's effects, and from 320 m off at most 0.1 ms, which is no more than the turns lay apart.
 
 The museum has 218,000 triangles. It takes 0.2 to 0.5 ms on Medium at 1920 x 1080, from the gate, the middle and 45 m off, and up to 0.9 ms with
 the owner's effects at 2560 x 1440, from the gate and the middle (the same laptop and day, on its own field without the town).
@@ -333,7 +353,7 @@ the real slope, and keeps it as `world_build/towns/<id>_plot.scn`. Only what cha
 and the trees, is made in the same way in pieces of 44 m: a plot without a house.
 
 - **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
-- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame. What one sees from farther off says so: `far` of the plot, in metres (the *Punctual*, 480).
+- **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame. What one sees from farther off says so: `far` of the plot, in metres (the *Punctual* and the mansion, 480).
 - **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread: as [`HandWords`](#what-is-written), or as a `Label3D` for what is engraved or printed. Godot's `Label3D` has the main thread draw it as
   soon as anything of it is set, also while it is outside the tree and another thread is still making it. Both then wrote in the same lists, and that gave an error now and then (`p_element->data != this`), or
   a crash. So no scene that another thread makes, a plot or the rooms of a house, may have a `Label3D` in it: `finish_towns.gd` stops when one has.

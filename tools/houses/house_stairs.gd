@@ -37,7 +37,7 @@ func build(stair: HousePlan.Stair) -> void:
 	var rect := stair.rect
 	var steps := stair.steps()
 	var tread_deep := stair.tread()
-	var rise := HousePlan.STOREY / steps
+	var rise := stair.high / steps
 	var y := stair.from.y
 	var way := Vector3(stair.way.x, 0.0, stair.way.y)
 	var open := Vector3(stair.open.x, 0.0, stair.open.y)
@@ -76,7 +76,7 @@ func build(stair: HousePlan.Stair) -> void:
 		if stair.is_free:
 			_close(place, Vector2(from, to), high, closed, -open)
 	var last := (steps - 1) * tread_deep
-	var top := HousePlan.STOREY
+	var top := stair.high
 	for side: Array in [[front, open]] + ([[closed, -open]] if stair.is_free else []):
 		var gone := 0.0 if stair.side_of == "boards" else last
 		if stair.side_of != "boards":
@@ -93,7 +93,7 @@ func build(stair: HousePlan.Stair) -> void:
 		skin.box("inside/boards", place.call(last - (goes + 0.01) / 2.0, top - 0.02, (closed + front) / 2.0), basis, Vector3(goes + 0.03, 0.044, wide), HouseSkin.ALL, 0.0, 2)
 	# Its high end, down to the floor.
 	if stair.is_turned:
-		_build_end(place, closed, front, way, last)
+		_build_end(place, closed, front, way, last, stair.high - HousePlan.BOARDS)
 	else:
 		skin.wall("inside/boards", foot + UP * y + way * last, across, way, Vector2(minf(closed, front), maxf(closed, front)), 0.0, func(_s: float) -> float: return top - HousePlan.BOARDS)
 	for side: Array in [[front, open]] + ([[closed, -open]] if stair.is_free else []):
@@ -102,7 +102,9 @@ func build(stair: HousePlan.Stair) -> void:
 	var above := stair.to.y
 	for side: String in ["front", "back", "right", "left"]:
 		var looks: Vector2 = HousePlan.WAYS[side]
-		if looks == stair.way or (looks == -stair.open and not stair.is_free):
+		# A well that is wider than its stair is open beside the last step too.
+		var is_beside := looks == stair.way and _beside(stair) > 0.3 and not stair.is_free
+		if looks == stair.way and not is_beside or (looks == -stair.open and not stair.is_free):
 			continue
 		var how: Array = shape._wall_of(stair.well, side)
 		var into: Vector3 = how[2]
@@ -111,6 +113,11 @@ func build(stair: HousePlan.Stair) -> void:
 		var to_wall := absf(HousePlan._edge(stair.well, side) - HousePlan._edge(stair.to.rect, side))
 		if to_wall < 0.26:
 			continue
+		if is_beside:
+			if open.x + open.z > 0.0:
+				a = b - (how[1] as Vector3) * _beside(stair)
+			else:
+				b = a + (how[1] as Vector3) * _beside(stair)
 		if looks == -stair.way:
 			# From the wall to the corner post.
 			var from_wall := 0.02
@@ -123,6 +130,12 @@ func build(stair: HousePlan.Stair) -> void:
 		shape.build_railing(a, b, into, "inside/timber", stair.rail)
 
 
+## How far the well of [param stair] goes on beyond the flight, on its open side.
+func _beside(stair: HousePlan.Stair) -> float:
+	var open := stair.open
+	return (stair.well.end if open.x + open.y > 0.0 else -stair.well.position).dot(open.abs()) - (stair.rect.end if open.x + open.y > 0.0 else -stair.rect.position).dot(open.abs())
+
+
 ## What is solid under a step on the side at [param z], which looks along [param out], between the two ends of [param span], up to [param high]: as bent as the boards before it (#540).
 func _close(place: Callable, span: Vector2, high: float, z: float, out: Vector3) -> void:
 	var parts := skin.bender.parts(high)
@@ -133,8 +146,7 @@ func _close(place: Callable, span: Vector2, high: float, z: float, out: Vector3)
 
 
 ## The high end of a flight that one sees from the front door, from the wall at [param closed] to its corner in the room at [param front]: a cupboard, of upright boards on two ledges, with a post at the corner.
-func _build_end(place: Callable, closed: float, front: float, way: Vector3, last: float) -> void:
-	var high := HousePlan.STOREY - HousePlan.BOARDS
+func _build_end(place: Callable, closed: float, front: float, way: Vector3, last: float, high: float) -> void:
 	var side := signf(front - closed)
 	var across: Vector3 = (place.call(last, 0.0, front) - place.call(last, 0.0, closed)).normalized()
 	var upright := Basis(across, UP, across.cross(UP))
@@ -161,7 +173,7 @@ func _build_end(place: Callable, closed: float, front: float, way: Vector3, last
 
 ## The string board on a side of a flight, and the rail over it, up to the floor above.
 func _build_stair_rail(stair: HousePlan.Stair, place: Callable, z: float, open: Vector3, way: Vector3, last: float) -> void:
-	var top := HousePlan.STOREY
+	var top := stair.high
 	if stair.side_of != "stones":
 		skin.timber("inside/timber", PackedVector3Array([place.call(-0.05, 0.02, z) + open * 0.02, place.call(last, top - 0.1, z) + open * 0.02]), 0.3, 0.06, open)
 	var post := func(at: Vector3, high: float) -> void:
@@ -187,7 +199,7 @@ func _build_stair_rail(stair: HousePlan.Stair, place: Callable, z: float, open: 
 
 ## What is under a flight on the side at [param z], which looks along [param out], if not boards.
 func _build_side(stair: HousePlan.Stair, place: Callable, z: float, out: Vector3, way: Vector3, last: float) -> void:
-	var rises := HousePlan.STOREY / last
+	var rises := stair.high / last
 	var origin: Vector3 = place.call(0.0, 0.0, z)
 	var floor_at := origin.y
 	origin.y = 0.0

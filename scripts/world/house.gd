@@ -26,6 +26,10 @@ const LEAST_LIGHT := Color(0.2, 0.2, 0.21)
 const FIRELIGHT := Color(1.0, 0.62, 0.34)
 ## How far the light of a room goes over into the next, and how fast the outside comes and goes for who walks in.
 const BLEND := 0.35
+## So many rooms at most light who is in them, those nearest to [member walker], and one goes out only for another that is so many metres nearer: Godot has room for 64 probes in the whole world,
+## and the mansion has 36 rooms (#504).
+const MOST_LIT := 16
+const STAYS_LIT := 0.5
 ## One is in a room as soon as one stands so far in its doorway.
 const SILL := 0.12
 const DIMS := 2.5
@@ -67,7 +71,8 @@ var _sun: DirectionalLight3D
 var _shadow := 1.0
 var _fills: Dictionary[DirectionalLight3D, float] = {}
 var _outside := Color(0.5, 0.55, 0.6)
-var _probes: Array[ReflectionProbe] = []
+## By the index of the room.
+var _probes: Dictionary[int, ReflectionProbe] = {}
 var _whole: ReflectionProbe
 var _daylight := 1.0
 var _lit: Array[GeometryInstance3D] = []
@@ -162,6 +167,8 @@ static func burns_at(when: String, hour: float) -> float:
 
 
 func _process(delta: float) -> void:
+	if rooms.size() > MOST_LIT and not _probes.is_empty():
+		_light_nearest()
 	light()
 	var target := 1.0
 	if walker != null:
@@ -198,7 +205,7 @@ func light() -> void:
 		sky.a = 1.0
 	if _whole != null:
 		_whole.ambient_color = sky
-	for i in _probes.size():
+	for i in _probes:
 		var color := sky.srgb_to_linear() * float(rooms[i].daylight) + LEAST_LIGHT.srgb_to_linear() + FIRELIGHT.srgb_to_linear() * (float(rooms[i].firelight) * glow)
 		color.a = 1.0
 		_probes[i].ambient_color = color.linear_to_srgb()
@@ -235,13 +242,31 @@ func _set_probes() -> void:
 		_whole.free()
 		_whole = null
 	if is_lit and lights_who_is_in and _probes.is_empty():
-		for room in rooms:
-			_probes.append(_add_probe((room.box as AABB).grow(BLEND), ~(RENDER_LAYER | OUTER_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF))
+		_light_nearest()
 	elif not (is_lit and lights_who_is_in):
-		for probe in _probes:
-			probe.free()
+		for i in _probes:
+			_probes[i].free()
 		_probes.clear()
 	light()
+
+
+## Gives a probe to the [constant MOST_LIT] rooms nearest to [member walker], and takes it from the others first, so that there are never more.
+func _light_nearest() -> void:
+	var nearest: Array = range(rooms.size())
+	if rooms.size() > MOST_LIT:
+		var here := to_local(walker.global_position) if walker != null else Vector3.ZERO
+		var away := nearest.map(func(i: int) -> float:
+			var box: AABB = rooms[i].box
+			return here.distance_to(here.clamp(box.position, box.end)) - (STAYS_LIT if _probes.has(i) else 0.0))
+		nearest.sort_custom(func(a: int, b: int) -> bool: return away[a] < away[b] or away[a] == away[b] and a < b)
+		nearest.resize(MOST_LIT)
+	for i: int in _probes.keys():
+		if i not in nearest:
+			_probes[i].free()
+			_probes.erase(i)
+	for i: int in nearest:
+		if not _probes.has(i):
+			_probes[i] = _add_probe((rooms[i].box as AABB).grow(BLEND), ~(RENDER_LAYER | OUTER_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF)
 
 
 ## A probe with nothing in it: no light comes from there but the ambient.

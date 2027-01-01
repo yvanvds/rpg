@@ -15,6 +15,7 @@ const HouseHearths := preload("res://tools/houses/house_hearths.gd")
 const HouseStairs := preload("res://tools/houses/house_stairs.gd")
 const HouseExtras := preload("res://tools/houses/house_extras.gd")
 const HouseShore := preload("res://tools/houses/house_shore.gd")
+const HouseFine := preload("res://tools/houses/house_fine.gd")
 const UP := Vector3.UP
 ## The timbers of the walls stand out so far.
 const PROUD := 0.045
@@ -84,6 +85,9 @@ var panes := PackedVector3Array()
 
 var _roof_of: Dictionary[HousePlan.Block, HouseRoof] = {}
 var _corners_done := {}
+## Where bees go in and out.
+var bees: Array[Transform3D] = []
+var _fine: HouseFine
 
 
 ## The timbers in one side of a wall, in (s, height): what the plaster lies between.
@@ -118,6 +122,7 @@ class Frame:
 func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = null) -> void:
 	plan = of
 	skin = HouseSkin.new(seed_number)
+	_fine = HouseFine.new(self)
 	if was != null:
 		skin.as_before = get_script().new(was, seed_number, crooked).skin.thrown
 	skin.bender = HouseBend.new(plan, seed_number, crooked)
@@ -131,6 +136,8 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 	for block in plan.blocks:
 		if block.joins:
 			_roof_of[block] = _roof_of[block.parent]
+	if plan.is_drawn:
+		_end_roofs_in_others()
 	for roof in roofs:
 		var made := _made()
 		roof.build(skin)
@@ -143,11 +150,19 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 	var builds_stairs := HouseStairs.new(self)
 	for stair in plan.stairs:
 		skin.begin("stair to %s" % stair.to.id)
+		if _fine.is_fine(stair.from):
+			skin.instead = {"inside/timber": HouseFine.WHITE, "inside/paint": HouseFine.WHITE}
 		builds_stairs.build(stair)
+		skin.instead = {}
 	var builds_hearths := HouseHearths.new(self)
 	for hearth in plan.hearths:
 		skin.begin("hearth of %s" % hearth.room.id)
-		builds_hearths.build(hearth)
+		if not hearth.is_sham:
+			skin.instead = _fine.washes(hearth.room)
+			if _fine.is_fine(hearth.room):
+				skin.instead["inside/flags"] = "inside/marble"
+			builds_hearths.build(hearth)
+			skin.instead = {}
 		if hearth.has_stack:
 			var made := _made()
 			_build_stack(hearth)
@@ -158,7 +173,7 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 			var dice := skin.rng.state
 			for room in plan.rooms:
 				for breast in room.breasts:
-					if room.block == hearth.room.block and breast.intersects(hearth.rect.grow(0.3)):
+					if room.block == hearth.room.block and breast.intersects(hearth.rect.grow(0.3)) and not hearth.is_sham:
 						skin.hand = room.hand
 						_build_breast(hearth, room, breast)
 			skin.rng.state = dice
@@ -166,7 +181,9 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 		for side: String in HousePlan.WAYS if not block.is_bare else {}:
 			skin.begin("outside %d, %s" % [plan.blocks.find(block), side])
 			var made := _made()
+			_fine.block_here = block
 			_build_outside(block, side)
+			_fine.finish_outside(block, side)
 			_keep_out_of_rooms(block, made)
 	for i in plan.openings.size():
 		skin.begin("opening %d" % i)
@@ -184,6 +201,16 @@ func _init(of: HousePlan, seed_number := 0, crooked := 1.0, was: HousePlan = nul
 	# Last, so that the dice fall for the rest of the house as if it were not there.
 	for block in plan.blocks:
 		_close_over_older(block)
+
+
+## Of a house that was drawn, where each part has a roof of its own: none is built where that of another part is higher, over the ground of that.
+func _end_roofs_in_others() -> void:
+	for block: HousePlan.Block in _roof_of:
+		for other: HousePlan.Block in _roof_of:
+			if block.host == null and other.host == null and _roof_of[other] != _roof_of[block]:
+				_roof_of[block].beside.append([other.outer(), _roof_of[other]])
+	for roof in roofs:
+		roof.end_in_others()
 
 
 func _has_porch(door: HousePlan.Opening) -> bool:
@@ -294,6 +321,9 @@ func _is_stair(rect: Rect2) -> bool:
 
 
 func _build_room(room: HousePlan.Room) -> void:
+	if _fine.is_fine(room):
+		_fine.build_room(room)
+		return
 	skin.hand = room.hand
 	var rect := room.rect
 	var folds := _folds(room) if _is_top(room) else [[], []]
@@ -308,12 +338,12 @@ func _build_room(room: HousePlan.Room) -> void:
 		var off: Vector3 = how[2] * _before_old(room, side)
 		skin.begin("%s, %s" % [room.id, side])
 		var top := func(s: float) -> float:
-			return over.call(_flat(how[0] + how[1] * s)) + 0.04 if is_top else room.y + HousePlan.STOREY
+			return over.call(_flat(how[0] + how[1] * s)) + 0.04 if is_top else room.y + room.high
 		var frame := _frame_inside(room, side, how, holes, func(s: float) -> float: return over.call(_flat(how[0] + how[1] * s)))
 		var marks := frame.marks()
 		if room.floor_number < 0:
 			# Just under the ceiling: what lights the end of the wall, between that and the floor above, doesn't shine down here.
-			marks[1].append(room.y + HousePlan.STOREY - HousePlan.BOARDS - 0.02)
+			marks[1].append(room.y + room.high - HousePlan.BOARDS - 0.02)
 		skin.wall("inside/" + room.hand.inner, how[0] + off, how[1], how[2], how[3], room.y, top, holes, (folds[0] if side in ["front", "back"] else folds[1]) + marks[0], 0.5, HouseSkin.ALL, 0.0,
 				_plaster(frame, how[3], room.y, 0.45), marks[1])
 		_put_up(frame, "inside/timber", how[0] + off, how[1], how[2], 0.03)
@@ -331,13 +361,17 @@ func _build_room(room: HousePlan.Room) -> void:
 			well_zs.append_array([one.position.y, one.end.y])
 	var xs := HouseSkin.lines(rect.position.x, rect.end.x, 0.5, well_xs)
 	var zs := HouseSkin.lines(rect.position.y, rect.end.y, 0.5, well_zs)
+	var is_trodden: bool = plan.how(room.id, "floor", "") == "clay"
 	# What is between and under the pieces of the floor is a little lower than what one walks on.
 	var is_stone := room.floor_number < 0 or room.floor_number == 0 and (room.use in ["work", "animals", "store", "shop"] or room == plan.rooms[0])
 	skin.sheet("inside/boards", xs, zs, func(_at: Vector2) -> float: return room.y, true, leaves_out, HouseSkin.SOLID)
-	skin.sheet("inside/flags" if is_stone else "inside/boards", xs, zs, func(_at: Vector2) -> float: return room.y - 0.022, true, leaves_out, HouseSkin.SHADES)
+	skin.sheet("inside/clay" if is_trodden else "inside/flags" if is_stone else "inside/boards", xs, zs, func(_at: Vector2) -> float: return room.y - 0.022, true, leaves_out, HouseSkin.SHADES)
+	if is_trodden:
+		_tread_floor(room, leaves_out)
 	# Black, between boards.
-	skin.sheet("inside/mortar" if is_stone else "inside/iron", xs, zs, func(_at: Vector2) -> float: return room.y - (0.012 if is_stone else 0.017), true, leaves_out, HouseSkin.SEEN)
-	if is_stone:
+	else:
+		skin.sheet("inside/mortar" if is_stone else "inside/iron", xs, zs, func(_at: Vector2) -> float: return room.y - (0.012 if is_stone else 0.017), true, leaves_out, HouseSkin.SEEN)
+	if is_stone and not is_trodden:
 		var laid := HouseStones.lay(Vector2(rect.position.x, rect.end.x), rect.position.y, func(_s: float) -> float: return rect.end.y, [], FLAG, JOINT, skin.rng)
 		for stone in laid:
 			# They end at the beams round the well. One that is all over it is made as well and thrown away, so that the dice fall for the rest of the house as they do without a well.
@@ -345,7 +379,7 @@ func _build_room(room: HousePlan.Room) -> void:
 			var lies := HouseStones.area(left) > FLAG.x * FLAG.y * 0.03
 			skin.stones("inside/flags" if lies else "over_the_well/flags", [left if lies else stone], func(at: Vector2) -> Vector3: return Vector3(at.x, room.y - 0.012, at.y), UP, Vector3.RIGHT, 0.013, true)
 		skin.surfaces.erase("over_the_well/flags")
-	else:
+	elif not is_trodden:
 		skin.boards("inside/boards", rect, room.y, well if has_hole else Rect2(), room.floor_number > 0)
 	skin.begin("%s, ceiling" % room.id)
 	if is_top:
@@ -358,13 +392,23 @@ func _build_room(room: HousePlan.Room) -> void:
 		if hole_over.has_area():
 			_line_well(room, hole_over)
 	else:
-		var high := room.y + HousePlan.STOREY - HousePlan.BOARDS
+		var high := room.y + room.high - HousePlan.BOARDS
 		skin.sheet("inside/boards", xs, zs, func(_at: Vector2) -> float: return high, false, leaves_over, HouseSkin.SEEN | HouseSkin.SHADES)
 		skin.sheet("inside/boards", xs, zs, func(_at: Vector2) -> float: return high - HousePlan.BEAM, false, leaves_over, HouseSkin.SOLID)
 		_add_beams(room, hole_over)
 	skin.begin("%s, posts" % room.id)
 	_add_posts(room)
 
+
+## A floor of clay, as hard as stone by now, with a hollow wherever somebody always went.
+func _tread_floor(room: HousePlan.Room, leaves_out: Callable) -> void:
+	const HOLLOW := 0.02
+	var noise := FastNoiseLite.new()
+	noise.seed = skin.rng.randi() & 0xFFFF
+	noise.frequency = 0.35
+	var rect := room.rect
+	skin.sheet("inside/clay", HouseSkin.lines(rect.position.x, rect.end.x, 0.28), HouseSkin.lines(rect.position.y, rect.end.y, 0.28), func(at: Vector2) -> float:
+		return room.y + 0.004 - HOLLOW * clampf(0.5 + noise.get_noise_2dv(at), 0.0, 1.0), true, leaves_out, HouseSkin.SEEN)
 
 ## How far the plaster of [param room] is before its wall at [param side]: there is the outside of the older wall that it stands against, with its plaster and its timbers.
 static func _before_old(room: HousePlan.Room, side: String) -> float:
@@ -458,7 +502,7 @@ static func _is_on(opening: HousePlan.Opening, room: HousePlan.Room, side: Strin
 ## The beams under the floor above: across the room the short way, over a wall plate on each side.
 func _add_beams(room: HousePlan.Room, well: Rect2) -> void:
 	var rect := room.rect
-	var high := room.y + HousePlan.STOREY - HousePlan.BOARDS - HousePlan.BEAM / 2.0
+	var high := room.y + room.high - HousePlan.BOARDS - HousePlan.BEAM / 2.0
 	var count := maxi(2, roundi(rect.size.x / BEAMS))
 	for i in range(1, count):
 		skin.begin("%s, beam %d" % [room.id, i])
@@ -480,7 +524,7 @@ func _add_beams(room: HousePlan.Room, well: Rect2) -> void:
 		return
 	# Round the well: a trimmer on each side, as thick as the floor and its beams.
 	var low := high - HousePlan.BEAM / 2.0
-	var top := room.y + HousePlan.STOREY
+	var top := room.y + room.high
 	var middle := (low + top) / 2.0
 	var deep := top - low
 	var newer: HouseHand = plan.stairs[plan.stairs.find_custom(func(stair: HousePlan.Stair) -> bool: return stair.from == room)].to.hand
@@ -509,7 +553,7 @@ func _add_beams(room: HousePlan.Room, well: Rect2) -> void:
 
 ## The sides of a well between the slope of the ceiling of [param room] and the floor above that.
 func _line_well(room: HousePlan.Room, well: Rect2) -> void:
-	var top := room.y + HousePlan.STOREY
+	var top := room.y + room.high
 	for side: String in HousePlan.WAYS:
 		var how := _wall_of(well.grow(-0.01), side)
 		var under := func(s: float) -> float: return plan.ceiling(room, _flat(how[0] + how[1] * s)) - 0.02
@@ -632,15 +676,20 @@ func _build_breast(hearth: HousePlan.Hearth, room: HousePlan.Room, rect: Rect2) 
 	var over_it := func(s: float) -> float: return high.call(how[0] + how[1] * s)
 	var breast := HouseHearths.breast_of(hearth)
 	var builds := HouseHearths.new(self)
+	skin.instead = _fine.washes(room)
 	builds.clad(breast, how[0], how[1], out, how[3], room.y, over_it, [], Callable(), _folds(room)[0 if hearth.side in ["back", "front"] else 1])
 	for end: float in [how[3].x, how[3].y]:
 		var over_side := func(s: float) -> float: return high.call(how[0] + how[1] * end - out * (deep - s))
 		var looks: Vector3 = how[1] * (-1.0 if end == how[3].x else 1.0)
 		builds.clad(breast, how[0] + how[1] * end - out * deep, out, looks, Vector2(0.0, deep), room.y, over_side)
+	skin.instead = {}
 
 
 ## The chimney from the ceiling of the room up, through what is over it, and out of the roof: a little nearer to the ridge the higher it is, and not quite straight.
 func _build_stack(hearth: HousePlan.Hearth) -> void:
+	if plan.is_drawn and hearth.style.is_empty():
+		_fine.build_stack(hearth)
+		return
 	var room := hearth.room
 	var style: Dictionary = STACKS[hearth.style]
 	var above: HousePlan.Room
@@ -848,6 +897,8 @@ func _keep_over_ceiling(flue: Dictionary) -> void:
 static func open_parts(plan: HousePlan, block: HousePlan.Block, side: String, floor_number: int) -> Array[Vector2]:
 	var how := _wall_of(block.outer(), side)
 	var whole: Vector2 = how[3]
+	if plan.is_drawn:
+		return _drawn_parts(plan, block, side, whole)
 	if block.parent != null and not block.flush and (block.side in ["front", "back"]) == (side in ["left", "right"]) and not HousePlan.stands_out(block, side):
 		# It ends in the older wall, as its roof does; one that stands out past that goes on to its own corner.
 		var old := block.parent.rect.grow(HousePlan.WALL * 0.7)
@@ -874,6 +925,43 @@ static func open_parts(plan: HousePlan, block: HousePlan.Block, side: String, fl
 			continue
 		var from := there.position.x if side in ["front", "back"] else there.position.y
 		var to := there.end.x if side in ["front", "back"] else there.end.y
+		var left: Array[Vector2] = []
+		for part in parts:
+			if from > part.x + 0.05:
+				left.append(Vector2(part.x, minf(part.y, from)))
+			if to < part.y - 0.05:
+				left.append(Vector2(maxf(part.x, to), part.y))
+		parts = left
+	return parts
+
+
+## The same in a house that was drawn, in which no part was built against another: a wall is left out along each part that stands before it and covers all of it.
+static func _drawn_parts(plan: HousePlan, block: HousePlan.Block, side: String, whole: Vector2) -> Array[Vector2]:
+	var is_x := side in ["front", "back"]
+	var at := HousePlan._edge(block.outer(), side)
+	var inner := HousePlan._edge(block.rect, side)
+	var is_gable := not block.is_lean() and (block.ridge == "x") != is_x and block.goes_on[0 if side in ["left", "back"] else 1] == 0.0
+	var parts: Array[Vector2] = [whole]
+	for other in plan.blocks:
+		if other == block or other.host != null or other.low > block.low or block.host != null:
+			continue
+		var there := other.outer()
+		var way: Vector2 = HousePlan.WAYS[side]
+		var before := (Vector2(whole.x, at) if is_x else Vector2(at, whole.x)) + way * 0.02
+		if before.dot(way) < minf(there.position.dot(way), there.end.dot(way)) or before.dot(way) > maxf(there.position.dot(way), there.end.dot(way)):
+			continue
+		var from := maxf(whole.x, there.position.x if is_x else there.position.y)
+		var to := minf(whole.y, there.end.x if is_x else there.end.y)
+		if to < from + 0.1:
+			continue
+		var covers := true
+		for i in 9:
+			var s := lerpf(from, to, i / 8.0)
+			var high := block.slope(Vector2(s, inner) if is_x else Vector2(inner, s)) if is_gable else block.plate
+			var over := (Vector2(s, at) if is_x else Vector2(at, s)).clamp(other.rect.position, other.rect.end)
+			covers = covers and other.slope(over) + 0.05 > high
+		if not covers:
+			continue
 		var left: Array[Vector2] = []
 		for part in parts:
 			if from > part.x + 0.05:
@@ -1113,10 +1201,13 @@ func _build_outside(block: HousePlan.Block, side: String) -> void:
 	var top := func(s: float) -> float: return roof.under(_flat(origin + along * s)) + 0.03
 	# Those to an addition too, which has its own wall before this one.
 	var openings := plan.openings.filter(func(opening: HousePlan.Opening) -> bool:
-		return (opening.along == "x") == (side in ["front", "back"]) and absf(opening.at - (_flat(origin - out * HousePlan.WALL / 2.0)).dot(_flat(out).abs())) < 0.02)
+		var off := absf(opening.at - (_flat(origin - out * block.thick / 2.0)).dot(_flat(out).abs()))
+		# In a house that was drawn a door goes through the walls of both parts at once.
+		return (opening.along == "x") == (side in ["front", "back"]) and off < (opening.thick / 2.0 if plan.is_drawn else 0.02))
 	var holes: Array[Rect2] = []
 	for opening: HousePlan.Opening in openings:
 		holes.append(Rect2(opening.middle - opening.wide / 2.0, opening.y, opening.wide, opening.high))
+	var through := openings
 	openings = openings.filter(func(opening: HousePlan.Opening) -> bool: return opening.is_outside())
 	var is_gable := not block.is_lean() and (block.ridge == "x") == (side in ["left", "right"])
 	var middle: Array = [block.rect.get_center().dot(_flat(along))]
@@ -1130,7 +1221,7 @@ func _build_outside(block: HousePlan.Block, side: String) -> void:
 				var base := hand.base
 				if floor_number == 0:
 					var uneven := skin.rng.randf() * TAU
-					_build_footing(origin, along, out, span, openings, block, side, func(s: float) -> float: return base + 0.03 * sin(s * 1.7 + uneven) + 0.015 * sin(s * 4.1 + uneven))
+					_build_footing(origin, along, out, span, through if plan.is_drawn else openings, block, side, func(s: float) -> float: return base + 0.03 * sin(s * 1.7 + uneven) + 0.015 * sin(s * 4.1 + uneven))
 				var is_top := floor_number == block.walled() - 1
 				var low := (0.2 if not hand.piles else 0.0) if floor_number == 0 else _seam(block, floor_number)
 				if block.host != null and floor_number == block.low:
@@ -1316,7 +1407,7 @@ func _in_rooms_under(block: HousePlan.Block, frame: Frame, origin: Vector3, alon
 
 ## Where one floor of the wall of [param block] ends and the next begins.
 func _seam(block: HousePlan.Block, floor_number: int) -> float:
-	return skin.bender.levels.x if block == plan.blocks[0] and skin.bender.levels.y > 0.0 and floor_number == 1 else HousePlan.floor_y(floor_number)
+	return skin.bender.levels.x if block == plan.blocks[0] and skin.bender.levels.y > 0.0 and floor_number == 1 else block.level(floor_number)
 
 
 ## What is between the timbers of [param frame], and those themselves: plaster, or boards over all of it.
@@ -1325,6 +1416,9 @@ func _fill(frame: Frame, origin: Vector3, along: Vector3, out: Vector3, span: Ve
 		skin.wall("outside/mortar", origin, along, out, span, low, high, holes, also, 0.45)
 		_lay_stones("outside/stone", origin, along, out, span, foot - 0.06, func(s: float) -> float: return high.call(s) - 0.02, holes, STONE * 1.25)
 		_put_up(frame, "outside/timber", origin, along, out, PROUD + 0.02)
+		return
+	if skin.hand.walls == "limed_brick":
+		_fine.fill(origin, along, out, span, low, high, holes, also, foot)
 		return
 	if skin.hand.walls in ["brick", "bundles"]:
 		HouseShore.new(self).fill(origin, along, out, span, low, high, holes, also, foot)
@@ -1366,9 +1460,15 @@ func _build_footing(origin: Vector3, along: Vector3, out: Vector3, part: Vector2
 		var b: float = cuts[i + 1]
 		if _covered_to(block, side, (a + b) / 2.0) > 0.0:
 			continue
-		var is_door := openings.any(func(opening: HousePlan.Opening) -> bool: return opening.kind == "door" and opening.y < 1.0 and absf(opening.middle - (a + b) / 2.0) < 0.05)
+		var door := openings.filter(func(opening: HousePlan.Opening) -> bool: return opening.kind == "door" and opening.y < 1.0 and absf(opening.middle - (a + b) / 2.0) < 0.05)
+		var is_door := not door.is_empty()
+		if is_door and not door[0].is_outside():
+			continue
 		var from := origin + out * FOOT
-		var high := func(s: float) -> float: return HousePlan.PLINTH - 0.01 if is_door else over.call(s)
+		var high := func(s: float) -> float: return (minf(HousePlan.PLINTH, door[0].y) if plan.is_drawn else HousePlan.PLINTH) - 0.01 if is_door else over.call(s)
+		if skin.hand.walls == "limed_brick" and not is_door:
+			_fine.build_foot(origin, along, out, a, b, HousePlan.PLINTH + 0.06)
+			continue
 		skin.wall("outside/mortar", from, along, out, Vector2(a, b), -HousePlan.FOOTING, high, [], [], 0.6)
 		var columns := HouseSkin.lines(a, b, 0.6)
 		for j in columns.size() - 1:
@@ -1404,16 +1504,18 @@ func _frame_outside(block: HousePlan.Block, side: String, origin: Vector3, along
 	var jetty := skin.bender.jetty if side == "front" and is_put_on else 0.0
 	var is_corner := func(s: float) -> bool: return absf(s - (_flat(along).dot(block.outer().position) if s < part.x + 0.1 else _flat(along).dot(block.outer().end))) < 0.02
 	var is_top := floor_number == block.walled() - 1
-	var low := HousePlan.floor_y(floor_number) - 0.02 if floor_number > 0 else hand.base + 0.03
+	var low := block.level(floor_number) - 0.02 if floor_number > 0 else hand.base + 0.03
 	if block.host != null and floor_number == block.low:
 		low = _foot_on_roof(block, origin, along, span)
 	if is_put_on and floor_number > 0:
 		low = skin.bender.levels.y + 0.02
-	var high := HousePlan.floor_y(floor_number + 1) - 0.02 if not is_top else eaves
+	var high := block.level(floor_number + 1) - 0.02 if not is_top else eaves
 	if is_put_on and not is_top:
 		high = skin.bender.levels.x - (0.24 if jetty > 0.0 else 0.06)
 	var here := openings.filter(func(opening: HousePlan.Opening) -> bool:
-		return opening.look != "dormer" and opening.y > HousePlan.floor_y(floor_number) - 0.1 and opening.y < HousePlan.floor_y(floor_number) + HousePlan.STOREY - 0.2 and opening.middle > span.x and opening.middle < span.y)
+		return opening.look != "dormer" and opening.y > block.level(floor_number) - 0.1 and opening.y < (block.level(floor_number) + HousePlan.STOREY if is_top else block.level(floor_number + 1)) - 0.2 and opening.middle > span.x and opening.middle < span.y)
+	if hand.walls == "limed_brick":
+		return frame
 	if hand.walls in ["stone", "brick"]:
 		# Only a beam of oak over each opening.
 		for opening: HousePlan.Opening in here:
@@ -1444,7 +1546,7 @@ func _frame_outside(block: HousePlan.Block, side: String, origin: Vector3, along
 	for post in posts:
 		var from := maxf(low, _covered_to(block, side, post.x))
 		if here.any(func(opening: HousePlan.Opening) -> bool: return opening.kind == "door" and absf(absf(post.x - opening.middle) - opening.wide / 2.0) < 0.12):
-			from = HousePlan.floor_y(floor_number) - 0.03
+			from = block.level(floor_number) - 0.03
 		# Up to a rail; or in the end of a lean-to, to its roof.
 		var to: float = high if not is_end_of_lean else top.call(post.x) - 0.02
 		if to - from < 0.3:
@@ -1458,7 +1560,14 @@ func _frame_outside(block: HousePlan.Block, side: String, origin: Vector3, along
 			var before := 0.0
 			if hand.fashion == "boards" or _clad_as(block, beside, hand).fashion == "boards":
 				before = maxf(POST_PROUD - (_corner_wide() / 2.0 - 0.09), 0.0) if _corner_wide() / 2.0 - 0.09 < LAPS else 0.0
-			_add_corner(origin + along * post.x - out * 0.09, out, from - 0.03, to + 0.03, floor_number, (out + along * (-1.0 if is_low else 1.0)) * before)
+			var foot := origin + along * post.x - out * 0.09
+			if plan.is_drawn and block.host != null and floor_number == block.low:
+				# The whole of it stays over the room in the roof below, whose slope is steep (#504).
+				for under in plan.rooms:
+					if under.block == block.host and _is_top(under):
+						for off: Vector2 in [Vector2(-0.16, -0.16), Vector2(0.16, -0.16), Vector2(0.16, 0.16), Vector2(-0.16, 0.16)]:
+							from = maxf(from, plan.ceiling(under, _flat(foot) + off) + 0.11)
+			_add_corner(foot, out, from - 0.03, to + 0.03, floor_number, (out + along * (-1.0 if is_low else 1.0)) * before)
 	if floor_number > 0:
 		_rail(frame, block, side, span, skin.bender.levels.y + 0.07 if is_put_on else low, 0.34 if jetty > 0.0 else 0.27, 0.24 if jetty > 0.0 else 0.17, [], 0.02)
 	else:
@@ -1530,7 +1639,7 @@ func _comes_out(foot: Vector3, out: Vector3, low: float, high: float) -> bool:
 ## Takes the timbers of a gable out of the way of the windows of a room under the roof, and puts a frame round those.
 func _frame_round(frame: Frame, openings: Array, block: HousePlan.Block) -> void:
 	for opening: HousePlan.Opening in openings:
-		if opening.y < HousePlan.floor_y(block.walled()) or not block.is_attic:
+		if opening.y < block.level(block.walled()) or not block.is_attic or skin.hand.walls == "limed_brick":
 			continue
 		var hole := Rect2(opening.middle - opening.wide / 2.0, opening.y, opening.wide, opening.high).grow(0.09)
 		var kept: Array[Dictionary] = []
@@ -1556,7 +1665,7 @@ func _frame_round(frame: Frame, openings: Array, block: HousePlan.Block) -> void
 ## The gable over the plate: rafters under the thatch, a collar, and studs up to them.
 func _frame_gable(block: HousePlan.Block, part: Vector2, top: Callable) -> Frame:
 	var frame := Frame.new()
-	if part.y - part.x < 2.0 or skin.hand.walls in ["stone", "brick"] or top.call((part.x + part.y) / 2.0) - block.plate < 0.9:
+	if part.y - part.x < 2.0 or skin.hand.walls in ["stone", "brick", "limed_brick"] or top.call((part.x + part.y) / 2.0) - block.plate < 0.9:
 		return frame
 	var rng := skin.rng
 	var hand := skin.hand
@@ -1659,10 +1768,12 @@ func _build_opening(opening: HousePlan.Opening) -> void:
 		layers = [[-thick, 0.0, "outside" if opening.rooms[0] == null else "inside"], [0.0, thick, "outside" if opening.rooms[1] == null else "inside"]]
 	else:
 		layers = [[-thick - 0.012, thick + 0.012, "inside"]]
+	var is_limed: bool = _fine.is_limed(opening)
+	var is_white: bool = opening.rooms.any(_fine.is_fine)
 	for layer: Array in layers:
 		var a: Vector3 = out * layer[0]
 		var b: Vector3 = out * layer[1]
-		var name: String = layer[2] + "/timber"
+		var name: String = layer[2] + ("/enamel" if is_white or layer[2] == "outside" and is_limed else "/timber")
 		for way: float in [-1.0, 1.0]:
 			skin.wall(name, foot + along * half * way, out, along * -way, Vector2(layer[0], layer[1]), 0.0, func(_s: float) -> float: return opening.high)
 		skin.face(name, PackedVector3Array([foot - along * half + a, foot + along * half + a, foot + along * half + b, foot - along * half + b]), UP, along, foot)
@@ -1680,6 +1791,9 @@ func _build_opening(opening: HousePlan.Opening) -> void:
 		if opening.rooms[i] == null:
 			continue
 		var looks := out * (-1.0 if i == 0 else 1.0)
+		if _fine.is_fine(opening.rooms[i]):
+			_fine.frame(opening, i, foot, along, looks)
+			continue
 		skin.hand = newer.hand if opening.kind == "door" else opening.rooms[i].hand
 		# As far before an older wall as the plaster there, or it would be behind that (#551).
 		var on := thick - 0.03 + _before_old(opening.rooms[i], (["front", "back"] if opening.along == "x" else ["right", "left"])[i])
@@ -1693,6 +1807,8 @@ func _build_opening(opening: HousePlan.Opening) -> void:
 			# A thick board as its sill.
 			var sill := at - UP * 0.015
 			skin.timber("inside/timber", PackedVector3Array([sill - along * (half + 0.17 + _astray(0.04)), sill + along * (half + 0.17 + _astray(0.04))]), 0.32, 0.075, UP, 0.0, HouseSkin.SEEN, 0.4)
+	if is_limed:
+		_fine.surround(opening, foot, along, out * (-1.0 if opening.rooms[0] == null else 1.0))
 	if opening.kind == "window":
 		_build_window(opening, foot, along, out)
 	else:
@@ -1708,7 +1824,10 @@ func _build_window(opening: HousePlan.Opening, foot: Vector3, along: Vector3, ou
 		return
 	var lights := maxi(1, roundi(opening.wide / 0.6))
 	# Bars throw no shadow: the map of the sun's shadows is too coarse for them, and would shut the whole window.
-	for name: String in ["outside/timber/bars", "inside/timber/bars"]:
+	var is_limed: bool = _fine.is_limed(opening)
+	if is_limed:
+		_fine.build_window(opening, foot, along, outward)
+	for name: String in ["outside/timber/bars", "inside/timber/bars"] if not is_limed else []:
 		var off := outward * (0.022 if name.begins_with("outside") else -0.022)
 		var bar := func(a: Vector3, b: Vector3, wide: float) -> void:
 			var way := (b - a).normalized()
@@ -1729,8 +1848,8 @@ func _build_window(opening: HousePlan.Opening, foot: Vector3, along: Vector3, ou
 	skin.face("glass/glass", corners, outward, along, foot, HouseSkin.SEEN)
 	_close(opening, foot, along, out)
 	var room: HousePlan.Room = opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1]
-	if room.floor_number == 0 and room.use in ["living", "shop", "guests"] and opening.look.is_empty():
-		_build_shutters(foot, along, outward, half, high)
+	if room.floor_number == 0 and room.use in ["living", "shop", "guests"] and opening.look.is_empty() and not is_limed:
+		_build_shutters(foot, along, outward, half, high, opening.thick)
 
 
 ## One can't step into [param opening] from either side, and the camera stays in the room.
@@ -1750,10 +1869,10 @@ func _close(opening: HousePlan.Opening, foot: Vector3, along: Vector3, out: Vect
 
 
 ## Open shutters of three boards, in the colour of the front door.
-func _build_shutters(foot: Vector3, along: Vector3, outward: Vector3, half: float, high: float) -> void:
+func _build_shutters(foot: Vector3, along: Vector3, outward: Vector3, half: float, high: float, thick: float) -> void:
 	var wide := minf(half, 0.6)
 	for way: float in [-1.0, 1.0]:
-		var middle := foot + along * way * (half + wide / 2.0 + 0.09) + outward * (HousePlan.WALL / 2.0 + 0.075) + UP * high / 2.0
+		var middle := foot + along * way * (half + wide / 2.0 + 0.09) + outward * (thick / 2.0 + 0.075) + UP * high / 2.0
 		# It hangs from two hinges, and one of them has sunk.
 		var hangs := Basis(along, UP, along.cross(UP)) * Basis(Vector3.BACK, _astray(0.022)) * Basis(UP, _astray(0.06))
 		var side := signf(along.cross(UP).dot(outward))
@@ -1771,7 +1890,8 @@ func _build_door(opening: HousePlan.Opening, foot: Vector3, along: Vector3, out:
 	var is_wide := opening.look == "wide"
 	var own := opening.wide if not is_wide else half
 	var found := _build_leaf(opening, foot + along * hinge_way * (half - own / 2.0), along, into, own, hinge_way)
-	_build_head(foot - into * (opening.thick / 2.0 - 0.045), along, -into, half, opening.high)
+	if not opening.rooms.any(_fine.is_fine):
+		_build_head(foot - into * (opening.thick / 2.0 - 0.045), along, -into, half, opening.high)
 	if is_wide:
 		found["other"] = _build_leaf(opening, foot - along * hinge_way * (half - own / 2.0), along, into, own, -hinge_way)
 	found.merge({"opening": opening, "is_outside": opening.is_outside(), "middle": skin.bend(foot), "size": Vector3(opening.wide, opening.high, LEAF)})
@@ -1798,11 +1918,16 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 		widths.append(leaf.rng.randf_range(0.75, 1.3))
 		all += widths[-1]
 	var gone := -wide / 2.0
-	for one in widths:
+	var is_fine: bool = opening.rooms.any(_fine.is_fine)
+	if is_fine:
+		_fine.dress_leaf(leaf, middle, along, into, wide, opening.high, LEAF, -hinge_way)
+	for one in widths if not is_fine else PackedFloat32Array():
 		var own := wide * one / all
 		leaf.box(name, middle + along * (gone + own / 2.0) + UP * (opening.high / 2.0 + 0.004), basis, Vector3(own - 0.007, opening.high - 0.03, LEAF - 0.012 + leaf.rng.randf_range(-0.005, 0.005)), HouseSkin.SEEN, 0.0, 1, Vector2.INF, parts)
 		gone += own
-	if parts == 1:
+	if is_fine:
+		pass
+	elif parts == 1:
 		leaf.box(name, middle + UP * opening.high / 2.0, basis, Vector3(wide, opening.high - 0.012, LEAF * 0.5), HouseSkin.ALL, 0.5, 1)
 	else:
 		# Behind each of them by itself, or it comes through the boards where those bend.
@@ -1820,11 +1945,11 @@ func _build_leaf(opening: HousePlan.Opening, foot: Vector3, along: Vector3, into
 	# On the side of the room, also when it opens out of that.
 	var inner := into if opening.rooms[opening.into] != null else -into
 	# Ledges on the side of the room, straps of iron on the hinges, and a ring to pull it by.
-	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3]:
+	for y: float in [0.28, opening.high / 2.0 - 0.05, opening.high - 0.3] if not is_fine else []:
 		across.call(name, middle + inner * (LEAF / 2.0 + 0.008) + UP * (y + leaf.rng.randf_range(-0.02, 0.02)), leaf.rng.randf_range(-0.012, 0.012), Vector3(wide - 0.08, 0.16, 0.034))
-	for y: float in [0.45, opening.high - 0.45]:
+	for y: float in [0.45, opening.high - 0.45] if not is_fine else []:
 		across.call("inside/iron", middle - inner * (LEAF / 2.0) + along * hinge_way * (wide * 0.5 - wide * 0.36) + UP * y, 0.0, Vector3(wide * 0.72, 0.055, 0.014))
-	for side: float in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0] if not is_fine else []:
 		var at := middle + inner * side * (LEAF / 2.0 + (0.035 if side > 0.0 else 0.012)) - along * hinge_way * (half - 0.13) + UP * HANDLE
 		leaf.box("inside/iron", at, basis, Vector3(0.09, 0.2, 0.012), HouseSkin.SEEN)
 		var ring := PackedVector3Array()
@@ -1883,7 +2008,7 @@ func _build_step(opening: HousePlan.Opening) -> void:
 	skin.hand = (opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1]).hand
 	var along := Vector3.RIGHT if opening.along == "x" else Vector3.BACK
 	var out := (Vector3.BACK if opening.along == "x" else Vector3.RIGHT) * (-1.0 if opening.rooms[0] == null else 1.0)
-	var foot := (Vector3(0.0, 0.0, opening.at) if opening.along == "x" else Vector3(opening.at, 0.0, 0.0)) + along * opening.middle + out * HousePlan.WALL / 2.0
+	var foot := (Vector3(0.0, 0.0, opening.at) if opening.along == "x" else Vector3(opening.at, 0.0, 0.0)) + along * opening.middle + out * opening.thick / 2.0
 	if skin.hand.piles:
 		HouseShore.new(self).build_step(foot, along, out, opening.wide)
 		return
@@ -1905,7 +2030,7 @@ func _build_step(opening: HousePlan.Opening) -> void:
 		skin.stones("outside/stone", laid, place, slope, along, 0.012, true)
 		return
 	for i in 2:
-		var high := HousePlan.PLINTH * (2 - i) / 2.0 - 0.015
+		var high := (minf(HousePlan.PLINTH, opening.y) if plan.is_drawn else HousePlan.PLINTH) * (2 - i) / 2.0 - 0.015
 		var deep := 0.75 + 0.36 * i
 		var wide := opening.wide + 0.5 + 0.35 * i
 		_block_of(foot + out * deep / 2.0 + UP * (high - 0.4), along, Vector3(wide, 0.8, deep), "outside/mortar")
@@ -1917,6 +2042,11 @@ func _build_step(opening: HousePlan.Opening) -> void:
 
 
 func _build_porch(porch: HousePlan.Porch) -> void:
+	if porch.is_grand:
+		skin.bender.goes_out = false
+		_fine.build_porch(porch)
+		skin.bender.goes_out = true
+		return
 	if porch.is_along:
 		HouseShore.new(self).build_porch_along(porch)
 		return

@@ -311,8 +311,8 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		for name: String in stuff.skin.surfaces:
 			count += stuff.skin.surfaces[name].indices.size() / 3
 			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
-		# A boat with a cabin on it and stairs before it is as large as a house.
-		assert_between(count, 1, 60000 if id == "punctual" else 12000, id)
+		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504).
+		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
@@ -793,3 +793,77 @@ func test_a_horn_hangs_under_its_peg() -> void:
 	assert_almost_eq(box.get_center().z, 0.44, 0.04)
 	assert_lt(box.end.y, 1.72)
 	assert_gt(box.size.x, 0.4)
+
+
+## Round a grand house (#504): the gate for carriages has two leaves between piers, and both turn out of the way; who walks against its wall of railings is stopped.
+func test_a_gate_for_carriages_has_two_leaves_between_piers() -> void:
+	var grand := DYER.duplicate(true)
+	grand.edge = [{"kind": "railings", "wall": 0.5, "high": 1.9, "line": [[-10, 11.6], [0, 12], [9.4, 13], [11, 3], [9.6, -7.6], [-2, -9], [-11, -7]], "closed": true,
+			"gates": [{"at": [0, 12], "kind": "iron", "wide": 3.2, "two": true, "piers": true, "lantern": true}]}]
+	grand["gravel"] = "white"
+	grand.paths = [{"of": "gravel", "line": [[0, 13], [-0.7, 3.6]], "wide": 2.6}]
+	var made := _build(grand)
+	assert_eq(made[1].problems, PackedStringArray())
+	var plot: Plot = made[0]
+	await wait_physics_frames(2)
+	var space := plot.get_world_3d().direct_space_state
+	var is_shut := func(x: float, high: float) -> bool:
+		var a := Vector3(x, _slope(Vector2(x, 14)) + high, 14)
+		var b := Vector3(x, _slope(Vector2(x, 10.2)) + high, 10.2)
+		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty()
+	var leaves := plot.find_children("*", "HouseDoor", true, false)
+	assert_eq(leaves.size(), 2)
+	for x: float in [-4.0, -1.0, -0.4, 0.4, 1.0, 4.0]:
+		assert_true(is_shut.call(x, 0.9), "shut at %.1f" % x)
+	for leaf: PlotGate in leaves:
+		leaf.swing(true, true)
+	await wait_physics_frames(2)
+	for x: float in [-1.3, -0.5, 0.0, 0.5, 1.3]:
+		assert_false(is_shut.call(x, 0.9), "open at %.1f" % x)
+	for x: float in [-4.0, -2.0, 2.0, 4.0]:
+		assert_true(is_shut.call(x, 0.9), "a pier or the railings at %.1f" % x)
+	assert_eq(plot.lamps.size(), 2, "one on each pier")
+	for at in plot.lamps:
+		assert_gt(at.y - _slope(Vector2(at.x, at.z)), 1.2, "over the heads of the dogs")
+	var ground := plot.get_node(^"Ground") as MeshInstance3D
+	assert_eq(ground.get_instance_shader_parameter(&"gravel_white"), 1.0)
+	assert_null((_build(DYER)[0].get_node(^"Ground") as MeshInstance3D).get_instance_shader_parameter(&"gravel_white"), "and nowhere else")
+
+
+## The door of every box stands open, and one walks up to it where the land falls off along the row; what its name is stands beside it.
+func test_one_walks_into_every_box_of_a_stable_on_a_slope() -> void:
+	var stuff := PlotEdges.new(7)
+	var names := ["Sovereign", "Old Money", "Thrift"]
+	stuff.make("stable", {"boxes": 3, "names": names, "shoes": 1})
+	assert_eq(stuff.words.map(func(one: Dictionary) -> String: return one.text), names)
+	var body := StaticBody3D.new()
+	for one in stuff.solids:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = one.size
+		shape.transform = one.at
+		body.add_child(shape)
+	add_child_autofree(body)
+	await wait_physics_frames(2)
+	var space := body.get_world_3d().direct_space_state
+	var high_at := func(x: float, z: float) -> float:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 2.4, z), Vector3(x, -3.0, z)))
+		return hit.position.y if hit else -3.0
+	var doors := 0
+	var is_open := false
+	var long := 9.8
+	for i in roundi(long / 0.05):
+		var x := -long / 2.0 + i * 0.05
+		# At the height of a chest, from before the door to the middle of the box.
+		var free := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.4, 4.0), Vector3(x, 1.4, 0.6))).is_empty()
+		if free and not is_open:
+			doors += 1
+		is_open = free
+		if free:
+			var before: float = high_at.call(x, 2.6)
+			for step in 24:
+				var now: float = high_at.call(x, 2.6 + step * 0.1)
+				assert_lt(absf(now - before), 0.12, "no step on the way up at %.2f" % x)
+				before = now
+			assert_lt(before, -0.8, "it reaches the ground where that is a good deal lower")
+	assert_eq(doors, 3)

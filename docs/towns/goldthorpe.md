@@ -153,7 +153,7 @@ always paid what he had said. More than that nobody in the town will tell.
 
 | Years ago | What | Why |
 |---|---|---|
-| 168 | **The old kitchen** | The whole farm: one room, one window, two pigs. In the beam is cut "Puddle End", with the year and the pigs' names. |
+| 168 | **The old kitchen** | The whole farm: one room, one window, two pigs. In the beam over the fire is cut "Puddle End", "the wet year" and the names of the pigs: Duchess and Bacon. |
 | 150 | A loft on it | For the apples. A family slept there too, but for the apples it was made well. |
 | 141 | The dairy, at the left | There was a cow. Temperance sleeps in it now: it is four steps from the hearth. |
 | 112 | The great kitchen, with rooms over it and two cellars | The first good years. Her grandfather said that now it was finished. |
@@ -170,7 +170,13 @@ always paid what he had said. More than that nobody in the town will tell.
 
 So from the town one sees one grand pale front, and whoever looks longer sees that the left wing is
 a hand higher than the right. Behind it every roof has another height and another age, and in the
-middle of them, lower than all, is a bit of straw. The house has thirty-six rooms.
+middle of them, lower than all, is a bit of straw. The house has thirty-six rooms. Since #504 one can walk
+through them ([A house that was drawn](../design/houses.md#a-house-that-was-drawn)).
+
+*Round it* ([Round a grand house](../design/plots.md#round-a-grand-house)) lie a forecourt with pale gravel, a formal garden that is
+nearly the same on both sides, and the stables. Beside each door is a horse's name on brass: Sovereign, Prudence, Acreage, Old Money, Increase,
+Naturally, Her Turn, Thrift, Silence, Punctual and Duty. The twelfth has no name yet, since that horse isn't born. At the
+back there is still a sty.
 
 ### The Grieves
 

@@ -175,9 +175,19 @@ class Block:
 	var is_hull := false
 	## Only its posts and beams are there.
 	var is_bare := false
+	## How thick its walls are; and of a house that was drawn (#504): where its floors are, when not at floor_y(), how much farther its roof goes on at each end of its ridge, into that of the next,
+	## and how old that looks, when not as its walls.
+	var thick := WALL
+	var levels := PackedFloat32Array()
+	var goes_on := Vector2.ZERO
+	var roof_age := NAN
 
 	func outer() -> Rect2:
-		return rect.grow(WALL)
+		return rect.grow(thick)
+
+	## Where a floor of it is.
+	func level(number: int) -> float:
+		return levels[number] if number >= 0 and number < levels.size() else PLINTH + STOREY * number
 
 	## How many of its floors have the outer walls round them.
 	func walled() -> int:
@@ -240,6 +250,10 @@ class Room:
 	var furniture: Array[Dictionary] = []
 	## Without walls or a roof: it isn't finished.
 	var is_bare := false
+	## How high it is, from its floor to the one above it; and whether its ceiling is plastered flat, without a beam or a post in sight.
+	var high := STOREY
+	var is_flat := false
+	var middle := Vector2.INF  # Where one stands in it, if a drawing says so.
 
 
 ## A door, a window, or a way through without a door, in a wall.
@@ -278,6 +292,7 @@ class Hearth:
 	var side := "back"  # The wall it stands against.
 	var rect := Rect2()
 	var has_stack := true  # Or it draws through the wall into the one behind it.
+	var is_sham := false  # Or there is nothing but a chimney on the roof.
 	var goes_on := false  # Its breast goes on up to the hearth over it.
 	var style := ""  # Of its chimney: a key of HouseShape.STACKS.
 	var kind := "beam"  # A key of HEARTHS.
@@ -310,6 +325,7 @@ class Stair:
 	var steps_of := "boards"
 	var from: Room
 	var to: Room
+	var high := STOREY  # From floor to floor.
 
 	func steps() -> int:
 		return STAIRS[kind][0]
@@ -332,6 +348,7 @@ class Outside:
 class Porch:
 	var rect := Rect2()  # Its floor.
 	var is_along := false  # Of the whole front.
+	var is_grand := false  # On four pillars, under a gable of its own.
 	var door: Opening
 	var hand: HouseHand
 	var view := ""
@@ -364,6 +381,10 @@ var lifts: Array[Dictionary] = []
 var sags := ""
 ## Of each step of its history, who built it.
 var hands: Array[HouseHand] = []
+## Whether it was drawn by hand (HouseDrawn), and not laid out from its history.
+var is_drawn := false
+## Of a house that was drawn: where it turns a little from there on, [{"is_x", "way", "at", "turns"}] (HouseBend).
+var turns: Array[Dictionary] = []
 ## Why it can't be built, or "".
 var problem := ""
 
@@ -517,15 +538,15 @@ func builder(block: Block) -> HouseHand:
 ## The room that [param at] is in, from the plinth up; null outside.
 func room_at(at: Vector3) -> Room:
 	for one in rooms:
-		if at.y > one.y - 0.5 and at.y < one.y + STOREY - 0.5 and one.rect.grow(PARTITION / 2.0).has_point(Vector2(at.x, at.z)):
+		if at.y > one.y - 0.5 and at.y < one.y + one.high - 0.5 and one.rect.grow(PARTITION / 2.0).has_point(Vector2(at.x, at.z)):
 			return one
 	return null
 
 
 ## How high the ceiling is over a place in [param one], from the ground.
 func ceiling(one: Room, at: Vector2) -> float:
-	if one.floor_number < one.block.floors - 1:
-		return one.y + STOREY - BOARDS
+	if one.floor_number < one.block.floors - 1 or one.is_flat:
+		return one.y + one.high - BOARDS
 	var high := one.block.slope(at) + lift(one.block, at)
 	if is_in_dormer(one, at):
 		return maxf(high, one.y + DORMER.y + 0.02)
@@ -616,6 +637,9 @@ func _make() -> void:
 			# A room of its own, with a door at both ends.
 			step.kind = "porch_room"
 			step.rooms = [{"id": "porch", "name": how(step.against, "porch_name", "the porch"), "floor": 0, "use": "passage"}]
+	if built.has("drawn"):
+		load("res://tools/houses/house_drawn.gd").lay(self)
+		return
 	var through := _steps.filter(func(step: Dictionary) -> bool: return step.has("through") and step.get("side", "") in ["left", "right"])
 	var hearth_side: String = how("house", "hearth_side", "")
 	if not hearth_side.is_empty():
@@ -1243,7 +1267,7 @@ func _lift_roofs() -> void:
 		if inside.floor_number != block.walled() - 1:
 			continue
 		var out := (Vector2.DOWN if door.along == "x" else Vector2.RIGHT) * (1.0 if door.rooms[1] == null else -1.0)
-		var at := door.place(door.middle) - out * WALL / 2.0
+		var at := door.place(door.middle) - out * door.thick / 2.0
 		var hangs := WALL + (eaves_of(block) if absf(block.slope(at + out) - block.slope(at)) > 0.3 else VERGE)
 		var high := maxf(door.y + door.high + 0.25 - block.slope(at), inside.y + HEADROOM + 0.05 - block.slope(at + out * hangs) - CLEAR)
 		if high > 0.05:

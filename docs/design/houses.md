@@ -111,7 +111,7 @@ What a house should look like is written in `looks` in the town's file. From bef
 The two are apart, since [the land decides the material and the people decide the shape](towns.md#a-town). `builds_with` of the town, or `built_of` of one step, says in words what the `walls` and the
 `roof` are of, and [`house_stuff.gd`](../../tools/houses/house_stuff.gd) finds the stuff in them:
 
-- **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`. And [on the lake](#on-the-lake): `clay`, `brick`, `half_brick` (up to the windows, clay above that) and `bundles`.
+- **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`. And [on the lake](#on-the-lake): `clay`, `brick`, `half_brick` (up to the windows, clay above that) and `bundles`. And `limed_brick`, for [who is rich](#plaster-and-white-paint).
 - **Roofs**: `thatch`, `slate` (with stones along the ridge to hold it down), `turf`. And on the lake: `reed` and `hull`.
 
 Nothing in the plan looks at it: the same history gives the same rooms in stone and slate. A roof can be partly of the one and partly of the other. Honeywell only has slate and turf where its records say so; for a town that is all of slate, look at it first: it was only tried on small parts.
@@ -148,6 +148,40 @@ Some of it only one house has: `leans` (the Blandishes', by half a metre), `pill
 A gnome is about half as tall as a human, and so is what they build ([how large](peoples-and-settlements.md)). A house of theirs is laid out in the sizes of a human one, because everything in it goes with everything else, and then made
 smaller as a whole by `scale`: its doors are 1.2 m high and its ceilings 1.4 to 1.6 m. What was built for tall people is twice as large on that plan, so that it is as it should be afterwards: `door_size` for a door, `doors` for how much wider its own doors and stairs are against how high (whoever walks is 60 cm wide, also a gnome), `timbers` for how thick
 they are, `walls` for a shed of human height. `cupboard` is the front door of such a house: its upper half opens as that of a cupboard does, onto the floor that gnomes put in, so who is too tall for the small door below it can still look in.
+
+### A house that was drawn
+
+The mansion of the Gildersleeves (#504) has 36 rooms, and no rule finds that many a place. So its plan was drawn by hand, and the generator does the rest. Its history still says which rooms there are, what each is for, who built it and when; `drawn` in its file says
+**where** they are ([`house_drawn.gd`](../../tools/houses/house_drawn.gd)). Lengths are in metres, with the front at +z.
+
+| Field | What it says |
+|---|---|
+| `parts` | Each with a roof of its own: its `rooms`, `x` and `z` from wall to wall, how `thick` its walls are, the `levels` of its floors, and its roof (`ridge`, `plate`, `pitch`, `eaves`, `collar`, `hips`). `goes_on`: how far a roof runs on into another at each end. |
+| `rooms` | For a room that is not as large as its part: its own `x` and `z`, how `high` it is, and where its `furniture` has its place. |
+| `hearths`, `stairs`, `doors`, `windows` | At which side of a room and where along it. A stair has a `well`, which may be wider than the stair is, so that one looks up from below. |
+| `porch`, `turns` | The porch; and for what lies behind a line: how many degrees it was built askew. |
+
+- **The drawing and the history have to agree.** A room that only one of the two has is refused, and so are a door between walls that are too far apart, a stair that is too short, and a room without a way to it.
+- **Where two roofs meet**, the lower one is cut away in the higher. Its eaves keep above the ceilings and the doors of the rooms beside it: an old wall or an old roof may not come through a newer room.
+- **Between two parts stand two walls**, an old one and a newer one, and a doorway goes through both. So one sees how old a place is by how deep the doorway is.
+- **All other houses are as they were**: what is new is only for a house with `drawn`.
+
+**Words that are cut in a beam** (`cut`, for a room with an inglenook) are engraved, not painted, and have to fit. They are in the letters of [`CutWords`](../../scripts/world/cut_words.gd), but part of the
+model of the rooms, and not a `Label3D`: a room lights its own walls and timbers ([why](#the-light-in-the-rooms)), and a `Label3D` in it was white by day and black by the fire (#504).
+
+#### To find one's way in it
+
+Every part is lower or higher, older or younger than the one beside it, so a room is known by its floor, its walls and its light. The front is pale and high, with a hall that one comes back to from everywhere; the back is limed timber. The middle is **the old farmhouse**:
+from the hall a dark passage, a step down, a doorway almost a metre deep, and then a floor of clay, crooked beams at the height of a raised hand, smoke on the walls and the largest fire of the house.
+
+### Plaster and white paint
+
+The parts of a drawn house whose walls are of `limed_brick` (the history says "with lime on it") are **fine** ([`house_fine.gd`](../../tools/houses/house_fine.gd)): a flat ceiling with a cornice, panels up to the waist, white frames, doors with six panels, a stair with white balusters. Outside, the lime on
+the brick has lines in it as if it were stone, with a plinth and corners that are of cut stone. `"fine": false` keeps a room plain, as the passage behind the hall.
+
+- **`wash`** is the colour of the plaster over the panels: `rose`, `blue` or `green`, and otherwise white. **`floor`**: `chequers` (two kinds of stone), `clay` (trodden) or what its part has.
+- **Fine isn't straight.** The plaster has a little hollow, no two panels are as wide, and the two wings of the front are not as high and not as long as each other. The symmetry nearly holds, and only there.
+- **Not all behind it is straw**: `cut reed`, as on the wing of the great kitchen, is the reed of [the lake](#on-the-lake).
 
 ### How well the walls are kept
 
@@ -366,7 +400,8 @@ lights it. It works as in [a cave](world-building.md#a-cave), with SDFGI and wit
 - **Who stands in a room** gets the light of that room, by a probe for each.
 - **Godot has room for 64 of those probes**, counting every one that was drawn and is still in the world, and crashes when more are needed. Hiding one doesn't give its place back, only taking it out of the world does.
   Thirteen houses have 84. So where many houses stand together, only the one that somebody is in or at has the probes of its rooms (`House.lights_who_is_in`); of the others only the 20 nearest (`Towns.MOST_SHOWN`) keep the one that lights their rooms as seen through the windows.
-  `house_look` does the same with all houses along its lane, so it never has more than about 30, however many towns there are (#523).
+  `house_look` does the same with all houses along its lane, so it never has more than 40, however many towns there are (#523).
+  Of a house with more than 16 rooms (`House.MOST_LIT`), only the mansion so far, the 16 nearest to the player have theirs: with all 36, the 19 other houses, the caves and the water there would be 72 (#504).
 - **What no roof stops**, such as the lights that fill in the shadows outside, goes out while the player is inside, so far as the
   room is darker than outside.
 - **A fire** ([`HearthFire`](../../scripts/world/hearth_fire.gd)) flickers and throws moving shadows, and its chimney smokes.
@@ -442,6 +477,19 @@ The others have from 53,000 triangles (Dunnock) and 79,000 (the Sallows) to 299,
 | In Ottoline Fairweather's kitchen, 22:00, with three fires in the house | 2.4 ms | 5.3 ms |
 | In the Merrydews' old kitchen, 22:00, with four | 3.2 ms | 6.1 ms |
 
+The mansion of Goldthorpe has 770,000, twice as many as the Merrydews', with 39 doors and eight fires. By day it takes up to one and a half times as much as theirs, by night before the door up to three times, for its fires. What lies round it, the forecourt,
+the garden and the stables, comes on top of that ([plots](plots.md#what-it-costs)). Measured on 2027-01-01 (#504); the whole frame is that of the house, its plot and the empty land round it.
+
+| Where, and when | Medium, 1920 x 1080: the house; the whole frame | The owner's effects, 2560 x 1440: the house; the whole frame |
+|---|---|---|
+| Before the gate, 15:00 | 1.0 ms; 5.4 ms | 1.7 ms; 13.7 ms |
+| Before the gate, 22:00 | 1.9 ms; 6.4 ms | 2.6 ms; 15.6 ms |
+| Before the front door, 15:00 | 1.5 ms; 5.2 ms | 3.2 ms; 13.2 ms |
+| Before the front door, 22:00 | 5.1 ms; 8.3 ms | 7.3 ms; 17.9 ms |
+| In the hall, 15:00 | 0.8 ms; 3.5 ms | 2.0 ms; 11.0 ms |
+| In the hall, 22:00 | 3.9 ms; 6.7 ms | 5.3 ms; 15.3 ms |
+| In the great kitchen, 22:00 | 4.4 ms; 6.9 ms | 6.3 ms; 13.5 ms |
+
 Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained nothing this near. From afar they do: see [In the world](#in-the-world), and
 [what 35 such houses cost](world-building.md#what-the-towns-cost).
 
@@ -455,6 +503,8 @@ Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained n
 - **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on small histories of its own: the same house
   twice, another one from another history, a way to every room, a closed roof from inside and outside, no thatch in a room, windows that
   agree on both sides, no part square with another, each as old as its year says, the sag where the history has it, each kind of addition in its place, the same plan whatever it is built of, and slates in their rows.
-- **The plan of every house in `data/houses/`**, in the same script: every room can be reached, every door is large enough, opens and has nothing behind it, one can stand up straight before it, and each room has its
+- **A house that was drawn** ([`test_houses_drawn.gd`](../../tests/assets/test_houses_drawn.gd)), on a small one of its own: what the drawing and the history don't agree on is refused; the walls and the roof of one part are in no room and no doorway of another; the lantern doesn't come through the attic's
+  ceiling; a fine room is flat and white, and the old one is neither.
+- **The plan of every house in `data/houses/`**, in `test_generate_houses.gd`: every room can be reached, every door is large enough, opens and has nothing behind it, one can stand up straight before it, and each room has its
   place for what it is for, with a bed for who sleeps there, and there are walls all round it. It makes only the plans, in well under a second.
 - **The camera** ([`test_player_controller.gd`](../../tests/test_player_controller.gd)): in at once, and slowly back.

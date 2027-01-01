@@ -15,9 +15,9 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
+	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],
@@ -35,6 +35,8 @@ const WITHOUT_LOD: PackedStringArray = ["plot/leaves", "plot/leaves_beech", "plo
 ## No thing stands closer to a wall of the house than this, unless it is one that hangs on it.
 const FROM_WALL := 0.05
 const STAMP := 0.12
+## Metres from the hinge of a gate to the middle of the pier that it hangs on, where it has those.
+const PIER := 0.42
 ## Metres beside a deck that are still its floor, for the foot of what stands on its edge.
 const DECK_MORE := 0.5
 
@@ -442,7 +444,7 @@ func _put_edge(edge: Dictionary) -> void:
 		var way := track.way(cut[0])
 		if closed and cut == cuts[0]:
 			way = (track.at(0.5) - track.at(track.long - 0.5)).normalized()
-		var free := wide / 2.0 + 0.16
+		var free := wide / 2.0 + (0.16 if not cut[1].get("piers", false) else PIER + 0.24)
 		if cut[0] - free > from + 0.05:
 			pieces.append(track.cut(from, cut[0] - free))
 			# The fence comes to the post, also where it bends just there.
@@ -479,18 +481,39 @@ func _hang_gate(root: Plot, gate: Dictionary) -> void:
 	var frame := Transform3D(Basis(Vector3(way.x, 0, way.y), Vector3.UP, Vector3(way.x, 0, way.y).cross(Vector3.UP)), Vector3(hinge.x, highest, hinge.y))
 	var posts := _new_stuff()
 	posts.gate_posts(kind, wide, gate.high, float(_ground.call(hinge)) - highest)
-	if how.get("lantern", false):
+	if how.get("lantern", false) and how.get("piers", false):
+		# On each pier, on an iron arm to the road.
+		for x: float in [-PIER, wide + PIER]:
+			posts.pole(PlotEdges.IRON, PackedVector3Array([Vector3(x, gate.high - 0.12, 0.2), Vector3(x, gate.high - 0.02, 0.44), Vector3(x, gate.high - 0.08, 0.56)]), [0.014, 0.011, 0.009], 5)
+			posts.lantern(Vector3(x, gate.high - 0.49, 0.56))
+	elif how.get("lantern", false):
 		posts.beam(Vector3(-0.09, gate.high, 0), Vector3(-0.09, gate.high + 0.85, 0), 0.09, 0.09)
 		posts.beam(Vector3(-0.09, gate.high + 0.78, 0), Vector3(-0.09, gate.high + 0.8, 0.36), 0.05, 0.05, Vector3.UP)
 		posts.lantern(Vector3(-0.09, gate.high + 0.34, 0.31))
 	_take(posts, frame, true, gate.paint)
 	placed.append({"thing": "gate", "kind": kind, "at": frame, "solids": posts.solids, "middle": gate.middle, "wide": wide})
+	if how.get("piers", false):
+		for x: float in [-PIER, wide + PIER]:
+			var pier := _new_stuff()
+			pier.make("gate_pier", {"high": gate.high + 0.25})
+			_take(pier, frame * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), true, gate.paint)
+			placed[-1].solids.append_array(pier.solids.map(func(one: Dictionary) -> Dictionary: return {"at": Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)) * (one.at as Transform3D), "size": one.size}))
 	if not PlotEdges.GATES[kind]:
 		return
+	if how.get("two", false):
+		_hang_leaf(root, frame, gate, wide / 2.0, "Gate")
+		_hang_leaf(root, frame * Transform3D(Basis(Vector3.UP, PI), Vector3(wide, 0, 0)), gate, wide / 2.0, "OtherGate")
+	else:
+		_hang_leaf(root, frame, gate, wide, "Gate")
+
+
+## One leaf of a gate, [param wide] from its hinge along the x of [param frame].
+func _hang_leaf(root: Plot, frame: Transform3D, gate: Dictionary, wide: float, named: String) -> void:
+	var how: Dictionary = gate.how
 	var leaf := _new_stuff()
-	leaf.gate_leaf(kind, wide, gate.high)
+	leaf.gate_leaf(how.kind, wide, gate.high)
 	var node := PlotGate.new()
-	node.name = "Gate"
+	node.name = named
 	node.transform = frame
 	node.called = "Gate"
 	# It opens towards the house.
@@ -1076,6 +1099,8 @@ func finish() -> Plot:
 		var node := MeshInstance3D.new()
 		node.name = "Ground"
 		node.mesh = under
+		if _plot.get("gravel", "") == "white":
+			node.set_instance_shader_parameter(&"gravel_white", 1.0)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		_add(root, root, node)

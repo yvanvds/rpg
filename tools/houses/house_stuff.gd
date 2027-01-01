@@ -3,10 +3,10 @@ extends RefCounted
 
 ## The words by which the records name each, in the order in which they are looked for.
 const WALLS := {
-	"bundles": ["reed bundle"], "half_brick": ["up to the windows"], "clay": ["lake clay", "and clay"], "brick": ["brick"],
+	"bundles": ["reed bundle"], "half_brick": ["up to the windows"], "clay": ["lake clay", "and clay"], "limed_brick": ["lime on it"], "brick": ["brick"],
 	"daub": ["daub", "limewash", "plaster"], "stone": ["stone"], "boards": ["board", "plank"],
 }
-const ROOFS := {"hull": ["hull of"], "reed": ["their own reed"], "thatch": ["thatch", "reed", "straw"], "slate": ["slate"], "turf": ["turf", "sod"]}
+const ROOFS := {"hull": ["hull of"], "reed": ["their own reed", "cut reed"], "thatch": ["thatch", "reed", "straw"], "slate": ["slate"], "turf": ["turf", "sod"]}
 ## What there is without a word.
 const USUAL_WALLS := "daub"
 const USUAL_ROOF := "thatch"

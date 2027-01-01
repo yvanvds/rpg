@@ -10,7 +10,8 @@ const RAYS := 192
 const RAYS_OUTSIDE := 24
 const BOUNCES := 4
 ## What of the light a surface throws back.
-const THROWS_BACK := {"limewash": 0.72, "timber": 0.16, "boards": 0.28, "mortar": 0.35, "brick": 0.25, "rope": 0.3, "flags": 0.3, "thatch": 0.25, "slate": 0.2, "turf": 0.2, "brass": 0.3, "paint": 0.3, "iron": 0.1, "clay": 0.45, "tar": 0.06, "reed": 0.28}
+const THROWS_BACK := {"limewash": 0.72, "ashlar": 0.72, "cut": 0.35, "timber": 0.16, "boards": 0.28, "mortar": 0.35, "brick": 0.25, "rope": 0.3, "flags": 0.3, "thatch": 0.25, "slate": 0.2, "turf": 0.2, "brass": 0.3, "paint": 0.3, "iron": 0.1, "clay": 0.45, "tar": 0.06, "reed": 0.28,
+		"enamel": 0.72, "blue": 0.45, "green": 0.42, "rose": 0.48, "marble": 0.55}
 ## What comes in from the land before a window, and from another wall of the house, where the sky is 1.
 const FROM_LAND := 0.4
 const FROM_WALLS := 0.35
@@ -44,7 +45,11 @@ static func bake(shape: HouseShape, rays := RAYS) -> RefCounted:
 	for stair in shape.plan.stairs:
 		if stair.to.floor_number < 0 or stair.from.floor_number < 0:
 			var room: HouseShape.HousePlan.Room = stair.to if stair.to.floor_number < 0 else stair.from
-			light._cellars.append([room.rect, stair.well, room.y, room.y + HouseShape.HousePlan.STOREY])
+			light._cellars.append([room.rect, stair.well, room.y, room.y + room.high])
+	for room in shape.plan.rooms:
+		# One behind another cellar has no stair.
+		if room.floor_number < 0 and not shape.plan.stairs.any(func(stair: HouseShape.HousePlan.Stair) -> bool: return room in [stair.from, stair.to]):
+			light._cellars.append([room.rect, Rect2(), room.y, room.y + room.high])
 	light._look_round()
 	for name in shape.skin.surfaces:
 		light._paint(shape.skin.surfaces[name], name.begins_with("inside"))

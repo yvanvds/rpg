@@ -23,6 +23,8 @@ const KINDS := {
 	"cobbles": {"breast": "cobbles", "over": "wedges"},
 }
 const NO_HOLES: Array[Rect2] = []
+## What one sees in letters that are cut in old, black wood, from which the dirt is rubbed once a year.
+const CUT_IN := "inside/boards"
 const COBBLE := Vector2(0.17, 0.15)
 ## How far an arch rises from where it begins to its top.
 const RISES := {"bricks": 0.3, "wedges": 0.5}
@@ -130,7 +132,7 @@ func build(hearth: HousePlan.Hearth) -> void:
 	var deep := absf(_flat(out).dot(rect.size))
 	var is_hood := not hearth.has_stack and not hearth.goes_on
 	# Up to the boards of the floor over it, or as high as the room is.
-	var highest: float = y + (HousePlan.STOREY * 2.0 if shape._is_top(room) else HousePlan.STOREY - HousePlan.BOARDS)
+	var highest: float = y + (HousePlan.STOREY * 2.0 if shape._is_top(room) and not room.is_flat else room.high - HousePlan.BOARDS)
 	var top := y + 1.95 if is_hood else highest
 	# A hood begins over what carries it.
 	var low_top := y + fire.y + (0.4 if kind.over == "slabs" else 0.3 if not kind.over.is_empty() else 0.24)
@@ -182,6 +184,9 @@ func build(hearth: HousePlan.Hearth) -> void:
 	skin.face("inside/flags", PackedVector3Array([front + left + low + UP * 0.05, front + right + low + UP * 0.05, back + right + low + UP * 0.05, back + left + low + UP * 0.05]), UP, along, back, HouseSkin.ALL, 0.6)
 	# What is over it, a shelf, and slabs before it.
 	_build_front(kind.over, front, along, out, hole, how[3])
+	if kind.over == "posts":
+		for line: Array in shape.plan.how(room.id, "cut", []):
+			_cut_in_beam(line, front + along * middle + UP * (y + fire.y + 0.16), out, how[3].y - how[3].x)
 	var shelf := front + UP * (y + fire.y + 0.38) + out * 0.08
 	match kind.get("shelf", ""):
 		"board":
@@ -205,6 +210,15 @@ func build(hearth: HousePlan.Hearth) -> void:
 		skin.timber("inside/timber", PackedVector3Array([log_at - turned * 0.3, log_at + turned * 0.3]), 0.12, 0.12, UP, 0.75)
 	if kind.get("pot", false):
 		_hang_pot(at, along, fire.x + 0.1, fire.y)
+
+
+## Words in the beam over a fire that is [param wide] and has its middle at [param at]: [param line] is what they are, how high a capital is, and how far they stand over the middle and beside it.
+func _cut_in_beam(line: Array, at: Vector3, out: Vector3, wide: float) -> void:
+	var across := UP.cross(out)
+	var there := skin.bend(at + UP * line[2] + across * line[3]) + out * 0.212
+	var lies := Transform3D(Basis(across, UP, out).rotated(out, _astray(0.012)), there)
+	shape.signs.append({"text": line[0], "at": lies, "high": line[1], "room": Vector2(wide - 2.0 * absf(line[3]) - 0.1, 0.36 - 2.0 * absf(line[2])), "is_cut": true})
+	skin.letters(CUT_IN, line[0], lies, line[1])
 
 
 # -- What carries the front -----------------------------------------------------

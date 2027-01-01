@@ -127,9 +127,15 @@ func _cover() -> void:
 		rail = 0.0
 		rails = PackedFloat32Array()
 		base = 0.3
-	if walls == "brick":
+	if walls in ["brick", "limed_brick"]:
 		fashion = "stone"
 		posts = 99.0
+	if walls == "limed_brick":
+		# It was all whitened together.
+		wash = 0.3
+		braces = Vector2.ZERO
+		rail = 0.0
+		rails = PackedFloat32Array()
 	if piles:
 		base = 0.02
 

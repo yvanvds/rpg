@@ -48,6 +48,10 @@ func _ready() -> void:
 		_hang(at)
 	for word in words:
 		_write(word)
+	# All walls of a plot are one thing to the renderer, as large as the plot, so within reach of every fire in the house: each drew them six times more for its shadows, and nothing of it stands in there (#504).
+	for node: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if node.layers == 1:
+			node.layers = ListShadows.LAYER | ListShadows.NEAR_LAYER
 	set_process(not lamps.is_empty())
 	_process(0.0)
 

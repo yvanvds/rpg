@@ -16,7 +16,7 @@ const SHADES := 4
 const ALL := SEEN | SOLID | SHADES
 ## Metres that the texture of a surface is wide.
 const TILES := {"limewash": 2.6, "timber": 0.8, "boards": 2.4, "paint": 2.4, "stone": 1.3, "flags": 1.6, "mortar": 1.5, "brick": 0.9, "rope": 0.3, "thatch": 2.5, "slate": 1.0, "turf": 1.8, "brass": 0.6, "iron": 1.0, "glass": 1.0, "bars": 0.8,
-		"sail": 1.7, "clay": 2.6, "tar": 2.4, "reed": 2.5,
+		"sail": 1.7, "clay": 2.6, "tar": 2.4, "reed": 2.5, "enamel": 2.6, "blue": 2.6, "green": 2.6, "rose": 2.6, "marble": 1.6, "ashlar": 2.6, "cut": 1.6,
 		# And what stands round a house (tools/plots/).
 		"straw": 1.15, "hay": 1.15, "dark": 0.8, "bark": 0.9, "wicker": 0.5, "soil": 1.6, "matte": 1.0, "cloth": 1.0, "shiny": 1.0, "water": 2.0}
 ## The textures with boards in them: how many there are across it, and where the first begins. A board that is built is one of those.
@@ -85,6 +85,8 @@ var bender: HouseBend
 var hand: HouseHand
 ## Of what is more than one's work, such as a roof: how old it is at a place on the plan, (Vector3) -> 0 to 1.
 var ages := Callable()
+## What is made of something else than whoever builds it thinks: {surface: the one that it gets}.
+var instead := {}
 
 
 func _init(seed_number := 0) -> void:
@@ -123,6 +125,7 @@ func _whole(name: String) -> Vector2:
 
 
 func surface(name: String) -> Surface:
+	name = instead.get(name, name)
 	if not surfaces.has(name):
 		surfaces[name] = Surface.new()
 	return surfaces[name]
@@ -565,7 +568,7 @@ func box(name: String, middle: Vector3, basis: Basis, size: Vector3, is_what := 
 
 
 ## A stone, or anything that was never flat, round [param middle]: its edges are as [param round] as that many metres, and it is [param rough] by so many.
-func lump(name: String, middle: Vector3, basis: Basis, size: Vector3, round := 0.05, rough := 0.012, is_what := ALL, soot := 0.0) -> void:
+func lump(name: String, middle: Vector3, basis: Basis, size: Vector3, round := 0.05, rough := 0.012, is_what := ALL, soot := 0.0, every := 0.3) -> void:
 	if is_what & ~SEEN:
 		_block(middle, basis, size, name, is_what & ~SEEN)
 	if not is_what & SEEN:
@@ -581,7 +584,7 @@ func lump(name: String, middle: Vector3, basis: Basis, size: Vector3, round := 0
 	var marks: Array[PackedFloat32Array] = []
 	for axis in 3:
 		var row := PackedFloat32Array([-half[axis]])
-		row.append_array(lines(-inner[axis], inner[axis], 0.3))
+		row.append_array(lines(-inner[axis], inner[axis], every))
 		row.append(half[axis])
 		marks.append(row)
 	var place := func(at: Vector3) -> Vector3:
@@ -635,6 +638,27 @@ func lathe(name: String, foot: Vector3, profile: Array[Vector2], count := 12, up
 			var turn := TAU * (k + 0.5) / count
 			var way := profile[i + 1] - profile[i]
 			_two(on, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], (aside * cos(turn) + ahead * sin(turn)) * way.y - up * way.x)
+
+
+## Words that are cut in something, with capitals of [param high] metres, at [param lies]: in the middle of them, and seen from its z. They are of the letters of [CutWords], and of what one sees of the wood in them: so the
+## room lights them as it does what they are cut in, by day and by its fire, which a Label3D isn't.
+func letters(name: String, text: String, lies: Transform3D, high: float, soot := 0.0) -> void:
+	var drawn := TextMesh.new()
+	drawn.font = SignTree._letters()
+	drawn.font_size = SignTree.DRAWN
+	drawn.pixel_size = high / (SignTree.DRAWN * SignTree.CAPITAL)
+	drawn.curve_step = 3.0
+	drawn.depth = 0.0
+	drawn.text = text
+	var arrays := drawn.get_mesh_arrays()
+	var on := surface(name)
+	var tile: float = TILES.get(name.get_file(), 1.0)
+	var of_them := PackedInt32Array()
+	for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		of_them.append(on.add(lies * point, lies.basis.z, lies.basis.x, Vector2(point.x, -point.y) / tile, soot))
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		on.indices.append(of_them[i])
+
 
 
 ## The stones of a wall or a floor, each laid by itself: [param stones] are their outlines (HouseStones), [param place] says where on the plan a point of those is, and they come [param high] out of it along
