@@ -5,11 +5,11 @@
 	"fields": {"long": [58, 96], "wide": [38, 60], "merged": 0.2, "bends": [9.0, 85.0], "wavers": [2.4, 19.0], "smallest": 620, "narrowest": 11, "steepest": 12.5},
 	"off": {"road": 2.6, "water": 3.2, "tree": 1.9, "rock": 0.9, "wood": 5.0, "path": 0.55},
 	"grows": {
-		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.27], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.08], "missing": 0.35, "colours": [[1.0, 0.93, 0.8], [0.9, 0.74, 0.46]], "likes": {"level": 1.0, "dry": 0.4}, "beside": "open"},
-		"barley": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.26], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.1], "missing": 0.35, "colours": [[1.0, 0.95, 0.76], [0.9, 0.78, 0.46]], "likes": {"level": 0.7, "dry": 0.6}, "beside": "open"},
-		"flax": {"ground": "ploughed", "part": "in_crop", "rows": [0.18, 0.22], "edge": 1.3, "wavers": 0.7, "size": [0.85, 1.12], "missing": 0.3, "colours": [[1.0, 1.0, 0.95], [0.84, 1.0, 0.8]], "likes": {"level": 0.8, "by_water": 0.9}, "beside": "open"},
-		"beans": {"ground": "ploughed", "part": "in_crop", "rows": [0.28, 0.56], "edge": 1.6, "wavers": 0.3, "size": [0.82, 1.12], "missing": 0.5, "colours": [[0.96, 0.92, 0.86], [0.86, 0.94, 0.72]], "likes": {"by_town": 0.6, "level": 0.6}, "beside": "open"},
-		"cabbages": {"ground": "ploughed", "part": "in_crop", "rows": [0.6, 0.66], "edge": 1.6, "wavers": 0.24, "size": [0.75, 1.2], "missing": 0.7, "colours": [[1.12, 1.03, 0.82], [0.9, 0.98, 0.86]], "likes": {"by_town": 1.8, "level": 0.6}, "beside": "open"},
+		"wheat": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.27], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.08], "missing": 0.35, "colours": [[1.0, 0.93, 0.8], [0.9, 0.74, 0.46]], "high": 1.0, "gives": 1.0, "afar": [0.785, 0.592, 0.252], "likes": {"level": 1.0, "dry": 0.4}, "beside": "open"},
+		"barley": {"ground": "ploughed", "part": "in_crop", "rows": [0.2, 0.26], "edge": 1.5, "wavers": 0.7, "size": [0.86, 1.1], "missing": 0.35, "colours": [[1.0, 0.95, 0.76], [0.9, 0.78, 0.46]], "high": 0.92, "gives": 1.0, "afar": [0.83, 0.69, 0.32], "likes": {"level": 0.7, "dry": 0.6}, "beside": "open"},
+		"flax": {"ground": "ploughed", "part": "in_crop", "rows": [0.18, 0.22], "edge": 1.3, "wavers": 0.7, "size": [0.85, 1.12], "missing": 0.3, "colours": [[1.0, 1.0, 0.95], [0.84, 1.0, 0.8]], "high": 0.65, "gives": 0.8, "afar": [0.46, 0.54, 0.52], "likes": {"level": 0.8, "by_water": 0.9}, "beside": "open"},
+		"beans": {"ground": "ploughed", "part": "in_crop", "rows": [0.28, 0.56], "edge": 1.6, "wavers": 0.3, "size": [0.82, 1.12], "missing": 0.5, "colours": [[0.96, 0.92, 0.86], [0.86, 0.94, 0.72]], "high": 0.9, "gives": 0.35, "afar": [0.355, 0.475, 0.235], "likes": {"by_town": 0.6, "level": 0.6}, "beside": "open"},
+		"cabbages": {"ground": "ploughed", "part": "in_crop", "rows": [0.6, 0.66], "edge": 1.6, "wavers": 0.24, "size": [0.75, 1.2], "missing": 0.7, "colours": [[1.12, 1.03, 0.82], [0.9, 0.98, 0.86]], "high": 0.35, "gives": 0.0, "afar": [0.46, 0.56, 0.375], "likes": {"by_town": 1.8, "level": 0.6}, "beside": "open"},
 		"clover": {"ground": "green", "part": "clover", "likes": {"level": 0.5, "sunny": 1.2, "by_town": 1.1}, "beside": "open"},
 		"hay": {"ground": "damp", "part": "hay", "likes": {"by_water": 1.4, "level": 0.3}, "beside": "open"},
 		"mown": {"ground": "green", "part": "mown", "likes": {"by_water": 0.8, "level": 0.6, "by_town": 0.3}, "beside": "open"},
@@ -79,6 +79,31 @@
 				{"id": "the_reed_way", "through": ["town", [-4260, 1770], [-4330, 1690]]}
 			],
 			"things": {"scarecrow": 1, "haystack": 1, "haycock": 13, "barn": 1, "trough": 2, "lone_tree": 9}
+		},
+		"goldthorpe": {
+			"_comment": "Open wheat, to the river, to the sea and up the slopes in the south (#503): nearly all of it is the Hall's, which took out the hedges of seven of the nine farms. What is left of those stands in it here and there: a few metres of hedge, a corner, a bank, and the gate that is shut. The small field with the hedge is the Hawtreys'. South of the brook it is grass, for the races, and so it is on the rise, for the horses.",
+			"seed": 3,
+			"core": [165, 195],
+			"outline": [[-4610, 2075], [-4900, 2130], [-5090, 2000], [-5150, 1870], [-5350, 1830], [-5620, 1835], [-5800, 1850], [-5860, 2050], [-5840, 2300], [-6000, 2480], [-6090, 2620], [-6060, 2900], [-6000, 3050], [-6010, 3400], [-6090, 3620], [-6140, 3790], [-5900, 3860], [-5400, 3880], [-5230, 3960], [-4930, 3930], [-4730, 3700], [-4640, 3470], [-4470, 3330], [-4290, 3240], [-4250, 3130], [-4330, 3020], [-4330, 2860], [-4370, 2640], [-4440, 2400], [-4510, 2190], [-4550, 2085]],
+			"lowest": 4.0,
+			"fields": {"long": [260, 420], "wide": [170, 280], "merged": 0.1, "bends": [16.0, 180.0], "wavers": [2.4, 30.0], "smallest": 3000, "narrowest": 22},
+			"grows": {"wheat": 0.85, "barley": 0.05, "pasture": 0.1},
+			"tall": {"wheat": 1.34, "barley": 1.22},
+			"edges": {
+				"road": {"baulk": 1.0}, "town": {"baulk": 1.0, "bank": 0.5, "fence": 0.4}, "water": {"baulk": 1.0}, "wild": {"baulk": 1.0, "bank": 0.8},
+				"beasts": {"bank": 1.0, "fence": 0.8}, "open": {"nothing": 1.0}
+			},
+			"tracks": [
+				{"id": "to_the_sea", "through": [[-5150, 2712], [-5560, 2662], [-5985, 2562]]},
+				{"id": "to_the_south", "through": [[-4618, 2728], [-4702, 2960], [-4782, 3370], [-4862, 3900]]},
+				{"id": "the_long_way", "through": [[-4787, 3400], [-5380, 3388], [-5900, 3418]]}
+			],
+			"sown": [{"at": [-4900, 3010], "grows": "pasture"}, {"at": [-4750, 2770], "grows": "pasture"}],
+			"crofts": [{"at": [-4800, 2440], "long": 148, "wide": 98, "turn": 1.32, "grows": "pasture", "edge": "hedge"}],
+			"traces": {"many": 15, "long": [11, 44], "corners": 0.4, "kinds": {"hedge": 0.7, "bank": 0.3}},
+			"old": [{"kind": "hedge", "line": [[-5309, 2833], [-5305, 2848]], "gate": true}],
+			"placed": [{"kind": "apple_old", "at": [-5450, 2360], "size": 1.12, "free": 5.5}, {"kind": "barn", "at": [-4812, 3352], "turn": 0.3}],
+			"things": {"scarecrow": 7, "barn": 1, "haystack": 2, "trough": 2, "lone_tree": 5}
 		}
 	}
 }

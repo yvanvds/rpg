@@ -1,5 +1,5 @@
 extends SceneTree
-## Sends the real player along the footpaths through the fields round the towns (#496; docs/design/world-building.md, "The farmland"), over every stile, plank and bridge in them, in both directions and
+## Sends the real player along the footpaths and the cart tracks (#503) through the fields round the towns (#496; docs/design/world-building.md, "The farmland"), over every stile, plank and bridge in them, in both directions and
 ## without jumping. Says where they stick, fall into the water or leave the path:
 ##
 ##     XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_fields.gd [-- --only back_way]...
@@ -45,12 +45,14 @@ func _run() -> void:
 		return _fail("there are no fields")
 	var wrong := 0
 	for farm: Dictionary in _walk.farmland.farms:
-		for id: String in farm.paths:
+		var ways: Dictionary = farm.paths.duplicate()
+		ways.merge(farm.get("tracks", {}))
+		for id: String in ways:
 			if not only.is_empty() and id not in only:
 				continue
 			for back in 2:
 				var line := PackedVector2Array()
-				for at: Array in farm.paths[id]:
+				for at: Array in ways[id]:
 					line.append(Vector2(at[0], at[1]))
 				if back == 1:
 					line.reverse()

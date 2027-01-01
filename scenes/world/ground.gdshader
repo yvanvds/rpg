@@ -50,6 +50,13 @@ uniform float sea_level = 0.0;
 // 1 / metres across along x and z: 0 without one. RockField sets both.
 global uniform sampler2D rock_tones : repeat_disable, filter_linear;
 global uniform vec4 rock_tones_lie;
+// The crops of the fields from afar (#503), where the ground takes their place. Of each place, times how much of it they take up: the light of their colour, with that share in w; and how high they
+// stand, against CROP_HIGHEST, and how far they bend. Then where those maps begin (x, z), 1 / metres across them, 0 without any, and how many metres away the last crops stand that are
+// there themselves; and how many metres the wind went, how far its gusts bend the grass, how hard it blows on between them, and its way as an angle. CropField sets them.
+global uniform sampler2D crop_tones : repeat_disable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D crop_heights : repeat_disable, filter_linear_mipmap;
+global uniform vec4 crop_lies;
+global uniform vec4 crop_wind;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
 group_uniforms mix;
@@ -123,6 +130,10 @@ const float NO_ROAD = 4.0;
 const float SHINE = 0.3;
 // How bright a glint is, as a share of the sun's light.
 const float GLINT = 0.4;
+// As Farmland.HIGHEST.
+const float CROP_HIGHEST = 2.0;
+// What the colour of a crop is times as it goes from unripe to ripe, less 1: that of wheat, as data/world/farmland.json has it.
+const vec3 CROP_RIPENS = vec3(-0.23, -0.49, -1.08);
 
 varying vec3 v_vertex;
 // How much of a glint there is, for light().
@@ -131,6 +142,9 @@ varying float v_glint;
 varying float v_sun_here;
 // How much of the sky's light comes to it through the crowns of a forest.
 varying float v_sky_open;
+// How much of it is a crop, and how far that bends in the wind.
+varying float v_crop;
+varying float v_bends;
 
 // -- Terrain3D's maps and mesh ---------------------------------------------------
 
@@ -223,6 +237,17 @@ void vertex() {
 	} else {
 		v_vertex.y = mix(texelFetch(_height_maps, get_index_coord(start_pos), 0).r,
 				texelFetch(_height_maps, get_index_coord(end_pos), 0).r, vertex_lerp);
+	}
+	v_bends = 0.0;
+	if (crop_lies.z > 0.0) {
+		// It comes up to where the tops of the crops are, before the last of those go.
+		vec2 at = (v_vertex.xz - crop_lies.xy) * crop_lies.z;
+		float comes = smoothstep(0.62 * crop_lies.w, 0.85 * crop_lies.w, length(v_vertex.xz - _target_pos.xz));
+		if (comes > 0.0 && all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) {
+			vec2 grows = textureLod(crop_heights, at, log2(max(scale * crop_lies.z * float(textureSize(crop_heights, 0).x), 1.0))).xy;
+			v_vertex.y += 0.92 * CROP_HIGHEST * comes * grows.x;
+			v_bends = grows.y;
+		}
 	}
 	VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -444,6 +469,20 @@ vec4 unrepeated_noise(vec2 at, float wide) {
 		index += 1.0;
 	}
 	return found;
+}
+
+// How far the wind presses what was sown down at [place], 0 to 1 (#503): in its gusts, which are those of the grass, go waves over the field, some steps long the way [way] of the wind, and many
+// more across it. It went [blown] metres, and [more] is how hard it blows between its gusts. crops.glsl and ground.gdshader have it in the same words, as a wave goes on from what stands there to
+// the ground that takes its place.
+float crop_wave(vec2 place, vec2 way, float blown, float more) {
+	vec2 gone = place - way * blown;
+	float gust = noise_at(turned_by(gone, 0.5) * vec2(1.0, 0.6) / 130.0).z + 0.45 * noise_at(turned_by(gone, 1.1) / 47.0).x;
+	gust = smoothstep(-0.6, 2.0, gust + more);
+	// A wave is slower than the wind, and none is straight.
+	vec2 at = vec2(dot(place, way) - 0.8 * blown, dot(place, vec2(-way.y, way.x)));
+	at.x += 2.2 * noise_at(at / 190.0).y;
+	float wave = noise_at(at / vec2(96.0, 330.0)).x + 0.5 * noise_at(at / vec2(52.0, 150.0) + 0.31).y;
+	return gust * smoothstep(-1.1, 1.3, wave);
 }
 
 // How much of a normal spread lies above [value]: 1 far above it, 0 far below.
@@ -833,6 +872,31 @@ void fragment() {
 		sum.albedo *= mix(vec3(1.0), vec3(0.3, 0.32, 0.3), stands);
 		up = normalize(mix(up, vec3(0.0, 1.0, 0.0), stands));
 	}
+	v_crop = 0.0;
+	if (crop_lies.z > 0.0 && away > 0.45 * crop_lies.w) {
+		vec2 at = (place - crop_lies.xy) * crop_lies.z;
+		vec4 crop = all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0))) ? textureGrad(crop_tones, at, ddx.xz * crop_lies.z, ddy.xz * crop_lies.z) : vec4(0.0);
+		if (crop.a > 0.004) {
+			v_crop = crop.a * smoothstep(0.45 * crop_lies.w, 0.8 * crop_lies.w, away);
+			// As crops.glsl has them.
+			vec4 wide_one = noise_at(place / 41.0);
+			vec4 near_one = noise_at(place / 9.7);
+			vec2 way = vec2(cos(crop_wind.w), sin(crop_wind.w));
+			float wave = crop_wave(place, way, crop_wind.x, crop_wind.z);
+			vec3 colour = crop.rgb / crop.a * shade * (1.0 + (0.2 * wide_one.y + 0.16 * near_one.w + 0.16 * wide.y) * CROP_RIPENS);
+			colour *= 1.0 + clamp(0.4 * wide_one.w + 0.35 * near_one.z, -1.0, 1.0) * vec3(0.16, 0.04, -0.05);
+			colour *= 1.0 + 0.5 * min(crop_wind.y * v_bends, 1.0) * (wave - 0.3);
+			// Its ears and what is dark between them, and single plots that stand a little better.
+			colour *= 1.0 + 0.1 * noise_at(place / 2.7).x + 0.07 * noise_at(place / 15.0).z;
+			sum.albedo = mix(sum.albedo, max(colour, vec3(0.0)), v_crop);
+			sum.bump *= 1.0 - v_crop;
+			sum.rough = mix(sum.rough, 1.0, v_crop);
+			sum.height = mix(sum.height, 0.5, v_crop);
+			puddle *= 1.0 - v_crop;
+			float bends = 1.05 * (1.0 - exp(-crop_wind.y * v_bends * (0.08 + wave)));
+			up = normalize(up + 0.8 * v_crop * sin(bends) * vec3(way.x, 0.0, way.y));
+		}
+	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
@@ -860,6 +924,19 @@ float schlick(float cosine) {
 	return left * left * left * left * left;
 }
 
+// How lit a crop is whose field faces the light by this cosine: as plant.gdshader lights the pieces of it, whose leaves lean out to all sides, and let some light through.
+vec3 crop_lit(float cosine) {
+	float straight = 0.87 * cosine;
+	float aside = 0.43 * sqrt(max(1.0 - cosine * cosine, 0.0));
+	const vec3 REACH = vec3(0.12, 0.08, 0.06);
+	vec3 lit = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec3 wrapped = clamp((straight + (i == 0 ? aside : i == 1 ? -aside : 0.0) + REACH) / (1.0 + REACH), 0.0, 1.0);
+		lit += 0.25 * wrapped * mix(wrapped, vec3(1.0), smoothstep(vec3(0.0), REACH * 2.0 + 0.001, wrapped));
+	}
+	return lit + vec3(0.95, 1.0, 0.6) * 0.35 * clamp(0.3 - straight, 0.0, 1.0);
+}
+
 // The engine's own light (diffuse_burley and specular_schlick_ggx), and the glints on top. They are here, and not a
 // smoothness in fragment(), because only here one knows what is in the shade: a shadow lets through a quarter of the
 // sun, in which a glint would still be the brightest there is.
@@ -872,7 +949,11 @@ void light() {
 	float grazing = 2.0 * light_half * light_half * ROUGHNESS - 0.5;
 	// The lights that fill the shade have no SPECULAR_AMOUNT, and come from no sun.
 	vec3 light = LIGHT_COLOR * canopy_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL ? v_sky_open : 1.0, FRAGCOORD) * (LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT > 0.0 ? v_sun_here : 1.0);
-	DIFFUSE_LIGHT += light / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
+	vec3 lit = vec3(to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun)));
+	if (v_crop > 0.0) {
+		lit = mix(lit, crop_lit(dot(NORMAL, LIGHT)), v_crop);
+	}
+	DIFFUSE_LIGHT += light / PI * lit;
 	float alpha = ROUGHNESS * ROUGHNESS;
 	float a = normal_half * alpha;
 	float k = alpha / (1.0 - normal_half * normal_half + a * a);

@@ -4,7 +4,8 @@ For the owner, to get to know them (#502). The source is
 [`data/towns/goldthorpe.json`](../../data/towns/goldthorpe.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **The
-town isn't built yet.** These people are Claude's proposal, and the owner hasn't judged them yet.
+town isn't built yet**, but [the wheat round it is](../design/world-building.md#open-wheat) (#503). These
+people are Claude's proposal, and the owner hasn't judged them yet.
 
 ## The town
 

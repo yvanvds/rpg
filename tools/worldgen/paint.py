@@ -182,9 +182,9 @@ class Painter:
         self.settings["causes"].update(self.small_lakes.as_causes())
 
     def with_fields(self, fields):
-        """Has the [fields] round the towns, a farmland.Built, be ploughed, and their footpaths trodden."""
+        """Has the [fields] round the towns, a farmland.Built, be ploughed, their footpaths trodden, and their tracks driven on."""
         self.fields = fields
-        self.roads += [(line, NUMBER[ROADS["trail"]]) for line in fields.paths()]
+        self.roads += [(line, NUMBER[ROADS["trail"]]) for line in fields.paths()] + [(line, NUMBER[ROADS["track"]]) for line in fields.tracks()]
 
     def with_towns(self, of):
         """Has the streets of the towns, a towns.Built, be roads, and the land between their houses green."""

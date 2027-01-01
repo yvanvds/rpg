@@ -841,7 +841,7 @@ The continent is built by eleven tools in `tools/worldgen/`, one after another, 
 | 5 | `build_groves.py` | [The trees of the open land](#the-trees-of-the-open-land) | `groves.json`, `root_bridges.json`, the regions in `meadows.json` | the trees: it adds to their files | in its section |
 | 6 | `build_rocks.py` | [The rocks](#the-rocks) | `rocks.json` | the ground and the trees | 4 GB |
 | 7 | `build_wonders.py` | [Mushrooms, crystals and ice](#mushrooms-crystals-and-ice) | `wonders.json`, `guard_trees.json`, `resting_places.json` | the trees and the rocks | 3.5 GB |
-| 8 | `build_fields.py` | [The farmland](#the-farmland) | `farmland.json`, and the plan in `towns/<settlement id>.json` | all of those | 0.5 GB |
+| 8 | `build_fields.py` | [The farmland](#the-farmland) | `farmland.json`, and the plan in `towns/<settlement id>.json` | all of those | 1.3 GB |
 | 9 | `build_towns.py` | [The towns](#the-towns) | `towns/<settlement id>.json` | all of those | |
 | 10 | `build_regions.py` | [The ground's regions](#the-grounds-regions) | `ground_causes.json` | the ground, the parts of the forests, the fields and the towns | 7.5 GB |
 | 11 | `build_meadows.py` | [The meadows](#the-meadows) | `meadows.json` | all of those: last | 5.5 GB |
@@ -888,7 +888,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and
 | `build_groves.py` | 43 s | 33 s | 38 s | the same. It plans all of the open land each time, and grows only what is in the tiles. The lone magical trees there come last, by what stands in the other tiles now |
 | `build_rocks.py` | 97 s | 8 s | 13 s | the same |
 | `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
-| `build_fields.py` (#496) | 28 s, with Honeywell alone | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
+| `build_fields.py` (#496) | 28 s, with Honeywell alone; 75 to 95 s with Reedby and Goldthorpe (2027-01-01) | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
 | `build_towns.py` (#493) | 4 to 9 s; with Honeywell laid out 60 to 85 s (#497) | | | the same: a town is laid out whole, when something of it is in the tile |
 | `build_regions.py` | 39 s | 5 s | 10 s | the same |
 | `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
@@ -3170,8 +3170,8 @@ of the cores busy. "The owner's" are Medium with the owner's effects.
 
 ### The farmland
 
-The fields round a town (#496): small and irregular, with hedges, ditches and gates between them, footpaths over stiles and planks, and what a farmer leaves standing. Honeywell and Reedby have them. What a town
-looks like, and why its fields are small, is in [Towns](towns.md#its-land).
+The fields round a town (#496): small and irregular, with hedges, ditches and gates between them, footpaths over stiles and planks, and what a farmer leaves standing. Honeywell and Reedby have them. Round Goldthorpe it is the opposite: [wheat to the horizon](#open-wheat) (#503). What a town
+looks like, and why its fields are small or large, is in [Towns](towns.md#its-land).
 
 [`tools/worldgen/build_fields.py`](../../tools/worldgen/build_fields.py) lays them out ([`farmland.py`](../../tools/worldgen/farmland.py)) by [`farmland.json`](../../data/world/farmland.json), and writes `world_build/fields/`. **`<town>.jpg` there is the map of the fields**: look at that first.
 `--only x2z4` does only the towns with fields or footpaths in that tile.
@@ -3187,8 +3187,8 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 
 **In the game**, [`Farmland`](../../scripts/world/farmland.gd) reads it:
 
-- **What grows in rows** is drawn by [`CropField`](../../scripts/world/crop_field.gd), as [the flowers](#the-meadows) are: the GPU lists it each frame ([`crops.glsl`](../../scenes/world/crops.glsl)). It has three grids: tufts up to 32 m away, pieces of a row of 1.1 m up to 125 m, and pieces of 3.4 m up to 520 m. One walks through it and it bends aside, as the tall
-  grass does. Only the fields of the nearest town are drawn, within 1100 m of its middle.
+- **What grows in rows** is drawn by [`CropField`](../../scripts/world/crop_field.gd), as [the flowers](#the-meadows) are: the GPU lists it each frame ([`crops.glsl`](../../scenes/world/crops.glsl)). It has three grids: tufts up to 32 m away, pieces of a row of 1.1 m up to 125 m, and pieces of 3.4 m up to 300 m. One walks through it and it bends aside, as the tall
+  grass does, and the wind goes over it. Each town whose fields are that near has its own lists, so that one walks from the fields of one into those of the next. Farther away [the ground itself](#from-afar) has their colour.
 - **What does not grow in rows** (clover, hay, pasture, fallow land) are parts of the meadows: the region `farmland` in `meadows.json`, which has no area of its own.
 - **What stands there** is drawn by [`FarmThings`](../../scripts/world/farm_things.gd), as [the rocks](#the-rocks) are, and is solid near the player: hurdles, gates, stiles, planks, bridges, haystacks, haycocks, barns, troughs and scarecrows. They follow the slope.
 - **`Farmland.crop_at(x, z)`** tells what is sown at a place.
@@ -3201,6 +3201,7 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 | of those that are ploughed: `rows` | metres from plant to plant in a row, and from row to row; at least 0.18 |
 | `edge`, `wavers` | metres of thinner growth along the rim, and how far a row wavers |
 | `size`, `missing`, `colours` | from and to how large they are; how much is missing where the ground is poor; and the two tints between which it varies |
+| `high`, `gives`, `afar` | how high it stands, in metres, how far the wind bends it, 0 to 1, and its colour [where the ground takes its place](#from-afar). After a change to one of these run `build_fields.py`, and nothing after it |
 | `tones` | how much the leaves of what grows in rows [differ in tone](#the-undergrowth), 0 to 1. A piece of a row, farther away, has the tone of the soil |
 | `edges` | for each neighbour (`road`, `town`, `water`, `wild`, or a `beside`) how likely each kind of border is |
 | `kinds` | each border: how much it is `raised` (or dug, below 0) and how `wide`, whether it has `bushes`, its `part`, and how a path gets over it (`cross`: `stile`, `plank` or `gap`) |
@@ -3212,6 +3213,8 @@ looks like, and why its fields are small, is in [Towns](towns.md#its-land).
 | `edges`, `hedge_trees`, `lone` | only where it is not as elsewhere (#500): what lies between its fields, as `edges` above; which trees stand in its hedges, and then also along its ditches; and which stand alone |
 | `grows`, `things` | which share of its land has what; and how many scarecrows, haystacks, haycocks, barns, troughs and lone trees |
 | `paths` | each footpath with an `id` and the points it goes `through`: `x, z`, `"town"` for the edge of the core, or the nearest end of a lane of a town that is laid out, or another town for its nearest road |
+
+Of a town with open land there is [more to set](#open-wheat).
 
 What a crop looks like (`edge`, `wavers`, `size`, `missing`, `colours`) and its `rows` are read by the game: after a change to those nothing has to be built. The models come from [`tools/generate_crops.gd`](../../tools/generate_crops.gd) and
 [`tools/generate_farm_things.gd`](../../tools/generate_farm_things.gd), their textures from `tools/generate_crop_textures.py` and `tools/generate_farm_textures.py`. A crop needs four meshes, for farther and farther away, and `CropField.MAX_CROPS` counts them.
@@ -3227,8 +3230,57 @@ What a crop looks like (`edge`, `wavers`, `size`, `missing`, `colours`) and its 
 | `-3300,1650` (`20`) | the brook, with a hedge |
 | `-3060,1185` (`55`) | a bridge and a stile on the path over the brook |
 
-`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_fields.gd` sends the real player along every footpath, in both directions, in 4.5 minutes. Run it when the fields, the ground or a model of a stile changed.
+`XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_fields.gd` sends the real player along every footpath and cart track, in both directions, in about 11 minutes (with `-- --only to_the_sea` one of them). Run it when the fields, the ground or a model of a stile changed.
 [`tests/test_farmland.gd`](../../tests/test_farmland.gd) has one field and a few things of its own; [`tests/assets/test_worldgen_fields.gd`](../../tests/assets/test_worldgen_fields.gd) lays fields out on a made-up kilometre.
+
+#### Open wheat
+
+Round Goldthorpe (#503) there are hardly any hedges: 76 fields of 237 hectares, nearly all of them wheat, from the river in the north and the wood in the east to the sea, and up the slopes in the south. Why, and who took the hedges out, is in [`docs/towns/goldthorpe.md`](../towns/goldthorpe.md).
+
+- **One field goes on into the next**: what lies between two of them is mostly nothing (`"nothing"` in `edges`). One only sees that the rows go another way, or that one stands a little riper than the other.
+- **It is high**: 1.34 times as high as elsewhere (`tall`), about 1.4 m. It comes to the chest of a human, and a gnome is not to be seen in it. His camera is above it, so he sees where he goes.
+- **Cart tracks go straight through it, as people make them**: from one end to the other by sight, and so never by a ruler, with a strip of grass beside them.
+- **What stands in it** was mostly left over: a few metres of hedge or of bank where two old fields met, a gate that is shut between two bushes with nothing on either side, one small field with its hedge still round it, a barn, and the old pear tree that stands alone.
+  There is no windmill yet, because the mill is a house of the town (#505). The pear tree is an old apple tree for now (#564).
+- **Nobody drove it round the trees**: it goes up to every tree, grove and row that was there, and keeps off them, the roads, the water and the small lakes as all fields do.
+
+What a town with open land has in `farmland.json`, beside what every town has:
+
+| Of a town | What it does |
+| - | - |
+| `outline` | the land that its fields lie in, as places `x, z` round it, instead of `reach`; its edge wanders up to 16 m from the lines between them |
+| `lowest` | metres above the sea below which nothing is sown |
+| `fields`, `tall` | only what is not as elsewhere: how large its fields are, as `fields` above, and how many times as high something stands |
+| `tracks` | each cart track, with an `id` and the points it goes `through`, as the footpaths have them. They belong to the fields, not to the roads: no traveller takes them |
+| `sown` | fields of which is set what grows in them, by a place in them |
+| `crofts` | small fields in between: `at`, how `long` and `wide`, how far they `turn` (radians), what `grows` there, and their `edge`, a name in `kinds` |
+| `traces` | how `many` pieces of old hedge are left, how `long`, how many of them go round a corner, and which `kinds` |
+| `old` | the same, put there by hand as a `line`, with a `gate` in its middle or not |
+| `placed` | a tree or a thing by hand: `kind`, `at`, its `size` or `turn`, and how many metres stay `free` round a tree |
+
+A town that comes later in the settings keeps its fields 14 m off those of the towns before it.
+
+**To look at it**, with the same command as above:
+
+| Where | What |
+| - | - |
+| `-4470,1912` (`212`) | on the road from Reedby, just before the river: walk on, and the land opens |
+| `-4761,2193` (`238`) | the same road, 400 m farther on: wheat on both sides, and poplars |
+| `-4640,3420` (`309`) | in the wheat on the rise in the south, with the sea at the end of it. Here the wind is best, with `--wind storm`, and with `--look 30` across it |
+| `-5880,2820` (`110`) | near the sea, and all of it uphill from there. With `--body gnome` one sees nothing of oneself |
+| `-5560,2662` (`98`) | the track from the sea to the town |
+| `-4782,3370` (`5`) | the track from the south, by the barn |
+| `-5425,2345` (`240`) | the pear tree |
+| `-5294,2846` (`285`) | the gate that is shut |
+
+#### From afar
+
+Wheat that stops 300 m away would be a ring round the player, and to draw it to the horizon would cost too much. So the ground takes its place there (#503): `build_fields.py` writes for every 2 m (more where the towns lie farther apart) which colour the crops give the land, how high they stand and how far
+they bend, in `world_build/fields/afar.bin`; [`CropField`](../../scripts/world/crop_field.gd) gives those maps to [`ground.gdshader`](../../scenes/world/ground.gdshader).
+
+- **The ground gets their colour and rises to their tops** before the last pieces stop: the colour comes between 135 and 240 m away, the height between 186 and 255 m. So nothing sinks or ends there, and the edge of a field against a road or a meadow stays where it is.
+- **The waves go on over it**: both shaders have the same `crop_wave()`, letter for letter, and the same slow changes of colour over hundreds of metres, so that it is nowhere one flat tone. A test compares the two texts.
+- **The colour is measured, not guessed.** `afar` in `farmland.json` is what the large pieces look like from 60 to 300 m away on the screen, by day, in the evening and at night. It is darker and more yellow than one ear: between the ears one sees shade. After a change to the textures or the `colours` of a crop it has to be looked at again.
 
 #### What the farmland costs
 
@@ -3241,6 +3293,15 @@ The GPU, in ms, on the owner's laptop (RTX 5070 Laptop, 2026-12-30), with `tools
 | In the wheat, `-3035,1519` (`90`) | 6.7 to 7.4 | 16.9 to 15.0 |
 | In the beans, `-3240,1420` (`250`) | 4.9 to 3.9 | 17.0 to 11.2 |
 | The back way, `-3365,1455` (`70`) | 7.4 to 7.6 | 19.6 to 20.6 |
+
+And looking out over the [open wheat](#open-wheat) of Goldthorpe (#503, 2027-01-01), in the same way; "without" is also without the colour that the ground has of it from afar. No other render ran, but another job did.
+
+| Where | Medium, 1920 × 1080 | The owner's, 2560 × 1440 |
+| - | - | - |
+| In the wheat on the rise, `-4640,3420` (`309`) | 4.6 to 3.8 | 14.2 to 9.0 |
+| In the wheat by the sea, `-5880,2820` (`110`) | 4.8 to 4.9 | 14.2 to 11.1 |
+| On the road between it, `-4761,2193` (`238`) | 5.0 to 5.4 | 15.2 to 14.8 |
+| The track from the sea, `-5560,2662` (`98`) | 5.4 to 5.9 | 16.1 to 14.9 |
 
 - **A field costs at most a millisecond, and mostly less than none**: what grows on it hides the ground and what is behind it. On Medium the GPU had little to do, so its clock may have been low, and those numbers are only a rough guide.
 - **Of the CPU** no difference was found between a walk with the fields and one without: 12 to 23 ms both ways, which other work on the machine decided.

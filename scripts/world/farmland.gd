@@ -5,6 +5,8 @@ extends RefCounted
 ## build_regions.py and build_meadows.py take them along.
 
 const PATH := "res://data/world/farmland.json"
+## Metres that stand for 1 in the heights of [member afar], as tools/worldgen/build_fields.py has it, and ground.gdshader.
+const HIGHEST := 2.0
 
 ## The settings, as in [constant PATH].
 var data := {}
@@ -13,6 +15,10 @@ var ground := ""
 ## Of each town that has fields what is in its file, with these besides: "fields_map" and "ground_map", an [Image] each, and "cell_of_ground", metres from place to place of the last. The number of
 ## a field in the first is its place in "fields", counted from 1.
 var farms: Array[Dictionary] = []
+## What the crops of all of them make of the land where it takes their place, far away (#503): "x" and "z" where the map begins, "cell" metres from place to place, "count" of them along it and "highest"
+## metres; and two images, each with how much of a place they take up in all that it says: "tones" with the light of their colour and that share, and "heights" with how high they stand, against
+## "highest", and how far they bend. Empty for none.
+var afar := {}
 
 
 static func read() -> Dictionary:
@@ -45,6 +51,16 @@ static func open(world: String, given := read()) -> Farmland:
 		farm.ground_map = Image.create_from_data(side, side, false, Image.FORMAT_RF, heights)
 		farm.cell_of_ground = float(farm.ground.cell)
 		farmland.farms.append(farm)
+	if facts.get("afar") is Dictionary:
+		var about: Dictionary = facts.afar
+		var places := int(about.count) ** 2
+		var bytes := FileAccess.get_file_as_bytes(folder.path_join("afar.bin"))
+		if bytes.size() != 6 * places or about.highest != HIGHEST:
+			push_error("%s: afar.bin is not whole; run tools/worldgen/build_fields.py" % folder)
+			return null
+		about.tones = Image.create_from_data(int(about.count), int(about.count), false, Image.FORMAT_RGBA8, bytes.slice(0, 4 * places))
+		about.heights = Image.create_from_data(int(about.count), int(about.count), false, Image.FORMAT_RG8, bytes.slice(4 * places))
+		farmland.afar = about
 	return farmland
 
 
@@ -53,14 +69,12 @@ static func crops(given: Dictionary) -> Array:
 	return given.grows.keys().filter(func(id: String) -> bool: return given.grows[id].ground == "ploughed")
 
 
-## The number in [member farms] of the town that is nearest to [param place], within [param reach] metres of its middle, or -1.
-func nearest(place: Vector3, reach: float) -> int:
-	var found := -1
+## The numbers in [member farms] of those whose map is within [param reach] metres of [param place].
+func near(place: Vector3, reach: float) -> Array[int]:
+	var found: Array[int] = []
 	for i in farms.size():
-		var away := Vector2(place.x - farms[i].at[0], place.z - farms[i].at[1]).length()
-		if away < reach:
-			reach = away
-			found = i
+		if Rect2(farms[i].map.x, farms[i].map.z, farms[i].map.cell * farms[i].map.count, farms[i].map.cell * farms[i].map.count).grow(reach).has_point(Vector2(place.x, place.z)):
+			found.append(i)
 	return found
 
 

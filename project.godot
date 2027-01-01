@@ -193,6 +193,22 @@ rock_tones_lie={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+crop_tones={
+"type": "sampler2D",
+"value": ""
+}
+crop_heights={
+"type": "sampler2D",
+"value": ""
+}
+crop_lies={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+crop_wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cloud_map={
 "type": "sampler2D",
 "value": ""

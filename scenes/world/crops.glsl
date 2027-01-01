@@ -15,7 +15,12 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, std140) uniform Field {
 	vec4 planes[4];
 	vec4 eye;
-	vec4 rest[13];
+	vec4 rest[3];
+	vec4 cool;
+	vec4 others[4];
+	vec4 wind;
+	vec4 more[2];
+	vec4 varies;
 } field;
 
 layout(push_constant, std430) uniform Grid {
@@ -39,7 +44,7 @@ struct Crop {
 	vec4 stands;  // Metres from row to row, and from one to the next in it; how far from its place one can stand, against that; and metres of room that it needs.
 	vec4 size;    // The smallest and the largest, against its mesh; how high it is, in metres; and how much of it is missing here and there.
 	vec4 one;     // What its colour is times, and which that goes over into.
-	vec4 other;
+	vec4 other;   // In w: how far it bends in the wind, against the grass.
 };
 layout(set = 0, binding = 5, std140) uniform Crops {
 	// Where the map of the fields begins, metres from place to place, and how many there are along it; and the same of the ground.
@@ -52,7 +57,7 @@ layout(set = 0, binding = 5, std140) uniform Crops {
 	Crop crops[CROPS];
 	// For how many of each mesh there is room.
 	vec4 room[CROPS * DETAILS];
-	// Of each field its crop, or -1, the way of its rows as cosine and sine, and a number of its own.
+	// Of each field its crop, or -1; the angle of its rows; how high it stands, against what is usual; and a number of its own.
 	vec4 of_field[FIELDS];
 } sown;
 
@@ -112,6 +117,24 @@ vec4 random(ivec2 cell, int which) {
 
 vec4 noise_at(vec2 at) {
 	return (textureLod(variation, at, 0.0) - 0.5) * 5.0;
+}
+
+vec2 turned_by(vec2 at, float angle) {
+	return vec2(cos(angle) * at.x - sin(angle) * at.y, sin(angle) * at.x + cos(angle) * at.y);
+}
+
+// How far the wind presses what was sown down at [place], 0 to 1 (#503): in its gusts, which are those of the grass, go waves over the field, some steps long the way [way] of the wind, and many
+// more across it. It went [blown] metres, and [more] is how hard it blows between its gusts. crops.glsl and ground.gdshader have it in the same words, as a wave goes on from what stands there to
+// the ground that takes its place.
+float crop_wave(vec2 place, vec2 way, float blown, float more) {
+	vec2 gone = place - way * blown;
+	float gust = noise_at(turned_by(gone, 0.5) * vec2(1.0, 0.6) / 130.0).z + 0.45 * noise_at(turned_by(gone, 1.1) / 47.0).x;
+	gust = smoothstep(-0.6, 2.0, gust + more);
+	// A wave is slower than the wind, and none is straight.
+	vec2 at = vec2(dot(place, way) - 0.8 * blown, dot(place, vec2(-way.y, way.x)));
+	at.x += 2.2 * noise_at(at / 190.0).y;
+	float wave = noise_at(at / vec2(96.0, 330.0)).x + 0.5 * noise_at(at / vec2(52.0, 150.0) + 0.31).y;
+	return gust * smoothstep(-1.1, 1.3, wave);
 }
 
 bool is_hidden(vec3 root, float margin) {
@@ -189,7 +212,8 @@ void main() {
 		return;
 	}
 	Crop crop = sown.crops[int(here.x)];
-	mat2 to_rows = mat2(here.y, -here.z, here.z, here.y);
+	vec2 along = vec2(cos(here.y), sin(here.y));
+	mat2 to_rows = mat2(along.x, -along.y, along.y, along.x);
 	vec2 apart = grid.level == 0 ? crop.stands.xy : vec2(sown.pieces[grid.level - 1]);
 	ivec2 sowed = ivec2(floor((to_rows * middle) / apart + 0.5));
 	vec2 place = transpose(to_rows) * (vec2(sowed) * apart);
@@ -215,7 +239,7 @@ void main() {
 	float away = distance(root, field.eye.xyz);
 	float reach = sown.reaches[grid.level];
 	float gone = reach * mix(0.78, 1.0, chance.z);
-	if (away > gone || is_hidden(root + vec3(0.0, 0.5 * crop.size.z, 0.0), 0.6 + 0.75 * apart.x)) {
+	if (away > gone || is_hidden(root + vec3(0.0, 0.5 * here.z * crop.size.z, 0.0), 0.6 + 0.4 * here.z * crop.size.z + 0.75 * apart.x)) {
 		return;
 	}
 	float stays = 1.0 - smoothstep(0.9 * gone, gone, away);
@@ -230,7 +254,7 @@ void main() {
 		return;
 	}
 	float high = mix(crop.size.x, crop.size.y, clamp(0.5 + 0.22 * wide.x + 0.2 * near.w + 0.35 * (chance.w - 0.5), 0.0, 1.0)) * (1.0 - 0.3 * poor * crop.size.w);
-	high *= mix(0.72, 1.0, smoothstep(0.0, 1.3, room));
+	high *= mix(0.72, 1.0, smoothstep(0.0, 1.3, room)) * here.z;
 	if (stays < 0.05) {
 		return;
 	}
@@ -238,13 +262,17 @@ void main() {
 	float turned = TAU * chance2.x;
 	if (grid.level > 0) {
 		// Along the rows or across them.
-		turned = atan(here.z, here.y) + (chance2.x - 0.5) * 0.7;
+		turned = here.y + (chance2.x - 0.5) * 0.7;
 	}
 	// The way that the wind had it lean, all of a piece of the field alike.
 	vec2 lean = 0.09 * vec2(near.x, near.y) * float(grid.level == 0) + 0.05 * (chance2.yz - 0.5);
 	vec3 up = normalize(vec3(lean.x, 1.0, lean.y));
 	vec3 aside = normalize(cross(vec3(cos(turned), 0.0, sin(turned)), up));
 	vec3 ahead = cross(up, aside);
+	// The wind presses it down, and a wave of that goes over the field: its top goes along with the wind, and lower.
+	float wave = crop_wave(place, field.wind.xy, field.wind.z * field.eye.w, field.cool.w);
+	float bends = 1.05 * (1.0 - exp(-field.wind.w * crop.other.w * (0.08 + wave)));
+	up = normalize(cos(bends) * up + sin(bends) * vec3(field.wind.x, 0.0, field.wind.y));
 	mat3 turn = mat3(ahead * broad, up * high * stays, aside * broad);
 	if (grid.level > 0) {
 		// A piece lies as the ground does, from its one side to the other.
@@ -256,7 +284,13 @@ void main() {
 	}
 	root.y -= 0.03;
 
-	vec3 colour = mix(crop.one.rgb, crop.other.rgb, clamp(0.5 + 0.2 * wide.y + 0.16 * near.w + 0.3 * (chance2.y - 0.5) + 0.3 * (fract(here.w * 7.31) - 0.5), 0.0, 1.0)) * mix(0.93, 1.07, chance2.z);
+	// Over hundreds of metres it goes lighter and darker, and riper, as the ground does that takes its place far away.
+	vec4 widest = noise_at(turned_by(place, 2.1) / 2300.0);
+	vec4 wider = noise_at(turned_by(place, 0.7) / 410.0);
+	vec3 colour = mix(crop.one.rgb, crop.other.rgb, clamp(0.5 + 0.2 * wide.y + 0.16 * near.w + 0.16 * wider.y + 0.3 * (chance2.y - 0.5) + 0.3 * (fract(here.w * 7.31) - 0.5), 0.0, 1.0)) * mix(0.93, 1.07, chance2.z);
+	colour *= max(1.0 + 0.4 * (field.varies.x * wider.x + field.varies.y * widest.x), 0.3);
+	// What leans shows the light side of its leaves and ears.
+	colour *= 1.0 + 0.5 * min(field.wind.w * crop.other.w, 1.0) * (wave - 0.3);
 	// A piece is many plants, so it has the tone of the soil, and hardly one of its own.
 	float soil = clamp(0.4 * wide.w + 0.35 * near.z, -1.0, 1.0);
 	float tone = tone_of(soil, (2.0 * fract(97.0 * chance.w) - 1.0) * (grid.level == 0 ? 1.0 : 0.25), grid.level == 0 ? fract(89.0 * chance2.y) : 1.0, sown.pieces.w);

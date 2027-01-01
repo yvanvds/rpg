@@ -120,7 +120,9 @@ game yet; of their towns Honeywell and Reedby are built, and stand empty. Each t
 - [Goldthorpe](towns/goldthorpe.md) (#502): nearly all the wheat belongs to one family, whose mansion has a small old
   farmhouse in the middle that they would rather nobody noticed; the saddler, the smith, the baker and the two horse
   doctors do well by it; and in the Row live the people who mow. There is a race track, where everybody cheats but the
-  bookmaker. Most of the small farms are gone, and nobody tells how that went.
+  bookmaker. Most of the small farms are gone, and nobody tells how that went. **Its wheat is there** (#503): past the
+  river, on the road from Reedby, the hedges stop, and it goes on to the sea. Here and there stands a bit of old hedge
+  in it, and a gate that is shut with nothing on either side. The town itself isn't built yet.
 
 ### The Complete Museum of the Beehive
 

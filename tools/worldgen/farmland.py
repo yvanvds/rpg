@@ -30,7 +30,10 @@ PIXEL = 1.0  # metres from place to place of the map of the fields
 DUG = 2.0  # and of what is dug or raised: that of the ground
 WAY = 2.0  # and of the land on which a footpath looks for its way
 SMOOTH = 2.2  # metres over which the line between two fields is made smooth
-SETTINGS_OF_TOWN = {"seed": 1, "core": [80, 100], "reach": 400, "grows": None, "paths": [], "things": {}, "edges": {}, "hedge_trees": {}, "lone": {}}
+SETTINGS_OF_TOWN = {"seed": 1, "core": [80, 100], "reach": 400, "grows": None, "paths": [], "things": {}, "edges": {}, "hedge_trees": {}, "lone": {},
+                    # And what open land needs besides (#503): the land by its outline, how large its fields are and how high it stands, and what was put there by hand.
+                    "outline": [], "lowest": None, "fields": {}, "tall": {}, "tracks": [], "sown": [], "crofts": [], "traces": {}, "old": [], "placed": []}
+NOTHING = "nothing"  # what is between two fields that nobody can tell apart (#503): the crop goes on
 OUTSIDE = ("road", "town", "water", "wild")  # what a field can end at, beside another field
 THINGS = ("scarecrow", "haystack", "haycock", "barn", "trough", "lone_tree")
 LIKES = ("level", "steep", "dry", "sunny", "by_water", "by_town", "far")
@@ -48,6 +51,11 @@ CORNER = 3.2  # metres from where two borders meet that a footpath crosses neith
 IN_GATE = 1.3  # metres from the middle of a gate at which a footpath goes through it
 BY_LAKE = 0.32  # metres that a field is over a lake at least
 BRIDGE_ENDS = 1.3  # metres that a footbridge goes on over each bank
+OF_OTHERS = 14.0  # metres that a field stays from those of another town
+OUTLINE = (16.0, 90.0)  # how far the edge of open land wanders from its outline, in metres, and over how many
+TRACK = {"width": 2.6, "off": 1.0, "wanders": [3.2, 140.0]}  # how wide a cart track is, the verge beside it, and how far it is from straight, over how many metres
+ALONE = 2.4  # metres round a tree that stands alone, that nobody ploughs
+TRACES_APART = 150.0  # metres from what is left of one old hedge to the next
 
 
 def read_settings(path=SETTINGS):
@@ -62,9 +70,11 @@ def read_settings(path=SETTINGS):
             raise SettingsError(f"farmland.json: {name} goes by an unknown {', '.join(sorted(unknown))}")
         if about.get("ground") not in GROUNDS:
             raise SettingsError(f"farmland.json: {name} grows on an unknown ground {about.get('ground')}")
+        if about.get("rows") and (len(about.get("afar", ())) != 3 or not 0.0 < about.get("high", 0.0) <= 1.5):
+            raise SettingsError(f"farmland.json: {name} needs its colour from afar and how high it stands")
     for beside in (*OUTSIDE, *(about["beside"] for about in settings["grows"].values())):
         kinds = settings["edges"].get(beside)
-        if not kinds or set(kinds) - set(settings["kinds"]):
+        if not kinds or set(kinds) - set(settings["kinds"]) - {NOTHING}:
             raise SettingsError(f"farmland.json: what is between a field and {beside} is not all in its kinds")
     for id, town in settings["towns"].items():
         town = settings["towns"][id] = {**SETTINGS_OF_TOWN, **town}
@@ -74,24 +84,38 @@ def read_settings(path=SETTINGS):
         if unknown:
             raise SettingsError(f"farmland.json: {id} has an unknown {', '.join(sorted(unknown))}")
         # What lies between its fields and what stands in its hedges and alone, where that is not what it is elsewhere (#500).
-        unknown = set(town["edges"]) - set(settings["edges"]) | {kind for some in town["edges"].values() for kind in some} - set(settings["kinds"]) | (set(town["hedge_trees"]) | set(town["lone"])) - set(settings["trees"])
+        unknown = set(town["edges"]) - set(settings["edges"]) | {kind for some in town["edges"].values() for kind in some} - set(settings["kinds"]) - {NOTHING} | (set(town["hedge_trees"]) | set(town["lone"])) - set(settings["trees"])
         if unknown:
             raise SettingsError(f"farmland.json: {id} has an unknown {', '.join(sorted(unknown))}")
         if any(len(path["through"]) < 2 for path in town["paths"]):
             raise SettingsError(f"farmland.json: a path of {id} needs a beginning and an end")
+        _read_open_land(id, town, settings)
     return settings
+
+
+def _read_open_land(id, town, settings):
+    """Whether what a [town] with open land gives by hand can be there (#503)."""
+    unknown = set(town["fields"]) - set(settings["fields"]) | set(town["tall"]) - set(settings["grows"]) | {one["grows"] for one in (*town["sown"], *town["crofts"])} - set(settings["grows"])
+    unknown |= {one["edge"] for one in town["crofts"]} - set(settings["kinds"]) | (set(town["traces"].get("kinds", {})) | {one["kind"] for one in town["old"]}) - set(settings["kinds"])
+    unknown |= {one["kind"] for one in town["placed"]} - set(settings["trees"]) - set(THINGS)
+    if unknown:
+        raise SettingsError(f"farmland.json: {id} has an unknown {', '.join(sorted(unknown))}")
+    if town["outline"] and len(town["outline"]) < 3:
+        raise SettingsError(f"farmland.json: the outline of {id} needs three places at least")
+    if any(len(line) < 2 for line in (*(one["through"] for one in town["tracks"]), *(one["line"] for one in town["old"]))):
+        raise SettingsError(f"farmland.json: a track or an old hedge of {id} needs a beginning and an end")
 
 
 class Around:
     """The land round a town, as the fields need it: [grid], of PIXEL metres; the [height] on the ground's own grid that goes farther; [water] and [roads] as lines of x, z and width; [trees] and
     [rocks] as x, z and how wide each is; and where a [wood] is, on [grid], in which no field lies; how the fields of this land lie, in radians; and where a path comes to each of the other [towns]. With the [plan] of the
     town (town_plan.Plan) its land is what that takes; without one it is a round piece of land. [lake]: how high the lake is that it lies at, if it does. [footpaths]: the lines of those that other towns
-    have already laid, for they can come through this land."""
+    have already laid, for they can come through this land. [taken]: where on [grid] the land is that of another town, or None."""
 
-    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None, lake=None, footpaths=()):
+    def __init__(self, at, grid, ground, height, water, roads, trees, rocks, wood, field_way, towns=None, plan=None, lake=None, footpaths=(), taken=None):
         self.at, self.grid, self.ground, self.height = at, grid, ground, height
         self.water, self.roads, self.trees, self.rocks, self.wood, self.field_way, self.towns = water, roads, np.reshape(trees, (-1, 3)), np.reshape(rocks, (-1, 3)), wood, field_way, towns or {}
-        self.plan, self.lake, self.footpaths = plan, lake, footpaths
+        self.plan, self.lake, self.footpaths, self.taken = plan, lake, footpaths, taken
 
     def height_at(self, x, z):
         return at_places(self.ground, self.height, x, z)
@@ -140,14 +164,27 @@ def off_points(grid, points):
     return found
 
 
+def inside(outline, x, z):
+    """Which places lie within an [outline], a list of x, z."""
+    found = np.zeros(np.shape(x), bool)
+    for (ax, az), (bx, bz) in zip(outline, [*outline[1:], outline[0]]):
+        if az != bz:
+            found ^= ((az > z) != (bz > z)) & (x < (bx - ax) * (z - az) / (bz - az) + ax)
+    return found
+
+
 class Farm:
     """The fields of one town: a [number] for each place of the map, from 1 on or ROUGH; what each of them [grows]; the [edges], [gates], [paths] and [things]; and what is dug."""
 
     def __init__(self, id, settings, around):
         self.id, self.settings, self.town, self.around = id, settings, settings["towns"][id], around
         self.grid = around.grid
+        self.how = {**settings["fields"], **self.town["fields"]}
+        # The middle of its land, from which it is laid out: the town's own, or with an outline that of the map.
+        self.centre = tuple(start + (self.grid.count - 1) * PIXEL / 2 for start in (self.grid.x0, self.grid.z0)) if self.town["outline"] else around.at
         self.seed = int(settings["seed"] * 1000 + self.town["seed"])
         self.random = np.random.default_rng([self.seed, zlib.crc32(id.encode())])
+        self._lay_tracks()
         self._look()
         self._clear()
         self._sow()
@@ -160,6 +197,25 @@ class Farm:
 
     # -- The land ----------------------------------------------------------------
 
+    def _lay_tracks(self):
+        """The cart tracks (#503): from place to place as straight as somebody walks who looks at where he is going, and not at his feet."""
+        self.tracks = []
+        for about in self.town["tracks"]:
+            how = {**TRACK, **about}
+            line = _dense(np.array([self.around.at if place == "town" else self.around.towns[place] if isinstance(place, str) else place for place in about["through"]], float), 1.0)
+            if about["through"][0] == "town":
+                # From where the houses are, not from the middle of them.
+                line = line[np.hypot(*(line - self.around.at).T) > 0.55 * self.town["core"][0]]
+            much, along = how["wanders"]
+            lengths, aside = _lengths(line), np.gradient(line, axis=0)
+            aside = np.column_stack([-aside[:, 1], aside[:, 0]]) / np.maximum(np.hypot(*aside.T), 1e-9)[:, None]
+            # It ends where it is to end.
+            off = 1.7 * much * fractal(lengths, lengths * 0.0, self.seed, f"track_{about['id']}", along, 2) * smoothstep(np.minimum(lengths, lengths[-1] - lengths) / 30.0)
+            line = smoothed(line + aside * off[:, None], 4.0)
+            self.tracks.append({"id": about["id"], "line": np.column_stack([line, np.full(len(line), how["width"])])})
+        # Everything that one drives on.
+        self.roads = [*self.around.roads, *(track["line"] for track in self.tracks)]
+
     def _look(self):
         """What the land is like at each place, and where a field can lie."""
         around, grid, off = self.around, self.grid, self.settings["off"]
@@ -170,6 +226,7 @@ class Farm:
         self.south = at_places(around.ground, south, x, z)
         self.away = np.hypot(x - around.at[0], z - around.at[1])
         self.to_water, self.to_road = off_lines(grid, around.water), off_lines(grid, around.roads)
+        to_track = off_lines(grid, [track["line"] for track in self.tracks])
         self.to_tree, self.to_rock = off_points(grid, around.trees), off_points(grid, around.rocks)
         self.to_wood = ndimage.distance_transform_edt(~around.wood) * PIXEL if around.wood.any() else np.full(grid.shape, 1e3)
         inner, outer = self.town["core"]
@@ -179,17 +236,30 @@ class Farm:
             self.core = self.away < inner + (outer - inner) * (0.5 + 0.8 * fractal(x, z, self.seed, "core", 70.0, 2))
         reach = self.town["reach"] * (0.9 + 0.22 * fractal(x, z, self.seed, "reach", 260.0, 2))
         self.within = self.away < reach
+        if self.town["outline"]:
+            px, pz = (at + 1.7 * OUTLINE[0] * fractal(x, z, self.seed, f"outline_{name}", OUTLINE[1], 2) for at, name in ((x, "x"), (z, "z")))
+            self.within = inside(self.town["outline"], px, pz)
         ragged = 1.0 + 0.6 * fractal(x, z, self.seed, "off", 23.0, 2)
         self.able = ~self.core & (self.to_road > off["road"] * ragged) & (self.to_water > off["water"] * ragged) & (self.to_wood > off["wood"] * ragged) & (self.to_rock > off["rock"])
         if around.lake is not None:
             self.able &= at_places(around.ground, around.height, x, z) > around.lake + BY_LAKE * ragged
-        self.able &= self.slope < self.settings["fields"]["steepest"] + 2.0 * fractal(x, z, self.seed, "steep", 60.0, 2)
+        if self.town["lowest"] is not None:
+            self.able &= at_places(around.ground, around.height, x, z) > self.town["lowest"] * (0.8 + 0.2 * ragged)
+        if self.tracks:
+            self.able &= to_track > TRACK["off"] * ragged
+            self.to_road = np.minimum(self.to_road, to_track)
+        if around.taken is not None:
+            self.able &= ~around.taken
+        if self.town["outline"]:
+            # It ends at its outline, as it would at a road: a field of this size would reach far over it.
+            self.able &= self.within
+        self.able &= self.slope < self.how["steepest"] + 2.0 * fractal(x, z, self.seed, "steep", 60.0, 2)
 
     # -- The fields ----------------------------------------------------------------
 
     def _clear(self):
         """Which field each place is in."""
-        how, random, grid = self.settings["fields"], self.random, self.grid
+        how, random, grid = self.how, self.random, self.grid
         way = self.around.field_way
         long, wide = np.mean(how["long"]), np.mean(how["wide"])
         # Places in rows that lie as the fields of this land do, each anywhere in its piece.
@@ -197,7 +267,7 @@ class Farm:
         columns, rows = np.meshgrid(np.arange(-across, across + 1), np.arange(-across, across + 1))
         u = (columns + 0.5 * (rows % 2) + random.uniform(-0.4, 0.4, columns.shape)).ravel() * np.sqrt(long * wide) * 1.05
         v = (rows + random.uniform(-0.38, 0.38, rows.shape)).ravel() * np.sqrt(long * wide) * 0.95
-        x, z = self.around.at[0] + u * np.cos(way) - v * np.sin(way), self.around.at[1] + u * np.sin(way) + v * np.cos(way)
+        x, z = self.centre[0] + u * np.cos(way) - v * np.sin(way), self.centre[1] + u * np.sin(way) + v * np.cos(way)
         turn = way + np.where(random.random(len(x)) < 0.36, np.pi / 2, 0.0) + random.normal(0.0, 0.2, len(x))
         reach = np.column_stack([random.uniform(*how["long"], len(x)), random.uniform(*how["wide"], len(x))]) / 2
         # The lines between them bend, and none is straight.
@@ -207,7 +277,7 @@ class Farm:
             pz = pz + metres * 1.7 * fractal(self.x, self.z, self.seed, f"{name}_z", along, 2)
         nearest, number = np.full(grid.shape, np.inf), np.zeros(grid.shape, int)
         far = grid.count * PIXEL / 2 + long
-        for i in np.flatnonzero((np.abs(x - self.around.at[0]) < far) & (np.abs(z - self.around.at[1]) < far)):
+        for i in np.flatnonzero((np.abs(x - self.centre[0]) < far) & (np.abs(z - self.centre[1]) < far)):
             rows, columns = (slice(*np.clip(np.array([at - 2.5 * long, at + 2.5 * long]) - start, 0, grid.count).astype(int)) for at, start in ((z[i], grid.z0), (x[i], grid.x0)))
             dx, dz = px[rows, columns] - x[i], pz[rows, columns] - z[i]
             c, s = np.cos(turn[i]), np.sin(turn[i])
@@ -223,6 +293,12 @@ class Farm:
                 beside = number[ndimage.binary_dilation(mine) & ~mine]
                 counts = np.bincount(beside)
                 number[mine] = np.argmax(counts)
+        # And some are small and stand for themselves, in the midst of the others (#503).
+        for i, croft in enumerate(self.town["crofts"], len(turn) + 1):
+            c, s = np.cos(croft["turn"]), np.sin(croft["turn"])
+            dx, dz = self.x + 0.4 * (px - self.x) - croft["at"][0], self.z + 0.4 * (pz - self.z) - croft["at"][1]
+            number[(np.abs((dx * c + dz * s) * 2 / croft["long"]) ** 5 + np.abs((dz * c - dx * s) * 2 / croft["wide"]) ** 5) < 1.0] = i
+            self.way_of = np.append(self.way_of, croft["turn"])
         # A row of trees is a border that was there already.
         row = self._rows_of_trees()
         number = self._in_one_piece(np.where(self.able & ~row, number, ROUGH))
@@ -231,11 +307,12 @@ class Farm:
         # A field is one that has its middle where the town farms, so that they end as they come.
         for a, (at_z, at_x) in zip(np.unique(number)[1:], ndimage.center_of_mass(number > 0, number, np.unique(number)[1:])):
             row, column = (int(np.clip(round(v), 0, grid.count - 1)) for v in (at_z, at_x))
-            if not self.within[row, column]:
+            if not self.within[row, column] and not self.town["outline"]:
                 number[number == a] = ROUGH
         kept = np.unique(number)
         kept = kept[kept > 0]
         self.ways = {i: self._straightened(self.way_of[self.came_from[a]]) for i, a in enumerate(kept, 1)}
+        self.crofts = {i: self.town["crofts"][self.came_from[a] - len(turn) - 1] for i, a in enumerate(kept, 1) if self.came_from[a] > len(turn)}
         self.number = np.searchsorted(kept, number) + 1
         self.number[number == ROUGH] = ROUGH
         self.count = len(kept)
@@ -258,7 +335,7 @@ class Farm:
 
     def _in_one_piece(self, number):
         """Each field in one piece that is wide enough to turn a plough on; what is left over goes to the one beside it, or lies rough."""
-        how = self.settings["fields"]
+        how = self.how
         thick = max(int(how["narrowest"] / PIXEL / 2), 1)
         ball = np.hypot(*np.mgrid[-thick:thick + 1, -thick:thick + 1]) <= thick
         found, self.came_from, fresh = np.zeros(number.shape, int), {}, 0
@@ -309,6 +386,18 @@ class Farm:
         wanted = {name: share * size.sum() / sum(self.town["grows"].values()) for name, share in self.town["grows"].items()}
         likes = {name: sum(much * is_like[what] for what, much in self.settings["grows"][name].get("likes", {}).items()) + 0.55 * self.random.random(len(numbers)) for name in wanted}
         free = set(range(self.count))
+        # What was sown there is known of some (#503).
+        by_hand = {i - 1: croft["grows"] for i, croft in self.crofts.items()}
+        for one in self.town["sown"]:
+            i = int(at_places(self.grid, self.number, *np.array(one["at"], float)[:, None], 0)[0]) - 1
+            if i < 0:
+                raise SettingsError(f"farmland.json: there is no field of {self.id} at {one['at']}")
+            by_hand.setdefault(i, one["grows"])
+        for i, name in by_hand.items():
+            self.grows[i + 1] = name
+            wanted[name] = wanted.get(name, 0.0) - size[i]
+            free.discard(i)
+        wanted = {name: much for name, much in wanted.items() if name in self.town["grows"]}
         while free:
             # What there is least of, against what there is to be, chooses first.
             name = max(wanted, key=lambda one: wanted[one] / max(self.town["grows"][one], 1e-6) + 1e-3 * wanted[one])
@@ -342,9 +431,54 @@ class Farm:
             beside = self._beside(line, fields)
             kinds = self.town["edges"].get(beside) or self.settings["edges"][beside]
             kind = str(self.random.choice(list(kinds), p=np.array(list(kinds.values())) / sum(kinds.values())))
+            kind = next((self.crofts[one]["edge"] for one in fields if one in self.crofts), kind)
             self.edges.append({"fields": fields, "beside": beside, "kind": kind, "line": line, "open": []})
         self._hang_gates()
+        self._leave_traces()
         self._leave_to_yards()
+
+    def _leave_traces(self):
+        """What is left of the hedges that were between the fields, before those were made one (#503): here a piece of one, there the corner of a field that is gone. And what is known to be there."""
+        about, random = self.town["traces"], np.random.default_rng([self.seed, 79])
+        gone = [edge for edge in self.edges if edge["kind"] == NOTHING and len(edge["fields"]) == 2 and _length(edge["line"]) > 60.0]
+        found, places = [], [np.mean(one["line"], axis=0) for one in self.town["old"]]
+
+        def piece(line, at, long):
+            lengths = _lengths(line)
+            along = np.arange(at, min(at + long, lengths[-1]), 1.0)
+            return np.column_stack([np.interp(along, lengths, column) for column in line.T])
+
+        def is_free(line):
+            return len(line) > 5 and all(float(at_places(self.grid, some, *line.T).min()) > least for some, least in ((self.to_road, 9.0), (self.to_water, 7.0), (self.to_tree, 3.0)))
+
+        for _ in range(60 * about.get("many", 0) if gone else 0):
+            if len(found) >= about["many"]:
+                break
+            edge = gone[random.integers(len(gone))]
+            line = edge["line"] if random.random() < 0.5 else edge["line"][::-1]
+            pieces = [piece(line, random.uniform(15.0, _length(line) - 30.0), random.uniform(*about["long"]))]
+            if random.random() < about.get("corners", 0.0):
+                # Where it met another, both are still there.
+                pieces = [piece(line, 1.5, random.uniform(*about["long"]))]
+                for other in gone:
+                    for end in (other["line"], other["line"][::-1]):
+                        if other is not edge and len(pieces) < 2 and np.hypot(*(end[0] - line[0])) < 3.0:
+                            pieces.append(piece(end, 1.5, random.uniform(*about["long"])))
+            if all(is_free(one) for one in pieces) and all(np.hypot(*(pieces[0][0] - place)) > TRACES_APART for place in places):
+                places.append(pieces[0][0])
+                kinds = about["kinds"]
+                found.append(str(random.choice(list(kinds), p=np.array(list(kinds.values())) / sum(kinds.values()))))
+                self.edges += [{"fields": [], "beside": "open", "kind": found[-1], "line": one, "open": []} for one in pieces]
+        for one in self.town["old"]:
+            line = smoothed(np.array(one["line"], float), 2.0)
+            edge = {"fields": [], "beside": "open", "kind": one["kind"], "line": line, "open": []}
+            if one.get("gate"):
+                # It is shut, and there is nothing behind it.
+                half, at = self.settings["gate"]["wide"] / 2, _length(line) / 2
+                (x, z), way = _on(line, at)
+                edge["open"].append((at, half, "gate"))
+                self.gates.append({"at": (x, z), "way": way, "kind": one["kind"], "into": None, "shut": True})
+            self.edges.append(edge)
 
     def _leave_to_yards(self):
         """One fence where a yard and a field lie side by side, and not two (#547): where one goes all round a yard, that of the field stops, goes over to it, and between them is only grass."""
@@ -434,7 +568,7 @@ class Farm:
             length = _length(edge["line"])
             at = self.random.uniform(from_corner + half, length - from_corner - half)
             (x, z), way = _on(edge["line"], at)
-            if edge["kind"] != "baulk":
+            if edge["kind"] not in ("baulk", NOTHING):
                 self.gates.append({"at": (x, z), "way": way, "kind": edge["kind"], "into": field})
                 edge["open"].append((at, half, "gate"))
             reached.add(field)
@@ -460,7 +594,7 @@ class Farm:
         number[inside] = at_places(self.grid, self.number, x[inside], z[inside], 0)
         crops = np.array([False, *(self.settings["grows"][name].get("ground") == "ploughed" for name in self.grows[1:])])
         cost = np.where(crops[number], cost * cost_of["crop"], cost)
-        lines = [edge["line"] for edge in self.edges if edge["kind"] != "baulk"]
+        lines = [edge["line"] for edge in self.edges if edge["kind"] not in ("baulk", NOTHING)]
         to_edge = off_lines(grid, [np.column_stack([line, np.zeros(len(line))]) for line in lines])
         cost = np.where((to_edge > 1.6) & (to_edge < 5.5), cost * cost_of["beside_edge"], cost)
         cost = np.where(to_edge < 1.05, cost + cost_of["edge"], cost)
@@ -470,7 +604,7 @@ class Farm:
         for gate in self.gates:
             near = np.hypot(x - gate["at"][0], z - gate["at"][1]) < 1.9
             cost = np.where(near, 1.0 + cost_of["gate"], cost)
-        to_water, to_road = off_lines(grid, around.water), off_lines(grid, around.roads)
+        to_water, to_road = off_lines(grid, around.water), off_lines(grid, self.roads)
         cost = np.where(to_water < 1.4, cost + cost_of["water"] / 2, cost)
         cost = np.where(to_road < 1.0, cost * cost_of["road"], cost)
         wood = np.zeros(grid.shape)
@@ -537,6 +671,8 @@ class Farm:
         for path in self.paths:
             fixed = []
             for edge in self.edges:
+                if edge["kind"] == NOTHING:
+                    continue
                 how = self.settings["kinds"][edge["kind"]]["cross"]
                 for along, place in crossings_of(edge["line"], path["line"]):
                     if edge["kind"] == "baulk":
@@ -589,7 +725,7 @@ class Farm:
         ground = self.around.ground
         self.dug = np.zeros(ground.shape, np.float32)
         x, z = ground.places()
-        near = np.maximum(np.abs(x - self.around.at[0]), np.abs(z - self.around.at[1])) < self.grid.count * PIXEL / 2
+        near = np.maximum(np.abs(x - self.centre[0]), np.abs(z - self.centre[1])) < self.grid.count * PIXEL / 2
         for kind, about in self.settings["kinds"].items():
             points = [np.column_stack([some, np.full(len(some), 1.0)]) for edge in self.edges if edge["kind"] == kind for some in self.pieces(edge, -0.9 if kind == "ditch" else -0.4, ("plank",))]
             points = np.concatenate([np.zeros((0, 3)), *(_dense(some, 0.5) for some in points)])
@@ -601,7 +737,7 @@ class Farm:
             self.dug[near] += np.where(np.abs(much) > 0.01, much, 0.0).astype(np.float32)
         keeps = smoothstep((off_points(ground, np.column_stack([self.around.trees[:, :2], np.zeros(len(self.around.trees))])) - FADES) / FADES)
         keeps *= smoothstep((off_points(ground, self.around.rocks) - 1.0) / 2.0) * smoothstep((off_lines(ground, self.around.water) - 2.0) / 3.0)
-        keeps *= smoothstep((off_lines(ground, self.around.roads) - 1.4) / 2.2)
+        keeps *= smoothstep((off_lines(ground, self.roads) - 1.4) / 2.2)
         self.dug = np.where(keeps > 0.0, self.dug * keeps, 0.0).astype(np.float32)
 
     def pieces(self, edge, narrower=0.0, but=()):
@@ -619,13 +755,20 @@ class Farm:
     def _map(self):
         """The part of the meadows that lies at each place, and how far a crop may come: [room] is metres to what is in its way, 0 where there is none."""
         grid, off = self.grid, self.settings["off"]
-        lines = [np.column_stack([edge["line"], np.zeros(len(edge["line"]))]) for edge in self.edges]
+        lines = [np.column_stack([edge["line"], np.zeros(len(edge["line"]))]) for edge in self.edges if edge["kind"] != NOTHING]
         self.to_edge = off_lines(grid, lines)
         paths = [np.column_stack([path["line"], np.full(len(path["line"]), self.settings["paths"]["width"])]) for path in self.paths]
         self.to_path = off_lines(grid, paths)
         room = np.minimum(self.to_edge, self.to_path - off["path"])
         room = np.minimum(room, off_points(grid, np.column_stack([self.around.trees[:, :2], np.minimum(self.around.trees[:, 2] * 0.55, 2.6)])))
         room = np.minimum(room, self.to_rock - 0.3)
+        if any(edge["kind"] == NOTHING for edge in self.edges):
+            # Where nothing is round a field, what is sown goes on to its very end, and stands lower there.
+            room = np.minimum(room, ndimage.distance_transform_edt(self.number != ROUGH) * PIXEL + 1.2)
+        # A wide bend round what stands in the midst of it, as the plough made it.
+        spots = np.array([[*one["at"], one.get("free", ALONE)] for one in self.town["placed"]] or np.zeros((0, 3)))
+        to_spot = off_points(grid, spots) * (1.0 + 0.3 * fractal(self.x, self.z, self.seed, "spots", 7.0, 2)) if len(spots) else np.full(grid.shape, 1e3)
+        room = np.minimum(room, to_spot)
         # A gate has a trodden place before it.
         gates = np.array([[*gate["at"], 2.6] for gate in self.gates] or np.zeros((0, 3)))
         self.room = np.minimum(room, off_points(grid, gates))
@@ -638,10 +781,12 @@ class Farm:
         green = GROUNDS.index("green") + 1
         self.lies = np.where((ground > 0) & (room < 0.8), green, ground)
         for name, about in self.settings["kinds"].items():
-            of_kind = off_lines(grid, [some for some, edge in zip(lines, self.edges) if edge["kind"] == name])
+            of_kind = off_lines(grid, [some for some, edge in zip(lines, (edge for edge in self.edges if edge["kind"] != NOTHING)) if edge["kind"] == name])
             here = (of_kind <= self.to_edge + 1e-9) & (of_kind < about["wide"] + 0.7)
             self.part[here] = self.parts.index(about["part"]) + 1
             self.lies[here] = GROUNDS.index(about.get("ground", "green")) + 1
+        # Round what stands alone it grows as it does under a hedge.
+        self.part[to_spot < 0.8] = self.parts.index(self.settings["kinds"]["baulk"]["part"]) + 1
         # Along a footpath the grass is trodden short, so that one sees from afar where it goes.
         beside = (self.to_path < self.settings["paths"]["beside"] * (1.0 + 0.5 * fractal(self.x, self.z, self.seed, "beside", 11.0, 2))) & (self.to_wood > 1.0)
         self.part[beside] = self.parts.index(self.settings["paths"]["part"]) + 1
@@ -702,6 +847,11 @@ class Farm:
             if place is not None:
                 self.lone_trees.append(place)
                 self.room = np.minimum(self.room, np.hypot(self.x - place[0], self.z - place[1]) - 2.4)
+        # And what is known to be there (#503).
+        self.placed_trees = [one for one in self.town["placed"] if one["kind"] in self.settings["trees"]]
+        for one in self.town["placed"]:
+            if one["kind"] in THINGS:
+                put(one["kind"], tuple(map(float, one["at"])), one.get("turn"))
         for one in self.things:
             free = {"haystack": 2.6, "barn": 4.2, "haycock": 1.2, "scarecrow": 0.35, "trough": 1.2}[one["kind"]]
             self.room = np.minimum(self.room, np.hypot(self.x - one["at"][0], self.z - one["at"][1]) - free)
@@ -710,7 +860,7 @@ class Farm:
                 is_open = bool(random.random() < 0.45)
                 away = min((_away_from(path["line"], gate["at"]) for path in self.paths), default=1e3)
                 # Who follows a path finds the gate in it open, and none that hangs open across it.
-                self.things.append({"kind": "gate", "at": gate["at"], "turn": gate["way"], "open": away < IN_GATE or is_open and away > self.settings["gate"]["wide"] + 1.5})
+                self.things.append({"kind": "gate", "at": gate["at"], "turn": gate["way"], "open": not gate.get("shut") and (away < IN_GATE or is_open and away > self.settings["gate"]["wide"] + 1.5)})
         for one in self.crossings:
             if one["kind"] in ("stile", "plank", "bridge"):
                 self.things.append({"kind": one["kind"], "at": tuple(map(float, one["at"])), "turn": one["way"], **({"long": one["long"]} if "long" in one else {})})
@@ -793,6 +943,8 @@ class Farm:
         for x, z in self.lone_trees:
             name = kind_of(self.town["lone"] or self.settings["lone"])
             found.append((x, z, names.index(name), random.uniform(*bushes[name]["size"]), 1.0, 3.0))
+        for one in self.placed_trees:
+            found.append((*one["at"], names.index(one["kind"]), one.get("size", 1.0), 1.0, 3.0))
         return np.array(found or np.zeros((0, 6)), float)
 
 
@@ -868,6 +1020,10 @@ class Built:
     def paths(self):
         """The footpaths, each as x, z and its width."""
         return [np.array(line, float) for about, *_ in self.farms for line in about["paths"].values()]
+
+    def tracks(self):
+        """The cart tracks through open land (#503), in the same way."""
+        return [np.array(line, float) for about, *_ in self.farms for line in about.get("tracks", {}).values()]
 
     def hedges(self, bushes):
         """The bushes and trees that Farm.hedges() found, with the numbers that their kinds have among the [bushes] now."""
