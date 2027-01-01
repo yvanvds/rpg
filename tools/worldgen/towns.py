@@ -31,6 +31,8 @@ DUG_FIRST, MOST_RAISED = 1.8, 1.4
 ROUND, BANK = 1.6, 0.6
 # How near a house is to what it may not stand in, in metres: the edge of a road and of the water, what stands or lies somewhere, a field, and another house.
 OFF = {"road": 0.6, "water": 4.0, "tree": 0.6, "rock": 0.3, "field": 0.5, "path": 0.8, "house": 1.5}
+# A house of a town that is laid out can stand outside the land of its settlement, when it is at most so far from one of the town's streets: that land is a circle, and a town isn't.
+FROM_STREET = 60.0
 # What is on the shore of a lake stands so far over it at least; and a house over the water may be so far outside the land of its settlement.
 DRY, OVER_THE_WATER = 0.15, 80.0
 AROUND, CELL = 7.0, 0.5  # Of the ground that finish_towns.gd gets, how far round the house it goes, and how fine it is.
@@ -99,6 +101,13 @@ def lake_of(world, plan):
     """How high the lake is at which the town of the [plan] stands, when that has something over the water, and otherwise None."""
     over = [one["at"] for one, _ in plan.places if "over" in one] + [deck["line"][0] for deck in plan.about.get("decks", [])] if plan is not None else []
     return lake_at(world, over[0]) if over else None
+
+
+def is_of(one, settlement, plan):
+    """Whether the house [one] stands where a house of the [settlement] of the layout can, which has that [plan] (None when it is not laid out)."""
+    if np.hypot(*(np.array(one["at"]) - settlement["at"])) <= settlement.get("radius", 100.0) + (OVER_THE_WATER if "over" in one else 0.0):
+        return True
+    return plan is not None and min(float(np.hypot(*(street["line"][:, :2] - one["at"]).T).min()) for street in plan.streets) <= FROM_STREET
 
 
 class Place:

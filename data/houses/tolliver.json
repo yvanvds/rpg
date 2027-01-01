@@ -1,0 +1,16 @@
+{
+	"_comment": "The Toll House: one room with a hatch, and the town on top of it. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/tolliver.scn from it.",
+	"town": "goldthorpe",
+	"household": "tolliver",
+	"seed": 6115,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.6, "hearth": "clay", "stair_side": "plaster", "stair_rail": "rope", "stair_steps": "solid", "hearth_side": "right", "shoes": 1},
+		"toll_room": {"deep": 6.8, "long": 8.4, "hearth_at": "left", "ends": {"right": "half_hip"}, "pitch": 1.3, "eaves": 0.75, "chimney": "round"},
+		"landing": {"walls": 2.1, "deep": 4.0},
+		"window_room": {"windows": 2},
+		"book_room": {"deep": 2.6, "long": 4.2},
+		"ambrosines_room": {"over_all": true, "walls": 0.45},
+		"judes_room": {"stair_at": "front", "stair_up": "left"}
+	}
+}

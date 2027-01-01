@@ -1,0 +1,51 @@
+{
+	"_comment": "Swept, and then measured. The hedge is the steward's own work: no longer than the lane, so that nobody in it can be seen from the Hall, or can see in.",
+	"household": "grieve",
+	"town": "goldthorpe",
+	"age": 0.3,
+	"tidy": 0.95,
+	"land": {"around": [[-7.6, 15.2], [-3.4, 18.4], [1.9, 15.4], [9.8, 9.4], [15.6, 1.2], [20.4, -6.2], [18.2, -14.6], [8.6, -18.4], [-3.2, -16.9], [-12.4, -13.6], [-13.9, -8.6], [-10.2, -1.4], [-8.6, 7.2]], "grass": 0.4},
+	"edge": [
+		{"_comment": "So straight that birds don't trust it.", "kind": "hedge", "high": 1.55, "thick": 0.62, "line": [[7.4, 10.9], [10.1, 8.9], [13.3, 4.5], [15.7, 0.8], [18.6, -3.7]]},
+		{"_comment": "The other side of the gap that one comes in by.", "kind": "hedge", "high": 1.5, "thick": 0.62, "line": [[3.6, 13.7], [1.1, 15.3], [-2.9, 17.5]]}
+	],
+	"paths": [
+		{"of": "flags", "line": [[6.2, 13.6], [4.6, 11.2], [1.0, 9.0], [-1.6, 6.9], [-2.1, 4.1]], "wide": 1.3},
+		{"of": "flags", "line": [[1.4, 9.1], [4.9, 7.0], [6.1, 4.1]], "wide": 1.1},
+		{"of": "worn", "line": [[-2.9, 6.1], [-6.4, 3.6], [-7.0, -2.0], [-4.4, -5.2], [1.6, -6.4]], "wide": 0.9}
+	],
+	"ground": [
+		{"of": "gravel", "around": [[-4.9, 10.6], [-1.0, 11.9], [3.6, 10.3], [9.6, 7.4], [12.9, 2.6], [11.6, 0.4], [9.8, 4.6], [3.0, 5.0], [-3.6, 5.4], [-5.9, 7.8]], "soft": 0.35}
+	],
+	"things": [
+		{"thing": "bell_post", "at": [-4.6, 9.3], "faces": 24, "how": {"high": 2.9}},
+		{"thing": "notice", "at": [-1.5, 11.5], "faces": 171, "how": {"title": "TODAY", "lines": ["HARROW", "HEDGES", "STABLE", "LAWN", "PONDS", "PIGS"], "letters": 0.062, "wide": 1.5, "low": 0.78, "hand": "neat", "hooks": true}},
+		{"thing": "sickles", "at": [9.6, 4.9], "faces": -14, "how": {"count": 9}},
+		{"thing": "broom", "at": [-3.75, 3.2], "faces": 4},
+		{"thing": "rake", "at": [-3.1, 3.2], "faces": -3},
+		{"thing": "bench", "at": [2.1, 3.9], "faces": 2, "how": {"of": "plank", "long": 1.5}},
+		{"thing": "barrel", "at": [-5.3, -1.7], "how": {"open": true, "holds": "water"}},
+		{"thing": "wheelbarrow", "at": [6.6, -5.0], "faces": 62},
+		{"thing": "label", "at": [-3.0, -8.45], "faces": 4, "how": {"text": "RED", "hand": "neat"}},
+		{"thing": "label", "at": [-0.2, -9.45], "faces": -7, "how": {"text": "WHITE", "hand": "neat"}},
+		{"thing": "label", "at": [2.5, -9.25], "faces": 2, "how": {"text": "BLACK", "hand": "neat"}},
+		{"thing": "label", "at": [4.6, -9.45], "faces": 9, "how": {"text": "PINK", "hand": "neat"}},
+		{"thing": "label", "at": [7.0, -9.6], "faces": -3, "how": {"text": "BLACK", "hand": "neat"}},
+		{"thing": "label", "at": [9.3, -10.6], "faces": 5, "how": {"text": "GOOSEBERRY", "hand": "neat"}}
+	],
+	"beds": [
+		{"_comment": "Six of them. Two have the wrong label, and one of those is a joke.", "line": [[-3.9, -9.4], [0.6, -10.5], [5.9, -10.2], [10.4, -11.6]], "wide": [1.9, 2.2, 1.9, 1.7], "rim": "boards", "weeds": 0.0, "rows": [{"plant": "thyme", "gap": 0.36, "from": 0.0, "to": 0.3}, {"plant": "strawberry", "gap": 0.4, "from": 0.55, "to": 0.96}]}
+	],
+	"trees": [
+		{"tree": "berry_bush", "at": [-3.3, -9.3], "size": 0.62, "turn": 30},
+		{"tree": "berry_bush", "at": [-0.5, -10.4], "size": 0.7, "turn": 200},
+		{"tree": "berry_bush", "at": [2.0, -10.2], "size": 0.6, "turn": 110},
+		{"tree": "berry_bush", "at": [4.9, -10.5], "size": 0.68, "turn": 320},
+		{"tree": "berry_bush", "at": [7.3, -10.5], "size": 0.57, "turn": 75},
+		{"tree": "berry_bush", "at": [9.7, -11.5], "size": 0.66, "turn": 250}
+	],
+	"patches": [
+		{"at": [3, -11], "size": [25, 12], "gap": 1, "grass": 0.3}
+	],
+	"stands": {"gate": [6.9, 14.9], "door": [-1.7, 6.8], "yard": [2.6, 9.8], "garden": [2.2, -7.8], "back": [6.4, -6.9]}
+}

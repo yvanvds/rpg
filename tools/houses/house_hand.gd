@@ -8,6 +8,10 @@ const OLD := 80.0
 ## How well people keep the wash on their walls when nothing else is said, by their means (data/towns/<town>.json): from 0, when they never do, to 1, when they chalk them every spring.
 const KEPT := {"poor": 0.0, "getting_by": 0.2, "comfortable": 0.6, "well_off": 0.9, "rich": 1.0}
 const CLEAN := 0.11
+## Where they put ochre in the lime: how much of it goes in, by their means, 0 to 1. Ochre comes by cart and is paid by the sack.
+const OCHRE := {"poor": 0.12, "getting_by": 0.3, "comfortable": 0.55, "well_off": 0.8, "rich": 1.0}
+## And how much more or less the next part of the house got, which was washed with what was left.
+const NEXT_BUCKET := 0.34
 ## From when on people whose walls are of clay have lime on them in the rooms.
 const LIMED := 0.6
 ## People wash the walls of their rooms more often than the outside of the house: as a share of its age.
@@ -47,6 +51,8 @@ var roof := "thatch"
 var inner := "limewash"
 var tar := false
 var piles := false
+## What its outer walls are washed with: "limewash", or "ochre", of which [member wash] then says how much is in it.
+var lime := "limewash"
 ## How far the points of the straw on its ridge come down against the usual.
 var points := 1.0
 
@@ -71,8 +77,9 @@ static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array
 			hand.wash = washes[washed % 3]
 			washed += 1
 		hands.append(hand)
-		hand.walls = HouseStuff.walls(builds_with.get("walls", ""))
-		hand.roof = HouseStuff.roof(builds_with.get("roof", ""))
+		hand.walls = HouseStuff.walls(HouseStuff.usual(builds_with.get("walls", "")))
+		hand.roof = HouseStuff.roof(HouseStuff.usual(builds_with.get("roof", "")))
+		hand.lime = HouseStuff.lime(builds_with.get("walls", ""))
 		if hand.fashion == "boards":
 			hand.walls = "boards"
 		hand.tar = HouseStuff.is_tarred(builds_with.get("walls", ""))
@@ -161,6 +168,12 @@ func keep(outside: float, inside: float) -> void:
 	wash_age = Vector2(_washed(age, outside), _washed(age * AGE_INSIDE, inside))
 	# Who can pay for lime has it in the rooms at least.
 	inner = "clay" if walls in HouseStuff.COVERS and inside < LIMED else "limewash"
+
+
+## So much ochre is in the wash of the part, where the town has it: [param much] of the whole house, and a little more or less than in the wall beside it.
+func colour(much: float) -> void:
+	if lime == "ochre":
+		wash = clampf(much + (wash - 0.5) * NEXT_BUCKET, 0.0, 1.0)
 
 
 static func _washed(old: float, kept: float) -> float:

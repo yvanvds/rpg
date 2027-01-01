@@ -202,11 +202,11 @@
 				"called": "The Steward's House", "kind": "house", "door": "grey, with a slot in it for notes", "chimneys": "two, straight, of brick",
 				"looks": "Upright and narrow, of brick, with more windows than a house of that size needs. One looks at the Hall and one at the Row, and there is always a lamp in one of them.",
 				"history": [
-					{"kind": "first_room", "years_ago": 26, "for": ["mortimer_grieve", "eudora_grieve"], "built_of": {"walls": "brick left over from the stables"}, "why": "The Hall built it for the steward, and drew it: a room to eat in, with a window at each side so that he could see both ways.",
+					{"kind": "first_room", "years_ago": 26, "for": ["mortimer_grieve", "eudora_grieve"], "built_of": {"walls": "brick left over from the stables", "roof": "slate, for the Hall had ordered too much"}, "why": "The Hall built it for the steward, and drew it: a room to eat in, with a window at each side so that he could see both ways.",
 						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
-					{"kind": "bay", "years_ago": 26, "side": "right", "against": "kitchen", "for": ["mortimer_grieve"], "why": "Where people stand when they come to ask something. There are four chairs. Nobody has sat on them yet.",
+					{"kind": "bay", "years_ago": 26, "side": "right", "against": "kitchen", "for": ["mortimer_grieve"], "built_of": {"walls": "brick", "roof": "slate"}, "why": "Where people stand when they come to ask something. There are four chairs. Nobody has sat on them yet.",
 						"rooms": [{"id": "waiting_room", "name": "the waiting room", "floor": 0, "use": "guests"}, {"id": "office", "name": "the office", "floor": 0, "use": "work", "hearth": true}]},
-					{"kind": "upper_floor", "years_ago": 25, "against": "kitchen", "for": ["delphine_pickersgill", "mortimer_grieve", "eudora_grieve"], "stair": {"kind": "inside", "from": "kitchen"}, "why": "Delphine was five. She got the room that looks away from both.",
+					{"kind": "upper_floor", "years_ago": 25, "against": "kitchen", "for": ["delphine_pickersgill", "mortimer_grieve", "eudora_grieve"], "built_of": {"walls": "brick", "roof": "slate"}, "stair": {"kind": "inside", "from": "kitchen"}, "why": "Delphine was five. She got the room that looks away from both.",
 						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["mortimer_grieve", "eudora_grieve"]}, {"id": "delphines_room", "name": "Delphine's room", "floor": 1, "use": "guests"}]},
 					{"kind": "porch", "years_ago": 12, "side": "front", "against": "waiting_room", "for": ["eudora_grieve"], "why": "Eudora's. She said that people who have to wait should at least be dry. It has a bench, and that one is used.", "rooms": []}
 				]
@@ -340,7 +340,7 @@
 				"history": [
 					{"kind": "first_room", "years_ago": 97, "why": "A taproom by the pound where stray cattle were kept. Who came to fetch a cow had usually been looking for a while.",
 						"rooms": [{"id": "taproom", "name": "the taproom", "floor": 0, "use": "living", "hearth": true}]},
-					{"kind": "lean_to", "years_ago": 90, "side": "back", "against": "taproom", "why": "The kitchen. The smoke went out at the back, and the smell in at the front, and that was how it was meant.",
+					{"kind": "wing", "years_ago": 90, "side": "back", "against": "taproom", "why": "The kitchen. The smoke went out at the back, and the smell in at the front, and that was how it was meant.",
 						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "work", "hearth": true}]},
 					{"kind": "cellar", "years_ago": 88, "against": "kitchen", "stair": {"kind": "inside", "from": "kitchen"}, "why": "For the beer. It has one barrel that was there first.",
 						"rooms": [{"id": "beer_cellar", "name": "the beer cellar", "floor": -1, "use": "store"}]},
@@ -350,9 +350,9 @@
 						"rooms": [{"id": "dining_room", "name": "the dining room", "floor": 0, "use": "guests", "hearth": true}]},
 					{"kind": "gate_room", "years_ago": 51, "side": "right", "against": "taproom", "through": "long_landing", "why": "Over the arch to the yard. One wakes up when a cart goes under, so it is given to people who have to be off early.",
 						"rooms": [{"id": "arch_room", "name": "the room over the arch", "floor": 1, "use": "guests"}]},
-					{"kind": "wing", "years_ago": 30, "side": "back", "against": "kitchen", "for": ["hyacinth_bellwether", "desmond_bellwether"], "stair": {"kind": "outside", "from": "kitchen"}, "why": "Stables below and rooms over them, with a gallery along it. The ones at the far end are the family's, and the noise stops just before.",
+					{"kind": "wing", "years_ago": 30, "side": "back", "against": "taproom", "for": ["hyacinth_bellwether", "desmond_bellwether"], "stair": {"kind": "outside", "from": "taproom"}, "stair_to": "gallery_rooms", "why": "Stables below and rooms over them, with a gallery along it. The ones at the far end are the family's, and the noise stops just before.",
 						"rooms": [{"id": "stable", "name": "the stable", "floor": 0, "use": "animals"}, {"id": "stable_room", "name": "Lottie's room, by the stable door", "floor": 0, "use": "bedroom", "sleeps": ["lottie_bellwether"]}, {"id": "gallery_rooms", "name": "the rooms on the gallery", "floor": 1, "use": "guests"}, {"id": "family_room", "name": "Hyacinth and Desmond's room", "floor": 1, "use": "bedroom", "sleeps": ["hyacinth_bellwether", "desmond_bellwether"]}, {"id": "felixs_room", "name": "Felix's room", "floor": 1, "use": "bedroom", "sleeps": ["felix_bellwether"]}]},
-					{"kind": "gallery", "years_ago": 30, "side": "left", "against": "gallery_rooms", "for": ["hyacinth_bellwether", "desmond_bellwether"], "view": "the yard", "why": "Along the rooms over the stable. At the fair it holds sixty people who have come to look at a horse, and it has been propped up since.", "rooms": []}
+					{"kind": "gallery", "years_ago": 30, "side": "right", "against": "gallery_rooms", "for": ["hyacinth_bellwether", "desmond_bellwether"], "view": "the yard", "why": "Along the rooms over the stable. At the fair it holds sixty people who have come to look at a horse, and it has been propped up since.", "rooms": []}
 				]
 			},
 			"plot": {
@@ -415,8 +415,10 @@
 						"rooms": [{"id": "parlour", "name": "the parlour", "floor": 0, "use": "guests", "hearth": true}]},
 					{"kind": "upper_floor", "years_ago": 61, "against": "counting_room", "stair": {"kind": "inside", "from": "counting_room"}, "why": "Horatio's parents had been sleeping on sacks. It had been good for their backs, and bad for their standing.",
 						"rooms": [{"id": "landing", "name": "the landing", "floor": 1, "use": "passage"}, {"id": "sitting_room", "name": "the sitting room", "floor": 1, "use": "living", "hearth": true}, {"id": "chamber", "name": "the chamber", "floor": 1, "use": "bedroom", "sleeps": ["horatio_pennyfeather", "cordelia_pennyfeather"]}]},
-					{"kind": "wing", "years_ago": 40, "side": "back", "against": "counting_room", "for": ["horatio_pennyfeather"], "stair": {"kind": "inside", "from": "granary"}, "built_of": {"footing": "staddle stones: a leg of stone with a flat stone on it"}, "why": "The granary, with a floor on legs, and a flat stone on each of those, so that rats come up to it and have to think.",
-						"rooms": [{"id": "granary", "name": "the granary", "floor": 0, "use": "store"}, {"id": "upper_granary", "name": "the upper granary", "floor": 1, "use": "store"}]},
+					{"kind": "wing", "years_ago": 40, "side": "back", "against": "counting_room", "for": ["horatio_pennyfeather"], "built_of": {"footing": "staddle stones: a leg of stone with a flat stone on it"}, "why": "The granary, with a floor on legs, and a flat stone on each of those, so that rats come up to it and have to think.",
+						"rooms": [{"id": "granary", "name": "the granary", "floor": 0, "use": "store"}]},
+					{"kind": "upper_floor", "years_ago": 39, "against": "granary", "for": ["horatio_pennyfeather"], "stair": {"kind": "inside", "from": "granary"}, "why": "It was full before the door had been hung.",
+						"rooms": [{"id": "upper_granary", "name": "the upper granary", "floor": 1, "use": "store"}]},
 					{"kind": "roof_room", "years_ago": 13, "against": "landing", "for": ["eugene_pennyfeather"], "stair": {"kind": "inside", "from": "landing"}, "built_of": {"roof": "slate from Cragfoot, over all of it"}, "why": "Eugene wanted his own front door. He got his own stair.",
 						"rooms": [{"id": "eugenes_room", "name": "Eugene's room", "floor": 2, "use": "bedroom", "sleeps": ["eugene_pennyfeather"]}]}
 				]
@@ -571,8 +573,8 @@
 			],
 			"gone": [],
 			"house": {
-				"called": "Evens", "kind": "house", "door": "two: a red one for tall people that is painted on, and under it a green one that opens", "chimneys": "one, with a brass cap",
-				"looks": "A tall narrow house of the kind that a grain dealer builds, in which everything happens below the height of a table. The large door is only paint. What one wants is at the kitchen window, where there is a shelf to put one's elbows on and a slate with today's odds.",
+				"called": "Evens", "kind": "house", "door": "two: a red one for tall people, and a green one, cut in the bottom of it, that is used", "chimneys": "one, with a brass cap",
+				"looks": "A tall narrow house of the kind that a grain dealer builds, in which everything happens below the height of a table. The large door is for tall people, and is mostly leant against. What one wants is at the kitchen window, where there is a shelf to put one's elbows on and a slate with today's odds.",
 				"history": [
 					{"kind": "first_room", "years_ago": 43, "why": "A dealer in oats built it. He had heard that oats were the future.",
 						"rooms": [{"id": "kitchen", "name": "the kitchen", "floor": 0, "use": "living", "hearth": true}]},
@@ -580,7 +582,7 @@
 						"rooms": [{"id": "oat_loft", "name": "the oat loft, where the twins have the whole floor and a swing", "floor": 1, "use": "bedroom", "sleeps": ["ib_thimblerigg", "ab_thimblerigg"]}]},
 					{"kind": "lean_to", "years_ago": 17, "side": "back", "against": "kitchen", "for": ["ozwin_thimblerigg", "tansy_thimblerigg"], "sized_for": "gnome", "why": "For the family, in their own size, against the warm side. Ozwin made the door as high as his hat.",
 						"rooms": [{"id": "gnome_room", "name": "the small room", "floor": 0, "use": "bedroom", "sleeps": ["ozwin_thimblerigg", "tansy_thimblerigg"]}]},
-					{"kind": "change", "years_ago": 11, "against": "kitchen", "for": ["ozwin_thimblerigg", "tansy_thimblerigg", "ib_thimblerigg", "ab_thimblerigg"], "why": "The twins came, and he had the front door painted on and a window made that opens like a shop. He says that it was for the draught.", "rooms": []}
+					{"kind": "change", "years_ago": 11, "against": "kitchen", "for": ["ozwin_thimblerigg", "tansy_thimblerigg", "ib_thimblerigg", "ab_thimblerigg"], "why": "The twins came, and he had a door cut in the door and a window made that opens like a shop. He says that it was for the draught.", "rooms": []}
 				]
 			},
 			"plot": {
@@ -605,13 +607,13 @@
 				"called": "The Anvil End", "kind": "house", "door": "iron grey, studded", "chimneys": "two: an ordinary one, and one of stone that two people can't reach round",
 				"looks": "Half of it is a dwarf house, of fieldstone and low in the shoulders, with round windows deep in the wall; half an open front with a fire in it, as wide as a cart. A tree of old horseshoes stands by the road, as high as the roof. It began as a heap.",
 				"history": [
-					{"kind": "first_room", "years_ago": 34, "for": ["dagna_coalbraid", "orm_coalbraid"], "built_of": {"walls": "fieldstone, carted from Cragfoot"}, "why": "The forge, under a roof on four posts, in the week of that fair. They slept behind the bellows.",
+					{"kind": "first_room", "years_ago": 34, "for": ["dagna_coalbraid", "orm_coalbraid"], "built_of": {"walls": "fieldstone, carted from Cragfoot", "roof": "slate, since the town asked for it after the first sparks"}, "why": "The forge, under a roof on four posts, in the week of that fair. They slept behind the bellows.",
 						"rooms": [{"id": "forge", "name": "the forge", "floor": 0, "use": "work", "hearth": true}]},
 					{"kind": "wing", "years_ago": 32, "side": "back", "against": "forge", "for": ["dagna_coalbraid", "orm_coalbraid"], "sized_for": "dwarf", "built_of": {"walls": "fieldstone", "roof": "slate"}, "why": "The second winter they built what they were used to, and Balfrid Deepmortar built it. It has walls into which one could put another house.",
 						"rooms": [{"id": "hearth_room", "name": "the hearth room", "floor": 0, "use": "living", "hearth": true}, {"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["dagna_coalbraid", "orm_coalbraid"]}]},
 					{"kind": "cellar", "years_ago": 30, "against": "hearth_room", "for": ["dagna_coalbraid", "orm_coalbraid"], "stair": {"kind": "inside", "from": "hearth_room"}, "why": "Not for anything. They felt better when there was something below them.",
 						"rooms": [{"id": "deep_room", "name": "the deep room", "floor": -1, "use": "living"}]},
-					{"kind": "lean_to", "years_ago": 19, "side": "left", "against": "forge", "for": ["dagna_coalbraid"], "why": "Where horses wait dry. One that stands in the rain comes in cross, and it is Dagna who is under it.",
+					{"kind": "lean_to", "years_ago": 19, "side": "left", "against": "forge", "for": ["dagna_coalbraid"], "built_of": {"roof": "slate"}, "why": "Where horses wait dry. One that stands in the rain comes in cross, and it is Dagna who is under it.",
 						"rooms": [{"id": "shoeing_shed", "name": "the shoeing shed", "floor": 0, "use": "animals"}]},
 					{"kind": "roof_room", "years_ago": 13, "against": "hearth_room", "for": ["sigga_coalbraid"], "stair": {"kind": "inside", "from": "hearth_room"}, "why": "Sigga said that she was from here, and wanted a room with a view. Her parents have been up once, and held on to the bed.",
 						"rooms": [{"id": "siggas_room", "name": "Sigga's room", "floor": 1, "use": "bedroom", "sleeps": ["sigga_coalbraid"]}]}

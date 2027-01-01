@@ -4,8 +4,11 @@ For the owner, to get to know them (#502). The source is
 [`data/towns/goldthorpe.json`](../../data/towns/goldthorpe.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
 How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **The
-town isn't built yet**, but [the wheat round it is](../design/world-building.md#open-wheat) (#503). These
-people are Claude's proposal, and the owner hasn't judged them yet.
+middle of the town is built** (#505): all its streets, [the Pound](../design/towns.md#a-town-with-a-square), the Hall and 13 more
+houses round it, and nobody lives in them yet. The other 21 still have to come: the
+trades along the east road (#569), who lives by the brook and at the track (#570), and the whole Row (#571). [The
+wheat](../design/world-building.md#open-wheat) is there too (#503). These people are Claude's proposal, and
+the owner hasn't judged them yet.
 
 ## The town
 

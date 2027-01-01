@@ -1,0 +1,15 @@
+{
+	"_comment": "The Anvil End: the smithy, half a dwarf house of fieldstone and half an open front with a fire in it. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/coalbraid.scn from it.",
+	"town": "goldthorpe",
+	"household": "coalbraid",
+	"seed": 6022,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.55, "hearth": "blocks", "stair_side": "stones", "stair_rail": "bars", "stair_steps": "stone", "hearth_side": "right", "shoes": 1},
+		"forge": {"deep": 6.6, "long": 7.6, "pitch": 1.5, "eaves": 0.8, "door": "wide", "chimney": "round", "base": 0.5},
+		"hearth_room": {"deep": 8.6, "long": 6.8, "part": 5.5, "hinge": "right", "walls": 2.35, "pitch": 1.6, "chimney": "fat"},
+		"deep_room": {"stair_at": "left"},
+		"siggas_room": {"walls": 1.3},
+		"shoeing_shed": {"deep": 3.6, "long": 5.2, "door": "wide"}
+	}
+}

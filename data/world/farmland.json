@@ -82,7 +82,7 @@
 			"things": {"scarecrow": 1, "haystack": 1, "haycock": 13, "barn": 1, "trough": 2, "lone_tree": 9}
 		},
 		"goldthorpe": {
-			"_comment": "Open wheat, to the river, to the sea and up the slopes in the south (#503): nearly all of it is the Hall's, which took out the hedges of seven of the nine farms. What is left of those stands in it here and there: a few metres of hedge, a corner, a bank, and the gate that is shut. The small field with the hedge is the Hawtreys'. South of the brook it is grass, for the races, and so it is on the rise, for the horses.",
+			"_comment": "Open wheat, to the river, to the sea and up the slopes in the south (#503): nearly all of it is the Hall's, which took out the hedges of seven of the nine farms. What is left of those stands in it here and there: a few metres of hedge, a corner, a bank, and the gate that is shut. The small field with the hedge is the Hawtreys'. South of the brook it is grass, round the land that the town keeps for its races (`headland` in its plan), and so it is on the rise, for the horses.",
 			"seed": 3,
 			"core": [165, 195],
 			"outline": [[-4610, 2075], [-4900, 2130], [-5090, 2000], [-5150, 1870], [-5350, 1830], [-5620, 1835], [-5800, 1850], [-5860, 2050], [-5840, 2300], [-6000, 2480], [-6090, 2620], [-6060, 2900], [-6000, 3050], [-6010, 3400], [-6090, 3620], [-6140, 3790], [-5900, 3860], [-5400, 3880], [-5230, 3960], [-4930, 3930], [-4730, 3700], [-4640, 3470], [-4470, 3330], [-4290, 3240], [-4250, 3130], [-4330, 3020], [-4330, 2860], [-4370, 2640], [-4440, 2400], [-4510, 2190], [-4550, 2085]],
@@ -99,7 +99,7 @@
 				{"id": "to_the_south", "through": [[-4618, 2728], [-4702, 2960], [-4782, 3370], [-4862, 3900]]},
 				{"id": "the_long_way", "through": [[-4787, 3400], [-5380, 3388], [-5900, 3418]]}
 			],
-			"sown": [{"at": [-4900, 3010], "grows": "pasture"}, {"at": [-4750, 2770], "grows": "pasture"}],
+			"sown": [{"at": [-4900, 3090], "grows": "pasture"}, {"at": [-4750, 2770], "grows": "pasture"}],
 			"crofts": [{"at": [-4800, 2440], "long": 148, "wide": 98, "turn": 1.32, "grows": "pasture", "edge": "hedge"}],
 			"traces": {"many": 15, "long": [11, 44], "corners": 0.4, "kinds": {"hedge": 0.7, "bank": 0.3}},
 			"old": [{"kind": "hedge", "line": [[-5309, 2833], [-5305, 2848]], "gate": true}],

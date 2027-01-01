@@ -86,18 +86,21 @@ The history says what was added, and `built` what the history leaves open. All o
 | For | Field | What it is |
 |---|---|---|
 | `house` | `hearth_side` | At which end of the first room the hearth is: `left` or `right`. |
+| | `shoes`, `shoes_hang`, `small_door` | How many horseshoes hang over the front door, and `down` for who hangs them with the opening below; a small door in the lower half of it, for who comes to half the height, and its colour (#505). |
 | `house`, or a room that differs | `kept`, `kept_inside` | [How well the limewash is kept](#how-well-the-walls-are-kept) outside and inside, from 0 to 1. |
+| | `ochre`, `lime` | How much [ochre](#the-yellow-of-goldthorpe) is in the wash, from 0 to 1, in a town that has it; `limewash` for who wants none. |
 | | `hearth`, `stair_side`, `stair_rail`, `stair_steps` | [Which hearth, and which stair](#stairs-and-hearths). |
-| A room | `deep`, `long`, `part` | How large its part of the house is, and which share a room has of a part with more than one. |
+| A room | `deep`, `long`, `part` | How large its part of the house is, and which share a room has of a part with more than one. Of a landing upstairs, `deep` is how deep that is, for where a second stair goes up from it (#505). |
 | | `from`, `corner`, `side_by_side` | Where along the old wall it begins; at which corner of the roof a turret stands; how its rooms lie. |
 | | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
 | | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
-| | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`, for a flight outside too; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `hinge` | On which side the door to this room turns, as who goes in sees it: where its leaf would shut off the foot of a stair (#505). |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
 | | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
 | | `hatch`, `counter`, `boarded` | A telling hatch to the bees; an open front to sell from, with its flap up; a door that was nailed shut. Each at a side. |
-| | `gallery` | `all` when the gallery that one comes to from this room goes along all of the house. |
+| | `gallery` | `all` when the gallery that one comes to from this room goes along all of the house. Where a flight outside comes up on that side, it begins at its landing, and is the way to the other rooms up there, as over the stable of an inn (#505). |
 | | `ridge`, `over`, `over_all`, `landing`, `at_end` | Which way the ridge of the first part goes (`x` or `z`); which room downstairs one upstairs also lies over, or that a room under the roof lies over all of the house; that one comes up in this room instead of on a landing; at which end of the house it is. |
 | | `clad`, `base`, `inner`, `limed` | The side that somebody tarred, such as `{"back": "tar"}`; how high the wet comes up a wall, from 0 to 1; `limewash` or `clay` on the inside; and lime over the clay, as in other towns. |
 | | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with [words painted on it](plots.md#what-is-written), that have to fit, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
@@ -196,6 +199,18 @@ Limewash wears off, and who can afford it and cares chalks the walls every sprin
 When a file doesn't say it, it follows from the `means` of the household (`KEPT` in [`house_hand.gd`](../../tools/houses/house_hand.gd)): 0 for the `poor`, 0.2 for who is `getting_by`, 0.6 for the `comfortable`, 0.9 for the
 `well_off` and 1 for the `rich`. `kept_inside` is as `kept` when it is left out. A room can have its own, such as a stable that nobody chalks. A new part is white by itself, as nothing has worn off yet. The timbers stay as old as they are.
 
+### The yellow of Goldthorpe
+
+[In the wheat](../towns/goldthorpe.md) they put ochre in the lime (#505). A town does when `walls` in its `builds_with` says ochre, and then `ochre` says how much: 0.12 for the `poor`, 0.3 for who is `getting_by`, 0.55, 0.8, and 1 for the
+`rich` (`OCHRE` in [`house_hand.gd`](../../tools/houses/house_hand.gd)). So a wall is cream at one end of the town and the colour of a crust at the other, and nobody has to say which end is which.
+
+- **Each part of a house has a little more or less than the one before**, as it was done from the next bucket.
+- **It fades and is kept as limewash is**: who chalks the walls every spring has an even yellow, and a poor one has stains and clay.
+- **Indoors it is plain lime**, for the light.
+- **White are only** the Hall, because nobody else is, and the miller's, which is flour.
+
+The material is `assets/houses/outside_ochre.tres`: the limewash with other colours.
+
 ### Stairs and hearths
 
 No two houses have the same ones (the owner's wish, 2026-12-30). They follow from who lives there and what they can afford. What one walks on and round is the same for all of a kind, so each is
@@ -242,6 +257,8 @@ The owner, after playing Reedby (#532): "A lot of staircases are in the middle o
 - **The stair to an upper floor** is along the back wall of the first room, and rises away from the hearth: its foot is across from the front door.
 - **The one to a room in the roof** is along whatever wall has a place for it, that at the end of the house as well, beside the door to what stands there. It can only end where the roof is high, so under a low
   roof it goes up from the front or the back and ends right under the ridge, where one turns (`TURN` in [`house_plan.gd`](../../tools/houses/house_plan.gd)). Its high end stands in the room then: that is a cupboard of upright boards, with a post at its corner.
+- **A narrow house** (#505), with its gable on the street and one room on each floor, has the stair to the upper floor along the wall at its `left` or `right` too, when `stair_at` says so.
+- **Every step is as high as the next**, also where the floor that it goes to has sunk or was lifted: what the house does along a flight is shared out over its steps (`HouseSkin.shared()`, #505).
 - **Beside it at least 1.20 m** of the room is free, and it isn't in the first 1.6 m behind the front door. The generator prints for each stair how far it is from the nearest wall and how wide the way beside it is.
 - **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Two houses of Honeywell have it, which were approved like that: the ladders to
   Nib's loft at the Quillworts' and to the lookout on Euphemia Thrupp's roof (0.8 and 0.95 m), which stand under a turret in the middle of the roof.

@@ -215,6 +215,12 @@ func test_what_moves_on_a_plot_without_a_house_is_kept_in_a_file() -> void:
 	assert_gt(hive.get_node(^"Body").find_children("*", "MeshInstance3D", true, false).size(), 0)
 	var bees: Bees = hive.get_node(^"Body/Bees")
 	assert_ne(bees.home, Vector3.ZERO, "they come home to the back")
+	# The mill of Goldthorpe (#505): its sails are not a part of it, for they go round.
+	var with_mill: Plot = PlotBuilder.new().build({"household": "nobody", "town": "nowhere", "house": "none", "things": [{"thing": "windmill", "at": [1, 2], "faces": 30}], "stands": {"gate": [0, 9]}}, null, _slope)
+	add_child_autofree(with_mill)
+	assert_eq(file.pack(with_mill), OK)
+	var mill: MillSails = (autofree(file.instantiate()) as Plot).find_children("*", "MillSails", true, false)[0]
+	assert_gt(mill.get_node(^"Sails").find_children("*", "MeshInstance3D", true, false).size(), 0)
 
 
 ## Whoever lives in a hive has a number and a way of its own, and a hive looks the same without them (#531).
@@ -311,8 +317,8 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		for name: String in stuff.skin.surfaces:
 			count += stuff.skin.surfaces[name].indices.size() / 3
 			assert_true(ResourceLoader.exists(PlotEdges.FOLDERS[name.trim_suffix("_thin").get_slice("/", 0)] % name.trim_suffix("_thin").get_file()), "%s of %s" % [name, id])
-		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504).
-		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000}.get(id, 12000), id)
+		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505).
+		assert_between(count, 1, {"punctual": 60000, "stable": 50000, "dovecote": 50000, "windmill": 30000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope

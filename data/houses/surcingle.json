@@ -1,0 +1,16 @@
+{
+	"_comment": "Twelve to the Inch: the saddlers', broad and waxed, with a shop window of eleven panes. (#505; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/surcingle.scn from it.",
+	"town": "goldthorpe",
+	"household": "surcingle",
+	"seed": 6017,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.9, "hearth": "slabs", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "solid", "hearth_side": "left", "shoes": 1},
+		"workshop": {"deep": 6.0, "hearth_at": "left", "pitch": 1.2, "eaves": 0.8, "chimney": "narrow"},
+		"leather_room": {"deep": 3.0, "long": 5.0},
+		"shop": {"long": 5.0, "window": 1.5, "windows": 1, "windows_at": ["front"], "ends": {"left": "hip"}},
+		"kitchen": {"over": "shop"},
+		"landing": {"walls": 2.05, "deep": 4.0},
+		"veritys_room": {"over_all": true, "walls": 0.15, "dormers": {"back": 1}}
+	}
+}

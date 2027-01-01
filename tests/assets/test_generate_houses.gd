@@ -1234,3 +1234,137 @@ func test_rooms_in_the_roof_can_lie_on_two_floors() -> void:
 	assert_eq(_wrong(plan), PackedStringArray())
 	assert_eq([plan.room("low").floor_number, plan.room("high").floor_number], [1, 2])
 	assert_eq(plan.stairs.size(), 2, "each has its own")
+
+
+# What the houses of Goldthorpe brought (#505).
+
+
+func test_what_a_town_says_first_about_its_houses_is_about_all_of_them() -> void:
+	var town := {"walls": "timber and daub, washed with ochre. The rich have brick.", "roof": "wheat straw. The Hall has slate."}
+	var plan: HousePlan = HousePlan.of(SMALL, SEED, {"house": {"ochre": 0.4}}, town)
+	assert_eq([plan.hands[0].walls, plan.hands[0].roof, plan.hands[0].lime], ["daub", "thatch", "ochre"])
+	assert_ne(plan.hands[0].wash, plan.hands[1].wash, "a lean-to was done from another bucket")
+	var surfaces: Dictionary = HouseShape.new(plan, SEED).skin.surfaces
+	assert_true(surfaces.has("outside/ochre") and not surfaces.has("outside/limewash"))
+	assert_true(surfaces.has("inside/limewash"), "in the rooms it's lime, for the light")
+	assert_eq(HousePlan.of(SMALL, SEED, {"house": {"lime": "limewash"}}, town).hands[0].lime, "limewash", "who wants to be different is white")
+	assert_eq(HousePlan.of(SMALL, SEED, {}, {"walls": "daub and timber"}).hands[0].lime, "limewash", "and so is another town")
+	var last := -1.0
+	for means: String in ["poor", "getting_by", "comfortable", "well_off", "rich"]:
+		var wash: float = HousePlan.of(SMALL, SEED, {"house": {"ochre": HouseHand.OCHRE[means]}}, town).hands[0].wash
+		assert_gt(wash, last, "who has more buys more of it: %s" % means)
+		last = wash
+
+
+func test_a_narrow_house_has_its_stair_along_the_wall_that_is_said() -> void:
+	# A gable on the street, with one room on each floor.
+	var history: Array[Dictionary] = [SMALL[0], {"kind": "upper_floor", "years_ago": 30, "against": "room", "stair": {"kind": "inside", "from": "room"}, "rooms": [{"id": "up", "name": "the room upstairs", "floor": 1, "use": "bedroom", "sleeps": ["b"]}]}]
+	for at: String in ["left", "right"]:
+		var plan: HousePlan = HousePlan.of(history, SEED, {"room": {"deep": 7.2, "long": 4.9, "walls": 2.65, "ridge": "z", "pitch": 1.5, "hearth_at": "right" if at == "left" else "left"}, "up": {"stair_at": at}, "house": {"hearth_side": "right" if at == "left" else "left"}})
+		assert_eq(_wrong(plan), PackedStringArray(), at)
+		if plan.problem.is_empty():
+			assert_almost_eq(HousePlan._edge(plan.stairs[0].rect, at), HousePlan._edge(plan.stairs[0].from.rect, at), 0.01, "along the wall at the %s" % at)
+			assert_almost_eq(plan.room("room").rect.size.x, 4.9, 0.3, "and it is as narrow as it was meant to be")
+
+
+func test_a_landing_can_be_deep_enough_for_a_second_stair() -> void:
+	var history: Array[Dictionary] = [LARGE[0], {"kind": "upper_floor", "years_ago": 30, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": LARGE[2].rooms},
+		{"kind": "roof_room", "years_ago": 10, "against": "top", "stair": {"kind": "inside", "from": "top"}, "rooms": [{"id": "attic", "name": "the attic", "floor": 2, "use": "bedroom", "sleeps": ["d"]}]}]
+	var plan: HousePlan = HousePlan.of(history, SEED, {"hall": {"deep": 6.8, "pitch": 1.4}, "top": {"deep": 4.0}, "attic": {"over_all": true, "walls": 0.4}})
+	assert_eq(_wrong(plan), PackedStringArray())
+	assert_almost_eq(plan.room("top").rect.size.y, 4.0, 0.15)
+	assert_eq(plan.stairs.map(func(stair: HousePlan.Stair) -> String: return stair.to.id), ["top", "attic"])
+	assert_false((plan.stairs[1].rect as Rect2).intersects(plan.stairs[0].well), "one doesn't go up over the other's hole")
+
+
+func test_a_gallery_goes_on_from_the_landing_of_the_flight_to_it() -> void:
+	# The rooms for guests over the stable of an inn.
+	var history: Array[Dictionary] = [
+		{"kind": "first_room", "years_ago": 70, "rooms": [{"id": "hall", "name": "the hall", "floor": 0, "use": "living", "hearth": true}]},
+		{"kind": "wing", "years_ago": 20, "side": "back", "against": "hall", "stair": {"kind": "outside", "from": "hall"}, "stair_to": "beds", "rooms": [
+			{"id": "stable", "name": "the stable", "floor": 0, "use": "animals"}, {"id": "beds", "name": "the rooms over it", "floor": 1, "use": "guests"}, {"id": "last", "name": "the last room", "floor": 1, "use": "guests"}]},
+		{"kind": "gallery", "years_ago": 20, "side": "right", "against": "beds", "view": "the yard", "rooms": []},
+	]
+	var plan: HousePlan = HousePlan.of(history, SEED, {"stable": {"deep": 11.5, "long": 5.0, "walls": 2.6}, "beds": {"gallery": "all", "stair_at": "right", "stair_up": "front"}})
+	assert_eq(plan.problem, "")
+	if not plan.problem.is_empty():
+		return
+	var flight := plan.outside_stairs[0]
+	var gallery := plan.galleries[0]
+	assert_eq(flight.way, HousePlan.WAYS.front, "it goes up to the front, as was said")
+	assert_eq(gallery.flight, flight)
+	assert_false(gallery.rect.grow(-0.01).intersects(flight.landing), "it doesn't lie over the landing")
+	assert_true(gallery.rect.grow(0.02).intersects(flight.landing), "and nothing is between them")
+	assert_false(gallery.rect.grow(-0.01).intersects(flight.rect), "nor is it in the way of who climbs")
+
+
+func test_every_step_of_a_flight_outside_takes_its_share_where_the_floor_it_goes_to_was_lifted() -> void:
+	for history: Array in [TALL]:
+		var shape: HouseShape = _shape(history)
+		var flight := shape.plan.outside_stairs[0]
+		var run := absf((flight.rect.size * flight.way).x + (flight.rect.size * flight.way).y)
+		var from := flight.rect.get_center() - flight.way * run / 2.0
+		var high := flight.room.y
+		var place := func(along: float, up: float, off: float) -> Vector3:
+			var at := from + flight.way * along + Vector2(-flight.way.y, flight.way.x) * off
+			return Vector3(at.x, up, at.y)
+		# As if somebody had jacked up that floor by a quarter of a metre more.
+		var lifted := shape.skin.shared(place, run, high + 0.25, 0.0)
+		var before := 0.0
+		for i in 15:
+			var share := (i + 1) / 15.0
+			var at: Vector3 = lifted.call(run * share, high * share, 0.0)
+			var top := shape.skin.bend(at).y
+			assert_lt(top - before, 0.34, "step %d is one that the player can take" % i)
+			before = top
+
+
+func test_shoes_hang_over_the_door_and_a_small_door_is_in_the_lower_half_of_it() -> void:
+	var of := func(built: Dictionary) -> HouseShape: return HouseShape.new(HousePlan.of(SMALL, SEED, {"house": built}), SEED)
+	var bare: HouseShape = of.call({})
+	var shod: HouseShape = of.call({"shoes": 1})
+	var front := shod.plan.front_door
+	var middle := front.place(front.middle)
+	var iron := func(shape: HouseShape) -> Array: return Array(shape.skin.surfaces["outside/iron"].vertices).filter(func(at: Vector3) -> bool: return at.y > front.y + front.high + 0.1 and Vector2(at.x, at.z).distance_to(middle) < 0.6) if shape.skin.surfaces.has("outside/iron") else []
+	assert_gt(iron.call(shod).size(), iron.call(bare).size(), "over the door")
+	assert_gt(iron.call(of.call({"shoes": 3})).size(), iron.call(shod).size())
+	assert_ne(iron.call(of.call({"shoes": 1, "shoes_hang": "down"})), iron.call(shod), "who hangs it the other way round lets the luck out")
+	var small: HouseShape = of.call({"small_door": "blue"})
+	for i in small.doors.size():
+		var leaf: HouseSkin = small.doors[i].skin
+		var is_front: bool = small.doors[i].opening == small.plan.front_door
+		assert_eq(leaf.surfaces.has("inside/blue"), is_front)
+		if is_front:
+			var highest: float = Array(leaf.surfaces["inside/blue"].vertices).map(func(at: Vector3) -> float: return at.y).max()
+			assert_between(highest - small.plan.front_door.y, 0.9, front.high * 0.6, "as high as a gnome needs")
+
+
+func test_a_door_turns_on_the_side_that_is_said() -> void:
+	var sides := ["left", "right"].map(func(side: String) -> bool:
+		var plan: HousePlan = HousePlan.of(SMALL, SEED, {"room": {"hinge": side}})
+		assert_eq(plan.problem, "")
+		return plan.front_door.hinge_high)
+	# Who goes in by the front looks to the back, and has the side of the larger x at the right.
+	assert_eq(sides, [false, true])
+
+
+## The steward's house has a floor over its oldest room, and none over the two that were put at its end: the roof goes on over all three, and so does the wall.
+func test_the_end_of_a_house_is_closed_where_the_floor_upstairs_does_not_go_so_far() -> void:
+	var history: Array[Dictionary] = [LARGE[0], {"kind": "bay", "years_ago": 50, "side": "right", "against": "hall", "rooms": [{"id": "end", "name": "the end", "floor": 0, "use": "work"}]},
+		{"kind": "upper_floor", "years_ago": 30, "against": "hall", "stair": {"kind": "inside", "from": "hall"}, "rooms": LARGE[2].rooms}]
+	var shape := HouseShape.new(HousePlan.of(history, SEED), SEED)
+	assert_eq(shape.plan.problem, "")
+	var block := shape.plan.room("end").block
+	assert_eq(block, shape.plan.room("hall").block)
+	var upstairs := shape.plan.rooms.filter(func(one: HousePlan.Room) -> bool: return one.floor_number == 1)
+	assert_gt(upstairs.size(), 0)
+	for one: HousePlan.Room in upstairs:
+		assert_lt(one.rect.end.x, block.rect.end.x - 1.0, "it doesn't go so far")
+	var mesh := _wall_mesh(shape)
+	for share: float in [0.15, 0.35, 0.5, 0.65, 0.85]:
+		for up: float in [0.3, 1.2, 2.0]:
+			var place := shape.skin.bend(Vector3(block.outer().end.x, HousePlan.floor_y(1) + up, lerpf(block.rect.position.y, block.rect.end.y, share)))
+			var hit := mesh.intersect_ray(place + Vector3(1.5, 0.0, 0.0), Vector3.LEFT)
+			assert_false(hit.is_empty(), "one sees through it at %s" % place)
+			if not hit.is_empty():
+				assert_lt(absf(hit.position.x - place.x), 0.6, "its wall is at its end, at %s" % place)

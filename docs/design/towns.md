@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). The people of [Reedby](../towns/reedby.md) (#499) and [Goldthorpe](../towns/goldthorpe.md) (#502) are written. What is not written here is not
+(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses and the Hall (#505). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -91,9 +91,9 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
-| `greens` | Land of everybody, `around` which its outline goes. Its grass is kept short. |
+| `greens` | Land of everybody, `around` which its outline goes: a green or a square. Its grass is kept short, and what was trodden or cobbled on it is in `ground`. The walk to the front doors goes straight over it. |
 | `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
-| `free` | The same for land that is kept free for something else. Nothing of the town, no field and no bush comes there. |
+| `free` | The same for land that is kept free for something else. Nothing of the town, no field, no bush and no tree of the open land comes there (#505), and the trees that the town plants itself are refused there. |
 | `things`, `edges`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
 
@@ -131,6 +131,29 @@ at the houses. The bed is 0.4 m under the water at the shore, 1 m at the alehous
 **[The walking boat](../towns/reedby.md#the-walking-boat)** (#501) stands on the shore east of the Tumblewicks, round `-4012,1823`, as one of the `plots`: [how it is made](plots.md#the-punctual).
 One sees it from the strand, between the houses from the June and the street to the landing, and from the open lake. From the landing itself and from the road in the north, houses and trees stand before it.
 
+### A town with a square
+
+New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell is a hamlet round a green, and Goldthorpe is a town, which is a matter of what stands against what:
+
+- **The square was there first**: the Pound, where stray cattle waited, about 84 m long, 42 m wide at the inn and 9 m at the other end, like a sack that is held by its neck. Nobody drew it. It is what nine farms left
+  between them, and no side of it is straight. A bit of the wall of the pound itself stands in it, with the grass that the horses can't get at.
+- **Round the square the houses stand side by side**, 2 to 7 m from their neighbours and with the front on the street. Each looks a little another way, and some stand a step back. Where a house is missing one looks out over the
+  wheat, or into a yard. Farther out they have gardens all round, and at the end of each road there is one alone.
+- **One finds it without a map**: all roads come out on it, and where they do one sees across it. The poplars of the north road end at the first houses. The mill, which is the first thing that one sees of the town, stands on
+  the road from the east.
+- **Rich and poor** have a part each, and the ground decides which. The Hall lies on the rise in the east, with its wheat before it; the houses of who works for it at its gate; the good houses round the square; and the Row in the
+  wet land in the west, where a lane goes to it past the back of a saddler. One sees the yellow of the walls [get thinner](houses.md#the-yellow-of-goldthorpe) on the way.
+- **The Hall is seen from afar**: from the roads in the north and the east, from the Row and from the track. Its steward's house stands on the other side of the lane, and what trees stood between it and the track were cut down (`free`, `halls_view`), so that who
+  watches the races sees the Hall, and the Hall sees the races.
+
+**A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
+
+**Built so far** are the plan with all its streets, the Pound, and the houses of 14 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
+the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. The streets of the others are there, and where
+they end the wheat still comes up to them. Those come with #569 (the trades along the east road), #570 (by the brook and at the track) and #571 (the Row), where it says for each where it can stand.
+
+**The Headland** is the land for the race track (#506): `free`, about 205 by 100 m round `-4905,2990`, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Nothing is on it but grass.
+
 ### Grazing land
 
 New with [the June](../towns/reedby.md#the-june) (#548), about 65 by 60 m in the middle of Reedby, which the owner found empty. It is a plot without a house
@@ -151,7 +174,7 @@ Human towns come first, on and round the Goldmead:
 |---|---|---|---|
 | 1 | **Honeywell**, small | bees and mead | a museum of beehives |
 | 2 | **Reedby** | fishing and cutting reed | a walking boat that gnome tinkerers never finished |
-| 3 | **Goldthorpe** | rich wheat land and the horse fair | a race track, and a mansion |
+| 3 | **Goldthorpe** | rich wheat land and the horse fair | a race track (#506), and a mansion |
 
 **Mossbrook** on the continent waits until this recipe works.
 
@@ -178,7 +201,7 @@ houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, link
 |---|---|
 | `id`, `name` | Those of the settlement in the layout. |
 | `about`, `beginning`, `worry` | What it is, how it began, and what it is worried about. |
-| `builds_with` | What the land gives: `footing`, `frame`, `walls`, `roof`. |
+| `builds_with` | What the land gives: `footing`, `frame`, `walls`, `roof`. The first sentence of each is about all houses, and what comes after it about some: those say so themselves with `built_of`. |
 | `landmarks` | `{id: what it is}`: the road, the brook, the well. A plot may lie near one. |
 | `customs`, `quirks` | `{id, name, what}`; a quirk is something small that one sees, with the `households` where. |
 | `has`, `lacks` | What there is, with the `households` that have it; what there isn't, with `how` people manage and the settlement where they go (`go_to`). |
@@ -206,9 +229,11 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
 `years_ago`, `why`, its `rooms`, and as needed:
 
 - `against`: the older room it was added to. `side`: at which side of it, `left`, `right`, `front` or `back`, seen by
-  who stands before the front door. Only one addition with rooms goes at each side of a room.
+  who stands before the front door. Only one addition with rooms goes at each side of a room,
+  and two at the back of a long one, side by side, as the kitchen and the stables behind the inn of Goldthorpe.
 - `for`: the people it was made for, who were alive and there, or on their way.
 - `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
+  `stair_to`: or only to this room of it, for a wing with stables below and rooms over them.
   `through`: or else the older room on the same floor by which one comes in.
 - `built_of`: when it is made of something else than the rest of the town. A house over the water has its `footing` here: piles.
 - `sized_for`: the race of the household for whose size its rooms are, such as `gnome`; with a `change`, the older room.

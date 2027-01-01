@@ -33,6 +33,10 @@ const THINGS := {
 	"teaching_roof": "up", "scale": "up", "jars": "up", "pond": "lies", "nest_boxes": "up", "hoist": "up", "fog_voice": "up", "tray_rails": "lies", "crane": "lies", "covered": "lies",
 	# Round a grand house (plot_grand.gd).
 	"stable": "up", "mounting_block": "up", "horse_pump": "up", "yew": "up", "gate_pier": "up", "dovecote": "up", "chair": "up",
+	# A town of wheat and horses (plot_town.gd).
+	"windmill": "up", "millstone": "lies", "sacks": "up", "weighing": "up", "horseshoe_tree": "up", "anvil": "lies", "grindstone": "up", "wheel_rims": "up", "ploughshares": "up", "iron_daisies": "up", "wooden_horse": "up", "hides": "up",
+	"wax_frame": "up", "standing": "up", "bread_rack": "up", "dummy": "up", "left_boot": "lies", "lasts": "up", "booth": "up", "fair_bell": "wall", "bell_post": "up", "nosebag": "wall", "wall_rings": "wall", "boot_sign": "wall", "soles": "lies", "knot_ropes": "wall", "tree_table": "up",
+	"stakes": "up", "notice": "up", "sickles": "up", "carriage": "lies", "hare_pier": "up", "sundial": "up", "water_cart": "lies", "horse_boots": "lies", "named_buckets": "up",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
@@ -46,6 +50,7 @@ const WASH := {
 	"trousers": {"wide": 0.42, "down": 1.0, "colors": ["#6b5a45", "#4f5350", "#7a6a50"]}, "stocking": {"wide": 0.095, "down": 0.56, "colors": ["#7c4a3a", "#c4b89a", "#5b6470", "#8a8f7a"]},
 	"apron": {"wide": 0.58, "down": 0.68, "colors": ["#cfc7b2", "#7a8794", "#b59a6a"]}, "cloth": {"wide": 0.42, "down": 0.42, "colors": ["#d9d2be", "#b8563f", "#c9b98a", "#8fa0a8"]},
 	"towel": {"wide": 0.44, "down": 0.86, "colors": ["#d6ceb8", "#c2b490"]}, "pillow": {"wide": 0.5, "down": 0.68, "colors": ["#e2ddcd", "#d6cfba"]}, "veil": {"wide": 0.56, "down": 0.74, "colors": ["#c7c9bd", "#bfc2b4"]},
+	"coat": {"wide": 0.5, "down": 1.28, "colors": ["#453b31", "#4e3d2c", "#45443a", "#5e4636", "#47413c"]},
 }
 const WAX := Color(0.86, 0.63, 0.24)
 const WAX_PALE := Color(0.93, 0.86, 0.66)
@@ -2128,6 +2133,12 @@ func _hang(of: String, x: float, wide: float, down: float, line: Callable, size:
 			for side: float in [-1.0, 1.0]:
 				var from := Vector3(x + side * wide * 0.4, top.call(0.5 + side * 0.4), 0.01)
 				pole(ROPE, PackedVector3Array([from, from + Vector3(side * 0.05, -0.2, 0.02) * size, from + Vector3(side * 0.03, -0.45, 0.03) * size]), [0.006 * size, 0.005 * size], 4, false)
+		"coat":
+			# By the shoulders, with its sleeves down and a little forward: in the evening it is somebody (#505).
+			piece.call(func(_v: float) -> float: return x, func(v: float) -> float: return wide * lerpf(0.62, 1.16, smoothstep(0.0, 0.12, v) * 0.55 + v * 0.45), 0.0, down, 9, 0.0)
+			for side: float in [-1.0, 1.0]:
+				var swings := off(0.07) + side * 0.05
+				piece.call(func(v: float) -> float: return x + side * wide * lerpf(0.43, 0.62, sqrt(v)) + swings * v * down, func(v: float) -> float: return wide * lerpf(0.34, 0.27, v), 0.05, down * 0.56, 4, 0.1 + off(0.05))
 		"cloth" when pegs.size() == 1:
 			piece.call(func(_v: float) -> float: return x, func(v: float) -> float: return wide * 1.25 * (0.08 + minf(v * 2.0, 2.0 - 1.7 * v)), 0.0, down * 1.25, 6, 0.0)
 		_:

@@ -170,12 +170,17 @@ func test_each_problem_is_one_line() -> void:
 			t.households[1].house.history[2].rooms[0].sleeps = ["di_birch", "cy_birch"],
 		"birch: wing of 9 years ago: the history isn't in order": func(t: Dictionary) -> void: t.households[1].house.history[2].years_ago = 9,
 		"birch: roof_room of 5 years ago: no way to loft": func(t: Dictionary) -> void: t.households[1].house.history[1].erase("stair"),
+		"birch: roof_room of 5 years ago: its stair leads to no room of it": func(t: Dictionary) -> void: t.households[1].house.history[1].stair_to = "cellar",
 		"birch: wing of 4 years ago: kitchen is on another floor": func(t: Dictionary) -> void: t.households[1].house.history[2].through = "kitchen",
 		"birch: wing of 4 years ago: \"against\" names no older room": func(t: Dictionary) -> void: t.households[1].house.history[2].against = "hall",
 		"birch: wing of 4 years ago: needs a side": func(t: Dictionary) -> void: t.households[1].house.history[2].erase("side"),
 		"birch: wing of 4 years ago: the left of kitchen is taken": func(t: Dictionary) -> void:
 			t.households[1].house.history[1] = {"kind": "bay", "years_ago": 5, "why": "W.", "side": "left", "against": "kitchen",
 				"stair": {"kind": "ladder", "from": "kitchen"}, "rooms": [_room("loft", 1, ["cy_birch"])]},
+		"birch: wing of 4 years ago: the back of kitchen is taken": func(t: Dictionary) -> void:
+			for years: int in [6, 5]:
+				t.households[1].house.history.insert(1 if years == 6 else 2, {"kind": "lean_to", "years_ago": years, "why": "W.", "side": "back", "against": "kitchen", "rooms": [_room("shed_%d" % years, 0)]})
+			t.households[1].house.history[4].side = "back",
 		"birch: roof_room of 5 years ago: loft is on floor 0": func(t: Dictionary) -> void:
 			t.households[1].house.history[1].rooms[0].floor = 0
 			t.households[1].house.history[2].through = "loft"

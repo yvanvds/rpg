@@ -120,6 +120,21 @@ def filled(outline, x, z):
     return found
 
 
+def kept_free(folder):
+    """[(the town, the id, the outline)] of all the land that the towns of that folder keep "free" for what comes later: no tree of the open land grows there either (build_groves.py)."""
+    found = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".json"):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                try:
+                    about = json.load(f)
+                except ValueError as error:
+                    raise SettingsError(f"{name}: {error}") from error
+            check(name, about)
+            found += [(name[:-5], one["id"], one["around"]) for one in about.get("free", [])]
+    return found
+
+
 def near_line(line, x, z, half, closed=False):
     """Which places are at most [half] metres from a line; that can differ along it."""
     line = np.asarray(line, float)[:, :2]

@@ -5,7 +5,7 @@
 	"seed": 5040,
 	"hearths": "evening",
 	"built": {
-		"house": {"kept": 1.0, "stair_side": "panels", "stair_rail": "turned", "stair_steps": "boards"},
+		"house": {"kept": 1.0, "lime": "limewash", "stair_side": "panels", "stair_rail": "turned", "stair_steps": "boards"},
 		"old_kitchen": {"chimney": "fat", "floor": "clay", "smoked": true, "kept_inside": 0.3, "hearth": "inglenook", "cut": [["PUDDLE END", 0.085, 0.07, -0.25], ["THE WET YEAR", 0.05, -0.03, -0.27], ["DUCHESS", 0.042, 0.075, 0.47], ["& BACON", 0.042, 0.005, 0.5]]},
 		"great_kitchen": {"hearth": "plastered"},
 		"servants_hall": {"hearth": "plastered"},

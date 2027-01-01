@@ -41,8 +41,8 @@ func test_every_household_has_a_plot_of_its_own() -> void:
 			assert_false(gardens.has(kinds), "%s has the garden of %s" % [id, gardens.get(kinds, "")])
 			gardens[kinds] = id
 		edges[str(plot.get("edge", []).map(func(edge: Dictionary) -> String: return edge.kind))] = true
-	# Of Goldthorpe only the mansion is made (#504).
-	assert_eq(in_town, {"honeywell": 13, "reedby": 20, "goldthorpe": 1})
+	# Goldthorpe is built as far as its square and the Hall (#505).
+	assert_eq(in_town, {"honeywell": 13, "reedby": 20, "goldthorpe": 14})
 	assert_gt(gardens.size(), 24, "over the water some have none")
 	assert_gt(edges.size(), 9, "what stands round them differs")
 
