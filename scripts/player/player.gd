@@ -76,6 +76,19 @@ const CAMERA_UNDER := 0.2
 const STEP_ONTO := 0.06
 ## How high a doorstep is at most, as a part of [member max_step_height].
 const DOORSTEP := 0.3
+## How many of the things that the player touches at once are looked at to find a step among them: as many as
+## [method CharacterBody3D.move_and_slide] looks at.
+const TOUCHES := 6
+## How squarely the player wants to go at a step to be helped onto it, along a wall or a few centimetres farther than
+## they walk: the cosine of 60 degrees. Whoever goes more along it than at it, goes along it.
+const STEP_AT := 0.5
+## And how squarely they may go into the wall beside it: within 30 degrees of straight they walk at the wall.
+const WALL_AT := 0.87
+## How far from the wall beside a step the player is lifted, in metres, the least that will do: the walls of a house lean
+## and have beams, and right along them there is no room to go up.
+const STEP_ASIDE: Array[float] = [0.01, 0.03, 0.06, 0.1]
+## And how steep the top of such a step may be: one does not go up between two boulders from one slant to the next.
+const STEP_SLANT := deg_to_rad(20.0)
 ## How fast the player turns to whom they talk with, next to turn_speed.
 const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
@@ -382,7 +395,7 @@ func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 		velocity.y -= _gravity * delta
 
 	if on_floor and velocity.y <= 0.0:
-		_step_up(delta)
+		_step_up(delta, wanted)
 	move_and_slide()
 	return direction
 
@@ -636,6 +649,8 @@ func _forget_steps() -> void:
 	_put_in_frame = Engine.get_process_frames()
 	_step = _camera_step()
 	_step_before = _step
+	# As thick as it was out in the open it would be in a low ceiling here from the start, and nothing would hold it in this frame (#559).
+	_fit_camera_arm()
 	_place_camera(0.0)
 
 
@@ -1128,40 +1143,102 @@ func _camera_angles(steepest: float) -> Vector3:
 
 ## Lifts the player onto a step in the way, when the step is low enough to walk
 ## up and there is room to stand on it. CharacterBody3D does not do this
-## itself: it would treat the step's edge as a wall.
-func _step_up(delta: float) -> void:
+## itself: it would treat the step's edge as a wall. [param wanted] is where the player wants to go.
+func _step_up(delta: float, wanted: Vector3) -> void:
 	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
 	if motion.length_squared() < 1e-8:
 		return
-	motion = motion.normalized() * maxf(motion.length(), STEP_ONTO)
-	var hit := KinematicCollision3D.new()
-	if not test_move(global_transform, motion, hit):
+	var walked := motion.length()
+	motion = motion.normalized() * maxf(walked, STEP_ONTO)
+	var walls := _in_the_way(global_transform, motion)
+	if walls.is_empty():
+		return  # Nothing, or a slope: move_and_slide() walks up it.
+	if _step_onto(global_transform, motion, floor_max_angle, walls):
 		return
-	if hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
-		return  # A slope: move_and_slide() walks up it.
+	# From aside they may come only just over its edge, or go into a wall beside it as well (#554).
+	var onto := _far_onto(global_transform, motion, Vector3.ZERO, walked, wanted)
+	if onto != Vector3.ZERO and _step_onto(global_transform, onto, STEP_SLANT):
+		return
+	for wall in walls:
+		if -motion.dot(wall) > motion.length() * WALL_AT:
+			continue
+		for aside in STEP_ASIDE:
+			var from := global_transform.translated(wall * aside)
+			onto = _far_onto(from, motion, wall, walked + aside, wanted)
+			# Not into the wall across; the step itself is seldom quite square.
+			if onto == Vector3.ZERO or _in_the_way(global_transform, wall * aside).any(func(face: Vector3) -> bool: return face.dot(wall) < -STEP_AT):
+				break
+			if _step_onto(from, onto, STEP_SLANT):
+				return
+
+
+## The faces, level, of what [param motion] from [param from] goes into that is too steep to walk up. Before a step at the end of a
+## slope the player touches the slope as well, and either can come first: by the first alone they stood still there (#553).
+## What they only go along, such as a wall beside them, is not in the way.
+func _in_the_way(from: Transform3D, motion: Vector3, hit := KinematicCollision3D.new(), found: Array[Vector3] = []) -> Array[Vector3]:
+	if test_move(from, motion, hit, safe_margin, false, TOUCHES):
+		_add_faces(found, hit, motion)
+	return found
+
+
+## Each only once: the timbers of a wall face almost the same way.
+func _add_faces(found: Array[Vector3], hit: KinematicCollision3D, motion: Vector3) -> void:
+	for i in hit.get_collision_count():
+		var normal := hit.get_normal(i)
+		var face := Vector3(normal.x, 0.0, normal.z)
+		if normal.angle_to(Vector3.UP) > floor_max_angle and normal.dot(motion) < -safe_margin and face.length() > safe_margin:
+			face = face.normalized()
+			if not found.any(func(other: Vector3) -> bool: return other.dot(face) > 0.99):
+				found.append(face)
+
+
+## The way from [param from] along [param wall], if that is not zero, onto the step that [param motion] goes at, and [constant STEP_ONTO] over its edge. Zero if there is no
+## step, as beside a slope, which they would go up twice as fast (#553), if they walk no farther than up to it, or if they go more along it than at it.
+func _far_onto(from: Transform3D, motion: Vector3, wall: Vector3, walked: float, wanted: Vector3) -> Vector3:
+	var along := motion - wall * motion.dot(wall)
+	if along.length() < safe_margin:
+		return Vector3.ZERO
+	along = along.normalized() * maxf(along.length(), STEP_ONTO)
+	var hit := KinematicCollision3D.new()
+	var step := Vector3.ZERO
+	for face in _in_the_way(from, along, hit):
+		if face.dot(along) < step.dot(along):
+			step = face
+	if step == Vector3.ZERO or hit.get_travel().length() > walked or wanted.dot(-step) <= wanted.length() * STEP_AT:
+		return Vector3.ZERO
+	along -= step * maxf(0.0, STEP_ONTO - (hit.get_travel() - along).dot(step))
+	return along - wall * minf(0.0, along.dot(wall))
+
+
+## Lifts the player from [param from] onto a step and lets them down [param motion] farther, if there is something to stand on that is no steeper than [param slant].
+## Returns whether there was.
+## If not, [param walls] gets what was in the way on the way there too: of a wall that leans they may touch only what is higher.
+func _step_onto(from: Transform3D, motion: Vector3, slant: float, walls: Array[Vector3] = []) -> bool:
 	# And then no higher than a doorstep: under a lintel that is not much over the head one goes only so high (#500).
-	if not _step_onto(motion, max_step_height):
-		_step_onto(motion, max_step_height * DOORSTEP)
+	return _step_as_high(from, motion, max_step_height, slant, walls) or _step_as_high(from, motion, max_step_height * DOORSTEP, slant, walls)
 
 
-## Lifts the player by at most [param high] and lets them down [param motion] farther, if there is something to stand on. Returns whether there was.
-func _step_onto(motion: Vector3, high: float) -> bool:
+func _step_as_high(from: Transform3D, motion: Vector3, high: float, slant: float, walls: Array[Vector3]) -> bool:
 	var lift := Vector3.UP * high
-	var over := KinematicCollision3D.new()
-	if test_move(global_transform, lift, over):
+	var hit := KinematicCollision3D.new()
+	if test_move(from, lift, hit, safe_margin, false, TOUCHES):
 		# As high as there is room for: up a gnome's stair (#500).
-		lift = over.get_travel()
-	var raised := global_transform.translated(lift)
-	if test_move(raised, motion):
+		lift = hit.get_travel()
+		_add_faces(walls, hit, Vector3.UP)
+	var raised := from.translated(lift)
+	if test_move(raised, motion, hit, safe_margin, false, TOUCHES):
+		_add_faces(walls, hit, motion)
 		return false  # Still blocked when raised: a wall, not a step.
 	var ahead := raised.translated(motion)
-	var landing := KinematicCollision3D.new()
-	if not test_move(ahead, -lift, landing):
+	if not test_move(ahead, -lift, hit, safe_margin, false, TOUCHES):
 		return false  # Nothing to stand on.
-	if landing.get_normal().angle_to(Vector3.UP) > floor_max_angle:
-		return false
-	global_position = ahead.origin + landing.get_travel()
-	return true
+	# A wall beside them can be the first that they touch (#554).
+	for i in hit.get_collision_count():
+		if hit.get_normal(i).angle_to(Vector3.UP) <= slant:
+			global_position = ahead.origin + hit.get_travel()
+			return true
+	_add_faces(walls, hit, Vector3.DOWN)
+	return false
 
 
 func _update_animation(here: WaterLevel.Water) -> void:

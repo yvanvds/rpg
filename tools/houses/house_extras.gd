@@ -406,7 +406,7 @@ func _build_sign(room: HousePlan.Room, text: String) -> void:
 		# As the boards lean.
 		var along := (skin.bend(at + Vector3.RIGHT) - skin.bend(at + Vector3.LEFT)).normalized()
 		var out := along.cross(skin.bend(at + UP * 0.2) - skin.bend(at)).normalized()
-		shape.signs.append({"text": text, "at": Transform3D(Basis(along, out.cross(along), out), skin.bend(at) + out * 0.045), "high": 0.135})
+		shape.signs.append({"text": text, "at": Transform3D(Basis(along, out.cross(along), out), skin.bend(at) + out * 0.045), "high": 0.135, "room": Vector2(2.2, 0.445), "hand": "brush"})
 		skin.bender.goes_out = true
 
 

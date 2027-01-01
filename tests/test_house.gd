@@ -3,6 +3,7 @@ extends "res://tests/house_test.gd"
 ##
 ## - The tallest elf goes in at the front door, through every room, up the stair and down, and out again: they open each door with the usual key, never fall and are never stuck, and
 ##   the camera is never in a wall. So does a gnome, in tests/test_house_gnome.gd.
+## - One goes up the stair looking aside as well, along its walls.
 ## - The rooms are darker than outside, by the light of their windows, and the fires burn in the evening and at night.
 ## - A door is not offered through a floor, and never shuts on who stands in it.
 
@@ -10,6 +11,28 @@ extends "res://tests/house_test.gd"
 func test_the_tallest_elf_walks_through_every_room_and_out_again() -> void:
 	await _open("--body tallest_elf --hour 15")
 	assert_eq(await _walk_through(), "")
+
+
+## They stood still where they touched the wall beside the stair, a few degrees aslant (#554).
+func test_one_goes_up_the_stair_along_its_walls() -> void:
+	await _open("--hour 15 --at kitchen")
+	_go_fast(FAST)
+	var stair := _house.stairs[0]
+	var foot := _house.to_global(stair.foot)
+	var top := _house.to_global(stair.top)
+	for degrees: float in [15.0, -15.0, 45.0, -45.0]:
+		# From where it has a wall on both sides.
+		_player.global_position = foot.lerp(top, 0.15) + Vector3.UP * 0.3
+		_player.velocity = Vector3.ZERO
+		_player.look_toward((Vector3(top.x, foot.y, top.z) - foot).normalized().rotated(Vector3.UP, deg_to_rad(degrees)))
+		await wait_physics_frames(30)
+		Input.action_press(&"move_forward")
+		for frame in 300:
+			await get_tree().physics_frame
+			if _player.global_position.y > top.y - 0.1:
+				break
+		Input.action_release(&"move_forward")
+		assert_gt(_player.global_position.y, top.y - 0.1, "up, %.0f degrees aslant" % degrees)
 
 
 func test_the_rooms_have_the_light_of_their_windows_and_their_fires() -> void:

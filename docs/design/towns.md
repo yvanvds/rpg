@@ -92,6 +92,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
 | `greens` | Land of everybody, `around` which its outline goes. Its grass is kept short. |
+| `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field and no bush comes there. |
 | `things`, `edges`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
@@ -129,6 +130,18 @@ at the houses. The bed is 0.4 m under the water at the shore, 1 m at the alehous
 
 **Free for [the walking boat](../towns/reedby.md#the-walking-boat)**: the shore east of the Tumblewicks, about 24 by 26 m
 round `-4012,1823`.
+
+### Grazing land
+
+New with [the June](../towns/reedby.md#the-june) (#548), about 65 by 60 m in the middle of Reedby, which the owner found empty. It is a plot without a house
+([`reedby_june.json`](../../data/plots/reedby_june.json)), because all of it belongs together and a thing in it is easier to place from its own middle.
+
+- **Open land says what it is for by what beasts do to it**: short grass with tufts that they leave (`rough` of [`land`](plots.md#when-there-is-a-fence)), paths
+  that go where they go, earth round what they stand at, and plants with thorns or a bad taste that got higher than the rest.
+- **And whose it is** by what people put at its edge, on the side where one comes by: here a board with a hole and a name for each house.
+- **The wet comes first**: the ditch, the pollards on it and the hole at its end were drawn before the paths. The paths come together at the water, the shelter and the post.
+- **No fence**, by the rule of #547. The road, the lanes and the neighbours' yards are its edge.
+- **Room for beasts** (an issue of its own): the middle, about 20 by 25 m round `-4086,1780`, has nothing on it but grass and two paths. `stands` of the plot has the places where they drink, lick, scratch and stand out of the rain.
 
 ## The order
 

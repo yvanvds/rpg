@@ -13,7 +13,7 @@
 		{"thing": "stump", "at": [5.0, 5.6]},
 		{"thing": "jars", "at": [-3.6, 3.8], "faces": 2, "how": {"count": 7}},
 		{"thing": "jars", "at": [-7.6, 0.0], "faces": -84, "how": {"count": 9}},
-		{"thing": "slate", "at": [1.9, 4.6], "faces": 12, "how": {"text": "ELEVEN\nAND ELEVEN\nIS TWENTY-TWO.\n(IVO)", "letters": 0.055, "low": 0.55}},
+		{"thing": "slate", "at": [1.9, 4.6], "faces": 12, "how": {"text": "ELEVEN\nAND ELEVEN\nIS TWENTY-TWO.\n(IVO)", "hand": "child", "letters": 0.055, "wide": 0.8, "low": 0.55}},
 		{"thing": "washing", "at": [4.6, -5.0], "faces": 174, "how": {"hangs": ["stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "stocking", "apron", "shirt:0.6"], "long": 4.4}},
 		{"thing": "bench", "at": [2.4, 3.8], "faces": 4, "how": {"of": "plank", "long": 1.4}},
 		{"thing": "firewood", "at": [-1.4, -3.9], "faces": 182, "how": {"long": 2.4, "high": 1.0}},

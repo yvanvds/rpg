@@ -2,6 +2,7 @@ extends "res://tests/assets/worldgen_trees_test.gd"
 ## A town that is laid out (#497; docs/design/towns.md, "How a town is laid out"): tools/worldgen/build_towns.py lays its streets, plots and common land on the ground that is there, and says what would stand in
 ## what; the ground is painted by it, and build_fields.py leaves its land alone. On the kilometre that worldgen_trees_test.gd makes, with a plot of its own, never on the continent.
 
+const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const TOWNS := "res://tools/worldgen/build_towns.py"
 const FIELDS := "res://tools/worldgen/build_fields.py"
 ## Prints of the world argv[2] how much is the town's and how high its grass may be at the places argv[3], and how much of it is sown.
@@ -19,6 +20,16 @@ high = np.fromfile(os.path.join(folder, 'towns/hamlet_grass.bin'), np.uint8).res
 columns, rows = np.floor((at - (about['x'], about['z'])) / about['cell']).astype(int).T
 print(json.dumps({'streets': [surface for surface, _ in built.streets()], 'kept': [float(kept[int(round((z + 100) / 2)), int(round((x + 400) / 2))]) for x, z in at], 'grass': [int(high[r, c]) for r, c in zip(rows, columns)]}))
 """
+## Prints how much higher the ground is made for the town at the places argv[3].
+const DUG := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import farmland, grids, tiles, towns
+folder = sys.argv[2]
+built = towns.Built(folder, tiles.Tiles.built(os.path.join(folder, 'ground'))[1]['input'])
+grid = grids.Grid(-400.0, -100.0, 2.0, 351)
+print(json.dumps({'dug': [float(farmland.at_places(grid, built.dug_at(grid), *[__import__('numpy').array([float(v)]) for v in at])[0]) for at in json.loads(sys.argv[3])]}))
+"""
 ## Prints how much of the town's land is sown, and how much is sown at all.
 const SOWN := """
 import json, os, sys
@@ -32,13 +43,24 @@ sown = fields.sown(x, z)
 print(json.dumps({'sown': int(sown.sum()), 'in_town': int((sown & plan.land(x, z, np.zeros(x.shape))).sum())}))
 """
 
+## Prints which kinds of edge one steps over, and how many pieces of fence stand along the outline argv[4] of a yard: nearer to it than the fence of a field would be, and how many there are in all.
+const FENCED := """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, farmland, town_plan
+built = json.load(open(os.path.join(sys.argv[2], 'fields/hamlet.json')))
+line = np.array(json.loads(sys.argv[3]), float)
+away = [farmland._away_from(np.vstack([line, line[:1]]), (one['at'][0], one['at'][2])) for one in built['things'] if one['kind'] == 'hurdle']
+print(json.dumps({'low': sorted(town_plan.LOW), 'near': sum(one < 8.0 for one in away), 'all': len(away), 'joined': min(away, default=99.0), 'fields': built['fields']}))
+"""
+
 
 func before_all() -> void:
 	swells = 1.0
 	super()
 
 
-## A lane that goes by a house, and one from it to a green with a tree.
+## A lane that goes by a house, and one from it to a green with a tree; and a ditch that lies farther out than all of those.
 func _hamlet() -> Dictionary:
 	var at := Vector2(HAMLET.x, HAMLET.y)
 	var to := func(x: float, z: float) -> Array: return [at.x + x, at.y + z]
@@ -46,6 +68,7 @@ func _hamlet() -> Dictionary:
 		"streets": [{"id": "the_lane", "line": [to.call(-44, 22), to.call(-14, 26), to.call(12, 21), to.call(42, 27)], "width": 3.0, "surface": "earth"},
 				{"id": "to_the_green", "line": [to.call(12, 21), to.call(17, 6), to.call(25, -6)], "width": 1.4, "surface": "trail"}],
 		"greens": [{"id": "green", "around": [to.call(18, -8), to.call(34, -6), to.call(38, -20), to.call(24, -26), to.call(16, -18)]}],
+		"ditches": [{"id": "the_drain", "line": [to.call(84, -24), to.call(88, -8), to.call(85, 8)], "wide": 7.0, "deep": 0.8}],
 		"plots": [{"id": "fair", "plot": "show", "at": to.call(-60, -4), "faces": 180}],
 		"places": [{"id": "hamlet_green", "name": "The green", "at": to.call(27, -10), "looks": 300}],
 		"houses": [{"house": "hobday", "at": to.call(-8, 0), "faces": 187}],
@@ -122,6 +145,11 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	assert_lt(float(found.grass[1]), 120.0, "in the lane it is trodden")
 	assert_eq(_ask(ASK, [JSON.stringify([[green.x, green.y], [lane.x, lane.y]])]).kept.size(), 2)
 
+	var middle := Vector2(HAMLET.x + 87.5, HAMLET.y - 8)
+	var dug: Array = _ask(DUG, [JSON.stringify([[middle.x, middle.y], [middle.x + 6, middle.y], [middle.x, middle.y + 22]])]).dug
+	assert_between(float(dug[0]), -1.05, -0.5, "the ditch")
+	assert_eq([dug[1], dug[2]], [0.0, 0.0], "beside it and past its end the ground is as it was")
+
 	# What the game reads.
 	var towns: Towns = autofree(Towns.open(_scratch("world")))
 	assert_eq(towns.plots.size(), names.size())
@@ -157,6 +185,46 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
 
 
+## One fence between a yard and a field, and not two (#547): that of the field goes over to the rails that are round the yard. Round a yard without any it goes on, and the fields are the same.
+func test_a_yard_and_a_field_have_one_fence_between_them() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	for folder: String in ["towns", "plots"]:
+		OS.execute("rm", PackedStringArray(["-rf", _scratch(folder)]))
+		DirAccess.make_dir_recursive_absolute(_scratch(folder))
+	var town := _hamlet()
+	town.plots = []
+	_write("towns/hamlet.json", town)
+	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Farmland.PATH))
+	fields.towns = {"hamlet": {"seed": 3, "core": [40, 60], "reach": 180, "grows": {"wheat": 0.5, "clover": 0.5}, "edges": {"town": {"fence": 1.0}}, "paths": [], "things": {}}}
+	_write("fields.json", fields)
+	var plot := _plot()
+	var outline: Array = plot.edge[0].line
+	var turn := PI - deg_to_rad(town.houses[0].faces)
+	var there: Array = outline.map(func(at: Array) -> Array: return [town.houses[0].at[0] + at[0] * cos(turn) + at[1] * sin(turn), town.houses[0].at[1] + at[1] * cos(turn) - at[0] * sin(turn)])
+	var found := []
+	for is_fenced: bool in [true, false]:
+		if not is_fenced:
+			plot.erase("edge")
+			plot["land"] = {"around": outline}
+		_write("plots/hobday.json", plot)
+		var laid := _run(FIELDS, ["--fields", _scratch("fields.json"), "--plots", _scratch("plots")])
+		assert_eq(laid[0], 0, laid[1])
+		if laid[0] != 0:
+			return
+		found.append(_ask(FENCED, [JSON.stringify(there)]))
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
+	assert_gt(int(found[1].near), 5, "the yard lies by a field")
+	assert_lt(int(found[0].near), found[1].near / 2.0, "of which the fence stops")
+	assert_gt(int(found[0].all), 5, "and goes on elsewhere")
+	assert_lt(float(found[0].joined), 1.6, "after it went over to the rails")
+	assert_eq(found[0].fields, found[1].fields, "the land of a yard is as large without a fence")
+	var low := PlotEdges.KINDS.keys().filter(func(kind: String) -> bool: return not PlotEdges.KINDS[kind].stops)
+	low.sort()
+	assert_eq(found[0].low, low)
+
+
 func test_what_is_in_something_else_is_said() -> void:
 	if not _has_world():
 		return
@@ -169,6 +237,9 @@ func test_what_is_in_something_else_is_said() -> void:
 		[func(town: Dictionary) -> void: town.streets[1].id = "the_lane", ["twice"]],
 		[func(town: Dictionary) -> void: town.greens[0].around = [[1, 2]], ["green", "at least 3"]],
 		[func(town: Dictionary) -> void: town.moat = [], ["moat"]],
+		[func(town: Dictionary) -> void: town.ditches[0].deep = 3.0, ["the_drain", "0.1 to 1.2 deep"]],
+		[func(town: Dictionary) -> void: town.ditches[0].line = [[at.x - 20, at.y + 24], [at.x - 2, at.y + 24]], ["a ditch", "streets"]],
+		[func(town: Dictionary) -> void: town.ditches[0].line = [[at.x - 10, at.y - 2], [at.x - 4, at.y + 2]], ["the house hobday", "a ditch"]],
 		[func(town: Dictionary) -> void: town.plots[0].at = [at.x - 14, at.y + 24], ["streets", "that of fair"]],
 		[func(town: Dictionary) -> void: town.plots[0].id = "hobday", ["hobday", "a house too"]],
 		[func(town: Dictionary) -> void: town.plots[0].plot = "nowhere", ["no plot nowhere"]],

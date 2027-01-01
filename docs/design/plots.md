@@ -47,6 +47,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another, or `none` for a place without one, such as [the museum](#the-museum). |
 | `age`, `tidy` | How weathered everything is, and how orderly, 0 to 1. |
 | `paint` | The colour of what is painted; without it that of the shutters. |
+| `land` | What is theirs, `around` which its outline goes, for a plot that is not fenced all round: see [when there is a fence](#when-there-is-a-fence). |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
 | `paths` | Each a `line`, `wide` metres, `of` `worn` earth, `flags`, `cobbles`, `gravel`, `mud` or `straw`. `ruts`: the track of a cart, so many metres wide. |
 | `ground` | A piece of ground `of` one of those, `at` a place with a `size`, or `around` a line. `soft`: how wide its edge is; `much`: how bare it is. `grass`: how high that is there, 1 as elsewhere, for a lawn. Its rim wavers; `wild`: how much. |
@@ -73,6 +74,29 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   something that isn't there yet, which lie on the ground in a line.
 
 It follows the ground, step by step, and goes into it.
+
+### When there is a fence
+
+Asked for by the owner on 2026-12-31 (#547): "there is a lot of fences here".
+
+- **A fence keeps something in or out**, and one sees what: beasts, geese, carts, a neighbour. It stands on that side, and stops where the reason stops. It may end at the wall of the house, at a ditch or at the fence of a field.
+- **Where there is no such reason**, the edge is a path, longer grass, a few low stones, a bush, some flowers that nobody mows, or nothing.
+- **`land` says how far their land goes** when nothing stands round it: `grass`, 0.6 without a word, is how high that is up to there, and `wild` and `soft` how its rim wavers and fades. Beyond it the grass is as it likes, and that is the edge that one sees.
+  On land where beasts graze (#548), `rough` is the share of it, 0 to 1, that they leave: it stands in tufts of all sizes, as high as elsewhere.
+  The fields stay off that land, and the edge doesn't count for them then. So a rail can go on to the fence of a field.
+- **A yard and a field have one fence between them.** Where the edges of a plot close it off all round, as the Brindles' hedge does, `build_fields.py` lets the fence of the field stop and go over to it. Elsewhere the fence of the field is the one at the back of the yard.
+- **Closed off all round are only** the Brindles' yard (eleven cows), the museum, its number 14 and the Mallorys' cabbages (two hundred ducks).
+
+| Whose | What stands there still, and why |
+|---|---|
+| Maddock | Rails on the side of the stable, for the horses. Boards between the onions and the cart that turns: Ifor is afraid of horses. The rest he burned in the oven. |
+| Lightbourne | The wall, as far as one sees it from the road. Behind the house there is lavender, and the hedge of the field. |
+| Merrydew | The low wall on the side of the road and the green, for the geese. At one end it is only a row of stones: they got no farther. |
+| Fairweather | Pickets round the yard of the geese, from one corner of the house to the other, and along the road, for a guest needs a gate. |
+| Hobday | The wattle along the lane, where the cows go by twice a day. |
+| Thrupp | Her railings, and the hedge as far as Hal Skepper's plants went. She walks to the museum through the gap. |
+| Pannell | Rails from the road to the ditch, and from the stable to the fence of the field: the donkeys stay on their side of the house. |
+| Brack | His wall, which isn't finished: for two years nobody did anything that he could prove. |
 
 ### Gates
 
@@ -108,6 +132,29 @@ and what may be said in `how` is written above the function of that thing.
 
 **A new trade** is a new file with things that exist. When a trade needs something that nobody has, it is
 one function in that file and one line in its `THINGS`; every plot can then have it.
+
+## What is written
+
+Nobody in these towns has a printer, so what is on a slate, a board or a crate was written by hand (#546): [`HandWords`](../../scripts/world/hand_words.gd). Each letter stands a little differently, a line sags
+and climbs, and the next one follows it, more or less.
+
+| `"hand"` | Who writes so | Font |
+|---|---|---|
+| `neat` | Who was taught to, and takes the time: Mr. Brack, Quillwort, the lady of the museum. | Architects Daughter |
+| `quick` | Who has something else to do. What says nothing of its hand is in this one. | Mansalva |
+| `child` | A child, or who never had much use for it. | Gloria Hallelujah |
+| `brush` | Anybody, with a flat brush and a pot of paint: boards and crates. | Chelsea Market |
+
+- **What it was written with** goes by what it is on. **Chalk** leaves the pits of the slate free, has dust round it, and under it is what a sleeve didn't wipe off. **Paint** has the streaks of the brush, and flaked here and there. **Ink**, on the
+  paper of the opinions, is a little thicker in one place than in another.
+- **What the letters say about who wrote them comes first**: a new slate says whose `"hand"` it is, and whether it is a `"list"`, which begins each line at the same place. A font of an unknown hand is a line in `HANDS`.
+- **The words fit** ([the owner's note](playtest-notes.md) about the Bracks' slate). `PlotStuff.say()`, `say_from()` (words that begin at a place, such as a name beside its hole) and `cut()` are told how much room there is, and a word that runs over the edge, or was written nearer to it than a third of a capital, is a mistake in the
+  description: `check_plots.gd` names it, with what it needs and what there is, and `build_towns.py` stops. Then the board gets larger (`"wide"`, `"high"`) or the letters smaller (`"letters"`), or the words go over more lines.
+  A label of a bed and the years on the oak in the lake get a board as wide as their words.
+- **Engraved, burned in or printed** is in the letters of a book ([`CutWords`](../../scripts/world/cut_words.gd)): the numbers of brass and the plate of the Mayor in the museum, and THIS WAY UP on the hive that came in the post.
+- **One reads them from as far as the letters of the books**, by day and by the moon: the strokes are thicker than in the font, and get more of their colour the farther away one is.
+- The fonts are drawn once for each hand, in 3 to 5 ms, by the thread that first asks how large words are or when the world is [warmed up](#in-the-world). The letters of one board are one mesh of two triangles each, in one draw.
+  With 18 boards before one in the museum, no cost could be measured on Medium at 1920 x 1080; with the owner's effects at 2560 x 1440 it was 0.8 ms of 24, in times that themselves went up and down by 1.4 ms (2027-01-01).
 
 ## The museum
 
@@ -228,6 +275,16 @@ The first says what floats, sinks in, stands before a door, in the house, in a f
 costs. The second sends the real player through every plot, on level land and on a slope, by the gate to every
 place that it names, and fails when one gets stuck or the camera is in something. It takes about 6 minutes.
 
+The first knows [decks](#over-the-water) (#560):
+
+- **What stands on a deck is measured against the deck.** A corner of its foot may stick out over the edge, its middle
+  may not: that would hang over the water. What is farther off stands in the lake: on a plot without a shore only a
+  `lantern_post` may.
+- **A deck may lie before a door**, at most a step (0.3 m) higher than its sill. Its rail may not stand there, and a door that
+  opens outwards has to go over the planks.
+- **A plot with a `lake` is measured over that lake**, as in the scene in which one looks at it, and not on the slope.
+- **Two things are in each other** by what they really cover, not by the box round that: a barrel is round.
+
 ## In the world
 
 `PlotBuilder.build(description, house, ground)` in `tools/plots/plot_builder.gd` gives a `Plot`
@@ -240,7 +297,7 @@ and the trees, is made in the same way in pieces of 44 m: a plot without a house
 
 - **The museum stands there too** (#498), as one of the `plots` of [Honeywell's file](../../data/world/towns/honeywell.json): `--at honeywell_museum` in the walk.
 - **It comes and goes with the player**: [`TownPlot`](../../scripts/world/town_plot.gd) reads it in other threads, from 150 m on, one plot in a frame.
-- **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread. Godot's `Label3D` has the main thread draw it as
+- **No other thread makes what is written there** (#526). A plot keeps its `words` as data, and writes them when it comes into the world, in the main thread: as [`HandWords`](#what-is-written), or as a `Label3D` for what is engraved or printed. Godot's `Label3D` has the main thread draw it as
   soon as anything of it is set, also while it is outside the tree and another thread is still making it. Both then wrote in the same lists, and that gave an error now and then (`p_element->data != this`), or
   a crash. So no scene that another thread makes, a plot or the rooms of a house, may have a `Label3D` in it: `finish_towns.gd` stops when one has.
 - **The grass goes by one map of the whole town**, a place every 25 cm ([`TownGrass`](../../scripts/world/town_grass.gd)), because on the map of the ground, with one every

@@ -16,6 +16,9 @@ const LEANS := 0.2
 ## Room before a door, and how much two things may be in each other.
 const BEFORE_DOOR := 0.95
 const IN_OTHER := 0.06
+## A deck may lie before a door, and be this much higher than its sill: one steps up. A door that opens outwards has to go over it.
+const STEPS_UP := 0.3
+const SWINGS_OVER := 0.05
 ## Metres of an edge that may be as straight as a ruler. A string goes straight from stick to stick.
 const STRAIGHT := 6.0
 ## A corner of the described outline this near to a right one, in degrees, with both sides this near to an axis, was drawn on squared paper.
@@ -44,7 +47,11 @@ func _init() -> void:
 ## [what it costs, what is wrong] of [param plot], on land that falls [param slope] degrees to the front and the right.
 static func measure(plot: Dictionary, slope: float) -> Array:
 	var falls := tan(deg_to_rad(slope))
-	var ground := func(at: Vector2) -> float: return -(0.35 * at.x + 0.94 * at.y) * falls
+	var ground := func(at: Vector2) -> float: return _over_lake(plot, at, -(0.35 * at.x + 0.94 * at.y) * falls)
+	if plot.has("lake"):
+		plot = plot.merged({"water": plot.lake.level})
+	# At a shore the slope may come under the water where the land there doesn't.
+	var is_all_lake: bool = plot.has("lake") and not plot.lake.has("from")
 	var of: String = plot.get("house", plot.get("household", ""))
 	# A plot may have none (#498).
 	var house: House = (load(HOUSE % of) as PackedScene).instantiate() if of != "none" else null
@@ -58,14 +65,16 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	var things := builder.placed.filter(func(one: Dictionary) -> bool: return one.has("foot"))
 	for one in things:
 		if not one.borne:
-			problems.append_array(_how_it_stands(one, ground))
+			problems.append_array(_how_it_stands(one, builder.floor_at, builder.floor_at.bind(0.0)))
+			if is_all_lake and one.at.origin.y < float(plot.water) - FLOATS and one.thing != "lantern_post":
+				problems.append("%s at %s stands in the lake" % [one.thing, _where(one)])
 	for door in house.doors() if house != null else []:
 		if "" in door.leads and door.position.y < 1.5:
 			var out := door.way * (1.0 if door.leads[1] == "" else -1.0)
 			var at := door.position + door.basis * Vector3(door.size.x / 2.0, 0, 0) + out * BEFORE_DOOR / 2.0
 			var free := AABB(at - Vector3(0.4, 0, 0.4), Vector3(0.8, 1.9, 0.8))
 			for one in builder.placed:
-				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(free))):
+				if one.solids.any(func(solid: Dictionary) -> bool: return not _is_floor(one, solid, door.position.y + STEPS_UP) and _flat(_box(one, solid)).intersects(_flat(free))):
 					problems.append("%s stands before the door of %s" % [one.thing, " and ".join(door.leads)])
 			if door.leads[1] != "":
 				continue
@@ -73,7 +82,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 			var swings := AABB(door.position + (door.get_node(^"Use") as Node3D).position, Vector3(0, 1.9, 0)).grow(door.size.x / 2.0)
 			swings.position += out * (door.size.x / 2.0 + 0.1)
 			for one in builder.placed:
-				if one.solids.any(func(solid: Dictionary) -> bool: return _flat(_box(one, solid)).intersects(_flat(swings))):
+				if one.solids.any(func(solid: Dictionary) -> bool: return not _is_floor(one, solid, door.position.y + SWINGS_OVER) and _flat(_box(one, solid)).intersects(_flat(swings))):
 					problems.append("%s is in the way of the door of %s, that opens outwards" % [one.thing, door.leads[0]])
 	for one in things:
 		if house != null and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_in(house, _flat(_box(one, solid)).get_center())):
@@ -101,11 +110,24 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 	return [costs, problems]
 
 
+## How high it is at [param at], where the land is [param land] high: lower in the lake, if there is one, as in the scene in which one looks at a plot.
+static func _over_lake(plot: Dictionary, at: Vector2, land: float) -> float:
+	var lake: Dictionary = plot.get("lake", {})
+	if lake.is_empty() or not lake.has("from"):
+		return lake.get("bed", land)
+	var from := _point(lake.from)
+	var falls := _point(lake.to) - from
+	return lerpf(land, lake.bed, smoothstep(0.0, 1.0, (at - from).dot(falls) / falls.length_squared()))
+
+
 ## What leans, and has nothing behind it there (#545).
 static func _leans_on_nothing(placed: Array, house: House) -> Array:
 	var problems := []
 	var walls := PackedVector3Array()
 	for node: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false) if house != null else []:
+		if node.mesh == null:
+			# What is painted on it ([HandWords]) is made in the world.
+			continue
 		var there := node.transform
 		var over := node.get_parent()
 		while over != house:
@@ -168,13 +190,20 @@ static func _is_on(line: PackedVector2Array, box: AABB) -> bool:
 	return false
 
 
-static func _how_it_stands(one: Dictionary, ground: Callable) -> Array:
+## Whether [param solid] is planks of a deck that are not above [param high]: its rail is no floor.
+static func _is_floor(one: Dictionary, solid: Dictionary, high: float) -> bool:
+	return one.thing == "deck" and _box(one, solid).end.y < high
+
+
+## [param ground] is what the corners of its foot stand on. Those may stick out over the edge of a deck, but its middle may not: that stands on [param planks], which say how high it is without any room beside a deck.
+static func _how_it_stands(one: Dictionary, ground: Callable, planks := Callable()) -> Array:
 	var foot: Rect2 = one.foot
 	var most := -INF
 	var least := INF
 	for corner: Vector2 in [foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y), foot.get_center()]:
 		var at: Vector3 = one.at * Vector3(corner.x, 0, corner.y)
-		var over: float = at.y - ground.call(Vector2(at.x, at.z))
+		var on := planks if planks.is_valid() and corner == foot.get_center() else ground
+		var over: float = at.y - on.call(Vector2(at.x, at.z))
 		most = maxf(most, over)
 		least = minf(least, over)
 	if most > FLOATS - one.seen.position.y:
@@ -205,6 +234,28 @@ static func _is_in_other(one: Dictionary, other: Dictionary) -> bool:
 	for a: Dictionary in one.solids:
 		for b: Dictionary in other.solids:
 			var shared := _box(one, a).intersection(_box(other, b))
-			if minf(shared.size.x, minf(shared.size.y, shared.size.z)) > IN_OTHER:
+			if minf(shared.size.x, minf(shared.size.y, shared.size.z)) > IN_OTHER and _share_ground(_outline(one, a), _outline(other, b)):
 				return true
 	return false
+
+
+## Whether two outlines are more than IN_OTHER in each other.
+static func _share_ground(one: PackedVector2Array, other: PackedVector2Array) -> bool:
+	for a in Geometry2D.offset_polygon(one, -IN_OTHER / 2.0):
+		for b in Geometry2D.offset_polygon(other, -IN_OTHER / 2.0):
+			if not Geometry2D.intersect_polygons(a, b).is_empty():
+				return true
+	return false
+
+
+## What [param solid] covers, seen from above: its box is larger, as soon as it is round or turned.
+static func _outline(one: Dictionary, solid: Dictionary) -> PackedVector2Array:
+	var there := (one.at as Transform3D) * (solid.at as Transform3D)
+	var points := PackedVector2Array()
+	var count := 16 if solid.get("round", false) else 4
+	for i in count:
+		var out := Vector2.from_angle(TAU * (i + 0.5) / count) * (0.5 if count > 4 else sqrt(0.5))
+		for up: float in [-0.5, 0.5]:
+			var at := there * (Vector3(out.x, up, out.y) * (solid.size as Vector3))
+			points.append(Vector2(at.x, at.z))
+	return Geometry2D.convex_hull(points)

@@ -5,6 +5,7 @@ extends GutTest
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
 const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const PlotGround := preload("res://tools/plots/plot_ground.gd")
 const CheckPlots := preload("res://tools/plots/check_plots.gd")
 ## A dyer: nobody wrote a line for that trade.
 const DYER := {
@@ -106,6 +107,67 @@ func test_grass_grows_neither_on_a_path_nor_in_a_bed_and_elsewhere_as_ever() -> 
 	assert_almost_eq((_build(mown)[0] as Plot).grass_at(Vector2(3, -6)), 0.3, 0.02)
 
 
+## The edge of a yard can also be no more than where the short grass ends (#547).
+func test_the_land_of_a_household_is_kept_short_where_nothing_stands_round_it() -> void:
+	var open := DYER.duplicate(true)
+	open.erase("edge")
+	open["land"] = {"around": [[-10, 11.6], [0, 12], [9.4, 13], [11, 3], [9.6, -7.6], [-2, -9], [-11, -7]], "grass": 0.5}
+	var plot: Plot = _build(open)[0]
+	assert_almost_eq(plot.grass_at(Vector2(3.5, 10)), 0.5, 0.02)
+	assert_eq(plot.grass_at(Vector2(3, -12.5)), 1.0, "and beyond it as ever")
+	assert_eq(plot.grass_at(Vector2(-6, -5)), 0.0, "but none in the bed")
+	assert_eq(plot.find_children("*", "HouseDoor", true, false).size(), 0, "without an edge it has no gate")
+	for wrong: Array in [[{"around": [[0, 0], [1, 1]]}, "three points"], [{"around": [[0, 0], [4, 1], [2, 5]], "of": "mud"}, "doesn't know 'of'"]]:
+		open["land"] = wrong[0]
+		assert_string_contains("; ".join(_build(open)[1].problems), wrong[1])
+
+
+## What beasts leave stands in tufts: as much of it as it says, as high as the grass elsewhere, in the land that is theirs and nowhere else (#548).
+func test_grazed_land_has_tufts_that_nothing_eats() -> void:
+	var shares: Array[float] = []
+	for rough: float in [0.0, 0.2, 0.5]:
+		var ground := PlotGround.new(_slope, 3)
+		ground.mown.append_array(PlotGround.parts_of({"around": PackedVector2Array([Vector2(-20, -20), Vector2(20, -20), Vector2(20, 20), Vector2(-20, 20)]), "grass": 0.2, "rough": rough}))
+		var made := ground.grass()
+		var high := 0
+		var count := 0
+		var least := 255
+		for i: int in (made[2] as PackedByteArray).size():
+			var at: Vector2 = made[0] + (Vector2(i % int(made[1]), i / int(made[1])) + Vector2.ONE * 0.5) * PlotGround.GRASS_CELL
+			if Rect2(-18, -18, 36, 36).has_point(at):
+				count += 1
+				high += int(made[2][i] > 128)
+				least = mini(least, int(made[2][i]))
+		assert_gt(least, 48, "it is nowhere shorter than it says")
+		shares.append(float(high) / count)
+	assert_eq(shares[0], 0.0)
+	assert_between(shares[1], 0.03, 0.3)
+	assert_between(shares[2], 0.3, 0.7)
+
+
+## A board with a hole for each name: what is written on it lies on the planks, not in them, and a peg stands out of the hole of who has a beast there.
+func test_the_pegs_of_a_board_are_those_that_it_is_told() -> void:
+	var reach := func(is_in: Array) -> float:
+		var stuff := PlotEdges.new(7)
+		stuff.make("peg_board", {"title": "THE GREEN", "rule": "Ask first.", "names": ["ASH", "TUMBLEWICKS", "ELM", "FIR", "OAK"], "in": is_in, "hands": {"ELM": "child"}})
+		assert_eq(stuff.problems, PackedStringArray())
+		assert_eq(stuff.words.size(), 7)
+		# A name begins beside its hole, a short one as well as a long one, and ends before the next hole, half a metre on.
+		var begins: Array = ["ASH", "TUMBLEWICKS"].map(func(name: String) -> float:
+			var word: Dictionary = stuff.words.filter(func(other: Dictionary) -> bool: return other.text == name)[0]
+			return word.at.origin.x - HandWords.size_of(name, word.hand, word.high, false, word.time).x / 2.0)
+		assert_almost_eq(begins[1] - begins[0], 0.5, 0.04)
+		for word: Dictionary in stuff.words:
+			assert_gt(word.at.origin.z, 0.0185, word.text)
+		var far := 0.0
+		for vertex: Vector3 in stuff.skin.surfaces[PlotEdges.TIMBER].vertices:
+			if vertex.x < 0.6 and vertex.y < 1.3:
+				far = maxf(far, vertex.z)
+		return far
+	assert_lt(reach.call([]), 0.06)
+	assert_gt(reach.call(["ASH"]), 0.08)
+
+
 func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file() -> void:
 	var first: Plot = _build(DYER)[0]
 	var again: Plot = _build(DYER)[0]
@@ -121,8 +183,22 @@ func test_the_same_description_gives_the_same_plot_and_it_can_be_kept_in_a_file(
 	# What is written is not in it: another thread makes a plot from its file, and may make no Label3D (#526).
 	assert_true(kept.words.any(func(word: Dictionary) -> bool: return word.text == "LEEKS"))
 	assert_eq(kept.words, first.words)
-	assert_eq(kept.find_children("*", "Label3D", true, false), [])
-	assert_eq(first.find_children("*", "Label3D", true, false).size(), first.words.size())
+	assert_eq(kept.find_children("*", "Label3D", true, false) + kept.find_children("*", "HandWords", true, false), [])
+	assert_eq(first.find_children("*", "HandWords", true, false).size(), first.words.size())
+
+
+## No word runs over the edge of its board (#546): it isn't written, and it says which words they are and what they need. Then build_towns.py stops, and check_plots.gd names it.
+func test_words_that_do_not_fit_are_refused() -> void:
+	var slate := {"thing": "slate", "at": [3, 7], "how": {"text": "NO FISH THAT MOVES", "wide": 0.5, "letters": 0.065}}
+	var plot := DYER.duplicate(true)
+	plot.things.append(slate)
+	var built := _build(plot)
+	assert_string_contains("; ".join(built[1].problems), "NO FISH THAT MOVES")
+	assert_false((built[0] as Plot).words.any(func(word: Dictionary) -> bool: return word.text == slate.how.text))
+	slate.how.text = "NO FISH\nTHAT\nMOVES"
+	built = _build(plot)
+	assert_eq(built[1].problems, PackedStringArray())
+	assert_true((built[0] as Plot).words.any(func(word: Dictionary) -> bool: return word.text == slate.how.text and word.stuff == "chalk"))
 
 
 ## A plot may have no house, and something on it may move by itself (#498): that is there again when it comes out of a file, with its parts and what was said of them.
@@ -286,6 +362,27 @@ func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> vo
 	for mesh: MeshInstance3D in plot.find_children("*", "MeshInstance3D", true, false):
 		lowest = minf(lowest, (mesh.global_transform * mesh.get_aabb()).position.y)
 	assert_lt(lowest, -2.05)
+
+
+## The check by hand measures what stands on a deck against that, and lets a deck lie before a door, but not its rail (#560). What stands beside the planks hangs over the water.
+func test_the_check_knows_decks() -> void:
+	var check := func(things: Array, more := {}) -> String:
+		var deck := {"line": [[-7, 5.4], [0, 5.2], [6.9, 5.6]], "wide": [3.4, 3.8, 3.5], "up": 0.0}
+		return "; ".join(CheckPlots.measure({"household": "madder", "house": "sallow", "lake": {"level": -0.55, "bed": -1.7}, "decks": [deck.merged(more, true)], "things": things, "stands": {"gate": [0, 6]}}, 6.0)[1])
+	assert_eq(check.call([{"thing": "barrel", "at": [-4, 5.6]}, {"thing": "bench", "at": [3, 6.3]}, {"thing": "boat", "at": [4, 10]}, {"thing": "landing_steps", "at": [6.9, 5.6], "faces": 88}]), "")
+	assert_string_contains(check.call([{"thing": "barrel", "at": [-4, 7.6]}]), "barrel at (-4.0, 7.6) is", "its middle is beside the planks")
+	assert_string_contains(check.call([{"thing": "bench", "at": [-4, 9.5]}]), "stands in the lake", "one that is farther off stands on its bed")
+	assert_string_contains(check.call([], {"up": 0.9}), "deck stands before the door", "nobody steps up so high")
+	assert_string_contains(check.call([], {"line": [[-7, 4.4], [0, 4.2], [6.9, 4.5]], "wide": 1.6, "rail": ["left", "right"]}), "deck stands before the door", "its rail does")
+
+
+## Two barrels side by side aren't in each other, however they are turned; two that are, are (#560).
+func test_what_is_round_or_turned_is_as_large_as_it_is() -> void:
+	var solid := {"at": Transform3D.IDENTITY, "size": Vector3(0.64, 0.9, 0.64), "round": true}
+	var beam := {"at": Transform3D.IDENTITY, "size": Vector3(3.0, 0.9, 0.3)}
+	var stands := func(of: Dictionary, at: Vector3, turn: float) -> Dictionary: return {"borne": false, "solids": [of], "at": Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), at)}
+	for case: Array in [[solid, Vector3(0.3, 0, 0.9), 40.0, false], [solid, Vector3(0.3, 0, 0.4), 40.0, true], [solid, Vector3(0.0, 0, 0.61), 0.0, false], [beam, Vector3(1.0, 0, 0.9), 45.0, false], [beam, Vector3(0.5, 0, -0.5), 45.0, true]]:
+		assert_eq(CheckPlots._is_in_other(stands.call(solid, Vector3.ZERO, 40.0), stands.call(case[0], case[1], case[2])), case[3], "%s" % [case.slice(1)])
 
 
 ## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.

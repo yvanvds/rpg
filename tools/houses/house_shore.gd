@@ -430,10 +430,12 @@ func _stand_on_leg(deep: float) -> void:
 ## Words on the side of a crate, that would be right if it lay on its other side.
 func _write_sideways(text: String) -> void:
 	var rect := plan.blocks[0].outer()
+	# They go up the side, from this high.
+	var room := Vector2(2.0 * minf(1.7, plan.blocks[0].plate - 1.7), rect.size.y)
 	for side: float in [-1.0, 1.0]:
 		var at := skin.bend(Vector3(rect.end.x if side > 0.0 else rect.position.x, 1.7, rect.get_center().y)) + Vector3.RIGHT * side * 0.075
 		var out := Vector3.RIGHT * side
-		shape.signs.append({"text": text, "at": Transform3D(Basis(UP, UP.cross(out) * -1.0, out).orthonormalized() if side > 0.0 else Basis(UP, out.cross(UP), out).orthonormalized(), at), "high": 0.2})
+		shape.signs.append({"text": text, "at": Transform3D(Basis(UP, UP.cross(out) * -1.0, out).orthonormalized() if side > 0.0 else Basis(UP, out.cross(UP), out).orthonormalized(), at), "high": 0.2, "room": room})
 
 
 ## A sail in place of the wall at the [param side] of the house, or of what was built there: on a yard, with the holes for its ropes along its edges. The wind is in it.

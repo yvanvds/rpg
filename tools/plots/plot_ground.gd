@@ -11,11 +11,12 @@ const SOFT := 0.5
 
 ## {"of", "line", "half"} or {"of", "around"} or {"of", "at", "half": Vector2}, with "soft", "much", "wild". Add them by parts_of().
 var shapes: Array[Dictionary] = []
-## The same, of what grass may do there: "grass", 0 none to 1 as high as elsewhere.
+## The same, of what grass may do there: "grass", 0 none to 1 as high as elsewhere; and "rough", the share of it that no beast eats, which stands in tufts.
 var mown: Array[Dictionary] = []
 var ground: Callable
 
 var _wavers := FastNoiseLite.new()
+var _tufts := FastNoiseLite.new()
 
 
 func _init(on: Callable, seed_number := 0) -> void:
@@ -23,6 +24,10 @@ func _init(on: Callable, seed_number := 0) -> void:
 	_wavers.seed = seed_number
 	_wavers.frequency = 0.45
 	_wavers.fractal_octaves = 2
+	_tufts.seed = seed_number + 1
+	_tufts.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_tufts.frequency = 0.16
+	_tufts.fractal_octaves = 3
 
 
 ## [param shape], ready to be asked about: a long line in pieces, each with the box that it is in, because who asks does so for every place of a plot.
@@ -175,6 +180,16 @@ static func _rut(shape: Dictionary, vertices: PackedVector3Array, others: Packed
 		others[i].y = maxf(others[i].y, 1.0 - smoothstep(0.08, 0.42, absf(middle - float(shape.ruts) / 2.0)))
 
 
+## How high the grass is at [param at], of [param shape]: what is "rough" of it was left, here a hand's breadth and there some metres of it, and not all of that is as high.
+func _eaten(at: Vector2, shape: Dictionary) -> float:
+	var rough: float = shape.get("rough", 0.0)
+	if rough <= 0.0:
+		return shape.grass
+	# The noise is seldom beyond 0.55, and half of it is below 0.
+	var from := lerpf(0.55, -0.55, rough)
+	return lerpf(shape.grass, 1.0, smoothstep(from, from + 0.16, _tufts.get_noise_2dv(at)) * (0.8 + 0.4 * _tufts.get_noise_2dv(at * 2.3)))
+
+
 ## How high grass may be, 0 to 1, in cells of GRASS_CELL: [where the first is, how many across, the bytes].
 func grass() -> Array:
 	var box := whole()
@@ -187,6 +202,6 @@ func grass() -> Array:
 			var high := 1.0 - smoothstep(0.15, 0.75, is_bare(at))
 			for one in mown:
 				if (one.box as Rect2).has_point(at):
-					high = minf(high, lerpf(1.0, one.grass, smoothstep(-float(one.get("soft", 0.15)), 0.1, inside(one, at))))
+					high = minf(high, lerpf(1.0, _eaten(at, one), smoothstep(-float(one.get("soft", 0.15)), 0.1, inside(one, at))))
 			bytes[z * wide.x + x] = roundi(high * 255.0)
 	return [box.position, wide.x, bytes]

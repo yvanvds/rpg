@@ -1,14 +1,13 @@
 {
-	"_comment": "Swept twice a day, and still nothing in it is straight: the wall was moved out for the brewhouse, and again for the mead room, by people who had the stones and no string.",
+	"_comment": "Swept twice a day, and still nothing in it is straight: the wall was moved out for the brewhouse, and again for the mead room, by people who had the stones and no string. It stands on the side of the road and the green, for the geese; the second time they got no farther than that, and behind the house the grass is the edge (#547).",
 	"household": "merrydew",
 	"town": "honeywell",
 	"age": 0.35,
 	"tidy": 0.7,
+	"land": {"around": [[-1.4, 12.4], [6.0, 12.2], [13.5, 14.8], [19.6, 10.5], [20.6, 0.5], [19.0, -11.0], [14.8, -19.5], [8.6, -25.8], [-1.0, -27.6], [-10.0, -26.2], [-19.5, -26.8], [-23.6, -21.0], [-20.0, -12.5], [-17.9, -5.5], [-21.6, -1.5], [-23.2, 6.0], [-23.6, 14.0], [-19.0, 20.4], [-12.9, 20.2], [-7.4, 19.4], [-5.3, 16.6], [-4.4, 13.6]], "grass": 0.6},
 	"edge": [
-		{"kind": "stone_wall", "closed": true, "line": [[-1.4, 12.4], [6.0, 12.2], [13.5, 14.8], [19.6, 10.5], [20.6, 0.5], [19.0, -11.0], [14.8, -19.5], [8.6, -25.8], [-1.0, -27.6], [-10.0, -26.2], [-19.5, -26.8], [-23.6, -21.0], [-20.0, -12.5], [-17.9, -5.5], [-21.6, -1.5], [-23.2, 6.0], [-23.6, 14.0], [-19.0, 20.4], [-12.9, 20.2], [-7.4, 19.4], [-5.3, 16.6], [-4.4, 13.6]], "gates": [
-			{"at": [-1.4, 12.4], "kind": "gap", "wide": 2.0},
-			{"at": [-12.9, 20.2], "kind": "gap", "wide": 3.0}
-		]}
+		{"kind": "stone_wall", "line": [[15.6, -18.2], [19.0, -11.0], [20.6, 0.5], [19.6, 10.5], [13.5, 14.8], [6.0, 12.2], [-1.4, 12.4], [-4.4, 13.6], [-5.3, 16.6], [-7.4, 19.4], [-12.9, 20.2], [-19.0, 20.4], [-23.6, 14.0], [-23.2, 6.0], [-21.6, -0.8]], "gates": [{"at": [-1.4, 12.4], "kind": "gap", "wide": 2.0}, {"at": [-12.9, 20.2], "kind": "gap", "wide": 3.0}]},
+		{"_comment": "What was not laid yet.", "kind": "stone_wall", "high": 0.3, "line": [[-21.3, -1.7], [-19.0, -4.6], [-19.3, -8.4], [-20.9, -10.6]]}
 	],
 	"paths": [
 		{"of": "flags", "line": [[-1.4, 13.6], [-1.0, 10.2], [-1.9, 7.4], [-1.9, 5.0]], "wide": 1.5},
@@ -28,7 +27,7 @@
 		{"thing": "tub", "at": [-18.8, -0.2], "how": {"cloth": true}},
 		{"thing": "barrel_rack", "at": [-20.2, 14.1], "faces": 74, "how": {"count": 4, "high": 2, "years": [3, 3, 2, 2]}},
 		{"thing": "barrel_rack", "at": [-5.2, -20.6], "faces": 7, "how": {"count": 5, "high": 2, "years": [1, 1, 2]}},
-		{"thing": "barrel", "apart": 0.88, "groups": [{"at": [-8.0, 16.4], "count": 4, "faces": 190}, {"at": [-16.6, 16.8], "count": 2, "faces": 150}], "with": [{"years": 4}, {"years": 4}, {"years": 5}, {"years": 5}, {"years": 3}]},
+		{"thing": "barrel", "apart": 0.88, "groups": [{"at": [-8.0, 16.4], "count": 4, "faces": 190}, {"at": [-17.5, 16.2], "count": 1, "faces": 150}, {"at": [-16.1, 17.2], "count": 1, "faces": 120}], "with": [{"years": 4}, {"years": 4}, {"years": 5}, {"years": 5}, {"years": 3}]},
 		{"thing": "barrel", "at": [6.4, -13.9], "how": {"open": true, "holds": "water"}},
 		{"thing": "broom", "at": [-5.6, 11.05], "faces": 20},
 		{"thing": "hive_plinth", "at": [16.2, 4.2], "faces": -103, "how": {"long": 3.3}, "bears": [
@@ -62,10 +61,13 @@
 	"patches": [
 		{"at": [6, 8], "size": [21, 9], "gap": 1, "grass": 0.4},
 		{"at": [14, -11], "size": [7, 30], "gap": 1, "grass": 0.45},
-		{"plant": "daisy", "at": [6, 7.4], "size": [16, 7], "gap": 0.8}
+		{"plant": "daisy", "at": [6, 7.4], "size": [16, 7], "gap": 0.8},
+		{"plant": "yarrow", "line": [[12.4, -20.6], [8.0, -24.8], [-1.0, -26.5], [-10.0, -25.2], [-18.8, -25.4], [-22.0, -21.0]], "wide": 1.9, "gap": 0.6}
 	],
 	"trees": [
-		{"tree": "apple_old", "at": [10.6, -14.4], "size": 0.62, "turn": 80}
+		{"tree": "apple_old", "at": [10.6, -14.4], "size": 0.62, "turn": 80},
+		{"tree": "elder", "at": [-20.8, -23.6], "size": 0.75, "turn": 60},
+		{"tree": "wild_rose", "at": [11.4, -21.2], "size": 0.8, "turn": 210}
 	],
 	"stands": {"gate": [-1.4, 14.8], "door": [-1.7, 7.2], "yard": [-11.6, 15.6], "garden": [-1.6, -19.4], "back": [2.4, -14.6], "hives": [13.2, -5.5]}
 }

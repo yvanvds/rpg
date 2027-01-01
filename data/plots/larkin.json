@@ -23,7 +23,7 @@
 		{"thing": "tub", "at": [9.7, 5.6], "faces": 20, "how": {"holds": "fish"}},
 		{"thing": "tub", "at": [10.8, 4.7], "faces": 70, "how": {"holds": "fish", "size": 0.8}},
 		{"thing": "barrel", "groups": [{"at": [7.2, 4.7], "count": 1, "faces": 40}, {"at": [8.9, 3.2], "count": 1, "faces": 40}], "apart": 0.95},
-		{"thing": "slate", "at": [-10.7, 4.3], "faces": -12, "how": {"text": "PIE: FISH\nPIE: OTHER FISH", "letters": 0.07, "wide": 0.72, "high": 0.6}},
+		{"thing": "slate", "at": [-10.7, 4.3], "faces": -12, "how": {"text": "PIE: FISH\nPIE: OTHER FISH", "letters": 0.07, "wide": 1.02, "high": 0.56}},
 		{"thing": "goose_house", "at": [-9.2, -5.6], "faces": 30},
 		{"thing": "basket", "at": [-10.0, 4.0], "faces": 0, "how": {"wide": 0.5}}
 	],

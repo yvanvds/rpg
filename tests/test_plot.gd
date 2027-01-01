@@ -72,18 +72,22 @@ func test_what_grows_is_drawn_near_or_far_by_squares() -> void:
 
 func test_words_are_written_as_large_as_they_were_meant() -> void:
 	var plot := Plot.new()
-	for bold: bool in [false, true]:
-		plot.words.append({"text": "Thrupp", "at": Transform3D(Basis.IDENTITY, Vector3(1, 2, 3)), "high": 0.05, "color": Color.RED, "bold": bold})
+	plot.words.append({"text": "Thrupp", "at": Transform3D(Basis.IDENTITY, Vector3(1, 2, 3)), "high": 0.05, "color": Color.RED, "cut": true})
+	plot.words.append({"text": "Thrupp", "at": Transform3D(Basis.IDENTITY, Vector3(1, 2, 3)), "high": 0.05, "color": Color.RED, "hand": "child", "stuff": "paint", "list": true, "time": 7})
 	add_child_autofree(plot)
-	var written := plot.find_children("*", "Label3D", true, false)
-	assert_eq(written.map(func(label: Label3D) -> bool: return label is CutWords), [false, true])
-	for label: Label3D in written:
-		assert_eq([label.text, label.position, label.modulate], ["Thrupp", Vector3(1, 2, 3), Color.RED])
-		assert_not_null(label.font)
-		await wait_process_frames(1)
+	assert_eq(plot.get_children().map(func(one: Node) -> Array: return [one is CutWords, one is HandWords]), [[true, false], [false, true]])
+	var cut: CutWords = plot.get_child(0)
+	var written: HandWords = plot.get_child(1)
+	assert_eq([cut.text, cut.modulate], ["Thrupp", Color.RED])
+	assert_eq([written.text, written.color, written.hand, written.stuff, written.is_list, written.time], ["Thrupp", Color.RED, "child", "paint", true, 7])
+	assert_not_null(cut.font)
+	await wait_process_frames(1)
+	for words: GeometryInstance3D in [cut, written]:
+		assert_eq(words.position, Vector3(1, 2, 3))
+		assert_eq(words.visibility_range_end, Plot.FAR_WORDS)
 		# Six letters, of which the tallest is a capital with what is over and under it.
-		assert_between(label.get_aabb().size.y, 0.05, 0.12)
-		assert_between(label.get_aabb().size.x, 0.12, 0.3)
+		assert_between(words.get_aabb().size.y, 0.05, 0.12)
+		assert_between(words.get_aabb().size.x, 0.12, 0.3)
 
 
 func test_a_gate_closes_by_itself_when_nobody_stands_in_it() -> void:

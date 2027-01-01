@@ -37,8 +37,10 @@ var skin: HouseSkin
 var rng: RandomNumberGenerator
 ## What is solid: {"at": Transform3D, "size": Vector3} of a box, or with "round" for a cylinder of that width.
 var solids: Array[Dictionary] = []
-## What is written somewhere: {"at": Transform3D, "text", "high": metres of a capital, "color", "bold": whether it is cut so deep that one reads it from a few metres (CutWords)}.
+## What is written somewhere, as [member Plot.words] has it.
 var words: Array[Dictionary] = []
+## What is wrong with what was made: words that don't fit on their board (#546), which are not written. The builder then has them in its own problems.
+var problems: PackedStringArray = []
 ## Where a flame burns at dusk: {"at": Vector3}.
 var lamps: Array[Vector3] = []
 ## What moves by itself: {"script": what it is, "at": Transform3D, "set": its properties, "parts": what hangs on it}. Each part has a "name", "at", "of" when it is on another part, and "stuff", what made it, or a "script" and "set" of its own.
@@ -51,9 +53,11 @@ var covers := Rect2()
 var tidy := 0.35
 
 var _sways := FastNoiseLite.new()
+var _seed := 0
 
 
 func _init(seed_number: int, age := 0.45) -> void:
+	_seed = seed_number
 	skin = HouseSkin.new(seed_number)
 	rng = skin.rng
 	skin.hand = HouseHand.new()
@@ -461,6 +465,32 @@ func gable_roof(name: String, long: float, half: float, low: float, high: float,
 	pole(name if is_slate else TIMBER, ridge, [0.05, 0.046], 6)
 
 
-## Words on something, their middle at [param at], seen from where that looks along +Z.
-func say(text: String, at: Transform3D, high: float, color := Color(0.09, 0.06, 0.04)) -> void:
-	words.append({"text": text, "at": at, "high": high, "color": color})
+## Words that the [param hand] of somebody wrote in the middle of something that has [param room] for them, metres wide and high; their middle is at [param at], seen from where that looks along +Z. [param stuff] is what
+## it was written with; both are as [HandWords] has them. Words that come too near the edge are a problem ([member problems]).
+func say(text: String, at: Transform3D, room: Vector2, high: float, hand: String, stuff: String, color := Color(0.09, 0.06, 0.04), list := false) -> void:
+	var time := _time()
+	var problem := HandWords.problem_of(text, hand, room, high, list, time)
+	if not problem.is_empty():
+		problems.append(problem)
+		return
+	words.append({"text": text, "at": at, "high": high, "color": color, "hand": hand, "stuff": stuff, "list": list, "time": time})
+
+
+## The same for words that begin at [param at], however long they are: that is the middle of the left side of the [param room].
+func say_from(text: String, at: Transform3D, room: Vector2, high: float, hand: String, stuff: String, color := Color(0.09, 0.06, 0.04)) -> void:
+	var long := HandWords.size_of(text, hand, high, false, _time()).x if HandWords.HANDS.has(hand) else 0.0
+	say(text, at.translated_local(Vector3.RIGHT * (long / 2.0 + HandWords.MARGIN * high)), room, high, hand, stuff, color)
+
+
+## How the next words are written goes by what they are on, without a number of chance, which would change what comes after it.
+func _time() -> int:
+	return hash([_seed, words.size()]) % 100000
+
+
+## The same for what is engraved, burned in or printed (CutWords).
+func cut(text: String, at: Transform3D, room: Vector2, high: float, color := Color(0.09, 0.06, 0.04)) -> void:
+	var problem := CutWords.problem_of(text, room, high)
+	if not problem.is_empty():
+		problems.append(problem)
+		return
+	words.append({"text": text, "at": at, "high": high, "color": color, "cut": true})

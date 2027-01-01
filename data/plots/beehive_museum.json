@@ -26,7 +26,7 @@
 	"things": [
 		{"thing": "museum_sign", "at": [17.2, -2.2], "faces": 91, "paint": "#3f5a3c"},
 		{"thing": "hut", "at": [13.4, -0.5], "faces": 93, "paint": "#3f5a3c", "how": {"text": "ONE EGG\nOR AN OPINION"}},
-		{"thing": "museum_opinions", "at": [13.5, -2.9], "faces": 74, "how": {"opinions": [["I have seen better.", "Where?"], ["My husband liked it.", "And you?"], ["no egs today", "Eggs. Nor last week."], ["The Mayor waved at me.", "He does that."]]}},
+		{"thing": "museum_opinions", "at": [13.5, -2.9], "faces": 74, "how": {"opinions": [["I have seen better.", "Where?"], ["My husband liked it.", "And you?"], ["no egs today", "Eggs. Nor last week.", "child"], ["The Mayor waved at me.", "He does that."]]}},
 		{"thing": "museum_notice", "at": [8.7, -5.3], "faces": 76, "paint": "#3f5a3c", "how": {"text": "PLEASE KEEP\nTO THE PATH"}},
 		{"thing": "museum_boot", "at": [0.2, 16.0], "faces": 128, "how": {"lies": true}},
 		{"thing": "lantern_post", "at": [6.1, -10.7], "faces": 200},

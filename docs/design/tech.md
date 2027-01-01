@@ -20,7 +20,13 @@ The engine, the tools and their versions.
   centimetres into the sides of a narrow gully, or between two stones, and could not move any more, nor jump, mostly far from the middle of
   the world. With Jolt that didn't happen in any of our tests, and on the
   continent a physics step's scripts take 0.15 ms instead of 0.35. Jolt reserves some 45 MB of memory for itself, of which it used next to nothing there. For Jolt the rim of a cylinder is a bit round, so the player goes 6 cm onto a step at
-  once (`Player.STEP_ONTO`).
+  once (`Player.STEP_ONTO`). Before a step at the end of a slope they touch the slope too, and which of the two Jolt names first differs from one millimetre
+  to the next, so the player looks for a step among all that they touch (#553).
+- **Going up a step** (#554; `Player._step_up()`): the engine takes a step for a wall, so the player is lifted onto it, at most 35 cm, first straight on.
+  When that fails they try the same along each wall that they go into beside it, and far enough to stand on it when they come from aside. But only onto a step that they want
+  to go at within 60 degrees of straight: more aslant one goes along it. The walls of our houses lean and have beams, and right along them there is no
+  room to go up, so they are lifted 1 to 10 cm away from the wall, the least that will do. Along the wall there has to be a step: beside a slope there is none, and one would go up
+  it twice as fast. And its top has to be level, to 20 degrees: else one climbs up between two boulders, from one slant to the next. So one goes up every stair of Honeywell and Reedby, looking up to 45 degrees aside, without a stop.
 - **Frames between the physics steps** (#354): the physics goes on 60 times a second, and
   a frame shows whatever moves with it between its last two steps, by Godot's physics
   interpolation (`physics/common/physics_interpolation`). Without it the world judders at
@@ -36,7 +42,9 @@ The engine, the tools and their versions.
     the physics too, as those who swim in it do.
   - **Who puts something elsewhere at once** calls `reset_physics_interpolation()` on it
     when it stands there, or it slides there for one step. `Player.leave_water()`,
-    `face()` and `load_state()` do that by themselves.
+    `face()` and `load_state()` do that by themselves. A test does it too: a frame in that
+    step shows the player in the floor between two rooms, which holds their camera for a
+    while, and whether there is such a frame differs from run to run (#559).
   - **What follows somebody on the screen** goes by where they are drawn:
     `Player.get_drawn_place()`, or `get_global_transform_interpolated()`. The rules of the game
     go by `global_position`.

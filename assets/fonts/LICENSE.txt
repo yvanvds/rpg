@@ -1,4 +1,4 @@
-Fonts for the Brass & Vellum UI (design_system/README.md, "Typography").
+Fonts for the Brass & Vellum UI (design_system/README.md, "Typography"):
 
 - Cinzel (Cinzel-Variable.ttf), by Natanael Gama and the Cinzel Project
   Authors, https://github.com/NDISCOVER/Cinzel
@@ -6,12 +6,25 @@ Fonts for the Brass & Vellum UI (design_system/README.md, "Typography").
   Georg Duffner, Octavio Pardo and the EB Garamond Project Authors,
   https://github.com/octaviopardo/EBGaramond12
 
-Both were downloaded unchanged from the Google Fonts repository,
-https://github.com/google/fonts (ofl/cinzel and ofl/ebgaramond), and renamed.
+And for what is written by hand in the world (docs/design/plots.md, "What is
+written"):
+
+- Architects Daughter (ArchitectsDaughter-Regular.ttf), by Kimberly Geswein,
+  https://github.com/googlefonts/architectsdaughter
+- Mansalva (Mansalva-Regular.ttf), by Carolina Short and the Mansalva Project
+  Authors, https://github.com/carolinashort/mansalva
+- Gloria Hallelujah (GloriaHallelujah-Regular.ttf), by Kimberly Geswein,
+  https://github.com/librefonts/gloriahallelujah
+- Chelsea Market (ChelseaMarket-Regular.ttf), by Tart Workshop (Font Diner),
+  https://github.com/googlefonts/chelseamarket
+
+All were downloaded unchanged from the Google Fonts repository,
+https://github.com/google/fonts (in ofl/, each in the folder of its name), and
+renamed.
 
 License:
 SIL Open Font License, Version 1.1
 https://openfontlicense.org
 
-The full licence texts, with each font's copyright line, are in
-OFL-Cinzel.txt and OFL-EBGaramond.txt.
+The full licence texts, with each font's copyright line, are in the
+OFL-*.txt files beside them.

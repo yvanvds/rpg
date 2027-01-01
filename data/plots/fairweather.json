@@ -1,14 +1,16 @@
 {
-	"_comment": "Ready for company, at any hour, and officially for geese. The fence was moved for each room that she built.",
+	"_comment": "Ready for company, at any hour, and officially for geese. These have a yard of their own behind the house. The fence at the road is there because a guest needs a gate to stand at, and one to come in by (#547). At the other sides it was in the way of each room that she built, until she left it out.",
 	"household": "fairweather",
 	"town": "honeywell",
 	"age": 0.3,
 	"tidy": 0.55,
+	"land": {"around": [[-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.8, 8.5], [14.9, 2.5], [15.6, -4.0], [17.4, -9.2], [16.3, -14.2], [12.0, -17.6], [8.4, -20.6], [2.0, -19.4], [-5.0, -21.6], [-12.5, -22.8], [-18.6, -18.5], [-18.2, -9.0], [-17.6, 1.0], [-19.6, 8.0], [-17.2, 14.8], [-9.5, 15.4]], "grass": 0.6},
 	"edge": [
-		{"kind": "pickets", "paint": "#7f9db3", "closed": true, "line": [[-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.8, 8.5], [14.9, 2.5], [15.6, -4.0], [17.4, -9.2], [16.3, -14.2], [12.0, -17.6], [8.4, -20.6], [2.0, -19.4], [-5.0, -21.6], [-12.5, -22.8], [-18.6, -18.5], [-18.2, -9.0], [-17.6, 1.0], [-19.6, 8.0], [-17.2, 14.8], [-9.5, 15.4]], "gates": [
+		{"kind": "pickets", "paint": "#7f9db3", "line": [[-18.4, 9.6], [-17.2, 14.8], [-9.5, 15.4], [-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.7, 9.2]], "gates": [
 			{"at": [-1.2, 14.8], "kind": "pickets", "wide": 1.4, "lantern": true},
 			{"at": [9.6, 15.2], "kind": "pickets", "wide": 1.6, "open": true}
-		]}
+		]},
+		{"_comment": "For the geese, from one corner of the house to the other.", "kind": "pickets", "paint": "#7f9db3", "line": [[3.8, -15.8], [5.4, -19.0], [8.4, -20.6], [12.0, -17.6], [16.3, -14.2], [17.4, -9.2], [15.6, -4.6], [12.2, -3.4], [10.0, -2.8]], "gates": [{"at": [12.2, -3.4], "kind": "pickets", "wide": 1.3}]}
 	],
 	"paths": [
 		{"of": "gravel", "line": [[-1.2, 16.4], [-0.6, 11.6], [-1.7, 8.0], [-1.7, 5.0]], "wide": 1.4},
@@ -29,7 +31,7 @@
 		{"thing": "slipper_rack", "at": [1.6, 4.35], "faces": 0, "how": {"pairs": 8}},
 		{"thing": "washing", "at": [10.9, -4.4], "faces": 80, "how": {"hangs": ["sheet", "pillow", "pillow:0.9", "sheet:0.8", "towel", "sheet:1.1", "cloth", "pillow"], "long": 6.6}},
 		{"thing": "washing", "at": [6.0, -8.2], "faces": 97, "how": {"hangs": ["shift", "stocking", "stocking", "sheet:0.95", "apron", "pillow", "shirt", "cloth"], "long": 5.0}},
-		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "letters": 0.05}},
+		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "hand": "child", "list": true, "letters": 0.05}},
 		{"thing": "bench", "at": [3.8, 12.2], "faces": -8, "how": {"of": "backed", "long": 2.0}},
 		{"thing": "bench", "at": [-4.6, 5.0], "faces": 3, "how": {"of": "plank", "long": 1.6}},
 		{"thing": "basket", "at": [-3.3, 5.3], "how": {"holds": "apples"}},
@@ -47,10 +49,13 @@
 	],
 	"patches": [
 		{"plant": "daisy", "at": [3.6, 11.0], "size": [8, 7], "gap": 0.55, "grass": 0.6},
-		{"at": [8, 0], "size": [17, 32], "gap": 1, "grass": 0.6}
+		{"at": [8, 0], "size": [17, 32], "gap": 1, "grass": 0.6},
+		{"plant": "scabious", "line": [[-17.9, 6.4], [-16.9, 0.4], [-17.2, -8.8], [-17.6, -17.6], [-12.6, -21.6]], "wide": 1.4, "gap": 0.55}
 	],
 	"trees": [
-		{"tree": "apple", "at": [1.8, -16.4], "size": 0.62, "turn": 200}
+		{"tree": "apple", "at": [1.8, -16.4], "size": 0.62, "turn": 200},
+		{"tree": "wild_rose", "at": [-17.0, 7.0], "size": 0.7, "turn": 300},
+		{"tree": "hazel", "at": [-16.4, -19.4], "size": 0.65, "turn": 75}
 	],
-	"stands": {"gate": [-1.2, 17], "door": [-1.7, 6.6], "yard": [11.0, -10.2], "garden": [-9.6, 7.6], "back": [-5.6, -12.4], "guests": [10.0, 12.4]}
+	"stands": {"gate": [-1.2, 17], "door": [-1.7, 6.6], "yard": [12.7, -6.4], "garden": [-9.6, 7.6], "back": [-5.6, -12.4], "guests": [10.0, 12.4]}
 }

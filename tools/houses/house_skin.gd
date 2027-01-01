@@ -72,6 +72,9 @@ var shade_of := PackedStringArray()
 ## Of each timber, on the plan: [{"path": PackedVector3Array, "wide", "deep", "out": the way that it is deep, "gaps": where it isn't}].
 var timbers: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+## What the dice showed where each part of the house begins, by its name; and that of the house as it was before something in it was moved: there they fall as they did then ([method begin]).
+var thrown: Dictionary[String, int] = {}
+var as_before: Dictionary[String, int] = {}
 ## How worn the edges of a box are, against those in a house.
 var wear := 1.0
 
@@ -88,6 +91,12 @@ func _init(seed_number := 0) -> void:
 	rng.seed = hash([seed_number, "skin"])
 	_noise.seed = seed_number
 	_noise.frequency = 1.0
+
+
+## Here [param part] of the house begins.
+func begin(part: String) -> void:
+	rng.state = as_before.get(part, rng.state)
+	thrown[part] = rng.state
 
 
 ## Where a place of the plan is in the house.

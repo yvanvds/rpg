@@ -93,14 +93,14 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `walls`, `pitch`, `eaves` | How high the walls are under the roof, how steep that is, and how far it comes down over them. |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
 | | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, or `cowl`, with a brass hood that turns with the wind. |
-| | `stair_at`, `stair_up`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`; `stair_at` can also be [`middle`](#where-a-stair-goes); where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
 | | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
 | | `hatch`, `counter`, `boarded` | A telling hatch to the bees; an open front to sell from, with its flap up; a door that was nailed shut. Each at a side. |
 | | `gallery` | `all` when the gallery that one comes to from this room goes along all of the house. |
 | | `ridge`, `over`, `over_all`, `landing`, `at_end` | Which way the ridge of the first part goes (`x` or `z`); which room downstairs one upstairs also lies over, or that a room under the roof lies over all of the house; that one comes up in this room instead of on a landing; at which end of the house it is. |
 | | `clad`, `base`, `inner`, `limed` | The side that somebody tarred, such as `{"back": "tar"}`; how high the wet comes up a wall, from 0 to 1; `limewash` or `clay` on the inside; and lime over the clay, as in other towns. |
-| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with words, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
+| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with [words painted on it](plots.md#what-is-written), that have to fit, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
 
 What a house should look like is written in `looks` in the town's file. From before its front door one should be able to tell something about who lives there.
 
@@ -185,7 +185,8 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 
 **Its chimney goes up through every room over it as a breast** (#541), of what the hearth is built of and against the same wall: also in a loft whose low wall stands right before that of the room below, on a second floor, and in the
 upper room of a wing, where the window goes beside it. The plan keeps its place free (`_take_flues()` in [`house_plan.gd`](../../tools/houses/house_plan.gd)), and the generator refuses a house where a chimney still hangs through a
-ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
+ceiling (`loose_flues()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)). Only the breast is seen in a room: the stones of the chimney itself begin over the ceiling of the highest room that it goes through, because where a house
+leans or a chimney does, they would come through the plaster or the thatch (#557).
 
 **A stair** ([`house_stairs.gd`](../../tools/houses/house_stairs.gd)) is put together of three things, each apart from the others:
 
@@ -208,8 +209,11 @@ The owner, after playing Reedby (#532): "A lot of staircases are in the middle o
 - **The one to a room in the roof** is along whatever wall has a place for it, that at the end of the house as well, beside the door to what stands there. It can only end where the roof is high, so under a low
   roof it goes up from the front or the back and ends right under the ridge, where one turns (`TURN` in [`house_plan.gd`](../../tools/houses/house_plan.gd)). Its high end stands in the room then: that is a cupboard of upright boards, with a post at its corner.
 - **Beside it at least 1.20 m** of the room is free, and it isn't in the first 1.6 m behind the front door. The generator prints for each stair how far it is from the nearest wall and how wide the way beside it is.
-- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Three houses of Honeywell have it, which were approved like that: the Pellows' kitchen (1.8 m from the wall), and the ladders to
+- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Two houses of Honeywell have it, which were approved like that: the ladders to
   Nib's loft at the Quillworts' and to the lookout on Euphemia Thrupp's roof (0.8 and 0.95 m), which stand under a turret in the middle of the roof.
+- **A stair of an approved house that is moved** (#549): `"stair_was"` says where it was (the Pellows' stood in the `middle` of their kitchen). Then every stone, timber and tuft of thatch that has nothing to do with it
+  stays the same, because chance falls for each part of the house as it fell with the stair in its old place (`HouseSkin.begin()`). The Pellows' goes along the wall to the two bedrooms now, between their doors, which moved
+  apart for it; its foot is at the back. Along the other end it would have covered a window.
 - **When there is no place along a wall**, a roof that is a little steeper (`pitch`) makes one, or a gable instead of a `hip` at that end: under a hip the floor of the roof room ends before the wall.
 
 In the six low houses of Reedby it goes by the hearth and the doors (seen from before the front door, Reek's, Stoop's and Pannell's is at the right and the others at the left):
@@ -302,6 +306,8 @@ round a house sees **in how many steps it was built, and in what order**. Each s
   is newer from there up, and bends.
   What stands beside that floor and has walls of one piece, such as a wing with a room in its roof, goes aside with it. Where such a wall comes out, the beam goes on along it, and each post outside
   follows the wall over the step, or it would be cut off in the plaster there (#517).
+- **A newer room is plastered over the old outer wall.** What stood out there (a corner post, boards, the stones at its foot, the end of its thatch) ends behind that plaster, and the frame of the door between
+  the two stands before the plaster on both sides (#551; `_keep_out_of_rooms()` in [`house_shape.gd`](../../tools/houses/house_shape.gd)).
 - **It sags at a corner**, by up to 0.36 m, when the history names one (`sags`). Without that it does so a little, at any corner.
 - **A porch knows what it looks at** (`view`). The house passes that on (`House.views`), for who lays out the yard.
 
@@ -442,9 +448,10 @@ Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained n
 ## What is tested
 
 - **The game** ([`test_house.gd`](../../tests/test_house.gd), [`test_house_gnome.gd`](../../tests/test_house_gnome.gd)): the real player, as the tallest elf and as a gnome, goes in at the front door,
-  through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls.
+  through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls. They also go up the
+  stair looking 15 and 45 degrees aside, along its walls (#554).
 - **The family** ([`test_house_walk.gd`](../../tests/test_house_walk.gd)): the same walk through the Tunstalls', with a stair outside, a gallery and a door of two leaves. **After a change to the
-  houses, walk through all of them by hand**, which takes some minutes: `RPG_WALK_HOUSES=all godot --headless -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/test_house_walk.gd -gexit`.
+  houses, walk through all of them by hand**, which takes some minutes: `RPG_WALK_HOUSES=all godot --headless -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/test_house_walk.gd -gexit`. A house on a leg (#552) is walked to over its plot, up its ladder and down again.
 - **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on small histories of its own: the same house
   twice, another one from another history, a way to every room, a closed roof from inside and outside, no thatch in a room, windows that
   agree on both sides, no part square with another, each as old as its year says, the sag where the history has it, each kind of addition in its place, the same plan whatever it is built of, and slates in their rows.

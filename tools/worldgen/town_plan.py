@@ -6,6 +6,7 @@ data/plots/ round it. The farmland leaves that land to the town, the regions pai
      "plots": [{"id": "museum", "plot": "beehive_museum", "at": [x, z], "faces": 180}],              # one of data/plots/ that has no house; "at" is its middle, and x east and z south when it faces 180
      "greens": [{"id": "green", "around": [[x, z], ...]}],                                           # common land, which geese keep short
      "free": [{"id": "museum", "around": [[x, z], ...]}],                                            # land that is kept for what comes later
+     "ditches": [{"id": "the_drain", "line": [[x, z], ...], "wide": 4.6, "deep": 0.7}],               # dug into the ground; so is a place where beasts drink, which is short and wide
      "bridges": [{"from": [x, z], "to": [x, z]}],                                                    # for who walks
      "decks": [{"line": [[x, z], ...], "wide": 1.8}],                                                 # over a lake, as high over it as DECK: each as in a plot, with what stands on them (planks())
      "things": [], "edges": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
@@ -26,20 +27,24 @@ SURFACES = ("earth", "trail", "track")
 COMMON = ("things", "edges", "ground", "patches", "trees")  # as in a plot
 DECK = 0.55  # metres that the planks of a town are over its lake
 ON_DECK = 3.6  # and how near the middle of one a thing is that belongs to them: it stands there, or is moored
-KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "bridges", "places", "decks", *COMMON}
-NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
+KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "ditches", "bridges", "places", "decks", *COMMON}
+NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "ditches": {"id", "line", "wide", "deep"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
 STEP = 1.0  # metres between two places of a street's line
 WAVERS = 0.35  # metres that it is off a smooth line, at most
 FADES = 9.0  # over how many metres the ground beyond the town becomes that of the land
 CELL = 0.5  # metres, of the map of a plot
 ROUND_THING = 0.9  # metres round what stands on a plot that go with it
 BESIDE = 1.4  # metres beside a street that go with it
+LOW = {"hoops", "string", "rope", "parts"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
+YARD = 250.0  # square metres that are more than a kitchen garden
+JOINS = 0.8  # metres between the ends of two pieces of such an edge that are one
 GAP = 7.0  # what is closed in between plots and streets by less than twice this is the town's too
 SQUARE = 44.0  # metres on a side of the pieces in which the common land is built
 PIECE = 26.0  # metres of a street at most in one of those
 IN_OTHER = 6.0  # square metres that two pieces of land may share: where a gate is on the street, or two hedges are one
 APPROACH = 30.0  # metres from a gate at which the nearest street is still the one that leads to it
 MOWN = 0.62  # how high the grass of a green is, against what it is elsewhere
+BANK = 2.6  # metres over which the bank of a ditch goes down, where it is wide enough
 RIM = (2.0, 5.5)  # and so is a strip round all of it, so many metres wide
 
 
@@ -66,6 +71,8 @@ def check(name, about):
                     raise SettingsError(f"{what}: \"{line}\" is a list of at least {least} places, each x and z")
             if one.get("surface", SURFACES[0]) not in SURFACES or not 0.5 <= one.get("width", 1.0) <= 12.0:
                 raise SettingsError(f"{what}: a street is 0.5 to 12 metres wide, of {', '.join(SURFACES)}")
+            if key == "ditches" and not (2.5 <= one["wide"] <= 16.0 and 0.1 <= one["deep"] <= 1.2):
+                raise SettingsError(f"{what}: a ditch is 2.5 to 16 metres wide and 0.1 to 1.2 deep")
             if "id" in one:
                 if one["id"] in known:
                     raise SettingsError(f"{what} is there twice")
@@ -135,7 +142,9 @@ def near_line(line, x, z, half, closed=False):
 
 def _shapes(of, one):
     """What a part of a plot takes of the land: each a line or a place, how far round it, and whether all within it goes with it."""
-    if "around" in one:
+    if of == "land":
+        yield np.array(one["around"] + one["around"][:1], float), 0.6, True
+    elif "around" in one:
         yield np.array(one["around"], float), 0.0, True
     elif "line" in one:
         line = np.array(one["line"], float)
@@ -164,7 +173,9 @@ class Plot:
         with open(os.path.join(folder, f"{id}.json"), encoding="utf-8") as f:
             about = json.load(f)
         self.id, self.about = id, about
-        shapes = [shape for of in ("decks", "edge", "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
+        shapes = [shape for one in ([about["land"]] if "land" in about else []) for shape in _shapes("land", one)]
+        # With a "land" of its own it is that, whatever stands round it: a rail may go on to the fence of the field.
+        shapes += [shape for of in ("decks", *([] if "land" in about else ["edge"]), "ground", "patches", "things", "beds", "trees") for one in about.get(of, []) for shape in _shapes(of, one)]
         points = np.concatenate([[[-9.0, -9.0], [9.0, 9.0]], *(line for line, *_ in shapes)])
         self.first = np.floor(points.min(axis=0) - 5.0)
         wide, deep = np.ceil((points.max(axis=0) + 5.0 - self.first) / CELL).astype(int)
@@ -189,6 +200,7 @@ class Plan:
     def __init__(self, id, about, place_of, plots=PLOTS):
         self.id, self.about = id, about
         self.streets = [{**one, "line": street(one)} for one in about.get("streets", [])]
+        self.ditches = [{**one, "line": street({**one, "width": one["wide"]})} for one in about.get("ditches", [])]
         self.greens, self.free = about.get("greens", []), about.get("free", [])
         self.places = [(one, place_of(one["at"], one["faces"])) for one in about.get("houses", [])]
         self.plots = {}
@@ -225,6 +237,42 @@ class Plan:
             if nearest[2] / 2 < far < APPROACH:
                 aside = np.array([-way[1], way[0]]) * (0.16 if (gate[0] * 7.3 + gate[1] * 3.1) % 2.0 < 1.0 else -0.13)
                 found.append(np.array([gate + share * way + aside * np.sin(np.pi * share ** 0.8) for share in np.linspace(0.0, 1.0, max(int(far / 1.2), 2) + 1)]))
+        return found
+
+    def rings(self):
+        """What goes all round a yard, so that no beast gets in or out: lines of x and z. Pieces that begin where another ends are one, and what is only round a bed of cabbages is none."""
+        found = []
+        for id, place in self.lots:
+            lines = []
+            for one in self.plots[id].about.get("edge", []):
+                if one["kind"] not in LOW:
+                    lines.append(np.array(one["line"] + (one["line"][:1] if one.get("closed") else []), float))
+            while lines:
+                line = lines.pop()
+                while np.hypot(*(line[0] - line[-1])) > JOINS:
+                    after = next((i for i, other in enumerate(lines) if min(np.hypot(*(other[end] - line[-1])) for end in (0, -1)) <= JOINS), None)
+                    if after is None:
+                        break
+                    other = lines.pop(after)
+                    line = np.vstack([line, other if np.hypot(*(other[0] - line[-1])) <= JOINS else other[::-1]])
+                x, z = line.T
+                if np.hypot(*(line[0] - line[-1])) <= JOINS and abs(x @ np.roll(z, 1) - z @ np.roll(x, 1)) / 2 > YARD:
+                    found.append(place.out(line))
+        return found
+
+    def dug(self, x, z):
+        """How much lower the ground of each of those places is made for the ditches, 0 or less: a bank goes down over BANK metres, and a ditch that is narrower than two of those has no flat bottom. It is
+        nowhere as deep as elsewhere, and its ends come up."""
+        found = np.zeros(np.shape(x))
+        for one in self.ditches:
+            line, half = one["line"], one["wide"] / 2
+            along = np.arange(len(line)) * STEP
+            waves = sum(map(ord, one["id"]))
+            for i, (px, pz, wide) in enumerate(line):
+                ends = np.clip((min(along[i], along[-1] - along[i]) + 1.0) / 3.0, 0.0, 1.0)
+                down = np.clip((wide / 2 - np.hypot(x - px, z - pz)) / min(half, BANK), 0.0, 1.0)
+                deep = one["deep"] * ends * (1.0 + 0.16 * np.sin(along[i] / 4.1 + waves) + 0.1 * np.sin(along[i] / 1.9))
+                found = np.minimum(found, -deep * down * down * (3.0 - 2.0 * down))
         return found
 
     def map_of(self, places, x0, z0, count, cell):
@@ -359,9 +407,14 @@ class Plan:
                 say(id, "a road", taken[id] & road, IN_OTHER)
             say(id, "a field", taken[id] & field, IN_OTHER)
         built = np.zeros(x.shape, bool)
+        ditch = np.zeros(x.shape, bool)
+        for one in self.ditches:
+            ditch |= near_line(one["line"], x, z, one["line"][:, 2] / 2)
+        say("a ditch", "the streets", ditch & taken["streets"], IN_OTHER)
         for id, outlines in houses.items():
             mine = np.logical_or.reduce([filled(outline, x, z) for outline in outlines])
             say(f"the house {id}", "the streets", mine & taken["streets"], 0.0)
+            say(f"the house {id}", "a ditch", mine & ditch, 0.0)
             built |= mine
         solid = np.logical_or.reduce([taken[id] for id in ids])
 

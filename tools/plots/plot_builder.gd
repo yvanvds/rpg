@@ -15,9 +15,9 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
+	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed"], "gate": ["at", "kind", "wide", "high", "open", "closes_after", "paint", "lantern"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
 	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],
@@ -46,6 +46,8 @@ var laid: PlotGround
 var _plot: Dictionary
 var _house: House
 var _ground: Callable
+## The ground under the decks, where there are any.
+var _bed: Callable
 var _groups := {}
 var _solids: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
@@ -144,6 +146,10 @@ func check(plot: Dictionary) -> void:
 	_known("plot", plot, "the plot")
 	if not plot.has("household"):
 		problems.append("the plot has no household")
+	if plot.has("land"):
+		_known("land", plot.land, "the land")
+		if plot.land.get("around", []).size() < 3:
+			problems.append("the land needs an outline of three points or more")
 	for edge: Dictionary in plot.get("edge", []):
 		_known("edge", edge, "an edge")
 		if not PlotEdges.KINDS.has(edge.get("kind", "")):
@@ -303,6 +309,11 @@ func _lay_ground() -> void:
 			var mown := shape.duplicate()
 			mown["grass"] = one.grass
 			_mow(mown)
+	if _plot.has("land"):
+		# Theirs, also where nothing stands round it: cut or eaten up to there, and beyond it the grass is as it likes (#547).
+		var shape := _shape(_plot.land)
+		shape.merge({"wild": _plot.land.get("wild", 1.2), "soft": _plot.land.get("soft", 0.9), "grass": _plot.land.get("grass", 0.6), "rough": _plot.land.get("rough", 0.0)}, true)
+		_mow(shape)
 	if _house != null:
 		for room in _house.rooms:
 			var box: AABB = room.box
@@ -323,11 +334,16 @@ func _lay_decks() -> void:
 		_mow({"line": line, "half": Array(deck.wides).max() / 2.0 + 0.1, "grass": 0.0})
 		placed.append({"thing": "deck", "at": Transform3D.IDENTITY, "solids": stuff.solids, "line": deck.track.points})
 	if not _decks.is_empty():
-		_ground = func(at: Vector2) -> float:
-			var high: float = bed.call(at)
-			for deck in _decks:
-				high = maxf(high, deck.floor_at(at, DECK_MORE if deck.up - high > 0.8 else 0.0))
-			return high
+		_bed = bed
+		_ground = floor_at
+
+
+## How high what one stands on is at [param at], once the plot is made: the highest deck there, or else the ground. A deck over a drop counts as going on for [param more] metres beside it.
+func floor_at(at: Vector2, more := DECK_MORE) -> float:
+	var high: float = (_bed if not _decks.is_empty() else _ground).call(at)
+	for deck in _decks:
+		high = maxf(high, deck.floor_at(at, more if deck.up - high > 0.8 else 0.0))
+	return high
 
 
 ## Of each deck the middle of its planks from end to end, about every two metres, and how far it goes to each side of that: [{"line", "half"}], for who asks what is under somebody.
@@ -911,6 +927,7 @@ func _take(stuff: PlotStuff, there: Transform3D, is_big: bool, paint: Color, by_
 		var word := one.duplicate()
 		word.at = there * (one.at as Transform3D)
 		_words.append(word)
+	problems.append_array(stuff.problems)
 	for at in stuff.lamps:
 		_lamps.append(there * at)
 	for one in stuff.moves:
