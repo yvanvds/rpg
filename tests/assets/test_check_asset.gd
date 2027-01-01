@@ -88,6 +88,13 @@ func test_a_prop_passes_and_one_that_floats_or_is_inside_out_fails() -> void:
 	Checks.prop(_box(0.5, true), report)
 	assert_string_contains("\n".join(report.problems), "12 of its 12 faces are wound against their normals")
 	report = _report()
+	Checks.prop(_box(0.5, true), report, true, Checks.SLIVER)
+	assert_eq(report.problems.size(), 1, "nor may a farm thing's faces that one can see")
+	report = _report()
+	Checks.prop(_box(0.01, true), report, true, Checks.SLIVER)
+	assert_eq(report.problems, [] as Array[String], "only its slivers")
+	assert_string_contains("\n".join(report.notes), "12 faces under 1 cm2")
+	report = _report()
 	Checks.prop(autofree(Node3D.new()), report)
 	assert_eq(report.problems, ["it has no faces"] as Array[String])
 
@@ -353,6 +360,7 @@ func test_it_finds_an_asset_by_its_name_and_what_is_worn() -> void:
 		"res://assets/gear/icons/cap.png": {}, "res://assets/gear/icons/cap_mask.png": {},
 		"res://assets/hair/hair_x.glb": {}, "res://assets/hair/hair_strands.png": {},
 		"res://assets/generated/b_01/jar_2.glb": {"id": "jar"},
+		"res://assets/farm/rack.scn": {},
 	}
 	var options := {"only": ["cap"] as Array[String], "worn": false}
 	assert_eq(CheckAsset.select(assets, options).files,
@@ -360,6 +368,8 @@ func test_it_finds_an_asset_by_its_name_and_what_is_worn() -> void:
 	options.only = ["res://assets/gear/cap.glb", "jar", "jar_2"] as Array[String]
 	assert_eq(CheckAsset.select(assets, options).files,
 			{"res://assets/gear/cap.glb": "gear", "res://assets/generated/b_01/jar_2.glb": "generated"})
+	options.only = ["rack"] as Array[String]
+	assert_eq(CheckAsset.select(assets, options).files, {"res://assets/farm/rack.scn": "farm_thing"})
 	options = {"only": [] as Array[String], "worn": true}
 	assert_eq(CheckAsset.select(assets, options).files.values(), ["gear", "hair"])
 	options.only = ["nope", "hair_strands"] as Array[String]

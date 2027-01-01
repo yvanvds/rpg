@@ -3,7 +3,7 @@ extends Node3D
 ## What lies round a house that stands in the world, or a piece of the common land of a town (#497; docs/design/plots.md, "In the world"): a [Plot] that tools/worldgen/build_towns.py laid on the ground that is
 ## there. It comes and goes by where the player is, as a [TownHouse] does, and [Towns] tells it that. It is read and made by other threads.
 
-## Metres from its edge within which it is there; it goes when one is farther than that by a part [constant STAYS].
+## Metres from its edge within which it is there, if its plot doesn't say "far"; it goes when one is farther than that by a part [constant STAYS].
 const THERE := 150.0
 const STAYS := 1.15
 
@@ -18,6 +18,7 @@ var stands: Dictionary[String, Vector3] = {}
 var decks: Array[PackedVector3Array] = []
 var halves := PackedFloat32Array()
 var _reaches := Rect2()
+var _there := THERE
 var _into := Transform3D.IDENTITY
 var _path := ""
 var _asked := false
@@ -34,6 +35,7 @@ func _init(standing: Dictionary, folder: String, town_ := "") -> void:
 	rotation.y = standing.turn
 	_into = transform.affine_inverse()
 	_reaches = Rect2(standing.reaches[0], standing.reaches[1], standing.reaches[2], standing.reaches[3])
+	_there = standing.get("far", THERE)
 	_path = folder.path_join(standing.name + ".scn")
 	for place: String in standing.stands:
 		var at: Array = standing.stands[place]
@@ -53,7 +55,7 @@ func away(at: Vector3) -> float:
 ## Goes by where the player is, [param away_] metres from it. Returns whether something came or went that takes time; with [param may_not] nothing does.
 func go_by(away_: float, may_not := false) -> bool:
 	if plot != null:
-		if away_ <= THERE * STAYS or may_not:
+		if away_ <= _there * STAYS or may_not:
 			return false
 		plot.queue_free()
 		plot = null
@@ -63,7 +65,7 @@ func go_by(away_: float, may_not := false) -> bool:
 			return false
 		_add()
 		return true
-	if away_ < THERE and not _asked:
+	if away_ < _there and not _asked:
 		_asked = ResourceLoader.load_threaded_request(_path) == OK
 	elif _asked and ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_asked = false

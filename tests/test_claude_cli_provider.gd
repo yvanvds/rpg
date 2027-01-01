@@ -160,10 +160,10 @@ func test_parse_non_json_with_zero_exit() -> void:
 	assert_string_contains(result.error, "no JSON result")
 
 
-func test_parse_nonzero_exit_with_success_envelope() -> void:
+func test_an_envelope_without_an_error_counts_whatever_the_exit_code() -> void:
 	var result := ClaudeCliProvider.parse_output(_fixture("success_text.json"), 1, "oops")
-	assert_false(result.ok)
-	assert_string_contains(result.error, "code 1")
+	assert_true(result.ok, str(result))
+	assert_eq(result.text, "Welcome, traveler. Rest your weary bones.")
 
 
 # --- process plumbing, against a stand-in CLI --------------------------------
@@ -342,6 +342,95 @@ func test_a_reply_that_comes_in_two_bursts_shows_its_start_after_the_first() -> 
 	assert_true(box.result != null and box.result.ok, str(box.result))
 	if box.result != null and box.result.ok:
 		assert_true(box.result.json.speech.begins_with(start) and box.result.json.speech != start, "a part of it: " + start)
+
+
+# --- the process after its reply (#565) --------------------------------------
+
+## A stand-in that prints [param fixture] and then runs [param after]. Its pid is in
+## the name of a file, <pid>.pid; "exec" keeps the pid the script's own.
+func _provider_that_stays(fixture: String, after: String) -> ClaudeCliProvider:
+	return _provider_with_fake_cli("echo $$ > \"%s/$$.pid\"\ncat \"%s\"\n%s"
+			% [_dir, ProjectSettings.globalize_path(FIXTURES + fixture), after])
+
+
+## The pids of the stand-ins that have started, and of those still there. A
+## process that has ended but was not reaped still counts.
+func _pids(alive_only := false) -> Array:
+	var pids := Array(DirAccess.get_files_at(_dir)).filter(func(file: String) -> bool:
+		return file.ends_with(".pid")).map(func(file: String) -> int: return int(file))
+	return pids.filter(func(pid: int) -> bool:
+		return not alive_only or DirAccess.dir_exists_absolute("/proc/%d" % pid))
+
+
+func _ask_streaming(provider: ClaudeCliProvider, timeout_sec := 10.0) -> AiResult:
+	return await provider.request("s", "m", AiProvider.TIER_SMART, STREAM_SCHEMA, timeout_sec,
+			func(_text: String) -> void: pass)
+
+
+func test_the_reply_is_there_before_the_process_has_exited() -> void:
+	# It stays until the test lets it go, so this can't pass by being quick.
+	var wait := "while [ ! -e \"%s/go\" ]; do sleep 0.02; done" % _dir
+	var provider := _provider_that_stays("stream_schema.jsonl", wait)
+	var result := await _ask_streaming(provider)
+	assert_true(result.ok, str(result))
+	assert_string_contains(result.json.speech, "Hearth & Hollow")
+	assert_eq(provider.pending_count(), 0)
+	assert_eq(_pids(true).size(), 1, "the process is still there")
+	FileAccess.open(_dir.path_join("go"), FileAccess.WRITE).close()
+	assert_true(await wait_until(func() -> bool: return _pids(true).is_empty(), 5.0), "it ends by itself, and is reaped")
+	assert_true(await wait_until(func() -> bool: return provider._ending.is_empty(), 5.0), "and so is its thread")
+
+
+func test_a_reply_without_streaming_does_not_wait_for_the_exit_either() -> void:
+	var provider := _provider_that_stays("success_schema.json", "exec sleep 30")
+	var result: AiResult = await provider.request("s", "m", AiProvider.TIER_FAST, SCHEMA, 10.0)
+	assert_true(result.ok, str(result))
+	assert_eq(result.json, {"answer": 5.0})
+	assert_eq(_pids(true).size(), 1, "the process is still there")
+
+
+func test_a_bad_exit_after_the_reply_does_not_undo_it() -> void:
+	var provider := _provider_that_stays("stream_schema.jsonl", "echo 'broke at the end' >&2\nexit 3")
+	var result := await _ask_streaming(provider)
+	assert_true(result.ok, str(result))
+	assert_true(await wait_until(func() -> bool: return provider._ending.is_empty(), 5.0), "the process is cleared away")
+
+
+func test_an_error_in_the_envelope_is_reported_before_the_exit() -> void:
+	var provider := _provider_that_stays("error_unknown_model.json", "exec sleep 30")
+	var result := await _ask_streaming(provider)
+	assert_false(result.ok)
+	assert_string_contains(result.error, "API status 404")
+	assert_eq(_pids(true).size(), 1, "the process is still there")
+
+
+func test_a_process_that_stays_after_its_reply_is_killed_at_the_timeout() -> void:
+	var provider := _provider_that_stays("stream_schema.jsonl", "exec sleep 30")
+	var start := Time.get_ticks_msec()
+	var result := await _ask_streaming(provider, 1.5)
+	assert_true(result.ok, str(result))
+	assert_true(await wait_until(func() -> bool: return _pids(true).is_empty(), 10.0), "it was killed")
+	assert_gt(Time.get_ticks_msec() - start, 1400, "not before the timeout")
+	assert_true(await wait_until(func() -> bool: return provider._ending.is_empty(), 5.0), "its thread is joined")
+
+
+func test_no_process_outlives_the_provider() -> void:
+	var provider := _provider_that_stays("stream_schema.jsonl", "exec sleep 30")
+	var result := await _ask_streaming(provider, 60.0)
+	assert_true(result.ok, str(result))
+	assert_eq(_pids(true).size(), 1, "the process is still there")
+	remove_child(provider)  # As when the game quits.
+	assert_eq(_pids(true), [], "killed at once")
+
+
+func test_processes_that_are_ending_hold_up_no_request_and_do_not_pile_up() -> void:
+	var provider := _provider_that_stays("stream_schema.jsonl", "exec sleep 30")
+	provider.max_concurrent = 1
+	for i in 3:
+		var result := await _ask_streaming(provider, 20.0)
+		assert_true(result.ok, "request %d: %s" % [i, result])
+	assert_eq(_pids().size(), 3, "each request had its process")
+	assert_true(await wait_until(func() -> bool: return _pids(true).size() == 1, 5.0), "only max_concurrent stay")
 
 
 func test_no_streaming_without_a_partial_callback_or_when_turned_off() -> void:

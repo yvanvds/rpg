@@ -128,8 +128,8 @@ went no further; what was unloaded between them became the landing. Then:
 **Out of the water** one gets over the landing and the whole shore, and over steps: nine of them on the walkways and
 at the houses. The bed is 0.4 m under the water at the shore, 1 m at the alehouse and 1.7 m at Thole's.
 
-**Free for [the walking boat](../towns/reedby.md#the-walking-boat)**: the shore east of the Tumblewicks, about 24 by 26 m
-round `-4012,1823`.
+**[The walking boat](../towns/reedby.md#the-walking-boat)** (#501) stands on the shore east of the Tumblewicks, round `-4012,1823`, as one of the `plots`: [how it is made](plots.md#the-punctual).
+One sees it from the strand, between the houses from the June and the street to the landing, and from the open lake. From the landing itself and from the road in the north, houses and trees stand before it.
 
 ### Grazing land
 

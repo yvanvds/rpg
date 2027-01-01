@@ -321,7 +321,7 @@ What is there now:
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
-  (gears in three sizes, straight pipe, elbow, valve, boiler), a goods rack and three
+  (gears in three sizes, straight pipe, elbow, valve, boiler) and three
   bushes. None of the free packs had brass gears or pipes, and their bushes
   were textured leaf cards that did not match the flat-shaded starter set, so
   these are modelled in code by

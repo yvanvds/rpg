@@ -330,7 +330,8 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
             high.tofile(os.path.join(out, f"{id}_grass.bin"))
             abouts[id]["grass"] = {"x": x, "z": z, "cell": GRASS, "count": side}
             abouts[id]["plots"] = [{"name": what["name"], "id": what["name"].removesuffix("_plot") if what["name"].endswith("_plot") else "", "house": what["name"][:-5] if what["house"] else "", "at": [float(place.at[0]), round(float(level), 3), float(place.at[1])], "turn": round(float(place.turn), 5),
-                                    "reaches": facts[what["name"]]["reaches"], "stands": facts[what["name"]]["stands"], **({"decks": facts[what["name"]]["decks"]} if "decks" in facts[what["name"]] else {})} for place, level, what in some]
+                                    "reaches": facts[what["name"]]["reaches"], "stands": facts[what["name"]]["stands"], **({"decks": facts[what["name"]]["decks"]} if "decks" in facts[what["name"]] else {}),
+                                    **({"far": what["plot"]["far"]} if "far" in what["plot"] else {})} for place, level, what in some]
         with open(os.path.join(out, f"{id}.json"), "w", encoding="utf-8") as f:
             json.dump(abouts[id], f, indent=1)
             f.write("\n")

@@ -302,6 +302,8 @@ limits are the ones the approved assets were held to when they were made, in
 [`tools/asset_checks.gd`](../../tools/asset_checks.gd):
 
 - **Every model**: its triangle budget, its size, standing on the ground.
+- **A farm thing** (`assets/farm/`): the same as a prop, but its feet may reach into the ground a little, and faces
+  under 1 cm² at a board's worn end may turn from the light (#333).
 - **A gear piece or a hairstyle**: its sidecar, its skin and shapes, and clipping
   with the body, and of the hair and the underwear with each chest piece, on the three race
   presets. Clipping on extreme bodies is only noted.

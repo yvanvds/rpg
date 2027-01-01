@@ -1,5 +1,5 @@
 What stands on the fields round the towns: hurdles, gates, stiles, planks,
-bridges, scarecrows, haystacks, haycocks, barns and troughs, their textures and
+bridges, scarecrows, haystacks, haycocks, barns and troughs, and a goods rack, their textures and
 their materials.
 
 Made for this project by tools/generate_farm_things.gd and

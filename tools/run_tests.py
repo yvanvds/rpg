@@ -161,7 +161,7 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+        "paths": ["tools/generate_trees.gd", "tools/tree_wonders.gd", "tools/tree_machines.gd", "tools/windharp_shape.gd", "addons/cosmo_tree_gen",
                   "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {
@@ -227,7 +227,7 @@ TOOLS = {
     },
     "plots": {
         "tests": ["test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
@@ -361,6 +361,7 @@ SECONDS = {
     "tests/test_check_scripts_py.gd": 29,
     "tests/test_continent.gd": 90,
     "tests/test_ci_import_cache_py.gd": 16,
+    "tests/test_claude_cli_provider.gd": 5,
     "tests/test_conversation.gd": 33,
     "tests/test_fallen_field.gd": 16,
     "tests/test_fallen_solid.gd": 17,
@@ -395,6 +396,7 @@ SECONDS = {
     "tests/test_museum_walk.gd": 19,
     "tests/test_plot.gd": 4,
     "tests/test_plot_walk.gd": 20,
+    "tests/test_punctual.gd": 28,
     "tests/test_hud_village.gd": 3,
     "tests/test_inventory_recipe_book_village.gd": 5,
     "tests/test_hollow_trees.gd": 41,

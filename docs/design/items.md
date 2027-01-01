@@ -161,7 +161,7 @@ round the player during and after a [dust fall](sky-and-weather.md#magical-weath
 the world that belong to an NPC. They offer "Take", with the name and whose it
 is ("Iron sword (Brannoc Ironvein's)"); taking them puts them in the pack, still
 the owner's, and is a [theft](law.md#witnesses-and-evidence). In Mossbrook there are
-six, on a goods rack (`assets/mossbrook_props/goods_rack.glb`): Brannoc's by the
+six, on a goods rack (`assets/farm/goods_rack.scn`, #333): Brannoc's by the
 smithy (a sword, horseshoes, ingots) and Marta's by the tavern (bread, ale,
 stew). What is taken stays gone; nothing is restocked. They are not what the NPC
 carries, and it cannot give them.

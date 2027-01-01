@@ -1,0 +1,20 @@
+{
+	"_comment": "An old pear tree, alone in a field, some 14 m and much higher than it is wide: a straight, thick trunk, boughs that go up steeply along it, and ends that hang over.",
+	"name": "PearOld",
+	"seed": 2,
+	"bark_material": "res://assets/trees/pear_bark.tres",
+	"leaf_material": "res://assets/trees/pear_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.7, 1.0],
+	"takes_leaf_palette": false,
+	"collision_max_height": 2.2,
+	"solid_as_drawn": true,
+	"winds": {"by": 0.07, "each": 3.4},
+	"trunk": {"height": 10.2, "radius_bottom": 0.46, "radius_top": 0.15, "lean": 0.7, "wobble": 0.4, "quality": 2, "flare": 0.4, "flare_height": 0.1, "flare_lobes": 1.0, "sink_depth": 0.3},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.2, "end": 0.95, "angle": 33.0, "length": 0.46, "length_curve": [[0, 0.75], [0.35, 1], [0.7, 0.75], [1, 0.38]], "radius": 0.5, "segments": 5, "gnarl": 0.7, "up_force": 0.8, "broken_chance": 0.06},
+		{"count": 5, "terminal": true, "start": 0.4, "end": 1.0, "angle": 38.0, "length": 0.42, "radius": 0.6, "segments": 5, "gnarl": 0.6, "up_force": -1.5},
+		{"count": 3, "terminal": true, "start": 0.05, "end": 0.9, "angle": 40.0, "length": 0.45, "radius": 0.6, "segments": 2, "gnarl": 0.4, "up_force": -1.2}
+	],
+	"foliage": {"type": "leaves", "leaf_tip": true, "leaf_size_variance": 0.25, "leaf_canopy_normals": 0.9, "leaf_inner_ao": 0.45, "leaf_count": 1, "leaf_size": 0.95, "leaf_start": 0.0, "leaf_angle": 40.0}
+}

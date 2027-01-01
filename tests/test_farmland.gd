@@ -81,6 +81,18 @@ func test_the_settings_of_the_game_fit() -> void:
 			assert_true(ResourceLoader.exists(FarmThings.THINGS % model), model)
 
 
+## build_meadows.py plants them by name only, and a name that the game has no tree of shows nothing at all, or nothing from afar (#564).
+func test_every_tree_of_the_fields_is_there_near_by_and_from_afar() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/forests.json")).kinds
+	var data := Farmland.read()
+	for id: String in data.trees:
+		assert_true(kinds.has(id), "forests.json has no kind %s" % id)
+		for file: String in ["%s.scn", "far/%s_faces.webp", "far/%s_looks.webp"]:
+			assert_true(ResourceLoader.exists("res://assets/trees/" + file % id), file % id)
+	var placed: Array = data.towns.goldthorpe.placed
+	assert_true(placed.any(func(one: Dictionary) -> bool: return one.kind == "pear_old"), "the old pear tree that the town talks about")
+
+
 func test_the_shader_takes_them_as_they_are_given() -> void:
 	assert_eq(COMPUTE.get_spirv().compile_error_compute, "")
 	var code := FileAccess.get_file_as_string("res://scenes/world/crops.glsl")

@@ -67,6 +67,16 @@ extends AiProvider
 ## [code]--output-format json[/code] prints, and it makes the final result.
 ## [code]--verbose[/code] is required with stream-json in print mode.
 ##
+## [b]The end of a request.[/b] The CLI stays alive for about 0.7 s after it has
+## printed its envelope, so a request is done when that line is there, not when
+## the process has exited (#565). The process ends by itself ([member _ending])
+## and doesn't count against [member AiProvider.max_concurrent], or the next
+## turn of a talk could have to wait for it. It is killed when it is still there
+## at the request's timeout, when more than [member AiProvider.max_concurrent]
+## of them are still ending (the oldest goes), and when the provider leaves the
+## tree, so none outlives the game. An envelope without an error is the whole
+## reply, so it counts whatever the exit code is; a bad one gives a warning.
+##
 ## Future optimisation: one long-lived `claude` process per tier with
 ## [code]--input-format stream-json[/code] would skip the per-call start-up
 ## cost. Not done yet: more complex than one process per call.
@@ -95,8 +105,11 @@ var streaming := true
 
 var _cli_path := ""
 var _reported_missing := false
-## Threads of killed processes, joined once they finish.
-var _reaping: Array[Thread] = []
+## Processes whose request is over, oldest first: {pid, thread, output, until,
+## replied}. "pid" is 0 once it was killed, "until" is when it will be, in
+## Time.get_ticks_msec(), and "replied" is whether its envelope had no error.
+## The threads are joined once they finish.
+var _ending: Array[Dictionary] = []
 
 
 ## Reads the tier-to-model mapping ("rpg/ai/models/fast",
@@ -151,8 +164,10 @@ static func find_executable(name: String, path: String) -> String:
 	return ""
 
 
-## Turns the CLI's stdout, exit code and stderr into an AiResult. Pure: no
-## process or file access.
+## Turns the CLI's stdout, exit code and stderr into an AiResult. The exit code
+## and stderr only matter when stdout is not an envelope: one without an error is
+## the whole reply, however the process ended after it. Pure: no process or file
+## access.
 static func parse_output(stdout: String, exit_code: int, stderr: String,
 		schema := {}) -> AiResult:
 	var stderr_line := stderr.strip_edges().get_slice("\n", 0)
@@ -173,8 +188,6 @@ static func parse_output(stdout: String, exit_code: int, stderr: String,
 		if reply != "":
 			why += ": " + reply
 		return AiResult.failure(why)
-	if exit_code != 0:
-		return AiResult.failure("claude exited with code %d: %s" % [exit_code, stderr_line], reply)
 
 	var structured: Variant = envelope.get("structured_output")
 	return _result_from_reply(reply, schema, structured)
@@ -248,8 +261,11 @@ func _start_job(job: AiJob) -> AiResult:
 
 
 func _poll_job(job: AiJob) -> AiResult:
-	if job.data["stream"]:
-		_read_stream(job)
+	_read_stream(job)
+	var envelope: String = job.data["state"].get("result", "")
+	if envelope != "":
+		_ending.append(_end_of(job, not JSON.parse_string(envelope).get("is_error", false)))
+		return parse_output(envelope, 0, "", job.schema)
 	var thread: Thread = job.data["thread"]
 	if thread.is_alive():
 		return null
@@ -266,9 +282,10 @@ func _poll_job(job: AiJob) -> AiResult:
 			output.stderr.get_string_from_utf8(), job.schema)
 
 
-## Parses the stream-json lines that have arrived since the last call and
-## passes the reply so far on. [param flush]: the output is complete, so a
-## last line without a newline counts too.
+## Parses the lines that have arrived since the last call and passes the reply so
+## far on. Without streaming there is only one line, the envelope.
+## [param flush]: the output is complete, so a last line without a newline counts
+## too.
 func _read_stream(job: AiJob, flush := false) -> void:
 	var output: Dictionary = job.data["output"]
 	var mutex: Mutex = output.mutex
@@ -299,28 +316,52 @@ func _read_stream(job: AiJob, flush := false) -> void:
 
 
 func _cancel_job(job: AiJob) -> void:
-	var pid: int = job.data.get("pid", 0)
-	if pid > 0 and OS.is_process_running(pid):
-		OS.kill(pid)
-	var thread: Thread = job.data.get("thread")
-	if thread != null:
-		_reaping.append(thread)
+	var ending := _end_of(job, false)
+	_kill(ending)
+	_ending.append(ending)
+
+
+## The entry for [member _ending] of a job that is over while its process may
+## still be there.
+func _end_of(job: AiJob, replied: bool) -> Dictionary:
+	return {"pid": job.data["pid"], "thread": job.data["thread"], "output": job.data["output"],
+			"until": job.started_msec + int(job.timeout_sec * 1000.0), "replied": replied}
+
+
+func _kill(ending: Dictionary) -> void:
+	if ending.pid > 0 and OS.is_process_running(ending.pid):
+		OS.kill(ending.pid)
+	ending.pid = 0
 
 
 func _process(delta: float) -> void:
 	super(delta)
-	for thread in _reaping.duplicate():
-		if not thread.is_alive():
-			thread.wait_to_finish()
-			_reaping.erase(thread)
+	var still_running := 0
+	for i in range(_ending.size() - 1, -1, -1):  # The newest first: when there are too many, the oldest go.
+		var ending := _ending[i]
+		if ending.pid > 0 and OS.is_process_running(ending.pid):
+			still_running += 1
+			if still_running > max_concurrent or Time.get_ticks_msec() > ending.until:
+				_kill(ending)
+			continue
+		if ending.thread.is_alive():
+			continue
+		ending.thread.wait_to_finish()
+		_ending.remove_at(i)
+		var code := OS.get_process_exit_code(ending.pid) if ending.pid > 0 else 0
+		if code != 0 and ending.replied:
+			push_warning("claude exited with code %d after its reply: %s" % [code,
+					ending.output.stderr.get_string_from_utf8().strip_edges().get_slice("\n", 0)])
 
 
 func _exit_tree() -> void:
 	super()
 	# Killed processes close their pipes, so these joins return quickly.
-	for thread in _reaping:
-		thread.wait_to_finish()
-	_reaping.clear()
+	for ending in _ending:
+		_kill(ending)
+	for ending in _ending:
+		ending.thread.wait_to_finish()
+	_ending.clear()
 
 
 ## Worker thread: reads both pipes to the end, then closes them. stdout is

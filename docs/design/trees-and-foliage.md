@@ -48,10 +48,7 @@ trees of the Elderwood (#407) are such ones, with [leaves and bark from scans](#
   tile round) and `leaf_cluster` (its background removed with BiRefNet,
   then trimmed with the stem on the bottom edge). They go into
   `assets/generated/<batch>/` like the pipeline's models; see
-  [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md#tree-textures). The berry bush's
-  leaves use a stand-in painted in code by
-  [`tools/generate_tree_textures.gd`](../../tools/generate_tree_textures.gd)
-  (`assets/trees/textures/`), and its recipe names the oak's bark.
+  [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md#tree-textures).
 - **The look**: the bark is in the [prop shader](art-direction.md)
   (`scenes/world/painterly_prop.gdshader`); the leaf cards are in
   `scenes/world/painterly_foliage.gdshader`, the same [light](art-direction.md#the-painterly-light) as
@@ -63,11 +60,10 @@ trees of the Elderwood (#407) are such ones, with [leaves and bark from scans](#
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position), as strongly as [the wind](wind.md) blows. The materials are hand-made,
   in `assets/trees/`: `<kind>_bark.tres` and `<kind>_leaves.tres` for each kind,
-  `oak_hollow.tres`, `beech_hollow.tres` and `oak_hollow_broken.tres` for the inside of [hollow trees](#hollow-trees) (the last for the whole dead trunk), and `berry_leaves.tres` with the stand-in.
-- **Bushes** are the same tool: a species without a trunk
-  (`create_trunk: false`), one level of short stems from the ground, densely
-  covered in cards. The sample `berry_bush` is #88's berry bush, with
-  berries painted into its leaf clumps.
+  `oak_hollow.tres`, `beech_hollow.tres` and `oak_hollow_broken.tres` for the inside of [hollow trees](#hollow-trees) (the last for the whole dead trunk).
+- **Bushes** are the same tool: a species with many thin "trunks" out of one
+  foot, which lean apart, and one level of crooked branches full of cards. Their
+  berries are in the picture of the leaves ([The undergrowth](#the-undergrowth)).
 - **Hero trees**: a special tree that must look unique (a village's great
   oak, a dead tree in a story) can still be a **separate, hand-directed
   asset** outside the procedural tool. The tool is for the many trees of
@@ -453,12 +449,13 @@ Made in #413. Oaks, beeches and pines are those of the Elderwood and the Northfi
 
 ## The trees of the open land
 
-Made in #414, for rows, orchards, water, the coast and the hills. All the others that stand there are those of the forests.
+Made in #414, for rows, orchards, water, the coast and the hills; the pear tree in #564, for one place in the farmland. All the others that stand there are those of the forests.
 
 | Kind | Species (`data/trees/`) | What tells it from the others |
 |---|---|---|
 | Poplar | `poplar` 21 m, `poplar_tall` 27 m, `poplar_young` 11 m | a column: its branches go up along the trunk. Butter gold in a row |
 | Apple | `apple` 6.5 m, `apple_old` 7 m high and 9 m wide | low, crooked and green, full of apples that are red on the side of the sun |
+| Pear (draft) | `pear_old` 14 m high and 8 to 10 m wide | higher and narrower than an apple tree: its boughs go steeply up, and their ends hang over. Dark green, with small brown-green pears, and a bark in dark blocks |
 | Cherry | `cherry` 9 m, `cherry_low` 8 m | round, in gold and red, with a dark red bark |
 | Osier, pollard willow | `osier` 4 m, `willow_pollard` 8 m | a sheaf of straight rods; a thick stump with a head of twigs |
 | Bent birch | `birch_windbent` 7 m | grew up in the wind, all to one side |
@@ -467,7 +464,8 @@ Made in #414, for rows, orchards, water, the coast and the hills. All the others
 
 - **`storeys`** in a species' data makes such layers: the lowest at `from` metres, one each `each` metres above it, and how `flat` they are. Branches, leaves and what is solid all move up or down towards the nearest one. A leaf card is
   not made quite as flat as its layer, or nobody would see it from the side.
-- **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side.
+- **Apples and cherries** are drawn by `tools/generate_tree_scans.py` as the berries are: `smooth`, some way `before` the twig so that leaves don't hide them, and an apple has a `blush` on one side. A `pear` has a neck, and specks of rust instead of a blush.
+- **Steeply up, and hanging over at the ends** (the pear) needs nothing of its own: the boughs have a positive `up_force` in `branch_levels`, and the branches on them a strongly negative one.
 - **They have a colour of their own**, but for the poplars, the pollards and the bent birches, which take the palette of [their region](world-building.md#the-trees-of-the-open-land).
 
 ### The windharp
@@ -495,6 +493,7 @@ Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants loo
 | `hawthorn` | 4.5 m, a short trunk and a dense crown with red haws |
 | `wild_rose`, `wild_rose_low` | 1.8 m and lower, canes that arch over, full of open pink flowers, for the open land (#416, approved) |
 | `moonberry` | a round bush with pale berries, which glow by themselves (`glow_color` and `glow_strength` of its leaf material): by day one hardly sees it, at night from afar (#416, approved) |
+| `berry_bush` | to the waist, 1.6 m wide: nine thin stems, broad toothed leaves from the scan LeafSet014, and red berries that hang in strings, as redcurrants do (#333, draft). It is for gardens and for where one picks berries; it replaced the sample bush of #92 |
 | `oak_sapling`, `beech_sapling`, `birch_sapling` | 1.6 to 2.5 m, in the forest's colours. Without `collision_max_height`, so one walks through |
 
 **Ivy** is on a trunk that is otherwise the same tree: `oak_tall_ivy` has `"like": "oak_tall"`, which gives it all settings that it has not itself, and `"ivy"`, how high it climbs and in how many
@@ -769,7 +768,7 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
 3. **The painterly look: acceptable.** The crown reads as one soft mass,
    lighter on the sun's side, with the inner crown
    darker. Seen edge-on, some cards showed as thin streaks, most in the
-   bush, which still has them (the trees not since #407). **Wind works when scattered**: `Scatter` draws trees as
+   bush (the trees not since #407, the bush not since #333). **Wind works when scattered**: `Scatter` draws trees as
    `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
    `MODEL_MATRIX`, so each copy sways in its own phase
    (`tests/test_painterly_foliage.gd` renders scattered oaks twice, 0.3 s apart: the
@@ -789,14 +788,13 @@ below, the same group without (`tools/render_tree_review.gd --group`):
 
 ![Oaks with and without bark variation](../images/trees_oak_group.jpg)
 
-The sample berry bush, the same way as the single oak:
+The berry bush of #333, the same way as the single oak:
 
-![The sample berry bush](../images/trees_berry_bush.jpg)
+![The berry bush](../images/trees_berry_bush.jpg)
 
 Build, import, and render for review (`--only` names the species):
 
 ```sh
-godot --headless -s tools/generate_tree_textures.gd -- --only berry_leaves   # the bush's stand-in texture
 tools/generate_tree_scans.py --only oak_leaves   # the leaves or the bark of a kind of tree
 godot --headless --import
 godot --headless -s tools/generate_trees.gd -- --only oak
