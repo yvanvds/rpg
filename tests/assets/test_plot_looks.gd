@@ -47,7 +47,7 @@ class Other extends PlotLooks.Looks:
 
 	func _new_stuff() -> PlotEdges:
 		_count += 1
-		var stuff := Stuff.new(hash([_plot.household, _count]), float(_plot.get("age", 0.45)))
+		var stuff := Stuff.new(hash([_of, _count]), float(_plot.get("age", 0.45)))
 		stuff.kind = kind
 		return stuff
 
@@ -174,10 +174,27 @@ func test_dice_of_before_go_on_from_where_they_were() -> void:
 	var fresh := PlotDice.new(4711.0)
 	var times := [fresh.next(), fresh.next()]
 	assert_ne(times[0], times[1])
-	# A whole plot built in one go, as before, and each thing again from what was written down of it then.
-	var plot := _plot()
-	plot.in_order = true
-	assert_ne(_all(plot), _all(_plot()))
+
+
+## What stood on the common land of a town before #607 has the name of its piece in its dice, and looks as it did there wherever it is now.
+func test_dice_can_be_those_of_another_plot() -> void:
+	var before := _plot()
+	var all := PlotDice.all_in(before)
+	for i in all.size():
+		all[i].of.dice = [i, 100 * i] if not all[i].path.contains("groups") else [i, 100 * i, 100 * i + 40]
+	var after := before.duplicate(true)
+	after.household = "common"
+	assert_ne(_all(after), _all(before), "the name of a plot is part of its dice")
+	for one in PlotDice.all_in(after):
+		one.of.dice.push_front("madder")
+	assert_eq(_all(after), _all(before))
+	assert_eq(PlotDice.first_of(["madder", 7.0, 30.0]), 7)
+	var rims := [before, after, before.merged({"household": "common"}, true)].map(func(plot: Dictionary) -> Array:
+		var looks := PlotLooks.Looks.new()
+		PlotLooks.looks_of(plot, looks)
+		return looks.laid.grass())
+	assert_eq(rims[1], rims[0], "the rim of its ground too")
+	assert_ne(rims[2], rims[0])
 
 
 func test_a_commit_that_is_not_there_is_said() -> void:

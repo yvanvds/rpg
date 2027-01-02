@@ -17,7 +17,7 @@ const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "kept", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far", "in_order"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "kept", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts", "dice"],
 	"land": ["_comment", "around", "grass", "wild", "soft", "rough", "dice"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags", "moved", "dice"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern", "dice"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step", "dice"], "ground": ["_comment", "of", "around", "line", "wide", "at", "size", "turn", "round", "soft", "much", "grass", "wild", "dice"],
@@ -65,10 +65,8 @@ var _plants: Dictionary[String, PackedFloat32Array] = {}
 var _gates: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _count := 0
-## The state of [member _rng] at the start, which the dice (PlotDice) count from.
-var _first := 0
-## All dice go on from the last, in the order of building, as they did everywhere before #581: for common land, of which nothing has dice in its file.
-var _is_in_order := false
+## The household on whose dice (PlotDice) all hangs that is made now.
+var _of := ""
 var _paint := Color.WHITE
 var _tidy := 0.35
 ## How well they keep what is large, 0 to 1, or below 0 when nobody knows (#582).
@@ -115,12 +113,10 @@ func begin(plot: Dictionary, house: House, ground: Callable) -> bool:
 	check(plot)
 	if not problems.is_empty():
 		return false
-	_is_in_order = plot.get("in_order", false)
-	_plot = plot if _is_in_order else PlotDice.ready(plot)
+	_plot = PlotDice.ready(plot)
+	_of = plot.household
 	_house = house
 	_ground = ground
-	_rng.seed = hash([plot.household, "plot"])
-	_first = _rng.state
 	_paint = _color(plot.get("paint", ""), _paint_of(house))
 	_tidy = plot.get("tidy", 0.35)
 	_kept = kept_of(plot)
@@ -296,16 +292,18 @@ static func _color(of: String, otherwise: Color) -> Color:
 
 ## From here on chance is that of [param one], whatever was made before it. The next time it is another: for where a group goes and then for what is in it, or for what stands on the next table of a row.
 func _throw(one: Dictionary) -> void:
-	if _is_in_order:
-		return
-	var next: Array[int] = (one.dice as PlotDice).next()
+	var dice: PlotDice = one.dice
+	var next := dice.next()
+	_of = dice.of if not dice.of.is_empty() else String(_plot.household)
 	_count = next[0]
-	_rng.state = PlotDice.state_after(_first, next[1])
+	# The state at the start, which the dice count from.
+	_rng.seed = hash([_of, "plot"])
+	_rng.state = PlotDice.state_after(_rng.state, next[1])
 
 
 func _new_stuff() -> PlotEdges:
 	_count += 1
-	var stuff := PlotEdges.new(hash([_plot.household, _count]), float(_plot.get("age", 0.45)))
+	var stuff := PlotEdges.new(hash([_of, _count]), float(_plot.get("age", 0.45)))
 	stuff.ground = _ground
 	stuff.tidy = _tidy
 	stuff.kept = _kept
@@ -323,7 +321,7 @@ func _mow(shape: Dictionary) -> void:
 ## [param of] as it was walked, dug or built: never quite as it was meant.
 func _bent(of: Array, closed := false, wanders := 1.0) -> PackedVector2Array:
 	_count += 1
-	return PlotHand.bent(_line(of), closed, wanders * lerpf(1.0, 0.6, _tidy), hash([_plot.household, _count, "line"]))
+	return PlotHand.bent(_line(of), closed, wanders * lerpf(1.0, 0.6, _tidy), hash([_of, _count, "line"]))
 
 
 ## Every [param by] metres of a line that was bent, for what doesn't have to be that fine.
@@ -357,6 +355,7 @@ func _lay_ground() -> void:
 		var of: String = path.get("of", "worn")
 		var is_laid := of in ["flags", "cobbles", "gravel"]
 		var shape := {"of": of if of != "flags" else "worn", "line": _coarse(line), "half": wide / 2.0, "soft": 0.35, "much": path.get("much", 0.55 if of == "flags" else 1.0), "wild": 0.18 if is_laid else 0.36}
+		_waver(shape)
 		if path.has("ruts"):
 			shape["ruts"] = path.ruts
 		laid.shapes.append_array(PlotGround.parts_of(shape))
@@ -391,7 +390,7 @@ func _lay_decks() -> void:
 	var bed := _ground
 	for how: Dictionary in _plot.get("decks", []):
 		_throw(how)
-		var deck := PlotEdges.deck_of(_bent(how.line, false, 0.8), how, bed, hash([_plot.household, _count, "deck"]))
+		var deck := PlotEdges.deck_of(_bent(how.line, false, 0.8), how, bed, hash([_of, _count, "deck"]))
 		_decks.append(deck)
 		var stuff := _new_stuff()
 		stuff.lay_deck(deck, how)
@@ -439,7 +438,14 @@ func _shape(one: Dictionary) -> Dictionary:
 		var size: Vector2 = _at(one.size) if one.size is Array else Vector2.ONE * float(one.size)
 		# There is nothing round or square that nobody measured.
 		shape.merge({"at": _at(one.at), "half": size / 2.0, "turn": -deg_to_rad(float(one.get("turn", 0.0))), "round": one.get("round", true)})
+	_waver(shape)
 	return shape
+
+
+## Has the rim of [param shape] waver as it did on the plot on which its dice were thrown, when that was another.
+func _waver(shape: Dictionary) -> void:
+	if _of != _plot.household:
+		shape["wavers"] = hash(_of)
 
 
 ## Flat stones, about as far apart as a step: whatever came out of the quarry, laid as it fitted.
@@ -752,7 +758,7 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 			var out := Vector2.from_angle(i * 2.39996 + _rng.randf()) * float(grows.get("wide", 0.4)) / 2.0 * sqrt((i + 0.6 * _rng.randf()) / count)
 			var place := Vector3(out.x, float(grows.get("high", 0.35)), out.y)
 			_grow(grows.plant, there * stuff.carries(place) * place, float(grows.get("scale", 1.0)))
-	var goes_on := [_count, _rng.state]
+	var goes_on := [_of, _count, _rng.state]
 	for one: Dictionary in thing.get("bears", []):
 		_throw(one)
 		var count := int(one.row.count) if one.has("row") else 1
@@ -762,9 +768,9 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 				step += _uneven(_at(one.row.step))
 			var stands_at := _at(one.at) + step
 			_put(one, _how(one, i, count), stands_at, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there * stuff.carries(Vector3(stands_at.x, one.get("up", 0.0), stands_at.y)), true)
-	if not _is_in_order:
-		_count = goes_on[0]
-		_rng.state = goes_on[1]
+	_of = goes_on[0]
+	_count = goes_on[1]
+	_rng.state = goes_on[2]
 
 
 ## How high one stands over the bed by [param at]: on the deck next to it, or else the water.
@@ -844,10 +850,10 @@ func _dig(bed: Dictionary) -> void:
 		through = PackedVector2Array([_at(bed.at) - ahead - bows, _at(bed.at) + bows, _at(bed.at) + ahead - bows * 0.6])
 		wides = [size.y * 0.9, size.y * 1.06, size.y * 0.94]
 	_count += 1
-	var track := PlotHand.Track.new(PlotHand.bent(through, false, 0.4, hash([_plot.household, _count, "bed"])))
+	var track := PlotHand.Track.new(PlotHand.bent(through, false, 0.4, hash([_of, _count, "bed"])))
 	var long := track.long
 	var noise := FastNoiseLite.new()
-	noise.seed = hash([_plot.household, _count])
+	noise.seed = hash([_of, _count])
 	noise.frequency = 1.6
 	var high: float = bed.get("high", 0.12)
 	var rim: String = bed.get("rim", "none")
@@ -972,7 +978,7 @@ func _grow(plant: String, at: Vector3, scale: float) -> void:
 
 ## Throws the dice of a plant for which there is no room, so that the next ones stay as they are. What was sown before #581 didn't: where something is put in that, it grows otherwise from there on.
 func _grow_not(sown: Dictionary) -> void:
-	if not _is_in_order and not sown.dice.is_from_before:
+	if not sown.dice.is_from_before:
 		_rng.randf()
 		_rng.randf()
 
@@ -1018,7 +1024,7 @@ func _plant_patch(patch: Dictionary) -> void:
 		return
 	_count += 1
 	var noise := FastNoiseLite.new()
-	noise.seed = hash([_plot.household, _count, "drift"])
+	noise.seed = hash([_of, _count, "drift"])
 	noise.frequency = 0.3
 	noise.fractal_octaves = 2
 	var strays: float = patch.get("strays", 1.4)

@@ -13,7 +13,7 @@ it has to (towns.py); it moves nothing, and stops when a house would stand in a 
 - for each house of assets/houses/ that stands somewhere, <house>_afar.scn, <house>_outside.scn, <house>_inside.scn and <house>.json (finish_towns.gd);
 - for each town, <town>.json: what stands where, how high, and turned how far; and <town>_dug.bin: how much lower the ground is made;
 - for each that needs them, <id>_foot.scn: the stones under its walls and the steps before its doors.
-- for each town that is laid out (town_plan.py): <id>_plot.scn and .json for the plot of each house, and for each that has none (data/plots/), <town>_common_<number>.scn and .json for the pieces of its common land,
+- for each town that is laid out (town_plan.py): <id>_plot.scn and .json for the plot of each house, and for each that has none (data/plots/), <town>_common_<x>_<z>.scn and .json for the pieces of its common land, by their square of 44 m,
   <town>_grass.bin: how high the grass may be, every 25 cm; and <town>_kept.bin: how much of the ground is the town's, for build_regions.py.
 
 And towns.json, which is written last: which towns there are, on which ground, and from which files the houses came. The game reads it all (scripts/world/towns.gd). Without any file of a town there is no
@@ -45,6 +45,7 @@ import farmland  # noqa: E402
 import grids  # noqa: E402
 import some_tiles  # noqa: E402
 import stands  # noqa: E402
+import town_dice  # noqa: E402
 import town_plan  # noqa: E402
 import towns  # noqa: E402
 from noise import fractal  # noqa: E402
@@ -257,6 +258,10 @@ def build(world, layout, settings, houses, forests, godot, only=None, plots=town
             if wrong:
                 raise stands.SettingsError(f"{id} does not fit there:\n  " + "\n  ".join(wrong))
             say(f"{id}: nothing of its {len(plans[id].streets)} streets and {len(plans[id].plots)} plots is in the way of another, or in a field or the water")
+            with open(os.path.join(settings, f"{id}.json"), encoding="utf-8") as f:
+                without = len(town_dice.missing_in(json.load(f)))
+            if without:
+                say(f"{id}: {without} of what stands on its common land have no dice yet: when they are done, write those with town_dice.py --number --only {id}")
         dug = np.sum([house.dug for house in placed], axis=0)
         if plans[id] is not None:
             # Where a house was dug in the ground stays as it is for that.

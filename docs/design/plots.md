@@ -522,7 +522,15 @@ The first knows [decks](#over-the-water) (#560):
 - **Another look for one thing**: give it another number, from 1,000 to 999,999, or take its `dice` out and have it numbered where it stands now.
 - **What stood there before #581** has a list, such as `[12, 7921]`: how far chance had got when it was built in the old way. It can stay. In a patch or a row with a list, a thing that is put among the plants
   changes where the rest of them grow; with a number it only takes the place of some.
-- **The common land of a town** has no `dice` yet (#607): one thing more there still changes what is built after it in the same piece.
+- **The common land of a town** works the same (#607): each thing, edge, path, piece of ground, patch and deck in `data/world/towns/<town>.json` has its own `dice`, and what is new gets them when it is done:
+
+  ```sh
+  tools/worldgen/town_dice.py --number --only goldthorpe
+  ```
+
+  `build_towns.py` says how many have none. The land is built in squares of 44 m, each named by where it is (`goldthorpe_common_-118_61`), so a thing in a square that had nothing renames no other, and one that is
+  moved to another square keeps its look. What stood there before #607 has a list with the name that its piece had then: `["goldthorpe_common_3", 12, 7921]`.
+- **The streets, the greens and the paths to the gates** are in that land too, made from the layout. They go by their `id`, and nobody writes `dice` for them; those of before #607 have a list, a street one for each piece of it.
 
 **Who changes `tools/plots/`, or a piece in `tools/houses/` that the plots use too, runs the check**, and so does who changes a file of a plot:
 

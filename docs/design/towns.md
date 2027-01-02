@@ -117,7 +117,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | `greens` | Land of everybody, `around` which its outline goes: a green or a square. Its grass is kept short, and what was trodden or cobbled on it is in `ground`. The walk to the front doors goes straight over it. |
 | `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field, no bush and no tree of the open land comes there (#505), and the trees that the town plants itself are refused there. |
-| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
+| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. Each has [its own `dice`](plots.md#each-thing-keeps-its-look), but for the trees: leave them out of what is new, and have them written when it is done. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
 
 - **A path from each gate to the nearest street** comes by itself.

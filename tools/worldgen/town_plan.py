@@ -11,6 +11,8 @@ data/plots/ round it. The farmland leaves that land to the town, the regions pai
      "decks": [{"line": [[x, z], ...], "wide": 1.8}],                                                 # over a lake, as high over it as DECK: each as in a plot, with what stands on them (planks())
      "things": [], "edges": [], "paths": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
      "places": [{"id": "honeywell_green", "name": "...", "at": [x, z], "looks": 40}]}                # where one can start, for the walk; "looks" is in degrees from north over east
+
+What belongs to nobody has "dice" too, as in a plot, and a deck (town_dice.py). A street, a green, a house or a plot can have those of before #607, for what was made of it then.
 """
 
 import json
@@ -18,6 +20,7 @@ import os
 
 import numpy as np
 
+import town_dice
 from stands import SettingsError
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -29,7 +32,7 @@ DECK = 0.55  # metres that the planks of a town are over its lake
 ON_DECK = 3.6  # and how near the middle of one a thing is that belongs to them: it stands there, or is moored
 KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "ditches", "bridges", "places", "decks", *COMMON}
 NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "ditches": {"id", "line", "wide", "deep"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
-MAY = {"plots": {"on"}}  # and what it can have beside that
+MAY = {"streets": {"dice"}, "greens": {"dice"}, "plots": {"on", "dice"}}  # and what it can have beside that
 STEP = 1.0  # metres between two places of a street's line
 WAVERS = 0.35  # metres that it is off a smooth line, at most
 FADES = 9.0  # over how many metres the ground beyond the town becomes that of the land
@@ -86,6 +89,8 @@ def check(name, about):
             places = [one.get("at")] if isinstance(one, dict) and "at" in one else one.get("line", one.get("around")) if isinstance(one, dict) else None
             if not places or not all(map(_is_place, places)):
                 raise SettingsError(f"{name}: \"{key}\": {one} has no \"at\", \"line\" or \"around\" of x and z")
+    for problem in town_dice.wrong_in(about):
+        raise SettingsError(f"{name}: {problem}")
 
 
 def street(one, seed=0):
@@ -226,7 +231,7 @@ class Plan:
     """The town [id], as its file says. [place_of] makes of "at" and "faces" what turns places of a house into those of the world (towns.Place)."""
 
     def __init__(self, id, about, place_of, plots=PLOTS):
-        self.id, self.about = id, about
+        self.id, self.about = id, town_dice.numbered(about)
         self.streets = [{**one, "line": street(one)} for one in about.get("streets", [])]
         self.ditches = [{**one, "line": street({**one, "width": one["wide"]})} for one in about.get("ditches", [])]
         self.greens, self.free = about.get("greens", []), about.get("free", [])
@@ -252,8 +257,8 @@ class Plan:
         return bool(self.streets)
 
     def approaches(self):
-        """What people have trodden between the gate of each plot and the nearest street, where that does not pass it: lines of x and z, a little bent."""
-        found = []
+        """What people have trodden between the gate of each plot and the nearest street, where that does not pass it: {the id of the plot: a line of x and z, a little bent}."""
+        found = {}
         for id, place in self.lots:
             plot = self.plots[id]
             if "gate" not in plot.stands or not self.streets:
@@ -265,7 +270,7 @@ class Plan:
             far = float(np.hypot(*way))
             if nearest[2] / 2 < far < APPROACH:
                 aside = np.array([-way[1], way[0]]) * (0.16 if (gate[0] * 7.3 + gate[1] * 3.1) % 2.0 < 1.0 else -0.13)
-                found.append(np.array([gate + share * way + aside * np.sin(np.pi * share ** 0.8) for share in np.linspace(0.0, 1.0, max(int(far / 1.2), 2) + 1)]))
+                found[id] = np.array([gate + share * way + aside * np.sin(np.pi * share ** 0.8) for share in np.linspace(0.0, 1.0, max(int(far / 1.2), 2) + 1)])
         return found
 
     def rings(self):
@@ -358,7 +363,7 @@ class Plan:
             return np.round(np.asarray(places, float) - middle, 3).tolist()
 
         name = f"{self.id}_planks"
-        plot = {"household": name, "town": self.id, "in_order": True, "tidy": 0.2, "decks": [{"up": 0.0, **one, "line": here(one["line"])} for one in decks],
+        plot = {"household": f"{self.id}_common", "town": self.id, "tidy": 0.2, "decks": [{"up": 0.0, **one, "line": here(one["line"])} for one in decks],
                 "things": [{**one, "at": here(one["at"])} for one in self.about.get("things", []) if self.is_on_deck(one)]}
         return name, middle, plot
 
@@ -367,7 +372,7 @@ class Plan:
 
     def commons(self):
         """The common land as plots without a house, for tools/plots/plot_builder.gd: [(its name, where its middle is, the plot seen from there)]. The narrow lanes are among it, because on the map of the
-        ground, which has a place every 2 m, they would be blurs."""
+        ground, which has a place every 2 m, they would be blurs. Each is named by its square of the world, so that none has another name when something comes to stand in a square that had nothing (#607)."""
         pieces = {}
 
         def add(key, one, at):
@@ -376,16 +381,18 @@ class Plan:
         for one in self.streets:
             line, wide = one["line"][:, :2], one["width"]
             parts = max(int(np.ceil((len(line) - 1) * STEP / PIECE)), 1)
-            for part in np.array_split(np.arange(len(line) - 1), parts):
+            for i, part in enumerate(np.array_split(np.arange(len(line) - 1), parts)):
                 some = line[part[0]:part[-1] + 2]
-                path = {"of": "worn", "line": some, "wide": wide * 0.8, "much": 0.9 if wide < 2.0 else 0.55}
+                path = {"of": "worn", "line": some, "wide": wide * 0.8, "much": 0.9 if wide < 2.0 else 0.55,
+                        "dice": one["dice"][i] if i < len(one.get("dice", [])) else town_dice.by(f"street {one['id']} {i}")}
                 if wide > 2.5:
                     path["ruts"] = 1.36
                 add("paths", path, some[len(some) // 2])
-        for line in self.approaches():
-            add("paths", {"of": "worn", "line": line, "wide": 1.0, "much": 0.85}, line[len(line) // 2])
+        dice = {one.get("id", one.get("house")): one["dice"] for key in ("houses", "plots") for one in self.about.get(key, []) if "dice" in one}
+        for id, line in self.approaches().items():
+            add("paths", {"of": "worn", "line": line, "wide": 1.0, "much": 0.85, "dice": dice.get(id, town_dice.by(f"approach {id}"))}, line[len(line) // 2])
         for one in self.greens:
-            add("ground", {"around": one["around"], "grass": MOWN, "wild": 1.4}, np.mean(one["around"], axis=0))
+            add("ground", {"around": one["around"], "grass": MOWN, "wild": 1.4, "dice": one.get("dice", town_dice.by(f"green {one['id']}"))}, np.mean(one["around"], axis=0))
         for key in COMMON:
             for one in self.about.get(key, []):
                 if key == "things" and self.is_on_deck(one):
@@ -393,15 +400,15 @@ class Plan:
                 add(key, one, one["at"] if "at" in one else np.mean(one.get("line", one.get("around")), axis=0))
 
         found = []
-        for i, (square, plot) in enumerate(sorted(pieces.items())):
+        for square, plot in sorted(pieces.items()):
             middle = (np.array(square) + 0.5) * SQUARE
 
             def here(places):
                 return np.round(np.asarray(places, float) - middle, 3).tolist()
 
-            name = f"{self.id}_common_{i}"
+            name = f"{self.id}_common_{square[0]}_{square[1]}"
             moved = {key: [{**one, **{of: here(one[of]) for of in ("at", "line", "around") if of in one}} for one in some] for key, some in plot.items()}
-            found.append((name, middle, {"household": name, "town": self.id, "in_order": True, "tidy": 0.2, "edge": moved.pop("edges", []), **moved}))
+            found.append((name, middle, {"household": f"{self.id}_common", "town": self.id, "tidy": 0.2, "edge": moved.pop("edges", []), **moved}))
         return found
 
     def in_the_way(self, houses, trees, rocks, roads, water, fields):

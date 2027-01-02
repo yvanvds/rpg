@@ -80,6 +80,9 @@ static func looks_of(plot: Dictionary, looks: Looks) -> Dictionary:
 ## What has another look [param after] than [param before], what is new and what is gone, in words, by plot and by kind: of both the plots by name, as [method looks_of] says of them. What only stands elsewhere has not.
 static func differences(before: Dictionary, after: Dictionary) -> PackedStringArray:
 	var lines := PackedStringArray()
+	for id: String in before:
+		if not after.has(id):
+			lines.append("%s: a plot that is gone" % id)
 	for id: String in after:
 		if not before.has(id):
 			lines.append("%s: a new plot" % id)
@@ -224,6 +227,9 @@ class Looks extends PlotBuilder:
 			var points: PackedVector2Array = shape.get("line", shape.get("around", PackedVector2Array()))
 			var at: Vector2 = shape.get("at", points[points.size() / 2] if not points.is_empty() else Vector2.ZERO)
 			var of: String = shape.get("of", "")
+			# How its rim wavers is no part of what is written down.
+			shape = shape.duplicate()
+			shape.erase("wavers")
 			seen.append({"kind": "ground" + (" of " + of if not of.is_empty() else " that is mown"), "at": [at.x, at.y], "shape": _sum([shape])})
 
 	func _plant_row(row: Dictionary) -> void:

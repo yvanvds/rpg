@@ -3,6 +3,7 @@ extends RefCounted
 ## a number of its own, so nothing that is added, moved or removed beside it changes how it looks.
 ##
 ## What stood there before #581 has a list: what PlotBuilder had counted up to there, and how far the plot's stream of chance had got. A group has that twice, for where its things go and for the things.
+## On the common land of a town (#607; tools/worldgen/town_dice.py) the name of the piece that it was in goes before that: what it hangs on is not called that any more.
 
 ## The numbers that are given out, which nothing from before comes near.
 const LEAST := 1000
@@ -18,13 +19,18 @@ const TIMES := 6364136223846793005
 
 ## Whether these are of before #581.
 var is_from_before := false
+## The name of the plot on which these were thrown, or "" where that is the one that they are of.
+var of := ""
 var _numbers: Array[int] = []
 var _times := 0
 
 
 func _init(dice: Variant) -> void:
 	is_from_before = dice is Array
-	for one: float in dice if is_from_before else [dice]:
+	var numbers: Array = dice.duplicate() if is_from_before else [dice]
+	if numbers[0] is String:
+		of = numbers.pop_front()
+	for one: float in numbers:
 		_numbers.append(int(one))
 
 
@@ -103,7 +109,7 @@ static func missing_in(plot: Dictionary) -> Dictionary:
 
 
 static func first_of(dice: Variant) -> int:
-	return int(dice[0]) if dice is Array else int(dice)
+	return int(dice[1] if dice[0] is String else dice[0]) if dice is Array else int(dice)
 
 
 ## Where [param one] is or begins, as the numbers in the file, or by which edge.

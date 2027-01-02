@@ -68,8 +68,9 @@ def commons(root, out):
     for path in sorted(glob.glob(os.path.join(root, "data", "towns", "*.json"))):
         plan = towns.plan_of(os.path.splitext(os.path.basename(path))[0])
         if plan is not None:
-            for name, _, plot in plan.commons():
-                found[name] = {**plot, "house": "none"}
+            for _, middle, plot in plan.commons():
+                # By its square, as they are named since #607: before that they were counted.
+                found["_".join([plan.id, "common", *(str(int(at // town_plan.SQUARE)) for at in middle)])] = {**plot, "house": "none"}
             planks = plan.planks()
             if planks is not None:
                 found[planks[0]] = {**planks[2], "house": "none", "water": -town_plan.DECK}
