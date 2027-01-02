@@ -3,6 +3,8 @@ extends "res://tests/assets/worldgen_trees_test.gd"
 ## what; the ground is painted by it, and build_fields.py leaves its land alone. On the kilometre that worldgen_trees_test.gd makes, with a plot of its own, never on the continent.
 
 const PlotEdges := preload("res://tools/plots/plot_edges.gd")
+const PlotLooks := preload("res://tools/plots/plot_looks.gd")
+const DICE := "res://tools/worldgen/town_dice.py"
 const TOWNS := "res://tools/worldgen/build_towns.py"
 const FIELDS := "res://tools/worldgen/build_fields.py"
 ## Prints of the world argv[2] how much is the town's and how high its grass may be at the places argv[3], and how much of it is sown.
@@ -64,6 +66,15 @@ here = {'at': [0, 0], 'radius': 50}
 print(json.dumps({'of': [[towns.is_of({'at': at}, here, one) for one in (None, plan)] for at in json.loads(sys.argv[3])], 'free': town_plan.kept_free(sys.argv[2] + '/no_towns')}))
 """
 
+## Prints the common land of the town in the folder argv[3], with the plots of argv[4], as plots.
+const COMMONS := """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import towns
+plan = towns.plan_of('hamlet', sys.argv[3], sys.argv[4])
+print(json.dumps({name: {**plot, 'house': 'none'} for name, _, plot in plan.commons() + ([plan.planks()] if plan.planks() else [])}, default=lambda one: one.tolist()))
+"""
+
 
 func before_all() -> void:
 	swells = 1.0
@@ -114,6 +125,35 @@ func _build_town(about: Dictionary) -> Array:
 	_write("plots/hobday.json", _plot())
 	_write("plots/show.json", _show())
 	return _run(TOWNS, ["--plots", _scratch("plots"), "--godot", OS.get_executable_path()])
+
+
+## All on the common land of the town [param about], or of the one that is in the file already: {the name of the piece: how each thing there looks, and where it is}.
+func _commons(about := {}) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(_scratch("dice_towns"))
+	DirAccess.make_dir_recursive_absolute(_scratch("dice_plots"))
+	if not about.is_empty():
+		_write("dice_towns/hamlet.json", about)
+	_write("dice_plots/hobday.json", _plot())
+	_write("dice_plots/show.json", _show())
+	var pieces := _ask(COMMONS, [_scratch("dice_towns"), _scratch("dice_plots")])
+	var found := {}
+	for name_: String in pieces:
+		var looks := PlotLooks.Looks.new()
+		var seen := PlotLooks.looks_of(pieces[name_], looks)
+		assert_false(seen.has("problem"), str(seen.get("problem", "")))
+		found[name_] = looks.seen.map(func(one: Dictionary) -> String: return str(one))
+	return found
+
+
+## The hamlet with a few things more, of which three are in the same square, and planks.
+func _busy_hamlet() -> Dictionary:
+	var town := _hamlet()
+	var at := Vector2(HAMLET.x, HAMLET.y)
+	town.things.append_array([{"thing": "barrel", "at": [at.x + 27, at.y - 15]}, {"thing": "bench", "at": [at.x + 31, at.y - 17], "bears": [{"thing": "basket", "at": [0.3, 0]}]}, {"thing": "tub", "at": [at.x - 199, at.y - 200]}])
+	town["edges"] = [{"kind": "wattle", "line": [[at.x + 21, at.y - 30], [at.x + 30, at.y - 31]], "gates": [{"at": [at.x + 25, at.y - 30.5], "kind": "wattle"}]}]
+	town["patches"] = [{"plant": "daisy", "at": [at.x + 27, at.y - 22], "size": 3}]
+	town["decks"] = [{"line": [[at.x - 199, at.y - 198], [at.x - 190, at.y - 199]], "wide": 1.8}]
+	return town
 
 
 func _run(tool: String, more: Array) -> Array:
@@ -197,6 +237,77 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	OS.execute("rm", PackedStringArray(["-rf", _scratch("world/fields")]))
 
 
+## What stands on the common land keeps its look when something comes to stand there (#607): in a square that had nothing, before all others, and in one that had some.
+func test_one_thing_more_on_the_common_land_changes_no_other() -> void:
+	if not _has_world():
+		return
+	var at := Vector2(HAMLET.x, HAMLET.y)
+	var before := _commons(_busy_hamlet())
+	assert_gt(before.size(), 4)
+	var town := _busy_hamlet()
+	town.things.push_front({"thing": "churn", "at": [at.x - 400, at.y - 400]})
+	var after := _commons(town)
+	assert_eq(after.size(), before.size() + 1)
+	for name_: String in before:
+		assert_eq(after.get(name_), before[name_], name_)
+
+	# One before all others of its kind, and a street and an edge, which are made before those.
+	town = _busy_hamlet()
+	town.things.push_front({"thing": "churn", "at": [at.x + 29, at.y - 19]})
+	town.edges.push_front({"kind": "rails", "line": [[at.x + 30, at.y - 35], [at.x + 40, at.y - 34]]})
+	town.streets.push_front({"id": "behind", "line": [[at.x + 22, at.y - 38], [at.x + 42, at.y - 37]], "width": 1.2, "surface": "trail"})
+	after = _commons(town)
+	var more := 0
+	for name_: String in after:
+		for one: String in before.get(name_, []):
+			assert_has(after[name_], one, name_)
+		more += after[name_].size() - before.get(name_, []).size()
+	assert_eq(more, 5, "the churn, the rails and the street, which is there in three pieces")
+
+	# And what goes takes nothing with it.
+	town = _busy_hamlet()
+	town.things.remove_at(0)
+	after = _commons(town)
+	var gone := []
+	for name_: String in before:
+		gone.append_array(before[name_].filter(func(one: String) -> bool: return not one in after[name_]))
+	assert_eq(gone.size(), 1)
+
+
+## What was done gets its dice in the file, which changes no look, and then it can be moved to another square too.
+func test_the_dice_of_a_town_get_in_its_file() -> void:
+	if not _has_world():
+		return
+	var before := _commons(_busy_hamlet())
+	var path := _scratch("dice_towns/hamlet.json")
+	var text := FileAccess.get_file_as_string(path)
+	var number := func() -> String:
+		var output := []
+		assert_eq(OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(DICE), "--number", "--only", "hamlet", "--towns", _scratch("dice_towns")]), output, true), 0, "".join(output))
+		return "".join(output)
+	assert_string_contains(number.call(), "hamlet: 10 got dice")
+	var written := FileAccess.get_file_as_string(path)
+	assert_eq(RegEx.create_from_string(", \"dice\": \\d+").sub(written, "", true), text, "the rest is as it was")
+	assert_eq(_commons(), before)
+	assert_string_contains(number.call(), "hamlet: 0 got dice")
+	assert_eq(FileAccess.get_file_as_string(path), written)
+
+	var town: Dictionary = JSON.parse_string(written)
+	var of := func(pieces: Dictionary) -> Array:
+		var found := []
+		for some: Array in pieces.values():
+			for one: String in some:
+				if "\"kind\": \"barrel\"" in one:
+					found.append(RegEx.create_from_string("\"at\": \\[[^\\]]*\\]").sub(one, ""))
+		return found
+	var barrel: Array = of.call(before)
+	assert_eq(barrel.size(), 1)
+	town.things[1].at = [HAMLET.x - 300, HAMLET.y - 300]
+	for one: Dictionary in town.things + town.edges + town.patches + town.decks + town.paths + [town.things[2].bears[0], town.edges[0].gates[0]]:
+		one.dice = int(one.dice)
+	assert_eq(of.call(_commons(town)), barrel)
+
+
 ## The land of a settlement is a circle, and a town isn't (#505): where its streets go its houses can stand.
 func test_a_house_is_of_the_town_whose_street_it_is_on() -> void:
 	if not _has_world():
@@ -265,6 +376,9 @@ func test_what_is_in_something_else_is_said() -> void:
 		[func(town: Dictionary) -> void: town.plots[0].at = [at.x - 14, at.y + 24], ["streets", "that of fair"]],
 		[func(town: Dictionary) -> void: town.plots[0].id = "hobday", ["hobday", "a house too"]],
 		[func(town: Dictionary) -> void: town.plots[0].plot = "nowhere", ["no plot nowhere"]],
+		[func(town: Dictionary) -> void: town.things[0].dice = 7, ["things/0", "a number from 1000"]],
+		[func(town: Dictionary) -> void: town.streets[0].dice = ["hamlet_common_0", 1, 0], ["the_lane", "each piece of the street"]],
+		[func(town: Dictionary) -> void: town.things = [town.things[0].merged({"dice": 4711}), {"thing": "barrel", "at": [at.x + 27, at.y - 15], "dice": 4711}], ["things/0 and things/1", "the same dice, 4711"]],
 	]:
 		var town := _hamlet()
 		wrong[0].call(town)

@@ -4,53 +4,53 @@
 	"town": "honeywell",
 	"age": 0.3,
 	"tidy": 0.55,
-	"land": {"around": [[-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.8, 8.5], [14.9, 2.5], [15.6, -4.0], [17.4, -9.2], [16.3, -14.2], [12.0, -17.6], [8.4, -20.6], [2.0, -19.4], [-5.0, -21.6], [-12.5, -22.8], [-18.6, -18.5], [-18.2, -9.0], [-17.6, 1.0], [-19.6, 8.0], [-17.2, 14.8], [-9.5, 15.4]], "grass": 0.6},
+	"land": {"around": [[-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.8, 8.5], [14.9, 2.5], [15.6, -4.0], [17.4, -9.2], [16.3, -14.2], [12.0, -17.6], [8.4, -20.6], [2.0, -19.4], [-5.0, -21.6], [-12.5, -22.8], [-18.6, -18.5], [-18.2, -9.0], [-17.6, 1.0], [-19.6, 8.0], [-17.2, 14.8], [-9.5, 15.4]], "grass": 0.6, "dice": [6, 0]},
 	"edge": [
 		{"kind": "pickets", "paint": "#7f9db3", "line": [[-18.4, 9.6], [-17.2, 14.8], [-9.5, 15.4], [-1.2, 14.8], [4.5, 15.9], [9.6, 15.2], [14.5, 14.6], [16.7, 9.2]], "gates": [
-			{"at": [-1.2, 14.8], "kind": "pickets", "wide": 1.4, "lantern": true},
-			{"at": [9.6, 15.2], "kind": "pickets", "wide": 1.6, "open": true}
-		]},
-		{"_comment": "For the geese, from one corner of the house to the other.", "kind": "pickets", "paint": "#7f9db3", "line": [[3.8, -15.8], [5.4, -19.0], [8.4, -20.6], [12.0, -17.6], [16.3, -14.2], [17.4, -9.2], [15.6, -4.6], [12.2, -3.4], [10.0, -2.8]], "gates": [{"at": [12.2, -3.4], "kind": "pickets", "wide": 1.3}]}
+			{"at": [-1.2, 14.8], "kind": "pickets", "wide": 1.4, "lantern": true, "dice": [41, 22049]},
+			{"at": [9.6, 15.2], "kind": "pickets", "wide": 1.6, "open": true, "dice": [43, 22049]}
+		], "dice": [7, 0]},
+		{"_comment": "For the geese, from one corner of the house to the other.", "kind": "pickets", "paint": "#7f9db3", "line": [[3.8, -15.8], [5.4, -19.0], [8.4, -20.6], [12.0, -17.6], [16.3, -14.2], [17.4, -9.2], [15.6, -4.6], [12.2, -3.4], [10.0, -2.8]], "gates": [{"at": [12.2, -3.4], "kind": "pickets", "wide": 1.3, "dice": [45, 22049]}], "dice": [11, 0]}
 	],
 	"paths": [
-		{"of": "gravel", "line": [[-1.2, 16.4], [-0.6, 11.6], [-1.7, 8.0], [-1.7, 5.0]], "wide": 1.4},
-		{"of": "worn", "line": [[9.6, 16.6], [10.2, 11.4], [7.6, 7.2], [6.0, 3.8]], "wide": 1.1},
-		{"of": "worn", "line": [[-1.4, 8.4], [2.4, 8.0], [5.6, 6.2]], "wide": 0.9},
-		{"of": "worn", "line": [[-1.8, 8.4], [-7.0, 7.7], [-12.2, 6.6], [-13.4, 0.6], [-12.2, -6.8], [-10.8, -12.0], [-5.4, -12.5]], "wide": 0.9},
-		{"of": "worn", "line": [[8.6, 8.2], [12.4, 4.6], [11.8, -1.6], [12.9, -7.4], [9.4, -13]], "wide": 1.0}
+		{"of": "gravel", "line": [[-1.2, 16.4], [-0.6, 11.6], [-1.7, 8.0], [-1.7, 5.0]], "wide": 1.4, "dice": [0, 0]},
+		{"of": "worn", "line": [[9.6, 16.6], [10.2, 11.4], [7.6, 7.2], [6.0, 3.8]], "wide": 1.1, "dice": [1, 0]},
+		{"of": "worn", "line": [[-1.4, 8.4], [2.4, 8.0], [5.6, 6.2]], "wide": 0.9, "dice": [2, 0]},
+		{"of": "worn", "line": [[-1.8, 8.4], [-7.0, 7.7], [-12.2, 6.6], [-13.4, 0.6], [-12.2, -6.8], [-10.8, -12.0], [-5.4, -12.5]], "wide": 0.9, "dice": [3, 0]},
+		{"of": "worn", "line": [[8.6, 8.2], [12.4, 4.6], [11.8, -1.6], [12.9, -7.4], [9.4, -13]], "wide": 1.0, "dice": [4, 0]}
 	],
 	"ground": [
-		{"of": "worn", "around": [[5.4, -8.4], [10.4, -7.2], [15.4, -9.8], [15.0, -13.4], [10.4, -16.2], [6.2, -14.4]], "much": 0.72, "soft": 1.1},
-		{"of": "mud", "at": [9.8, -14.6], "size": [3.6, 2.2], "turn": 20, "soft": 0.6}
+		{"of": "worn", "around": [[5.4, -8.4], [10.4, -7.2], [15.4, -9.8], [15.0, -13.4], [10.4, -16.2], [6.2, -14.4]], "much": 0.72, "soft": 1.1, "dice": [5, 0]},
+		{"of": "mud", "at": [9.8, -14.6], "size": [3.6, 2.2], "turn": 20, "soft": 0.6, "dice": [6, 0]}
 	],
 	"things": [
-		{"thing": "goose_house", "at": [8.7, -17.2], "faces": 24},
-		{"thing": "trough", "at": [14.2, -12.2], "faces": 52, "how": {"of": "wood", "long": 1.4}},
-		{"thing": "tie_rail", "at": [13.0, 12.6], "faces": 78, "how": {"long": 3.0}},
-		{"thing": "tie_rail", "at": [14.4, 8.4], "faces": 104, "how": {"long": 2.2}},
-		{"thing": "slipper_rack", "at": [1.6, 4.35], "faces": 0, "how": {"pairs": 8}},
-		{"thing": "washing", "at": [10.9, -4.4], "faces": 80, "how": {"hangs": ["sheet", "pillow", "pillow:0.9", "sheet:0.8", "towel", "sheet:1.1", "cloth", "pillow"], "long": 6.6}},
-		{"thing": "washing", "at": [6.0, -8.2], "faces": 97, "how": {"hangs": ["shift", "stocking", "stocking", "sheet:0.95", "apron", "pillow", "shirt", "cloth"], "long": 5.0}},
-		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "hand": "child", "list": true, "letters": 0.05}},
-		{"thing": "bench", "at": [3.8, 12.2], "faces": -8, "how": {"of": "backed", "long": 2.0}},
-		{"thing": "bench", "at": [-4.6, 5.0], "faces": 3, "how": {"of": "plank", "long": 1.6}},
-		{"thing": "basket", "at": [-3.3, 5.3], "how": {"holds": "apples"}},
-		{"thing": "barrel", "at": [-8.4, 4.9], "how": {"open": true, "holds": "water"}},
-		{"thing": "watering_can", "at": [-5.6, 9.0], "faces": 40},
-		{"thing": "spade", "at": [-13.6, 12.6], "faces": 200},
-		{"thing": "firewood", "at": [-8.2, -9.6], "faces": 174, "how": {"long": 3.2, "high": 1.3}},
-		{"thing": "basket", "at": [6.0, -15.6], "how": {"holds": "eggs", "wide": 0.36}}
+		{"thing": "goose_house", "at": [8.7, -17.2], "faces": 24, "dice": [22, 4089]},
+		{"thing": "trough", "at": [14.2, -12.2], "faces": 52, "how": {"of": "wood", "long": 1.4}, "dice": [23, 4096]},
+		{"thing": "tie_rail", "at": [13.0, 12.6], "faces": 78, "how": {"long": 3.0}, "dice": [24, 4103]},
+		{"thing": "tie_rail", "at": [14.4, 8.4], "faces": 104, "how": {"long": 2.2}, "dice": [25, 4110]},
+		{"thing": "slipper_rack", "at": [1.6, 4.35], "faces": 0, "how": {"pairs": 8}, "dice": [26, 4117]},
+		{"thing": "washing", "at": [10.9, -4.4], "faces": 80, "how": {"hangs": ["sheet", "pillow", "pillow:0.9", "sheet:0.8", "towel", "sheet:1.1", "cloth", "pillow"], "long": 6.6}, "dice": [27, 4124]},
+		{"thing": "washing", "at": [6.0, -8.2], "faces": 97, "how": {"hangs": ["shift", "stocking", "stocking", "sheet:0.95", "apron", "pillow", "shirt", "cloth"], "long": 5.0}, "dice": [28, 4131]},
+		{"thing": "slate", "at": [8.4, 4.8], "faces": 14, "how": {"text": "7 + 5 = 12\n8 x 3 = 24\n3 geese\nx 4 eggs\n= 12\n(supper)", "hand": "child", "list": true, "letters": 0.05}, "dice": [29, 4138]},
+		{"thing": "bench", "at": [3.8, 12.2], "faces": -8, "how": {"of": "backed", "long": 2.0}, "dice": [30, 4145]},
+		{"thing": "bench", "at": [-4.6, 5.0], "faces": 3, "how": {"of": "plank", "long": 1.6}, "dice": [31, 4152]},
+		{"thing": "basket", "at": [-3.3, 5.3], "how": {"holds": "apples"}, "dice": [32, 4159]},
+		{"thing": "barrel", "at": [-8.4, 4.9], "how": {"open": true, "holds": "water"}, "dice": [33, 4166]},
+		{"thing": "watering_can", "at": [-5.6, 9.0], "faces": 40, "dice": [34, 4173]},
+		{"thing": "spade", "at": [-13.6, 12.6], "faces": 200, "dice": [35, 4180]},
+		{"thing": "firewood", "at": [-8.2, -9.6], "faces": 174, "how": {"long": 3.2, "high": 1.3}, "dice": [36, 4187]},
+		{"thing": "basket", "at": [6.0, -15.6], "how": {"holds": "eggs", "wide": 0.36}, "dice": [37, 4194]}
 	],
 	"beds": [
-		{"line": [[-14.6, 11.6], [-10.0, 12.4], [-4.8, 11.4]], "wide": [2.6, 4.4, 2.8], "rim": "wattle", "rows": [{"plant": "beans", "gap": 0.34}, {"plant": "beans", "gap": 0.34}, {"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}]},
-		{"line": [[-15.6, 5.8], [-15.9, 1.4], [-15.4, -3.4]], "wide": [1.4, 2.1, 1.3], "rim": "wattle", "rows": [{"plant": "marrow", "gap": 0.9, "sown": true}]},
-		{"line": [[-14.6, -9.4], [-15.6, -13.8], [-14.0, -18.4]], "wide": [2.0, 3.5, 2.4], "rim": "wattle", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "beans", "gap": 0.34}]},
-		{"line": [[-9.2, -14.4], [-7.6, -16.6], [-8.4, -19.8]], "wide": [2.6, 4.3, 2.6], "rim": "wattle", "rows": [{"plant": "strawberry", "gap": 0.34, "sown": true}, {"plant": "strawberry", "gap": 0.36}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}, {"plant": "chives", "gap": 0.3}]}
+		{"line": [[-14.6, 11.6], [-10.0, 12.4], [-4.8, 11.4]], "wide": [2.6, 4.4, 2.8], "rim": "wattle", "rows": [{"plant": "beans", "gap": 0.34}, {"plant": "beans", "gap": 0.34}, {"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}], "dice": [14, 0]},
+		{"line": [[-15.6, 5.8], [-15.9, 1.4], [-15.4, -3.4]], "wide": [1.4, 2.1, 1.3], "rim": "wattle", "rows": [{"plant": "marrow", "gap": 0.9, "sown": true}], "dice": [16, 1823]},
+		{"line": [[-14.6, -9.4], [-15.6, -13.8], [-14.0, -18.4]], "wide": [2.0, 3.5, 2.4], "rim": "wattle", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "beans", "gap": 0.34}], "dice": [18, 2091]},
+		{"line": [[-9.2, -14.4], [-7.6, -16.6], [-8.4, -19.8]], "wide": [2.6, 4.3, 2.6], "rim": "wattle", "rows": [{"plant": "strawberry", "gap": 0.34, "sown": true}, {"plant": "strawberry", "gap": 0.36}, {"plant": "leek", "gap": 0.2}, {"plant": "onion", "gap": 0.2}, {"plant": "chives", "gap": 0.3}], "dice": [20, 2901]}
 	],
 	"patches": [
-		{"plant": "daisy", "at": [3.6, 11.0], "size": [8, 7], "gap": 0.55, "grass": 0.6},
-		{"at": [8, 0], "size": [17, 32], "gap": 1, "grass": 0.6},
-		{"plant": "scabious", "line": [[-17.9, 6.4], [-16.9, 0.4], [-17.2, -8.8], [-17.6, -17.6], [-12.6, -21.6]], "wide": 1.4, "gap": 0.55}
+		{"plant": "daisy", "at": [3.6, 11.0], "size": [8, 7], "gap": 0.55, "grass": 0.6, "dice": [38, 4201]},
+		{"at": [8, 0], "size": [17, 32], "gap": 1, "grass": 0.6, "dice": [39, 11027]},
+		{"plant": "scabious", "line": [[-17.9, 6.4], [-16.9, 0.4], [-17.2, -8.8], [-17.6, -17.6], [-12.6, -21.6]], "wide": 1.4, "gap": 0.55, "dice": [39, 11027]}
 	],
 	"trees": [
 		{"tree": "apple", "at": [-0.7, -19.3], "size": 0.62, "turn": 320},

@@ -799,8 +799,9 @@ get on.
   is about 6 cm behind the ladder at that height: in the ladder's own space it goes from `z = -lean - 0.06` to `z = -lean + 0.94`. Nearer, and the poles stand in the floor.
 - **Keep free**: 0.9 m of floor behind the top and 0.8 m before the foot. A rail round the hole stays open at the far edge.
 - **With its own look**: with `material` it gets another wood. A scene with a light of its own, such as a house, sets `shows = false` and builds the mesh itself with
-  `LadderShape.build(ladder)`. It has UVs (0.9 m to the whole texture), normals and tangents, and no colours.
-- **It stops who walks into it**, on physics layer 2 ("ladders"), which bodies collide with and the camera does not.
+  `LadderShape.build(ladder)`, or piece by piece with `LadderShape.pieces(ladder)`, as [a house](houses.md#a-ladder-that-one-climbs) does. It has UVs (0.9 m to the whole texture), normals and tangents, and no colours.
+- **It stops who walks into it**, on physics layer 2 ("ladders"), which bodies collide with and the camera does not. Put the rail round a small hole on that layer too: on layer 1 it holds the camera in the climber's
+  eyes. Where such a rail is between them, the camera comes in right behind the climber (#585).
 - **Cost** (RTX 5070 Laptop, 2027-01-02, one ladder on the test ground): 0.01 ms of the graphics card on Medium at 1920 x 1080, 0.04 to 0.1 ms with the owner's effects at
   2560 x 1440. Whoever climbs costs 0.05 ms of processor time a frame; nobody else pays for it.
 

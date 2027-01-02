@@ -6,52 +6,52 @@
 	"tidy": 0.85,
 	"paint": "#e4e0d2",
 	"gravel": "#c9b48c",
-	"land": {"around": [[-4.9, 9.0], [1, 9.5], [7.4, 8.9], [12.9, 8.1], [14.6, 3.4], [14.9, -4], [15.2, -10.4], [10.9, -16.1], [3.8, -18.5], [-4.4, -17.4], [-9.3, -12.9], [-9.9, -6.4], [-8.6, 0.4], [-7.8, 6.2]], "grass": 0.9},
+	"land": {"around": [[-4.9, 9.0], [1, 9.5], [7.4, 8.9], [12.9, 8.1], [14.6, 3.4], [14.9, -4], [15.2, -10.4], [10.9, -16.1], [3.8, -18.5], [-4.4, -17.4], [-9.3, -12.9], [-9.9, -6.4], [-8.6, 0.4], [-7.8, 6.2]], "grass": 0.9, "dice": [3, 0]},
 	"paths": [
-		{"of": "gravel", "line": [[-1.0, 11.6], [-0.7, 8.6], [-1.3, 5.9], [-1.0, 3.2]], "wide": 1.9},
-		{"of": "worn", "line": [[-9.2, 12.6], [-7.2, 8.0], [-6.5, 2.0], [-7.3, -4.3], [-5.2, -8.6], [-0.7, -8.8], [-0.7, -6.9]], "wide": 1.5},
-		{"of": "worn", "line": [[-0.7, -8.6], [3.5, -10.3], [6.2, -12.4]], "wide": 1.3}
+		{"of": "gravel", "line": [[-1.0, 11.6], [-0.7, 8.6], [-1.3, 5.9], [-1.0, 3.2]], "wide": 1.9, "dice": [0, 0]},
+		{"of": "worn", "line": [[-9.2, 12.6], [-7.2, 8.0], [-6.5, 2.0], [-7.3, -4.3], [-5.2, -8.6], [-0.7, -8.8], [-0.7, -6.9]], "wide": 1.5, "dice": [1, 0]},
+		{"of": "worn", "line": [[-0.7, -8.6], [3.5, -10.3], [6.2, -12.4]], "wide": 1.3, "dice": [2, 0]}
 	],
 	"ground": [
-		{"_comment": "Where he lets them walk round, always with the better side to the buyer.", "of": "worn", "at": [3.4, -11.2], "size": [15.4, 8.2], "turn": -9, "round": true, "wild": 1.2, "soft": 1.3, "much": 0.8},
-		{"of": "mud", "at": [-5.7, -11.6], "size": [3.6, 2.6], "turn": 20, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.7},
-		{"of": "straw", "at": [0.9, -8.2], "size": [3.2, 2.0], "turn": 8, "round": true, "wild": 0.7, "soft": 0.8, "much": 0.5}
+		{"_comment": "Where he lets them walk round, always with the better side to the buyer.", "of": "worn", "at": [3.4, -11.2], "size": [15.4, 8.2], "turn": -9, "round": true, "wild": 1.2, "soft": 1.3, "much": 0.8, "dice": [3, 0]},
+		{"of": "mud", "at": [-5.7, -11.6], "size": [3.6, 2.6], "turn": 20, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.7, "dice": [3, 0]},
+		{"of": "straw", "at": [0.9, -8.2], "size": [3.2, 2.0], "turn": 8, "round": true, "wild": 0.7, "soft": 0.8, "much": 0.5, "dice": [3, 0]}
 	],
 	"edge": [
-		{"_comment": "As far as the corner, and no further.", "kind": "railings", "high": 1.05, "wall": 0.0, "paint": "#e9e6da", "line": [[-5.1, 4.6], [-5.3, 7.7], [-3.6, 8.9], [-1.0, 9.1], [3.1, 9.0], [7.7, 8.3], [12.3, 7.6], [13.7, 5.9], [13.5, 3.6]], "gates": [{"at": [-1.0, 9.1], "kind": "iron", "wide": 1.7, "high": 1.1, "open": true}]},
-		{"_comment": "What keeps in a horse that wants to go home: this was the rail of somebody,", "kind": "rails", "chewed": true, "rails": 3, "line": [[-3.7, -3.1], [-5.6, -3.8], [-8.6, -4.9], [-9.5, -8.1], [-8.9, -12.3]], "gates": [{"at": [-7.3, -4.4], "kind": "bars", "wide": 1.9, "high": 1.2, "open": true}]},
-		{"_comment": "this was a floor,", "kind": "boards", "high": 1.25, "line": [[-8.9, -12.3], [-6.9, -15.0], [-4.1, -16.9]]},
-		{"_comment": "these were doors, and one of them was his own,", "kind": "leaning", "high": 1.15, "line": [[-4.1, -16.9], [0.3, -18.0], [3.9, -18.0]]},
-		{"_comment": "this he had from a man who needed it back,", "kind": "wattle", "high": 1.15, "line": [[3.9, -18.0], [7.5, -17.1], [10.5, -15.7]]},
-		{"_comment": "and where the rope is he stands himself.", "kind": "rope", "high": 1.05, "line": [[10.5, -15.7], [13.7, -12.3], [14.6, -8.4]]},
-		{"kind": "hawthorn", "high": 1.7, "thick": 1.1, "line": [[14.6, -8.4], [14.2, -4.9], [13.7, -2.2]]}
+		{"_comment": "As far as the corner, and no further.", "kind": "railings", "high": 1.05, "wall": 0.0, "paint": "#e9e6da", "line": [[-5.1, 4.6], [-5.3, 7.7], [-3.6, 8.9], [-1.0, 9.1], [3.1, 9.0], [7.7, 8.3], [12.3, 7.6], [13.7, 5.9], [13.5, 3.6]], "gates": [{"at": [-1.0, 9.1], "kind": "iron", "wide": 1.7, "high": 1.1, "open": true, "dice": [42, 5091]}], "dice": [4, 0]},
+		{"_comment": "What keeps in a horse that wants to go home: this was the rail of somebody,", "kind": "rails", "chewed": true, "rails": 3, "line": [[-3.7, -3.1], [-5.6, -3.8], [-8.6, -4.9], [-9.5, -8.1], [-8.9, -12.3]], "gates": [{"at": [-7.3, -4.4], "kind": "bars", "wide": 1.9, "high": 1.2, "open": true, "dice": [44, 5091]}], "dice": [7, 0]},
+		{"_comment": "this was a floor,", "kind": "boards", "high": 1.25, "line": [[-8.9, -12.3], [-6.9, -15.0], [-4.1, -16.9]], "dice": [10, 0]},
+		{"_comment": "these were doors, and one of them was his own,", "kind": "leaning", "high": 1.15, "line": [[-4.1, -16.9], [0.3, -18.0], [3.9, -18.0]], "dice": [12, 0]},
+		{"_comment": "this he had from a man who needed it back,", "kind": "wattle", "high": 1.15, "line": [[3.9, -18.0], [7.5, -17.1], [10.5, -15.7]], "dice": [14, 0]},
+		{"_comment": "and where the rope is he stands himself.", "kind": "rope", "high": 1.05, "line": [[10.5, -15.7], [13.7, -12.3], [14.6, -8.4]], "dice": [16, 0]},
+		{"kind": "hawthorn", "high": 1.7, "thick": 1.1, "line": [[14.6, -8.4], [14.2, -4.9], [13.7, -2.2]], "dice": [18, 0]}
 	],
 	"things": [
-		{"_comment": "The real one. It is ill, and is turned each week so that it is so on the other side.", "thing": "bay_tub", "at": [-2.25, 4.25], "faces": 10, "how": {"real": true}},
-		{"_comment": "The other one. It has never lost a leaf.", "thing": "bay_tub", "at": [0.35, 4.4], "faces": -4, "how": {"real": false}},
-		{"_comment": "Before the window of the parlour, in case somebody takes that for the better door.", "thing": "doorstep", "at": [5.7, 3.95], "faces": 2, "how": {"long": 1.4}},
-		{"_comment": "He says so himself, and it is true.", "thing": "dye_trough", "at": [-4.6, -14.1], "faces": 24, "how": {"says": "NOT FOR DRINKING", "letters": 0.085, "long": 2.2}},
-		{"thing": "walnut_shells", "at": [-2.1, -14.9], "faces": 12, "how": {"wide": 1.3}},
-		{"_comment": "Walnut shells. The Hall believes that they like cake.", "thing": "sacks", "at": [-0.1, -16.3], "faces": 8, "how": {"count": 5}},
-		{"_comment": "What they are boiled in.", "thing": "copper", "at": [-6.9, -9.8], "faces": 40, "how": {"holds": "walnut"}},
-		{"_comment": "What takes four years off. The ladder is for the ears.", "thing": "tooth_board", "at": [2.6, -15.4], "faces": -6},
-		{"_comment": "With the front feet at the high end. He asks the buyer to stand where the ground is lowest.", "thing": "ramp", "at": [7.6, -11.4], "faces": -158, "how": {"long": 3.1, "rises": 0.42}},
-		{"thing": "tie_rail", "at": [4.4, -6.6], "faces": 6, "how": {"long": 2.3}},
-		{"thing": "bucket", "at": [3.0, -5.7], "faces": 0, "how": {"holds": "water"}},
-		{"thing": "bales", "at": [11.4, -6.4], "faces": -70},
-		{"thing": "dung_heap", "at": [-7.0, -7.2], "faces": 80},
-		{"thing": "fork", "at": [-6.0, -8.0], "faces": 30},
-		{"thing": "lantern_post", "at": [-3.3, 7.6], "faces": 170, "how": {"high": 2.2}},
-		{"thing": "mounting_block", "at": [8.2, 7.0], "faces": 186}
+		{"_comment": "The real one. It is ill, and is turned each week so that it is so on the other side.", "thing": "bay_tub", "at": [-2.25, 4.25], "faces": 10, "how": {"real": true}, "dice": [22, 69]},
+		{"_comment": "The other one. It has never lost a leaf.", "thing": "bay_tub", "at": [0.35, 4.4], "faces": -4, "how": {"real": false}, "dice": [23, 76]},
+		{"_comment": "Before the window of the parlour, in case somebody takes that for the better door.", "thing": "doorstep", "at": [5.7, 3.95], "faces": 2, "how": {"long": 1.4}, "dice": [24, 83]},
+		{"_comment": "He says so himself, and it is true.", "thing": "dye_trough", "at": [-4.6, -14.1], "faces": 24, "how": {"says": "NOT FOR DRINKING", "letters": 0.085, "long": 2.2}, "dice": [25, 90]},
+		{"thing": "walnut_shells", "at": [-2.1, -14.9], "faces": 12, "how": {"wide": 1.3}, "dice": [26, 97]},
+		{"_comment": "Walnut shells. The Hall believes that they like cake.", "thing": "sacks", "at": [-0.1, -16.3], "faces": 8, "how": {"count": 5}, "dice": [27, 104]},
+		{"_comment": "What they are boiled in.", "thing": "copper", "at": [-6.9, -9.8], "faces": 40, "how": {"holds": "walnut"}, "dice": [28, 111]},
+		{"_comment": "What takes four years off. The ladder is for the ears.", "thing": "tooth_board", "at": [2.6, -15.4], "faces": -6, "dice": [29, 118]},
+		{"_comment": "With the front feet at the high end. He asks the buyer to stand where the ground is lowest.", "thing": "ramp", "at": [7.6, -11.4], "faces": -158, "how": {"long": 3.1, "rises": 0.42}, "dice": [30, 125]},
+		{"thing": "tie_rail", "at": [4.4, -6.6], "faces": 6, "how": {"long": 2.3}, "dice": [31, 132]},
+		{"thing": "bucket", "at": [3.0, -5.7], "faces": 0, "how": {"holds": "water"}, "dice": [32, 139]},
+		{"thing": "bales", "at": [11.4, -6.4], "faces": -70, "dice": [33, 146]},
+		{"thing": "dung_heap", "at": [-7.0, -7.2], "faces": 80, "dice": [34, 153]},
+		{"thing": "fork", "at": [-6.0, -8.0], "faces": 30, "dice": [35, 160]},
+		{"thing": "lantern_post", "at": [-3.3, 7.6], "faces": 170, "how": {"high": 2.2}, "dice": [36, 167]},
+		{"thing": "mounting_block", "at": [8.2, 7.0], "faces": 186, "dice": [37, 174]}
 	],
 	"beds": [
-		{"line": [[2.4, 4.35], [4.4, 4.5]], "wide": [0.7, 0.85], "rim": "stones", "rows": [{"plant": "thyme", "gap": 0.3}], "weeds": 0.05}
+		{"line": [[2.4, 4.35], [4.4, 4.5]], "wide": [0.7, 0.85], "rim": "stones", "rows": [{"plant": "thyme", "gap": 0.3}], "weeds": 0.05, "dice": [20, 0]}
 	],
 	"patches": [
-		{"plant": "nettle", "at": [12.3, -4.1], "size": [2.0, 1.6], "gap": 0.45, "strays": 0.4},
-		{"plant": "nettle", "at": [8.6, -15.4], "size": [3.2, 1.2], "gap": 0.5, "strays": 0.5},
-		{"plant": "clover", "at": [10.7, 5.6], "size": [3.0, 1.8], "gap": 0.4, "strays": 0.5},
-		{"plant": "thistle", "at": [11.6, -12.4], "size": [2.0, 1.8], "gap": 0.8, "strays": 0.5}
+		{"plant": "nettle", "at": [12.3, -4.1], "size": [2.0, 1.6], "gap": 0.45, "strays": 0.4, "dice": [38, 181]},
+		{"plant": "nettle", "at": [8.6, -15.4], "size": [3.2, 1.2], "gap": 0.5, "strays": 0.5, "dice": [39, 1315]},
+		{"plant": "clover", "at": [10.7, 5.6], "size": [3.0, 1.8], "gap": 0.4, "strays": 0.5, "dice": [40, 2621]},
+		{"plant": "thistle", "at": [11.6, -12.4], "size": [2.0, 1.8], "gap": 0.8, "strays": 0.5, "dice": [41, 4679]}
 	],
 	"trees": [
 		{"tree": "elder", "at": [9.3, -5.6], "size": 0.9, "turn": 40},

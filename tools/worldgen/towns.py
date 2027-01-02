@@ -58,8 +58,8 @@ def read_settings(folder=SETTINGS, layout=None):
         town_plan.check(name, about)
         for one in houses:
             what = f"{name}: {one.get('house', 'a house without a name') if isinstance(one, dict) else one}"
-            if not isinstance(one, dict) or set(one) - {"id", "over", "sunk", "on"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
-                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", be \"over\" the water, \"sunk\" into the land or \"on\" a piece of \"free\" land, and nothing else")
+            if not isinstance(one, dict) or set(one) - {"id", "over", "sunk", "on", "dice"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
+                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", be \"over\" the water, \"sunk\" into the land or \"on\" a piece of \"free\" land, and have the \"dice\" of what goes to its gate, and nothing else")
             if not (isinstance(one["at"], list) and len(one["at"]) == 2 and all(isinstance(v, (int, float)) for v in [*one["at"], one["faces"]])):
                 raise SettingsError(f"{what}: \"at\" is x and z, and \"faces\" the degrees from north over east that its front looks")
             if "over" in one and not (isinstance(one["over"], (int, float)) and 0.2 <= one["over"] <= 4.0):

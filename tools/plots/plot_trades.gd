@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_town.gd"
+extends "res://tools/plots/plot_sheds.gd"
 ## What the trades along a road have in their yards (#569; docs/design/plots.md, "The trades along a road"): a wheelwright, a horse doctor, a mason with his lime, a schoolteacher, and clockmakers who are half as tall.
 ##
 ## The things are things as all others (THINGS in plot_things.gd names them too).

@@ -4,8 +4,10 @@ extends SceneTree
 ##
 ##     godot --headless -s tools/plots/check_plots.gd                              # all
 ##     godot --headless -s tools/plots/check_plots.gd -- --only brindle --slope 8  # one, on steeper land
+##     godot --headless -s tools/plots/check_plots.gd -- --number                 # first writes dice for what has none yet, which changes no look
 
 const PlotBuilder := preload("res://tools/plots/plot_builder.gd")
+const PlotDice := preload("res://tools/plots/plot_dice.gd")
 const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
 const HousePlan := preload("res://tools/houses/house_plan.gd")
@@ -39,7 +41,9 @@ const RIGHT := 5.0
 func _init() -> void:
 	var only := PackedStringArray()
 	var slope := 6.0
-	var arguments := OS.get_cmdline_user_args()
+	var arguments := Array(OS.get_cmdline_user_args())
+	var gives_numbers := "--number" in arguments
+	arguments.erase("--number")
 	for i in range(0, arguments.size() - 1, 2):
 		if arguments[i] == "--only":
 			only.append(arguments[i + 1])
@@ -47,12 +51,28 @@ func _init() -> void:
 			slope = arguments[i + 1].to_float()
 	var is_wrong := false
 	for id in only if not only.is_empty() else PlotBuilder.all_of():
-		var found := measure(PlotBuilder.read(id), slope)
+		if gives_numbers:
+			print("%s: %d got dice" % [id, number(PlotBuilder.DATA % id)])
+		var plot := PlotBuilder.read(id)
+		var found := measure(plot, slope)
+		found[1].append_array(PlotDice.wrong_in(plot))
 		print("%s: %s" % [id, found[0]])
 		for problem: String in found[1]:
 			print("    ", problem)
 			is_wrong = true
 	quit(1 if is_wrong else 0)
+
+
+## Gives all in the plot of the file [param path] that has no dice the ones that it is built with without them, and returns how many that are.
+static func number(path: String) -> int:
+	var text := FileAccess.get_file_as_string(path)
+	var plot: Variant = JSON.parse_string(text)
+	if not plot is Dictionary:
+		return 0
+	var dice := PlotDice.missing_in(plot)
+	if not dice.is_empty():
+		FileAccess.open(path, FileAccess.WRITE).store_string(PlotDice.written_in(text, dice))
+	return dice.size()
 
 
 ## [what it costs, what is wrong] of [param plot], on land that falls [param slope] degrees to the front and the right.

@@ -1,12 +1,16 @@
 extends RefCounted
 ## The stairs in a house (#492, #494; docs/design/houses.md, "Stairs and hearths"). All are walked in the same way: a flight along a wall or free of it, closed below, with a rail on the side of the room
-## and one round the hole over it. What is under it, its rail and its steps differ from house to house (HousePlan.STAIR_SIDES, RAILS and STAIR_STEPS).
+## and one round the hole over it. What is under it, its rail and its steps differ from house to house (HousePlan.STAIR_SIDES, RAILS and STAIR_STEPS). Where a house says so there is a ladder instead
+## that one climbs (#585): a [Ladder], of the same wood as the rest.
 ##
 ## It builds with what the HouseShape that it is given has.
 
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const UP := Vector3.UP
+## How many times the rope goes round a pole of a ladder where it is tied to the edge of the floor, and how far below that: metres.
+const TIED := 3
+const TIED_AT := 0.13
 ## How high the rail of a stair and of its well is.
 const RAIL := 0.95
 ## A baluster that was turned: its (radius, height), as a share of how high it is.
@@ -34,6 +38,14 @@ func _astray(most: float) -> float:
 ## A flight, with its rail and that of its well.
 func build(stair: HousePlan.Stair) -> void:
 	skin.hand = stair.to.hand if stair.to.floor_number > 0 else stair.from.hand
+	if stair.is_ladder():
+		_draw_ladder(stair)
+		# What is solid of its rail stops who walks there, but no camera: behind who comes up through so small a hole it would.
+		var before := skin.solid.size()
+		_build_well_rail(stair)
+		shape.ladder_rails[stair] = skin.solid.slice(before)
+		skin.solid.resize(before)
+		return
 	var rect := stair.rect
 	var steps := stair.steps()
 	var tread_deep := stair.tread()
@@ -100,13 +112,19 @@ func build(stair: HousePlan.Stair) -> void:
 		skin.wall("inside/boards", foot + UP * y + way * last, across, way, Vector2(minf(closed, front), maxf(closed, front)), 0.0, func(_s: float) -> float: return top - HousePlan.BOARDS)
 	for side: Array in [[front, open]] + ([[closed, -open]] if stair.is_free else []):
 		_build_stair_rail(stair, place, side[0], side[1], way, last)
-	# Round the well upstairs.
+	_build_well_rail(stair)
+
+
+## Round the well upstairs, but where one comes up.
+func _build_well_rail(stair: HousePlan.Stair) -> void:
+	var open := Vector3(stair.open.x, 0.0, stair.open.y)
 	var above := stair.to.y
 	for side: String in ["front", "back", "right", "left"]:
 		var looks: Vector2 = HousePlan.WAYS[side]
 		# A well that is wider than its stair is open beside the last step too.
 		var is_beside := looks == stair.way and _beside(stair) > 0.3 and not stair.is_free
-		if looks == stair.way and not is_beside or (looks == -stair.open and not stair.is_free):
+		# A ladder can stand along a wall of the room below only.
+		if looks == stair.way and not is_beside or (looks == -stair.open and not stair.is_free and not stair.is_ladder()):
 			continue
 		var how: Array = shape._wall_of(stair.well, side)
 		var into: Vector3 = how[2]
@@ -130,6 +148,68 @@ func build(stair: HousePlan.Stair) -> void:
 				a -= (how[1] as Vector3) * 0.06
 				b -= (how[1] as Vector3) * from_wall
 		shape.build_railing(a, b, into, "inside/timber", stair.rail)
+
+
+## The ladder of [param stair], where it stands in the house: at right angles to the edge of the floor that it leans on, however crooked that is. It shows nothing of its own (see [method _draw_ladder]),
+## and it is for the caller to free.
+func ladder_of(stair: HousePlan.Stair) -> Ladder:
+	var ladder := Ladder.new()
+	for what: String in HousePlan.LADDER:
+		ladder.set(what, plan.ladder(HousePlan.LADDER[what], HousePlan.SMALL_LADDER[what]))
+	ladder.shows = false
+	ladder.variant = absi(hash([stair.from.id, stair.to.id])) % 10000
+	var edge := HousePlan._beyond(stair.well, stair.way, 0.0)
+	var a := skin.bend(Vector3(edge.position.x, stair.to.y, edge.position.y))
+	var b := skin.bend(Vector3(edge.end.x, stair.to.y, edge.end.y))
+	var way := Vector3(stair.way.x, 0.0, stair.way.y)
+	var ahead := UP.cross(Vector3(b.x - a.x, 0.0, b.z - a.z)).normalized()
+	ahead *= signf(ahead.dot(way))
+	var stands := ladder.lean + plan.ladder(HousePlan.LADDER_OFF, HousePlan.LADDER_OFF)
+	var on_plan := edge.get_center() - stair.way * stands
+	var foot := (a + b) / 2.0 - ahead * stands
+	foot.y = skin.bend(Vector3(on_plan.x, stair.from.y, on_plan.y)).y
+	ladder.height = (a.y + b.y) / 2.0 - foot.y
+	ladder.transform = Transform3D(Basis(UP.cross(-ahead), UP, -ahead), foot)
+	return ladder
+
+
+## What one sees of it: each pole and each rung is a piece of wood of its own, pale and smooth where hands and feet go, and it is tied to the beam at the edge of the floor.
+func _draw_ladder(stair: HousePlan.Stair) -> void:
+	var ladder := ladder_of(stair)
+	var on := skin.surface("inside/timber")
+	var number := 0
+	for arrays: Array in LadderShape.pieces(ladder):
+		var own := skin.piece()
+		var corners := PackedInt32Array()
+		for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			var at: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+			var aside := absf(at.x) / (ladder.width * 0.5)
+			var high := at.y / ladder.height
+			# One holds the poles from where one gets on up to over the floor above, and steps on the middle of a rung.
+			var worn := smoothstep(0.2, 0.4, high) if number < 2 else 1.0 - smoothstep(0.45, 0.85, aside)
+			var dirt := 0.5 * (1.0 - smoothstep(0.0, 0.06, high)) if number < 2 else 0.35 * smoothstep(0.7, 0.9, aside)
+			var tangent := Vector3(arrays[Mesh.ARRAY_TANGENT][i * 4], arrays[Mesh.ARRAY_TANGENT][i * 4 + 1], arrays[Mesh.ARRAY_TANGENT][i * 4 + 2])
+			corners.append(on.add(ladder.transform * at, ladder.transform.basis * (arrays[Mesh.ARRAY_NORMAL][i] as Vector3), ladder.transform.basis * tangent,
+					(arrays[Mesh.ARRAY_TEX_UV][i] as Vector2) * LadderShape.TILE / HouseSkin.TILES.timber, 0.0, Vector2(minf(own.x + 0.35 * worn, 1.0), own.y), dirt))
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			on.indices.append(corners[i])
+		number += 1
+	var pole := (ladder.point(1.0, 0.0) - ladder.point(0.0, 0.0)).normalized()
+	for side: float in [-1.0, 1.0]:
+		for turn in TIED:
+			var around := PackedVector3Array()
+			var low := TIED_AT + 0.026 * turn + _astray(0.005)
+			var leans := _astray(0.012)
+			for i in 11:
+				var angle := TAU * i / 10.0
+				# Round the pole, and through a hole in the beam.
+				var off := Vector3(cos(angle) * (ladder.thick + 0.014), 0.0, sin(angle) * (ladder.thick + 0.014))
+				if off.z < 0.0:
+					off.z *= 3.2
+				var at := ladder.point((ladder.height - low) / cos(ladder.get_slant()), 0.0, side * ladder.width * 0.5) + off + UP * leans * sin(angle)
+				around.append(skin.bender.back(ladder.transform * at))
+			skin.timber("inside/rope", around, 0.022, 0.022, ladder.transform.basis * pole, 0.0, HouseSkin.SEEN, 0.0)
+	ladder.free()
 
 
 ## How far the well of [param stair] goes on beyond the flight, on its open side.

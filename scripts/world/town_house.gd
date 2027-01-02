@@ -173,6 +173,8 @@ func floor_at(at: Vector3) -> float:
 	var flat := Vector2(here.x, here.z)
 	var found: float = _room_under(here).get("floor", -INF)
 	for stair: Dictionary in kind.facts.stairs if is_finite(found) else []:
+		if stair.get("climbs", false):
+			continue
 		var foot := Vector2(stair.foot[0], stair.foot[2])
 		var top := Vector2(stair.top[0], stair.top[2])
 		var along := (flat - foot).dot(top - foot) / foot.distance_squared_to(top)

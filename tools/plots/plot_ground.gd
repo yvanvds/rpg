@@ -12,21 +12,21 @@ const GRASS_CELL := 0.25
 ## Metres over which it thins out.
 const SOFT := 0.5
 
-## {"of", "line", "half"} or {"of", "around"} or {"of", "at", "half": Vector2}, with "soft", "much", "wild". Add them by parts_of().
+## {"of", "line", "half"} or {"of", "around"} or {"of", "at", "half": Vector2}, with "soft", "much", "wild", and "wavers": the seed of its rim, where that is not the one of the plot. Add them by parts_of().
 var shapes: Array[Dictionary] = []
 ## The same, of what grass may do there: "grass", 0 none to 1 as high as elsewhere; and "rough", the share of it that no beast eats, which stands in tufts.
 var mown: Array[Dictionary] = []
 var ground: Callable
 
-var _wavers := FastNoiseLite.new()
+## By their seed.
+var _wavers: Dictionary[int, FastNoiseLite] = {}
+var _seed := 0
 var _tufts := FastNoiseLite.new()
 
 
 func _init(on: Callable, seed_number := 0) -> void:
 	ground = on
-	_wavers.seed = seed_number
-	_wavers.frequency = 0.45
-	_wavers.fractal_octaves = 2
+	_seed = seed_number
 	_tufts.seed = seed_number + 1
 	_tufts.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_tufts.frequency = 0.16
@@ -56,8 +56,19 @@ static func parts_of(shape: Dictionary) -> Array[Dictionary]:
 func inside(shape: Dictionary, at: Vector2) -> float:
 	var wild: float = shape.get("wild", 0.0)
 	if wild > 0.0:
-		at += Vector2(_wavers.get_noise_2dv(at), _wavers.get_noise_2dv(at + Vector2(90, 40))) * wild * 2.2
+		var wavers := _wavers_of(shape.get("wavers", _seed))
+		at += Vector2(wavers.get_noise_2dv(at), wavers.get_noise_2dv(at + Vector2(90, 40))) * wild * 2.2
 	return within(shape, at)
+
+
+func _wavers_of(seed_number: int) -> FastNoiseLite:
+	if not _wavers.has(seed_number):
+		var wavers := FastNoiseLite.new()
+		wavers.seed = seed_number
+		wavers.frequency = 0.45
+		wavers.fractal_octaves = 2
+		_wavers[seed_number] = wavers
+	return _wavers[seed_number]
 
 
 ## How far [param at] is within [param shape], in metres; below 0 outside.

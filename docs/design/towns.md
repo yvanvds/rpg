@@ -117,7 +117,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | `greens` | Land of everybody, `around` which its outline goes: a green or a square. Its grass is kept short, and what was trodden or cobbled on it is in `ground`. The walk to the front doors goes straight over it. |
 | `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field, no bush and no tree of the open land comes there (#505), and the trees that the town plants itself are refused there. |
-| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
+| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. Each has [its own `dice`](plots.md#each-thing-keeps-its-look), but for the trees: leave them out of what is new, and have them written when it is done. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
 
 - **A path from each gate to the nearest street** comes by itself.
@@ -296,7 +296,7 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
   who stands before the front door. Only one addition with rooms goes at each side of a room,
   and two at the back of a long one, side by side, as the kitchen and the stables behind the inn of Goldthorpe.
 - `for`: the people it was made for, who were alive and there, or on their way.
-- `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
+- `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`, a steep stair that one walks up, or that the house's own file can have one [climb](houses.md#a-ladder-that-one-climbs). It goes to every floor of the step.
   `stair_to`: or only to this room of it, for a wing with stables below and rooms over them.
   `through`: or else the older room on the same floor by which one comes in.
 - `built_of`: when it is made of something else than the rest of the town. A house over the water has its `footing` here: piles.

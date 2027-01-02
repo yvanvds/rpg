@@ -1,5 +1,5 @@
 extends SceneTree
-## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair and down again
+## Sends the real player to the houses of the towns (#493; docs/design/world-building.md, "The towns"): over the land to every door to outside, in with the usual key, up the first stair, and every ladder from there that one climbs (#585), and down again
 ## if there is one, down into a cellar and up again, and out. In a town that is laid out (#497) they come along its streets from where the road comes in, and by the gate of the plot, which they open. Says where
 ## they stick, fall, or don't get in. A plot without a house, such as the museum (#498), they enter by its gate, go to every place that it names, and leave:
 ##
@@ -10,6 +10,7 @@ extends SceneTree
 
 const EngineErrors := preload("res://tools/worldgen/engine_errors.gd")
 const WayRound := preload("res://tools/houses/way_round.gd")
+const OnLadder := preload("res://tools/houses/on_ladder.gd")
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const ACROSS := 9.0  # Metres over a green at once, round what stands there.
 const REACH := 0.35  # Metres to a point at which one goes on to the next.
@@ -271,11 +272,16 @@ func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot:
 					# On the stair itself, and off it, straight.
 					var is_on: bool = ways[i] in [stair.foot, stair.top] and i > 0 and ways[i - 1] in [stair.foot, stair.top]
 					# Down to its last step: from the one before that one would turn back up it.
-					problem = await _walk_to(house.to_global(ways[i]), AT_LADDER if is_on and ways[i] == stair.foot else reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
+					if is_on and stair.get("climbs", false):
+						problem = await OnLadder.go(_player, house, stair, ways[i] == stair.top, func() -> String: return "was under the ground" if _walk.falls > 0 else "")
+					if problem.is_empty():
+						problem = await _walk_to(house.to_global(ways[i]), AT_LADDER if is_on and ways[i] == stair.foot else reach if ways[i] in [stair.foot, stair.top] and not is_on else REACH, not is_on)
 			if problem.is_empty() and on == 0 and house.rooms[house.room_at(_player.global_position)].id != other:
 				problem = "at %s one should be in %s" % [_player.global_position, other]
 			if problem.is_empty() and on == 0 and absf(GroundHeight.floor_under(_walk.terrain, _player.global_position) - _player.global_position.y) > 0.15:
 				problem = "at %s the floor should be at %.2f" % [_player.global_position, GroundHeight.floor_under(_walk.terrain, _player.global_position)]
+			if problem.is_empty() and on == 0 and not is_down:
+				problem = await _climb_on(one, other)
 			ways.reverse()
 		if problem.is_empty():
 			problem = await _walk_to(house.middle_of(exit.into), REACH, true)
@@ -293,6 +299,31 @@ func _go_in(one: TownHouse, exit: Dictionary, step: Vector3, way: Vector3, plot:
 		problem = await _walk_to(step + way * LEAST if plot == null else _before(step, way, exit))
 	if problem.is_empty() and plot != null:
 		problem = await _pass_gate(plot, false)
+	return problem
+
+
+## From the middle of the room [param from] up each ladder there that one climbs (#585), into the room over it, and back.
+func _climb_on(one: TownHouse, from: String) -> String:
+	var house := one.house
+	var problem := ""
+	for stair in house.stairs:
+		if stair.from != from or not stair.get("climbs", false):
+			continue
+		for is_up: bool in [true, false]:
+			var ends: Array = [stair.foot, stair.top] if is_up else [stair.top, stair.foot]
+			var into: String = stair.to if is_up else stair.from
+			if problem.is_empty():
+				problem = await _walk_to(house.to_global(ends[0]), AT_LADDER, true)
+			if problem.is_empty():
+				problem = await OnLadder.go(_player, house, stair, is_up, func() -> String: return "was under the ground" if _walk.falls > 0 else "")
+			if problem.is_empty():
+				problem = await _walk_to(house.to_global(ends[1]))
+			if problem.is_empty():
+				problem = await _walk_to(house.middle_of(into), REACH, true)
+			if problem.is_empty() and (house.rooms[house.room_at(_player.global_position)].id != into or absf(one.floor_at(_player.global_position) - _player.global_position.y) > 0.15):
+				problem = "at %s one should be on the floor of %s" % [_player.global_position, into]
+			if problem.is_empty() and is_up:
+				problem = await _climb_on(one, into)
 	return problem
 
 

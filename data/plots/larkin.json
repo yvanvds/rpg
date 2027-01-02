@@ -4,34 +4,34 @@
 	"town": "reedby",
 	"tidy": 0.55,
 	"edge": [
-		{"kind": "reed", "line": [[8.2, 2.4], [9.6, -2.4], [12.6, -5.8], [11.4, -11.8], [6.4, -14.4], [-0.6, -12.6], [-6.8, -14.2], [-12.6, -10.4], [-12.4, -5.4], [-11.6, -1.6]], "high": 1.5, "gates": [{"at": [9.6, -2.4], "kind": "boards", "wide": 1.25, "high": 1.3}]}
+		{"kind": "reed", "line": [[8.2, 2.4], [9.6, -2.4], [12.6, -5.8], [11.4, -11.8], [6.4, -14.4], [-0.6, -12.6], [-6.8, -14.2], [-12.6, -10.4], [-12.4, -5.4], [-11.6, -1.6]], "high": 1.5, "gates": [{"at": [9.6, -2.4], "kind": "boards", "wide": 1.25, "high": 1.3, "dice": [25, 2347]}], "dice": [3, 0]}
 	],
 	"paths": [
-		{"of": "cobbles", "line": [[4.2, 15.0], [2.6, 11.2], [2.2, 7.8], [1.7, 5.6]], "wide": 1.9},
-		{"of": "cobbles", "line": [[2.0, 8.4], [-3.4, 7.2], [-8.0, 5.2]], "wide": 2.2},
-		{"of": "worn", "line": [[6.6, 5.4], [8.0, 1.2], [8.6, -3.4], [7.6, -4.4]], "wide": 1.0}
+		{"of": "cobbles", "line": [[4.2, 15.0], [2.6, 11.2], [2.2, 7.8], [1.7, 5.6]], "wide": 1.9, "dice": [0, 0]},
+		{"of": "cobbles", "line": [[2.0, 8.4], [-3.4, 7.2], [-8.0, 5.2]], "wide": 2.2, "dice": [1, 0]},
+		{"of": "worn", "line": [[6.6, 5.4], [8.0, 1.2], [8.6, -3.4], [7.6, -4.4]], "wide": 1.0, "dice": [2, 0]}
 	],
 	"things": [
-		{"thing": "table", "at": [-7.6, 3.5], "faces": 4, "how": {"long": 2.8, "wide": 0.45, "high": 1.0}},
-		{"thing": "stump", "groups": [{"at": [-9.0, 4.6], "count": 1, "faces": 0}, {"at": [-6.8, 4.7], "count": 2, "faces": 0}], "apart": 0.8},
-		{"thing": "bench", "at": [5.0, 4.7], "faces": 5, "how": {"of": "plank", "long": 1.5}},
-		{"thing": "crate", "groups": [{"at": [-1.2, 4.4], "count": 1, "faces": 6}]},
-		{"thing": "table", "at": [-3.2, 4.6], "faces": -3, "how": {"long": 1.6}},
-		{"thing": "firewood", "groups": [{"at": [8.0, -8.0], "count": 1, "faces": 97}], "how": {"long": 2.8, "high": 1.5}},
-		{"thing": "firewood", "at": [3.0, -7.9], "faces": 186, "how": {"long": 3.4, "high": 1.4}},
-		{"thing": "chopping_block", "at": [9.4, -9.8], "faces": 30, "how": {"split": 9}},
-		{"thing": "tub", "at": [9.7, 5.6], "faces": 20, "how": {"holds": "fish"}},
-		{"thing": "tub", "at": [10.8, 4.7], "faces": 70, "how": {"holds": "fish", "size": 0.8}},
-		{"thing": "barrel", "groups": [{"at": [7.2, 4.7], "count": 1, "faces": 40}, {"at": [8.9, 3.2], "count": 1, "faces": 40}], "apart": 0.95},
-		{"thing": "slate", "at": [-10.7, 4.3], "faces": -12, "how": {"text": "PIE: FISH\nPIE: OTHER FISH", "letters": 0.07, "wide": 1.02, "high": 0.56}},
-		{"thing": "goose_house", "at": [-9.2, -5.6], "faces": 30},
-		{"thing": "basket", "at": [-10.0, 4.0], "faces": 0, "how": {"wide": 0.5}}
+		{"thing": "table", "at": [-7.6, 3.5], "faces": 4, "how": {"long": 2.8, "wide": 0.45, "high": 1.0}, "dice": [8, 1772]},
+		{"thing": "stump", "groups": [{"at": [-9.0, 4.6], "count": 1, "faces": 0, "dice": [18, 1842, 1890]}, {"at": [-6.8, 4.7], "count": 2, "faces": 0, "dice": [19, 1899, 2089]}], "apart": 0.8},
+		{"thing": "bench", "at": [5.0, 4.7], "faces": 5, "how": {"of": "plank", "long": 1.5}, "dice": [9, 1779]},
+		{"thing": "crate", "groups": [{"at": [-1.2, 4.4], "count": 1, "faces": 6, "dice": [21, 2107, 2111]}]},
+		{"thing": "table", "at": [-3.2, 4.6], "faces": -3, "how": {"long": 1.6}, "dice": [10, 1786]},
+		{"thing": "firewood", "groups": [{"at": [8.0, -8.0], "count": 1, "faces": 97, "dice": [22, 2120, 2124]}], "how": {"long": 2.8, "high": 1.5}},
+		{"thing": "firewood", "at": [3.0, -7.9], "faces": 186, "how": {"long": 3.4, "high": 1.4}, "dice": [11, 1793]},
+		{"thing": "chopping_block", "at": [9.4, -9.8], "faces": 30, "how": {"split": 9}, "dice": [12, 1800]},
+		{"thing": "tub", "at": [9.7, 5.6], "faces": 20, "how": {"holds": "fish"}, "dice": [13, 1807]},
+		{"thing": "tub", "at": [10.8, 4.7], "faces": 70, "how": {"holds": "fish", "size": 0.8}, "dice": [14, 1814]},
+		{"thing": "barrel", "groups": [{"at": [7.2, 4.7], "count": 1, "faces": 40, "dice": [23, 2133, 2325]}, {"at": [8.9, 3.2], "count": 1, "faces": 40, "dice": [24, 2334, 2338]}], "apart": 0.95},
+		{"thing": "slate", "at": [-10.7, 4.3], "faces": -12, "how": {"text": "PIE: FISH\nPIE: OTHER FISH", "letters": 0.07, "wide": 1.02, "high": 0.56}, "dice": [15, 1821]},
+		{"thing": "goose_house", "at": [-9.2, -5.6], "faces": 30, "dice": [16, 1828]},
+		{"thing": "basket", "at": [-10.0, 4.0], "faces": 0, "how": {"wide": 0.5}, "dice": [17, 1835]}
 	],
 	"beds": [
-		{"line": [[-8.6, -9.0], [-4.0, -10.2], [1.0, -10.4]], "wide": [1.7, 2.6, 1.8], "rim": "boards", "rows": [{"plant": "caraway", "gap": 0.24}, {"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "chives", "gap": 0.26}]}
+		{"line": [[-8.6, -9.0], [-4.0, -10.2], [1.0, -10.4]], "wide": [1.7, 2.6, 1.8], "rim": "boards", "rows": [{"plant": "caraway", "gap": 0.24}, {"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "chives", "gap": 0.26}], "dice": [6, 0]}
 	],
 	"patches": [
-		{"at": [-3, -6], "size": [12, 5], "gap": 1, "grass": 0.4}
+		{"at": [-3, -6], "size": [12, 5], "gap": 1, "grass": 0.4, "dice": [25, 2347]}
 	],
 	"trees": [
 		{"tree": "elder", "at": [11.6, -15.8], "size": 0.8, "turn": 40}

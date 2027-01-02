@@ -46,7 +46,7 @@ func _at_place(there: Transform3D, makes: Callable) -> void:
 		before[name] = skin.surfaces[name].vertices.size()
 		# Or the next piece would find a corner of this one where that no longer is.
 		skin.surfaces[name]._known.clear()
-	var counts := [solids.size(), words.size(), lamps.size(), moves.size()]
+	var counts := [solids.size(), words.size(), lamps.size(), moves.size(), _flats.size()]
 	makes.call()
 	for name: String in skin.surfaces:
 		var on: HouseSkin.Surface = skin.surfaces[name]
@@ -68,12 +68,16 @@ func _at_place(there: Transform3D, makes: Callable) -> void:
 		lamps[i] = there * lamps[i]
 	for i in range(counts[3], moves.size()):
 		moves[i].at = there * (moves[i].at as Transform3D)
+	for i in range(counts[4], _flats.size()):
+		_flats[i].at = (there * (_flats[i].at as Transform3D)).orthonormalized()
+		_flats[i].size *= larger
 
 
 ## A piece that moves by itself, to be made with the same hands.
 func _another() -> Variant:
 	var other: Variant = get_script().new(rng.randi(), skin.hand.age)
 	other.tidy = tidy
+	other.kept = kept
 	return other
 
 

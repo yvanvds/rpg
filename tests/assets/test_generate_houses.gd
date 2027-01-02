@@ -314,6 +314,58 @@ func test_a_stair_that_is_in_the_way_is_refused() -> void:
 	assert_string_contains(plan.problem, "only 0.9 m")
 
 
+## How much of the floor below and above nobody can use for anything else: the stair and the hole, and where one comes to it and off it.
+static func _taken(plan: HousePlan) -> Vector2:
+	var sum := func(room: HousePlan.Room) -> float: return (room.taken + room.free).reduce(func(all: float, rect: Rect2) -> float: return all + rect.get_area(), 0.0)
+	return Vector2(sum.call(plan.stairs[0].from), sum.call(plan.stairs[0].to))
+
+
+func test_a_ladder_that_one_climbs_takes_less_floor_than_a_steep_stair() -> void:
+	# (#585)
+	var low := {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6}
+	var stair := _loft({"room": low, "loft": {"stair_at": "left", "stair_up": "back"}, "house": {"hearth_side": "right"}})
+	assert_eq(stair.stairs[0].kind, "ladder", "what the records call a ladder is a steep stair")
+	var plan := _loft({"room": low, "loft": {"stair_at": "left", "stair_up": "back", "climbs": true}, "house": {"hearth_side": "right"}})
+	assert_eq(_wrong(plan), PackedStringArray())
+	var ladder := plan.stairs[0]
+	assert_true(ladder.is_ladder())
+	assert_eq(ladder.way, HousePlan.WAYS.back)
+	assert_almost_eq(minf(absf(HousePlan._edge(ladder.rect, "left") - ladder.from.rect.position.x), absf(HousePlan._edge(ladder.rect, "left") - ladder.to.rect.position.x)), 0.0, 0.01, "along the wall that is said")
+	assert_gt(plan.ceiling(ladder.to, ladder.top.get_center()), ladder.to.y + HousePlan.LADDER_HIGH.x)
+	assert_lt(_taken(plan).x, _taken(stair).x - 1.0, "below")
+	assert_lt(_taken(plan).y, _taken(stair).y - 1.0, "above")
+	# But one stands upright at its top too, and it goes to a room that had a stair inside.
+	assert_string_contains(_loft({"room": low.merged({"pitch": 0.6}, true), "loft": {"climbs": true}}).problem, "no place along a wall for a ladder between room and loft")
+	assert_string_contains((HousePlan.of(SMALL, SEED, {"shed": {"climbs": true}}) as HousePlan).problem, "no ladder to shed")
+
+
+func test_a_ladder_in_a_house_can_be_climbed() -> void:
+	var built := {"room": {"deep": 5.4, "long": 7.6, "pitch": 1.3, "walls": 2.6}, "loft": {"climbs": true}}
+	var houses: Array[House] = []
+	for more: Dictionary in [{"built": built}, {"built": {"room": {"deep": 8.0, "long": 9.6, "pitch": 1.5, "walls": 2.8}, "loft": {"climbs": true}, "house": {"doors": 1.28}}, "scale": 0.5}]:
+		var made := GenerateHouses.make({"seed": SEED, "history": _loft({})._steps, "hearths": "never"}.merged(more), 0)
+		assert_not_null(made[0], made[1])
+		houses.append(autofree(made[0]))
+	for house in houses:
+		var stair := house.stairs[0]
+		var ladder: Ladder = house.get_node(^"Ladders/Ladder")
+		assert_true(stair.climbs)
+		assert_almost_eq(ladder.height, (stair.top as Vector3).y - (stair.foot as Vector3).y, 0.001)
+		assert_false(ladder.shows, "the rooms' own mesh has it, with their light")
+		var off := ladder.transform.affine_inverse()
+		assert_almost_eq((off * (stair.foot as Vector3)).x, 0.0, 0.001, "one stands right before it")
+		assert_lt((off * (stair.top as Vector3)).z, -ladder.lean - 0.2, "and comes off behind it")
+		var rail: StaticBody3D = house.get_node(^"Ladders/Rail")
+		assert_eq(rail.collision_layer, Ladder.LAYER, "the rail stops no camera")
+		var faces := ((rail.get_node(^"Shape") as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces()
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		var hole := ladder.transform * Vector3(0.0, ladder.height + 0.3, 0.1)
+		assert_false(mesh.intersect_segment(hole, hole + ladder.basis.z * 1.5).is_empty(), "it is behind who comes up")
+		assert_true(mesh.intersect_segment(hole, hole - ladder.basis.z * 1.5).is_empty(), "and not where they get off")
+	assert_almost_eq((houses[1].get_node(^"Ladders/Ladder") as Ladder).width, HousePlan.SMALL_LADDER.width, 0.001, "gnomes have a small one")
+
+
 func test_a_bedroom_has_a_place_for_a_bed() -> void:
 	var large: HousePlan = HousePlan.of(LARGE, SEED)
 	for id: String in ["old", "new", "above", "below"]:

@@ -5,27 +5,27 @@
 	"tidy": 0.2,
 	"lake": {"level": -0.55, "bed": -1.7},
 	"decks": [
-		{"line": [[-12.0, 7.3], [-6.4, 7.0], [-1.4, 6.3], [3.2, 5.9], [7.4, 5.0], [10.2, 4.7]], "wide": [2.6, 3.2, 3.0, 3.1, 2.6, 2.0], "up": 0.0},
-		{"line": [[2.4, 6.6], [1.7, 11.0], [2.9, 15.5]], "wide": [2.0, 1.7, 1.8], "up": 0.0},
-		{"line": [[4.4, -4.4], [2.0, -5.2], [-2.6, -5.0]], "wide": [1.5, 1.9, 1.6], "up": 0.0, "rail": ["right"]}
+		{"line": [[-12.0, 7.3], [-6.4, 7.0], [-1.4, 6.3], [3.2, 5.9], [7.4, 5.0], [10.2, 4.7]], "wide": [2.6, 3.2, 3.0, 3.1, 2.6, 2.0], "up": 0.0, "dice": [0, 0]},
+		{"line": [[2.4, 6.6], [1.7, 11.0], [2.9, 15.5]], "wide": [2.0, 1.7, 1.8], "up": 0.0, "dice": [2, 0]},
+		{"line": [[4.4, -4.4], [2.0, -5.2], [-2.6, -5.0]], "wide": [1.5, 1.9, 1.6], "up": 0.0, "rail": ["right"], "dice": [4, 0]}
 	],
 	"things": [
-		{"thing": "boat", "at": [-9.4, 11.2], "faces": -58, "how": {"lies": "floats", "long": 5.2, "wide": 1.6, "holds": "net"}},
-		{"thing": "boat", "at": [-3.6, 10.6], "faces": -71, "how": {"lies": "floats", "long": 4.6, "wide": 1.45}},
-		{"thing": "boat", "at": [9.6, 8.2], "faces": 84, "how": {"lies": "floats", "long": 3.9, "wide": 1.3, "tar": false}},
-		{"thing": "mooring_post", "at": [-12.6, 9.6], "faces": 20, "how": {"count": 2}},
-		{"thing": "mooring_post", "at": [-0.6, 10.0], "faces": 0},
-		{"thing": "mooring_post", "at": [12.4, 6.2], "faces": 60},
-		{"thing": "landing_steps", "at": [-12.0, 7.3], "faces": -86},
-		{"thing": "landing_steps", "at": [-2.6, -5.0], "faces": -92, "how": {"wide": 1.0}},
-		{"thing": "net_rack", "at": [-8.0, 5.9], "faces": 2, "how": {"long": 4.6, "high": 1.7}},
-		{"thing": "net_heap", "groups": [{"at": [-3.6, 7.2], "count": 1, "faces": 0}, {"at": [7.2, 4.5], "count": 1, "faces": 0}], "apart": 1.4, "how": {"wide": 1.2}},
-		{"thing": "barrel", "at": [4.9, 4.6], "faces": 0, "how": {"open": true, "holds": "water"}},
-		{"thing": "bucket", "groups": [{"at": [5.6, 5.3], "count": 2, "faces": 0}], "apart": 0.5},
-		{"thing": "fog_voice", "at": [9.4, 4.0], "faces": 10, "how": {"of": "pans"}},
-		{"thing": "bench", "at": [-1.3, 5.12], "faces": 4, "how": {"of": "plank", "long": 1.6}},
-		{"thing": "planter", "at": [-10.7, 6.6], "faces": 8, "grows": {"plant": "chives", "count": 7, "high": 0.55, "wide": 0.6}},
-		{"thing": "basket", "groups": [{"at": [-5.2, 7.9], "count": 2, "faces": 30}], "apart": 0.6, "how": {"wide": 0.5, "holds": "fish"}}
+		{"thing": "boat", "at": [-9.4, 11.2], "faces": -58, "how": {"lies": "floats", "long": 5.2, "wide": 1.6, "holds": "net"}, "dice": [6, 0]},
+		{"thing": "boat", "at": [-3.6, 10.6], "faces": -71, "how": {"lies": "floats", "long": 4.6, "wide": 1.45}, "dice": [7, 7]},
+		{"thing": "boat", "at": [9.6, 8.2], "faces": 84, "how": {"lies": "floats", "long": 3.9, "wide": 1.3, "tar": false}, "dice": [8, 14]},
+		{"thing": "mooring_post", "at": [-12.6, 9.6], "faces": 20, "how": {"count": 2}, "dice": [9, 21]},
+		{"thing": "mooring_post", "at": [-0.6, 10.0], "faces": 0, "dice": [10, 28]},
+		{"thing": "mooring_post", "at": [12.4, 6.2], "faces": 60, "dice": [11, 35]},
+		{"thing": "landing_steps", "at": [-12.0, 7.3], "faces": -86, "dice": [12, 42]},
+		{"thing": "landing_steps", "at": [-2.6, -5.0], "faces": -92, "how": {"wide": 1.0}, "dice": [13, 49]},
+		{"thing": "net_rack", "at": [-8.0, 5.9], "faces": 2, "how": {"long": 4.6, "high": 1.7}, "dice": [14, 56]},
+		{"thing": "net_heap", "groups": [{"at": [-3.6, 7.2], "count": 1, "faces": 0, "dice": [19, 147, 151]}, {"at": [7.2, 4.5], "count": 1, "faces": 0, "dice": [20, 160, 164]}], "apart": 1.4, "how": {"wide": 1.2}},
+		{"thing": "barrel", "at": [4.9, 4.6], "faces": 0, "how": {"open": true, "holds": "water"}, "dice": [15, 63]},
+		{"thing": "bucket", "groups": [{"at": [5.6, 5.3], "count": 2, "faces": 0, "dice": [21, 173, 195]}], "apart": 0.5},
+		{"thing": "fog_voice", "at": [9.4, 4.0], "faces": 10, "how": {"of": "pans"}, "dice": [16, 70]},
+		{"thing": "bench", "at": [-1.3, 5.12], "faces": 4, "how": {"of": "plank", "long": 1.6}, "dice": [17, 77]},
+		{"thing": "planter", "at": [-10.7, 6.6], "faces": 8, "grows": {"plant": "chives", "count": 7, "high": 0.55, "wide": 0.6}, "dice": [18, 84]},
+		{"thing": "basket", "groups": [{"at": [-5.2, 7.9], "count": 2, "faces": 30, "dice": [23, 213, 226]}], "apart": 0.6, "how": {"wide": 0.5, "holds": "fish"}}
 	],
 	"stands": {"gate": [1.9, 13.4], "door": [2.5, 6.4], "yard": [-6.4, 7.4], "garden": [-11.2, 7.6], "back": [0.4, -5.1]}
 }

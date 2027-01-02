@@ -39,7 +39,8 @@ const INTO_CELLAR_WALLS := 0.12
 ## Of each room: "id", "name", "use", "box" (an AABB from its floor), "outline" (where its walls are, in x and z, for no house is square), "daylight", the share of the light from outside, "firelight",
 ## "furniture": what has its place where ("for" and an AABB), and "stands", a free place on its floor.
 @export var rooms: Array[Dictionary] = []
-## Of each stair: the ids of the rooms "from" and "to", and where its "foot" and its "top" are, a step before and after it.
+## Of each stair: the ids of the rooms "from" and "to", and where its "foot" and its "top" are, a step before and after it. One with "climbs" is a [Ladder], under
+## "Ladders", which one climbs instead of walking up (#585).
 @export var stairs: Array[Dictionary] = []
 ## The same of each stair on the outside, which leads "to" the door of a room.
 @export var outside_stairs: Array[Dictionary] = []

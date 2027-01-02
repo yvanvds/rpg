@@ -6,6 +6,7 @@ extends "res://tools/plots/plot_lake.gd"
 
 const REEDBY := "res://data/towns/reedby.json"
 const LEG := "res://scripts/world/walking_leg.gd"
+const SAILCLOTH := "outside/sail"
 ## How high the keel is over the ground in its middle, and the deck over the keel.
 const KEEL_UP := 3.3
 const DECK_UP := 1.75
@@ -26,6 +27,8 @@ var _reedby: Dictionary
 
 ## The form of her hull: of oak, broad, and with more belly than is good for what has to walk.
 class Ship extends Hull:
+	const HANGS := 0.13
+
 	func _init() -> void:
 		super(12.6, 4.5, true)
 		deep = 2.35
@@ -37,8 +40,9 @@ class Ship extends Hull:
 	func rail(t: float) -> float:
 		return deep * (1.0 + (0.42 if t > 0.5 else 0.2) * pow(absf(2.0 * t - 1.0), 2.4))
 
+	## Between the three beams on which she hangs she has come down a little, as a shelf does.
 	func keel(t: float) -> float:
-		return 0.75 * pow(maxf((t - 0.62) / 0.38, 0.0), 2.4) + 0.3 * pow(maxf((0.25 - t) / 0.25, 0.0), 2.0)
+		return (-HANGS * pow(sin(PI * (t - 0.196) / 0.317), 2.0) if t > 0.196 and t < 0.83 else 0.0) + 0.75 * pow(maxf((t - 0.62) / 0.38, 0.0), 2.4) + 0.3 * pow(maxf((0.25 - t) / 0.25, 0.0), 2.0)
 
 	func share_at(z: float) -> float:
 		return clampf(z / long + 0.5, 0.0, 1.0)
@@ -59,24 +63,41 @@ func _in(x: float, z: float, deep := 0.45) -> Vector3:
 
 # -- The boat --------------------------------------------------------------------------------------
 
+## What she stands on, seen from above, with her scaffold; and what has become of her by now (#583). Her deck hangs through in its middle, but no corner of her has sunk, and she doesn't lean: that is what is wrong with her.
+const ROOM := Rect2(-3.6, -6.6, 8.6, 14.3)
+const BEND := {"years": 14, "built": "hewn", "by": 0.0, "leans": [0.05, 0.0], "sags": 0.17, "ridge": "z"}
+
+
+## She was built in one winter, of what there was, and has been out in the open since, while people went on working on her. So she is of planks of three ages; what was ready first is the most worn; and what was only to hold for a week still does.
 func _punctual(_how: Dictionary) -> void:
 	var form := Ship.new()
-	_at_place(Transform3D(Basis.IDENTITY, UP * KEEL_UP), func() -> void:
-		_planks(form)
-		_bones(form))
-	_deck(form)
-	_cabin()
-	_boiler()
-	_helm()
-	_walks(form)
-	_scaffold(form)
-	_names(form)
+	structure(ROOM, 6.2, BEND, func() -> void:
+		_at_place(Transform3D(Basis.IDENTITY, UP * KEEL_UP), func() -> void:
+			_planks(form)
+			_bones(form)
+			_patches(form)
+			_sailcloth(form))
+		_deck(form)
+		# It was put there by eye, and isn't upright by what it stands on.
+		_at_place(Transform3D(Basis.from_euler(Vector3(-0.022, 0.03, 0.04)), Vector3(0.0, DECK - 0.045, CABIN.get_center().y)) * Transform3D(Basis.IDENTITY, Vector3(0.0, -DECK, -CABIN.get_center().y)), _cabin)
+		_boiler()
+		_helm()
+		_walks(form)
+		_shores(form)
+		part(3, {"built": "scrap"}, func() -> void:
+			_scaffold(form)
+			_sums())
+		_names(form))
 	_list()
 
 
 ## Where a strake is not yet there, by its number from the keel: [side, from, to along the boat]. One looks through there at her ribs.
 const GAPS := {6: [[1.0, 0.57, 0.8]], 7: [[1.0, 0.5, 0.86], [-1.0, 0.7, 0.9]], 8: [[-1.0, 0.62, 1.0]], 5: [[1.0, 0.63, 0.74]]}
 const STRAKES := 10
+## Where one strake ends and the next begins, as a share of her side: no two of her planks were sawn equally wide.
+const SEAMS := [0.0, 0.115, 0.205, 0.318, 0.395, 0.508, 0.597, 0.702, 0.786, 0.9, 1.0]
+## The colours of the boats that her older planks come out of.
+const OLD_PAINT := [Color(0.12, 0.2, 0.25), Color(0.38, 0.12, 0.07), Color(0.42, 0.33, 0.14)]
 
 
 func _planks(form: Ship) -> void:
@@ -95,13 +116,28 @@ func _planks(form: Ship) -> void:
 					cuts.append(cuts[-1] + rng.randf_range(0.27, 0.42))
 				cuts.append(span.y)
 				for c in cuts.size() - 1:
-					for inner: bool in [false, true]:
-						_strake(form, side, i, cuts[c], cuts[c + 1], inner)
+					var name := BOARDS if i in range(4, STRAKES - 1) else TAR if i < 4 else PAINT
+					var lays := func() -> void:
+						for inner: bool in [false, true]:
+							_strake(form, side, i, cuts[c], cuts[c + 1], BOARDS if inner else name, inner)
+					# What wasn't there when they needed it came out of boats that had been broken up, and some of it has been renewed since.
+					var luck := rng.randf()
+					if name == BOARDS and luck < 0.2:
+						var first := skin.surface(BOARDS).vertices.size()
+						part(70, {}, lays)
+						var turns := rng.randf() * TAU
+						stain(BOARDS, first, OLD_PAINT[rng.randi() % OLD_PAINT.size()], func(at: Vector3) -> float: return clampf(0.35 + 0.45 * sin(at.z * 2.1 + turns) * sin(at.z * 5.3 + at.y * 9.0) + 0.2 * sin(at.z * 17.0 + turns), 0.0, 0.7))
+					elif luck < 0.42:
+						part(1, {}, lays)
+					elif i == 4 and luck < 0.7:
+						name = TAR
+						lays.call()
+					else:
+						lays.call()
 	_stern(form)
 
 
-func _strake(form: Ship, side: float, i: int, from: float, to: float, inner: bool) -> void:
-	var name: String = BOARDS if inner or i in range(4, STRAKES - 1) else TAR if i < 4 else PAINT
+func _strake(form: Ship, side: float, i: int, from: float, to: float, name: String, inner: bool) -> void:
 	var on := skin.surface(name)
 	var tile: float = HouseSkin.TILES[name.get_file()]
 	var own := skin.piece()
@@ -111,13 +147,15 @@ func _strake(form: Ship, side: float, i: int, from: float, to: float, inner: boo
 		if form.at(k) > from + 0.01 and form.at(k) < to - 0.01:
 			ts.append(form.at(k))
 	ts.append(to)
+	# One in four has come loose at an end.
+	var loose := Vector2(0.05 if rng.randf() < 0.13 else 0.0, 0.05 if rng.randf() < 0.13 else 0.0)
 	var rows: Array[PackedInt32Array] = []
 	for t in ts:
 		var row := PackedInt32Array()
 		for edge in 2:
-			var v := minf((i + edge * 1.1) / float(STRAKES), 1.0)
+			var v := minf(_seam(i + edge, t, side) + 0.01 * edge, 1.0)
 			# Each lies over the one below it.
-			var out := (0.075 if not inner else 0.0) + (0.03 if edge == 0 else 0.0) * (-1.0 if inner else 1.0)
+			var out := (0.075 if not inner else 0.0) + (0.03 if edge == 0 else 0.0) * (-1.0 if inner else 1.0) + loose.x * maxf(1.0 - (t - from) / 0.05, 0.0) + loose.y * maxf(1.0 - (to - t) / 0.05, 0.0)
 			var at := form.place(t, v, side, out)
 			var along := form.place(minf(t + 0.02, 1.0), v, side, out) - form.place(maxf(t - 0.02, 0.0), v, side, out)
 			var up := form.place(t, minf(v + 0.05, 1.0), side, out) - form.place(t, maxf(v - 0.05, 0.0), side, out)
@@ -127,6 +165,95 @@ func _strake(form: Ship, side: float, i: int, from: float, to: float, inner: boo
 		rows.append(row)
 	for k in rows.size() - 1:
 		skin._two(on, [rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]], on.normals[rows[k][0]] + on.normals[rows[k + 1][1]])
+
+
+func _seam(i: int, t: float, side: float) -> float:
+	return SEAMS[i] + (0.011 * sin(t * 6.1 + i * 2.3 + side) if i > 0 and i < STRAKES else 0.0)
+
+
+## What was nailed over where she leaked before she had ever been in the water: [side, where along her, up her side, metres along and up, turned, of what].
+const PATCHES := [[1.0, 0.3, 0.62, 1.05, 0.62, 0.06, "boards"], [1.0, 0.13, 0.5, 0.6, 0.5, -0.09, "green"], [-1.0, 0.36, 0.56, 1.25, 0.7, -0.05, "boards"], [-1.0, 0.57, 0.42, 0.72, 0.46, 0.12, "tarred"], [-1.0, 0.1, 0.72, 0.55, 0.42, 0.05, "copper"],
+		[1.0, 0.68, 0.46, 1.3, 0.34, -0.04, "boards"]]
+
+
+func _patches(form: Ship) -> void:
+	for one: Array in PATCHES:
+		var t: float = one[1]
+		var v: float = one[2]
+		var side: float = one[0]
+		var size := Vector2(one[3], one[4])
+		var at := form.place(t, v, side, 0.1)
+		var along := (form.place(t + 0.03, v, side, 0.1) - form.place(t - 0.03, v, side, 0.1)).normalized()
+		var up := (form.place(t, v + 0.08, side, 0.1) - form.place(t, v - 0.08, side, 0.1)).slide(along).normalized()
+		var turned := Basis(along, up, along.cross(up)).orthonormalized() * Basis(Vector3.BACK, one[5])
+		if one[6] in ["copper", "green"]:
+			# It has been out in the rain: brown, or green by now.
+			tint(Color(0.15, 0.085, 0.05) if one[6] == "copper" else Color(0.13, 0.2, 0.17), func() -> void:
+				lump(MATTE, at, Vector3(size.x, size.y, 0.05), 0.02, 0.008, turned)
+				lump(MATTE, at + turned * Vector3(size.x * 0.42, size.y * -0.3, 0.015 * side), Vector3(size.x * 0.5, size.y * 0.6, 0.05), 0.02, 0.008, turned * Basis(Vector3.BACK, 0.2)))
+			continue
+		part(2, {}, func() -> void:
+			var rows := maxi(2, roundi(size.y / 0.2))
+			for i in rows:
+				var y := size.y * ((i + 0.5) / rows - 0.5)
+				box(TAR if one[6] == "tarred" else BOARDS, at + turned * Vector3(off(0.12), y, 0.0), Vector3(size.x * rng.randf_range(0.75, 1.1), size.y / rows + 0.012, 0.045), turned * Basis(Vector3.BACK, off(0.03)))
+			for x: float in [-0.3, 0.33]:
+				box(BOARDS, at + turned * Vector3(size.x * x, off(0.03), 0.035 * signf((turned.z * side).x)), Vector3(0.11, size.y * 1.12, 0.035), turned * Basis(Vector3.BACK, off(0.06)), 1))
+
+
+## Where planks are missing on the side of the lake, a sail of somebody keeps the rain out. It is tied to her rail, and one corner of it has come loose.
+func _sailcloth(form: Ship) -> void:
+	const MANY := Vector2i(16, 9)
+	var first := Vector2(0.685, 0.855)
+	var on := skin.surface(SAILCLOTH)
+	for looks: float in [-1.0, 1.0]:
+		var own := skin.piece()
+		var rows: Array[PackedInt32Array] = []
+		for j in MANY.y + 1:
+			var row := PackedInt32Array()
+			for i in MANY.x + 1:
+				var here := func(u: float, v: float) -> Vector3:
+					var t := lerpf(first.x, first.y, u) + 0.008 * sin(v * 5.0)
+					var falls := v * (0.47 + 0.05 * sin(u * 8.0) - 0.2 * pow(u, 5.0))
+					return form.place(t, clampf(1.0 - falls, 0.0, 1.0), -1.0, 0.17 + 0.03 * sin(u * 21.0) * (0.3 + v) + 0.16 * pow(u, 6.0) * v) + UP * 0.07 * (1.0 - v) * (1.0 - 0.9 * absf(sin(u * PI * 4.0)))
+				var u := float(i) / MANY.x
+				var v := float(j) / MANY.y
+				var at: Vector3 = here.call(u, v)
+				var along: Vector3 = (here.call(u + 0.02, v) - here.call(u - 0.02, v)).normalized()
+				var normal: Vector3 = along.cross(here.call(u, v + 0.02) - here.call(u, v - 0.02)).normalized()
+				normal *= signf(normal.dot(Vector3(-1.0, 0.0, 0.0)) + 0.0001) * looks
+				row.append(on.add(at + normal * 0.004, normal, along, Vector2(u * 2.1, v * 1.5), 0.0, own, 0.15))
+			rows.append(row)
+		for j in MANY.y:
+			for i in MANY.x:
+				skin._two(on, [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]], on.normals[rows[j][i]] + on.normals[rows[j + 1][i + 1]])
+	for k in 5:
+		var t := lerpf(first.x, first.y, k / 4.0)
+		ring(ROPE, form.place(t, 1.0, -1.0, 0.07) + UP * 0.02, 0.13, 0.013, Vector3(off(0.3), off(0.1), 1.0).normalized(), 0.9, 5)
+	# A batten over its lower half, or the wind would have it.
+	part(2, {}, func() -> void:
+		board(BOARDS, form.place(first.x - 0.01, 0.71, -1.0, 0.22), form.place(first.y - 0.04, 0.685, -1.0, 0.23), 0.1, 0.035))
+
+
+## What was put under her "for the night" when she began to hang through: a trunk with a fork under her keel, and another against her stern.
+func _shores(form: Ship) -> void:
+	part(4, {"built": "scrap"}, func() -> void:
+		var z := 2.2
+		var keel := KEEL_UP + form.keel(form.share_at(z)) - 0.24
+		var foot := _in(0.16, z)
+		var head := Vector3(-0.04, keel - 0.14, z + 0.05)
+		stick(foot, head, 0.17, 0.13, BARK, 9, 0.9)
+		for side: float in [-1.0, 1.0]:
+			stick(head - UP * 0.3, Vector3(head.x + side * 0.27, keel + 0.3, z + off(0.05)), 0.1, 0.07, BARK, 7, 0.6)
+		for i in 2:
+			box(BOARDS, Vector3(off(0.04), keel - 0.03 - 0.06 * i, z + 0.04), Vector3(0.5 - 0.08 * i, 0.055, 0.3), Basis(UP, off(0.35)))
+		solid_round(Vector3(0.1, foot.y, z), 0.34, keel - foot.y)
+		var at := form.place(0.0, 0.52, 1.0, 0.0)
+		var top := Vector3(0.5, KEEL_UP + at.y, at.z - 0.2)
+		foot = _in(0.95, top.z - 0.85)
+		stick(foot, top, 0.12, 0.09, BARK, 8, 0.9)
+		board(BOARDS, top + Vector3(-0.55, 0.02, 0.05), top + Vector3(0.6, -0.03, 0.05), 0.24, 0.07)
+		solid((foot + top) / 2.0, Vector3(0.2, foot.distance_to(top), 0.2), Basis(Quaternion(UP, (top - foot).normalized()))))
 
 
 func _stern(form: Ship) -> void:
@@ -194,7 +321,8 @@ func _deck(form: Ship) -> void:
 			var to := minf(z + rng.randf_range(2.2, 4.4), end)
 			if end - to < 0.8:
 				to = end
-			skin.box(BOARDS, Vector3(here, DECK - 0.03 + off(0.004), (z + to) / 2.0), Basis(UP, off(0.0015)), Vector3(wide - 0.012, 0.06, to - z - 0.012), HouseSkin.SEEN, 0.0, 2)
+			var from := z
+			_or_newer(5.0, func() -> void: skin.box(BOARDS, Vector3(here, DECK - 0.03 + off(0.007), (from + to) / 2.0), Basis(UP, off(0.002)), Vector3(wide - rng.randf_range(0.008, 0.02), 0.06, to - from - rng.randf_range(0.01, 0.03)), HouseSkin.SEEN, 0.0, 2))
 			z = to
 		x += wide
 	for i in 9:
@@ -260,7 +388,7 @@ const DOOR := Vector2(-0.3, 0.68)
 const DOOR_HIGH := 2.08
 
 
-## It was finished before anything else: number 140.
+## It was finished before anything else: number 140. So it has been out in the rain for the longest, and was mended first as well.
 func _cabin() -> void:
 	var front := CABIN.end.y
 	var back := CABIN.position.y
@@ -281,7 +409,7 @@ func _cabin() -> void:
 		var holes: Array[Rect2] = []
 		holes.assign(walls[i][4])
 		var is_end := i < 2
-		var top := func(s: float) -> float: return CABIN_HIGH + (0.24 * (1.0 - pow(2.0 * s / long - 1.0, 2.0)) if is_end else 0.0)
+		var top := func(s: float) -> float: return CABIN_HIGH + 0.06 + (0.24 * (1.0 - pow(2.0 * s / long - 1.0, 2.0)) if is_end else 0.0)
 		# It is so high over the sea of its own, and not over the ground.
 		_at_place(Transform3D(Basis.IDENTITY, from), func() -> void:
 			skin.clad(PAINT, out * 0.045, along, out, Vector2(-0.05, long + 0.05), 0.0, top, holes)
@@ -289,7 +417,9 @@ func _cabin() -> void:
 			for hole in holes:
 				_frame(hole, along, out)
 				if i > 0:
-					_curtains(hole, along, out))
+					_curtains(hole, along, out)
+			if i == 2:
+				_reboarded(along, out, long))
 		if i == 0:
 			var hole := holes[0]
 			for part: Vector2 in [Vector2(0.0, hole.position.x), Vector2(hole.end.x, long)]:
@@ -299,16 +429,17 @@ func _cabin() -> void:
 			solid(from + along * long / 2.0 + UP * CABIN_HIGH / 2.0, Vector3(long if is_end else 0.1, CABIN_HIGH, 0.1 if is_end else long))
 	for x: float in [left, right]:
 		for z: float in [back, front]:
-			beam(Vector3(x, DECK - 0.02, z), Vector3(x, DECK + CABIN_HIGH, z), 0.13, 0.13)
-	# The roof: seven boards to a round that nobody measured, tarred.
+			beam(Vector3(x, DECK - 0.08, z), Vector3(x, DECK + CABIN_HIGH + 0.03, z), 0.2, 0.2)
+	# The roof: boards to a round that nobody measured, tarred, and none as long as the next.
 	const BOARDS_OVER := 8
 	for i in BOARDS_OVER:
 		var half := CABIN.size.x / 2.0 + 0.17
 		var xs := Vector2(lerpf(-half, half, float(i) / BOARDS_OVER), lerpf(-half, half, (i + 1.0) / BOARDS_OVER))
 		var ys := Vector2(0.27 * (1.0 - pow(xs.x / half, 2.0)), 0.27 * (1.0 - pow(xs.y / half, 2.0)))
-		var more := off(0.05)
+		var more := off(0.13)
 		skin.box(TAR, Vector3((xs.x + xs.y) / 2.0, DECK + CABIN_HIGH + 0.035 + (ys.x + ys.y) / 2.0, (front + back) / 2.0 + 0.06 + more), Basis(Vector3.BACK, atan2(ys.y - ys.x, xs.y - xs.x)), Vector3(xs.distance_to(Vector2(xs.y, xs.x)) / sqrt(2.0) * 1.06, 0.045, CABIN.size.y + 0.42), HouseSkin.SEEN, 0.0, 2)
 	solid(Vector3(0, DECK + CABIN_HIGH + 0.15, (front + back) / 2.0), Vector3(CABIN.size.x + 0.3, 0.3, CABIN.size.y + 0.4))
+	_roof_mended(back)
 	_berth(left, right, back)
 	# A lantern beside the door.
 	pole(IRON, PackedVector3Array([Vector3(1.03, DECK + 1.95, front + 0.04), Vector3(1.03, DECK + 1.99, front + 0.24)]), [0.013, 0.013], 5)
@@ -319,6 +450,28 @@ func _cabin() -> void:
 		return Vector4(DOOR.x - 0.12 + (0.05 + 0.3 * u) * waist, DECK + lerpf(DOOR_HIGH + 0.06, 0.12, v), front + 0.1 + 0.035 * sin(u * 24.0) * waist, 0.03 * v), 14, 9, CURTAIN)
 	stick(Vector3(DOOR.x - 0.2, DECK + DOOR_HIGH + 0.07, front + 0.1), Vector3(DOOR.y + 0.12, DECK + DOOR_HIGH + 0.08, front + 0.1), 0.016, 0.015, BRASS, 6, 0.0)
 	rope(Vector3(DOOR.x - 0.11, DECK + 0.9, front + 0.06), Vector3(DOOR.x + 0.03, DECK + 0.89, front + 0.15), 0.016, 0.03)
+
+
+## On the side where the rain comes from, what was under the window was nailed over with what was left of the deck.
+func _reboarded(along: Vector3, out: Vector3, long: float) -> void:
+	part(2, {}, func() -> void:
+		var y := 0.06
+		var ends := [Vector2(-0.05, 2.1), Vector2(0.25, 3.0), Vector2(-0.1, 1.45), Vector2(0.1, 2.62)]
+		for one: Vector2 in ends:
+			var wide := rng.randf_range(0.19, 0.27)
+			board(BOARDS, along * one.x + UP * (y + wide / 2.0 + off(0.015)) + out * 0.1, along * minf(one.y, long + 0.06) + UP * (y + wide / 2.0 + off(0.025)) + out * 0.1, wide, 0.03)
+			y += wide + 0.005)
+
+
+## And on its roof lies a sail, with three boards on it, since it leaked on whoever was asleep there.
+func _roof_mended(back: float) -> void:
+	var over := func(at: Vector2) -> float: return DECK + CABIN_HIGH + 0.085 + 0.27 * (1.0 - pow(at.x / (CABIN.size.x / 2.0 + 0.17), 2.0)) + 0.012 * sin(at.y * 9.0 + at.x * 6.0)
+	_at_place(Transform3D(Basis(UP, 0.07), Vector3(0.0, 0.0, back + 1.15)) , func() -> void: skin.sheet(SAILCLOTH, HouseSkin.lines(-1.3, 0.42, 0.2), HouseSkin.lines(-0.8, 0.85, 0.24), over, true, Callable(), HouseSkin.SEEN))
+	part(3, {}, func() -> void:
+		for one: Array in [[-1.12, 0.1, 1.9], [-0.42, -0.05, 2.15], [0.3, 0.12, 1.8]]:
+			var at := Vector3(one[0], float(over.call(Vector2(one[0], 0.0))) + 0.02, back + 1.15 + one[1])
+			var leans := -atan(0.54 * float(one[0]) / pow(CABIN.size.x / 2.0 + 0.17, 2.0))
+			box(BOARDS, at, Vector3(0.13, 0.035, one[2]), Basis(Vector3.BACK, leans) * Basis(UP, off(0.05)), 2))
 
 
 func _frame(hole: Rect2, along: Vector3, out: Vector3) -> void:
@@ -392,11 +545,11 @@ func _boiler() -> void:
 	lathe(IRON, foot + UP * 0.1, [Vector2(0.0, 0.0), Vector2(0.6, 0.0), Vector2(0.62, 0.05), Vector2(0.62, 1.62), Vector2(0.58, 1.68), Vector2(0.0, 1.68)] as Array[Vector2], 22)
 	tint(DULL_COPPER, func() -> void: lathe(MATTE, foot + UP * 1.76, [Vector2(0.6, 0.0), Vector2(0.56, 0.18), Vector2(0.42, 0.36), Vector2(0.24, 0.45), Vector2(0.22, 0.5), Vector2(0.0, 0.5)] as Array[Vector2], 22))
 	for y: float in [0.24, 0.86, 1.7]:
-		_hoop(foot + UP * y, 0.622, 0.075, UP, BRASS)
+		_hoop(foot + UP * y, 0.636, 0.075, UP, BRASS)
 	for y: float in [0.24, 1.7]:
 		for i in 20:
 			var out := Vector3(cos(TAU * i / 20.0), 0, sin(TAU * i / 20.0))
-			lathe(BRASS, foot + UP * y + out * 0.625, [Vector2(0.018, 0.0), Vector2(0.0, 0.015)] as Array[Vector2], 5, out)
+			lathe(BRASS, foot + UP * y + out * 0.639, [Vector2(0.018, 0.0), Vector2(0.0, 0.015)] as Array[Vector2], 5, out)
 	# The fire, for which there is reed beside it; and a shelf over it, on which bread is baked.
 	var fire := foot + Vector3(0.0, 0.52, -0.6)
 	box(IRON, fire, Vector3(0.52, 0.42, 0.1))
@@ -496,6 +649,12 @@ func _walks(form: Ship) -> void:
 				lowest = Vector3(at.x, ground, at.z)
 		feet.append(lowest)
 		var ankle := Vector2(leg[3], ground - 0.02 + WalkingLeg.ANKLE - hip.y)
+		if i == 2:
+			# What moves by itself doesn't bend with her, and has to stand on the ground all the same.
+			var laid := _bending.lay(frame, Vector3.ONE * 2.0)
+			var stands := laid * Vector3(ankle.x, ankle.y, 0)
+			stands.y = ground - 0.02 + WalkingLeg.ANKLE
+			ankle.y = (laid.affine_inverse() * stands).y
 		ankles.append(frame * Vector3(ankle.x, ankle.y, 0))
 		var turns := WalkingLeg.bent(ankle, leg[4], leg[5])
 		var thigh := Transform3D(Basis(Vector3.BACK, turns.x), Vector3.ZERO)
@@ -510,7 +669,7 @@ func _walks(form: Ship) -> void:
 				parts.append({"name": one[0], "at": one[1], "of": one[2], "stuff": by})
 			# Nothing grows where it comes down.
 			covers = Rect2(foot.x - 0.95, foot.z - 0.95, 1.9, 1.9)
-			moves.append({"script": LEG, "at": frame, "set": {"upper": leg[4], "lower": leg[5], "rest": ankle, "valve": frame.affine_inverse() * VALVE}, "parts": parts})
+			moves.append({"script": LEG, "at": frame, "set": {"upper": leg[4], "lower": leg[5], "rest": ankle, "valve": _bending.lay(frame, Vector3.ONE * 2.0).affine_inverse() * _bending.at(VALVE)}, "parts": parts})
 		else:
 			_at_place(frame * thigh, func() -> void:
 				_thigh(leg[4])
@@ -676,6 +835,15 @@ func _scaffold(form: Ship) -> void:
 	for one: Array in [[inner + STAIR + 0.1, over - 0.14, OVER.x - 0.05], [inner + STAIR + 0.08, over - 0.14, OVER.y + 0.14], [ends, high.y - 0.14, turn_z + 1.26], [ends + 0.02, high.y - 0.14, turn_z - 0.1], [inner - 0.04, high.y - 0.14, turn_z + 1.3]]:
 		for i in 3:
 			ring(ROPE, Vector3(one[0], float(one[1]) + 0.045 * (i - 1), one[2]), 0.082, 0.018, (UP + off3(0.25)).normalized(), 1.0, 5)
+	# Two of the poles were too short, and have another tied to them; and where it swayed somebody put one more across.
+	for one: Array in [[inner + STAIR + 0.1, OVER.x - 0.05, 2.1, 1.5], [ends, turn_z + 1.26, 1.0, 1.7]]:
+		var low := Vector3(float(one[0]) + 0.13, one[2], float(one[1]) - 0.03)
+		stick(low, low + Vector3(-0.02, one[3], 0.03), 0.06, 0.05, BARK, 7, 1.4)
+		for y: float in [0.22, 0.8]:
+			for k in 3:
+				ring(ROPE, low + Vector3(-0.07, float(one[3]) * y + 0.04 * k, 0.02), 0.135, 0.016, (UP + off3(0.2)).normalized(), 1.0, 5)
+	stick(Vector3(inner - 0.1, 0.5, turn_z + 1.3), Vector3(inner - 0.06, high.y + 0.5, turn_z - 0.25), 0.05, 0.035, BARK, 7, 1.5)
+	stick(Vector3(inner + STAIR * 0.5, over - 0.35, OVER.x - 0.12), Vector3(ends, high.y + 0.7, 4.3), 0.045, 0.035, BARK, 7, 1.3)
 	# A lantern for who works late, and a pulley with a bucket.
 	lantern(Vector3(ends + 0.02, high.y + 1.3, turn_z + 0.06))
 	rope(Vector3(ends + 0.02, high.y + 1.6, turn_z - 0.08), Vector3(ends + 0.02, high.y + 1.52, turn_z + 0.06), 0.012)
@@ -705,9 +873,11 @@ func _landing(at: Rect2, high: float) -> void:
 		_handrail(Vector3(rail[0].x, high, rail[0].y), Vector3(rail[1].x, high, rail[1].y))
 
 
-func _handrail(from: Vector3, to: Vector3) -> void:
+## One can walk past its first [param free] metres: a rail that leans with a flight would stick out over the landing at its foot.
+func _handrail(from: Vector3, to: Vector3, free := 0.0) -> void:
 	for y: float in [0.5, 0.98]:
 		stick(from + UP * y, to + UP * (y + off(0.04)), 0.036, 0.03, BARK, 6)
+	from = from.move_toward(to, free)
 	var way := to - from
 	solid((from + to) / 2.0 + UP * 0.5, Vector3(0.08, 1.05, way.length()), Basis.looking_at(-way.normalized()) if absf(way.normalized().y) < 0.99 else Basis.IDENTITY)
 
@@ -734,7 +904,7 @@ func _flight(x: float, from: float, to: float, top: float, low: float) -> void:
 		skin.timber(TIMBER, PackedVector3Array(ends), 0.07, 0.22, Vector3.RIGHT, 0.0, HouseSkin.SEEN, 1.0)
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(x + side * (STAIR / 2.0 + 0.04), 0, 0)
-		_handrail(at + Vector3(0, top, from + way * 0.05), at + Vector3(0, low + 0.06, to - way * 0.1))
+		_handrail(at + Vector3(0, top, from + way * 0.05), at + Vector3(0, low + 0.06, to - way * 0.1), 0.3)
 		stick(at + Vector3(0, low - 0.1, to - way * 0.1), at + Vector3(0, low + 1.1, to - way * 0.1), 0.045, 0.04, BARK, 6)
 
 
@@ -748,13 +918,13 @@ func _names(form: Ship) -> void:
 	var along := (form.place(t - 0.05, 0.935, 1.0, 0.13) - form.place(t + 0.05, 0.935, 1.0, 0.13)).normalized()
 	var turned := Basis(along, UP, along.cross(UP)).orthonormalized()
 	var size := Vector2(1.75, 0.4)
-	skin.box(BOARDS, at, turned, Vector3(size.x, size.y, 0.05), HouseSkin.SEEN, 0.0, 0)
-	say("The Punctual", Transform3D(turned, at + turned.z * 0.029), size, 0.19, "brush", "paint", CREAM)
+	box(BOARDS, at, Vector3(size.x, size.y, 0.05), turned, 0, 0.0, true)
+	say("The Punctual", Transform3D(turned, at + turned.z * 0.029), size, 0.184, "brush", "paint", CREAM)
 	# And what was paid for: larger.
 	var up := 0.74
-	var stern := form.place(0.0, up, 1.0, 0.06) * Vector3(0, 1, 1) + Vector3(0, KEEL_UP, -0.13)
+	var stern := form.place(0.0, up, 1.0, 0.06) * Vector3(0, 1, 1) + Vector3(0, KEEL_UP, -0.245)
 	var looks := Basis(UP, PI)
-	box(BRASS, stern, Vector3(2.5, 0.52, 0.03), looks)
+	box(BRASS, stern, Vector3(2.5, 0.52, 0.03), looks, 0, 0.0, true)
 	for x: float in [-1.16, 1.16]:
 		for y: float in [-0.18, 0.18]:
 			lathe(IRON, stern + Vector3(x, y, -0.014), [Vector2(0.03, 0.0), Vector2(0.02, 0.014), Vector2(0.0, 0.02)] as Array[Vector2], 7, Vector3.FORWARD)
@@ -762,7 +932,7 @@ func _names(form: Ship) -> void:
 	cut("gave as much again", Transform3D(looks, stern + Vector3(0, -0.17, -0.017)), Vector2(2.3, 0.16), 0.09)
 
 
-## What still has to be done, on a board at the scaffold that was large enough for forty lines. And the two sums.
+## What still has to be done, on a board at the scaffold that was large enough for forty lines. It stands on its own two legs.
 func _list() -> void:
 	var x := BEFORE_RAIL + STAIR * 2.0 + 0.42
 	var ground: float = under.call(Vector2(x, 5.3))
@@ -793,13 +963,17 @@ func _list() -> void:
 		tint(PAPER, func() -> void: box(MATTE, Vector3(-0.5, 0.3, 0.03), Vector3(0.62, 0.2, 0.003), Basis(Vector3.BACK, 0.07)))
 		say("%d. %s" % [last.number, last.text], Transform3D(Basis(Vector3.BACK, 0.07), Vector3(-0.5, 0.3, 0.033)), Vector2(0.62, 0.2), 0.043, "neat", "ink")
 		solid(Vector3(0.05, 1.3, 0), Vector3(1.9, 2.5, 0.16)))
+
+
+## The two sums about her, of who made her hull and of who made her legs.
+func _sums() -> void:
 	# They hang side by side at the lower landing, where nobody gets past them.
 	var over := KEEL_UP + Ship.new().rail(0.667) + 0.1
 	var high: float = (over + float(under.call(Vector2(BEFORE_RAIL + STAIR * 1.5 + 0.14, OVER.y + 0.1)))) / 2.0
 	for i in 2:
 		var at := Vector3(BEFORE_RAIL + 0.55 + 1.08 * i, high + 1.32 + 0.03 * i, 7.5)
 		var turned := Basis(UP, PI) * Basis(Vector3.BACK, [0.02, -0.03][i])
-		box(BOARDS, at, Vector3(0.94, 0.62, 0.03), turned)
+		box(BOARDS, at, Vector3(0.94, 0.62, 0.03), turned, 0, 0.0, true)
 		say(["Strake boats: 41\nthat leaned: 0\nthis one: 0", "To walk is to fall\nand catch oneself.\nIt has to lean."][i], Transform3D(turned, at + turned.z * 0.0165), Vector2(0.92, 0.6), [0.084, 0.078][i], ["quick", "neat"][i], "chalk", CHALK)
 		for side: float in [-0.35, 0.35]:
 			rope(at + turned * Vector3(side, 0.3, 0), at + turned * Vector3(side * 0.9, 0.5, -0.03), 0.01)

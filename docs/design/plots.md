@@ -36,6 +36,7 @@ about** something is. `tools/plots/plot_hand.gd` makes the line of it:
 - **The file starts from a good shape too.** Give an outline a reason: Brindle's hedge follows a lane that
   went askew, Lightbourne's wall was drawn in where the ground falls away, Tunstall's hoops stop where he has no more of
   them. `_comment` is the place to say so.
+- **What is larger than a person**, such as a shed or a mill, [is a building](buildings.md): it bends as a whole, has a history, and is kept by means.
 - **The check says what is still too neat**: more than 6 m of a fence that is straight, a right angle in an
   outline, four or more of one thing in a line, on a circle or all as far apart.
 
@@ -49,6 +50,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 |---|---|
 | `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another, or `none` for a place without one, such as [the museum](#the-museum). |
 | `age`, `tidy` | How weathered everything is, and how orderly, 0 to 1. |
+| `kept` | How well [what is large](buildings.md#how-a-large-structure-bends) on it is kept, 0 to 1 or one of the `means`; without it by those of the household. A thing can have its own. |
 | `paint` | The colour of what is painted; without it that of the shutters. |
 | `land` | What is theirs, `around` which its outline goes, for a plot that is not fenced all round: see [when there is a fence](#when-there-is-a-fence). |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
@@ -61,6 +63,9 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `trees` | Any of `assets/trees/`, by its name, with a `size` against its own. |
 | `things` | What stands there: see [the things](#the-things). |
 | `stands` | Places with a name, to begin at and to walk to: every plot has a `gate`, `door`, `yard`, `garden` and `back`. |
+
+All but the trees has `dice`, which decide how chance makes it: see [each thing keeps its look](#each-thing-keeps-its-look). Nobody makes those up: leave them out of what
+is new, and take them out of a line that you copy.
 
 What it doesn't know it refuses, and says which names it does.
 
@@ -139,6 +144,17 @@ and what may be said in `how` is written above the function of that thing.
   The shader of that skin is one for plants, which moves a place in the wind by its second UV: `PlotBuilder` sets that to 0 for whatever is dark.
 - **Not twice the same**: each is made anew, with its own warp, wear and boards. So the same bench in two
   gardens is not the same bench.
+
+### The sheds
+
+A `shelter` is a roof on posts, and what people closed it with (`tools/plots/plot_sheds.gd`). Until #583 each was the same four posts under the same roof in another size. **Now a plot says what happened to it**, in the words that stand above `_shelter()`: how long ago it was built (`years`), what each of its `posts`
+and each piece of its `walls` is, whether a bay was added (`longer`), what props it, what lies on its roof where that leaked (`patch`, `stones`), and how it stands by now (`bend`). It [bends as a whole](buildings.md#how-a-large-structure-bends).
+
+- **Each has one reason for what is crooked**, which one can see, and it is in the `_comment` of its plot. The Cobbs' wood shed got a lower bay when one oven became two. Half of Thrupp's leans and the other half doesn't, for she measured hers. The Merrydews' slates are heavy: the ridge hangs through, one post has a
+  stone for a foot, another is propped. Florian Lightbourne built his of crates and two boilers. The one on the June is nobody's, so everybody mended it once, with rods, with a boat, with a piece of a sail. The sty of the Gildersleeves is older than their chimneys.
+- **A wall is of what there was**: one of `WALLS`, each piece with how wide it is and how long ago it came. A word that isn't there is a problem of the plot.
+- **No two alike.** A new shed gets its own reason before it gets its size.
+- **The toll hut of the museum** (`hut`) is a shed for one person: it leans on its counter, and what it costs hangs on the edge of an awning that came later.
 
 **A new trade** is a new file with things that exist. When a trade needs something that nobody has, it is
 one function in that file and one line in its `THINGS`; every plot can then have it.
@@ -228,6 +244,8 @@ Goldthorpe (#505) has trades that the other two towns don't. What is new for the
 
 - **The `windmill`** is a thing and not a house: tarred boards on a round foot of field stones, and over 18 m to the tip of a sail. Its `Sails` go round as hard as [the wind](wind.md) blows, and stand in a calm
   ([`MillSails`](../../scripts/world/mill_sails.gd)). It is higher than anything else in the plain, so its plot is there from 520 m (`far`), and one knows the way to the town by it.
+- **The mill has four ages** (#583; it was one drawing with rough boards on it before), and `years` says them: the foot and the tower; the cap, which came after a storm and sits a little aside; the small store against its foot; and the last repairs, which are the boards on the side of the rain, a stretch of the gallery and one
+  sail, of paler wood. The ground gave way at one corner, so it leans, and a pier of stones holds it up there. One sail lost its tip when it hit something, and another has a tablecloth for a patch. A test turns the sails past all of it, and there has to be 0.1 m between them.
 - **Each trade by what lies about**: at the smithy an `anvil`, a `horseshoe_tree`, `wheel_rims`, `ploughshares` past mending and `iron_daisies` by a child; at the saddler's a `wooden_horse` on a chain, a `standing`, `hides` and a `wax_frame`; at the
   corn merchant's the `weighing` scales and `sacks`; a `bread_rack` at the baker's, a `dummy` at the tailor's, `lasts`, `soles` and a `boot_sign` at the shoemaker's, and a `booth` that says what it isn't.
 - **What a wall bears**: `wall_rings`, `knot_ropes`, a `fair_bell`, a `nosebag`, which is the sign of the inn.
@@ -329,6 +347,8 @@ A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it 
   a rack with fish and a path that goes straight through under her. Her cabin has curtains, a bed somebody slept in and bread on the boiler: that part was ready first.
 - **What is written is a bonus**: her name on one plank, and the name of who paid on a larger one; the list of what is still to be done, which went on under its board on two planks and then on paper; and
   [both sums](../../data/towns/reedby.json), one beside the other. All of it is in the town's file.
+- **She stood outside unfinished while people went on with her** (#583). Her keel hangs through between the beams that bear her, and her deck with it, by 0.1 m. Her planks are of all widths, and some come out of older boats and still have their paint. There are boards, tar and old copper over what leaked, and a
+  sail over what isn't closed yet. A forked trunk props her keel and a pole her stern, two poles of the scaffold were spliced, and the roof of the cabin was mended. What she is stayed: her legs, where everything stands, and the joke, for **she doesn't lean**.
 - **Brass is dull, and copper and leather don't shine**: out of doors what shines is as blue as the sky.
 
 **What is so large that the land falls under it `spans` that** (`THINGS` in `plot_things.gd`). It stands upright, `under` says how high the ground is at any place below it, and each leg, post and stair goes down to there. What is made so writes down its `feet`, and
@@ -464,7 +484,10 @@ the owner's effects at 2560 x 1440, from the gate and the middle (the same lapto
 In Honeywell it makes 0.1 to 0.35 ms on Medium, where the GPU was not at work all of the time, so that is a rough guide, and from nothing to 0.5 ms with the owner's effects, from the gate, the middle and the path
 to it 50 m off, with 140 to 340 more draw calls.
 
-The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
+The mill and the walking boat as they are since #583 cost what they did before it. The plot of the mill has 85,000 triangles and takes 170 draw calls, and that of the *Punctual* 105,000 triangles and 90. From 20 to 25 m before each, with and without its plot, the graphics card needs at most 0.1 ms more on Medium at
+1920 x 1080 (7 ms for a frame), and as little with the owner's effects at 2560 x 1440 (18.5 ms); the processor 0.05 to 0.1 ms (the laptop with the 8 GB card, 2027-01-02, one turn after another).
+
+Before #583 the *Punctual* had 87,000 triangles and took 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
 2560 x 1440, where the turns lay 1 ms apart. Who is on her deck gains 1.2 to 2.6 ms, as she hides what is behind her (the same laptop, 2027-01-01, in Reedby, with and without her).
 
 The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms
@@ -499,6 +522,47 @@ The first knows [decks](#over-the-water) (#560):
   opens outwards has to go over the planks.
 - **A plot with a `lake` is measured over that lake**, as in the scene in which one looks at it, and not on the slope.
 - **Two things are in each other** by what they really cover, not by the box round that: a barrel is round.
+
+## Each thing keeps its look
+
+**What stands round a house is approved from the start** (the owner, 2027-01-02, #581). Nobody asks for approval of each thing, and it stays as it is until the owner comments on it, in the chat or with
+[F2](playtest-notes.md). So work on one thing leaves all others as they are:
+
+- **Each has its own `dice`** in the plot's file: how it is warped, how large it is, how far it leans and what colour it has come from those, and not from what is built before it. So one can add, move or remove a thing, and
+  nothing else changes. One that is moved keeps its look too, but for what bends to where it lies: a path, an edge, a deck, a bed.
+- **What is new gets its `dice` when it is done**, and doesn't change by that:
+
+  ```sh
+  godot --headless -s tools/plots/check_plots.gd -- --number --only brindle
+  ```
+
+  Until then they follow from what it is and where, so it looks otherwise each time it is moved. The check says what has none, and what has those of another.
+- **Another look for one thing**: give it another number, from 1,000 to 999,999, or take its `dice` out and have it numbered where it stands now.
+- **What stood there before #581** has a list, such as `[12, 7921]`: how far chance had got when it was built in the old way. It can stay. In a patch or a row with a list, a thing that is put among the plants
+  changes where the rest of them grow; with a number it only takes the place of some.
+- **The common land of a town** works the same (#607): each thing, edge, path, piece of ground, patch and deck in `data/world/towns/<town>.json` has its own `dice`, and what is new gets them when it is done:
+
+  ```sh
+  tools/worldgen/town_dice.py --number --only goldthorpe
+  ```
+
+  `build_towns.py` says how many have none. The land is built in squares of 44 m, each named by where it is (`goldthorpe_common_-118_61`), so a thing in a square that had nothing renames no other, and one that is
+  moved to another square keeps its look. What stood there before #607 has a list with the name that its piece had then: `["goldthorpe_common_3", 12, 7921]`.
+- **The streets, the greens and the paths to the gates** are in that land too, made from the layout. They go by their `id`, and nobody writes `dice` for them; those of before #607 have a list, a street one for each piece of it.
+
+**Who changes `tools/plots/`, or a piece in `tools/houses/` that the plots use too, runs the check**, and so does who changes a file of a plot:
+
+```sh
+tools/plots/compare_plots.py                  # against where the branch left main; about 2 minutes
+tools/plots/compare_plots.py --base HEAD --only brindle
+```
+
+It builds all plots and the common land as they were in that commit and as they are now, and names by plot and by kind what has another shape, size, colour, material or stance, what is new and what is gone.
+Only moved is no change. **What it lists and the issue didn't ask for is put back, or named in the PR with the reason.** It ends with 1 when it lists something.
+
+- It builds the old plots in a copy of the repo in `~/.cache/rpg-plots/`, which it removes, so no list of looks is kept in the repo.
+- It compares on flat land. What the materials and textures themselves look like, the trees and the models of plants are not in it: those are [assets](assets.md), approved as such.
+- `plot_looks.gd` writes the looks down. Who changes how it does that raises its `FORMAT`.
 
 ## In the world
 

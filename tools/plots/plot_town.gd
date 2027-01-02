@@ -4,7 +4,7 @@ extends "res://tools/plots/plot_grand.gd"
 ##
 ## The things are things as all others (THINGS in plot_things.gd names them too).
 
-const SAILCLOTH := "outside/sail"
+const HouseStones := preload("res://tools/houses/house_stones.gd")
 const MILL_SAILS := "res://scripts/world/mill_sails.gd"
 const SACK := Color(0.6, 0.5, 0.34)
 const CRUST := Color(0.62, 0.36, 0.13)
@@ -13,61 +13,183 @@ const RUST := Color(0.3, 0.16, 0.09)
 
 # -- The mill -----------------------------------------------------------------------------
 
-## A windmill of tarred boards on a round foot of field stones, "high" metres to the middle of its sails (11.4), which are "sails" long (7.1). They look along its +Z, and go round as the wind blows (MillSails). Behind it hangs
-## the beam with which the cap is turned into the wind. It is a thing and no house: its door is shut, and who lives beside it grinds.
+## A windmill of boards on a round foot of field stones, "high" metres to the middle of its sails (11.4), which are "sails" long (7.0). They look along its +Z, and go round as the wind blows (MillSails). Behind it hangs
+## the beam by which the whole cap is turned into the wind.
+## It was built once and has been repaired ever since (#583), so "years" are those of four things: the foot and the tower, the cap that came after the storm, the small store against its foot, and the last repairs: the boards
+## on the side of the rain, that stretch of the gallery and one of the sails. The ground gave way on one side, and there a pier of stones holds it up.
 func _windmill(how: Dictionary) -> void:
 	var hub: float = how.get("high", 11.4)
-	var long: float = how.get("sails", 7.1)
+	var long: float = how.get("sails", 7.0)
+	var years: Array = how.get("years", [95, 27, 38, 15])
 	var foot := 3.05
-	# The foot: field stones, a little wider below, and never quite round.
-	heap(STONE, Vector3.ZERO, [Vector2(3.42, -1.6), Vector2(3.36, -0.2), Vector2(3.27, 0.5), Vector2(3.16, 1.3), Vector2(3.06, 2.2), Vector2(2.98, foot), Vector2(2.7, foot + 0.05), Vector2(0.0, foot + 0.06)], 0.035, 30)
-	solid_round(UP * -1.4, 6.3, foot + 1.4)
-	# Eight sides of boards that lie over each other, from the gallery to the cap.
 	var top := hub - 1.05
-	var wide := func(y: float) -> float: return lerpf(2.62, 1.72, clampf((y - foot) / (top - foot), 0.0, 1.0))
-	var corner := func(k: int, y: float, more := 0.0) -> Vector3:
-		var turn := TAU * (k + 0.5) / 8.0
-		return Vector3(sin(turn), 0, cos(turn)) * (float(wide.call(y)) + more) + UP * y
+	structure(Rect2(-3.4, -3.4, 6.8, 6.8), hub + 0.9, {"years": years[0], "sinks": "front_right", "by": 0.15, "leans": [0.3, 0.05], "sags": 0.0}.merged(how.get("bend", {}), true), func() -> void:
+		_mill_foot(foot)
+		# Where its eight corners are: nobody measured how far from each other. [which way, how much farther out]
+		var corners: Array[Vector2] = []
+		for k in 8:
+			corners.append(Vector2(TAU * (k + 0.5) / 8.0 + off(0.055), off(0.07)))
+		_mill_tower(corners, foot, top, years[3])
+		solid_round(UP * foot, 4.9, 4.0)
+		solid_round(UP * (foot + 4.0), 4.0, top - foot - 4.0)
+		_mill_door(Basis(UP, deg_to_rad(float(how.get("door", 118.0)))), 3.2)
+		_mill_pier(Basis(UP, deg_to_rad(62.0)))
+		part(years[2], {}, func() -> void: _at_place(Transform3D(Basis(UP, deg_to_rad(223.0) + off(0.04)), Vector3.ZERO), _mill_store))
+		_mill_gallery(foot, years[3])
+		_mill_tail(hub, top, years[3])
+		part(years[1], {"side": "top", "from": top - 0.2, "aside": [0.09, -0.05]}, func() -> void: _mill_cap(hub, top, years[3]))
+		var turns: Variant = _another()
+		turns._sails(long, years[1], years[3])
+		moves.append({"script": MILL_SAILS, "at": Transform3D(Basis(Vector3.RIGHT, -0.11), Vector3(0, hub + 0.13, 2.72)), "set": {}, "parts": [{"name": "Sails", "at": Transform3D(Basis(Vector3.BACK, 0.34), Vector3.ZERO), "stuff": turns}]}))
+
+
+## How far out the foot of the mill is, so high.
+static func _foot_wide(y: float) -> float:
+	const WIDE: Array[Vector2] = [Vector2(-1.6, 3.42), Vector2(-0.2, 3.34), Vector2(0.5, 3.24), Vector2(1.3, 3.13), Vector2(2.2, 3.03), Vector2(3.1, 2.95)]
+	for i in range(1, WIDE.size()):
+		if y <= WIDE[i].x:
+			return lerpf(WIDE[i - 1].y, WIDE[i].y, inverse_lerp(WIDE[i - 1].x, WIDE[i].x, y))
+	return WIDE[-1].y
+
+
+## Field stones, each laid by itself, a little wider below.
+func _mill_foot(foot: float) -> void:
+	heap("outside/mortar", Vector3.ZERO, [Vector2(3.4, -1.6), Vector2(3.32, -0.2), Vector2(3.22, 0.5), Vector2(3.11, 1.3), Vector2(3.01, 2.2), Vector2(2.93, foot), Vector2(2.7, foot + 0.03), Vector2(0.0, foot + 0.04)], 0.0, 32)
+	const ROUND := 3.15
+	var place := func(at: Vector2) -> Vector3:
+		var turn := at.x / ROUND
+		return Vector3(sin(turn), 0, cos(turn)) * _foot_wide(at.y) + UP * at.y
+	for stone in HouseStones.lay(Vector2(0.0, TAU * ROUND), -0.5, func(_s: float) -> float: return foot + 0.02, [], Vector2(0.52, 0.31), 0.024, rng):
+		var turn := 0.0
+		for point in stone:
+			turn += point.x / ROUND / stone.size()
+		var one: Array[PackedVector2Array] = [stone]
+		skin.stones(STONE, one, place, Vector3(sin(turn), 0.06, cos(turn)).normalized(), Vector3(cos(turn), 0, -sin(turn)), 0.055)
+	solid_round(UP * -1.4, 6.3, foot + 1.4)
+
+
+## Eight sides of boards that lie over each other, from the gallery to the cap. They were tarred once, all of them; where the rain comes from they were renewed since, and nobody has got round to the tar.
+func _mill_tower(corners: Array[Vector2], foot: float, top: float, newer: int) -> void:
+	var at := func(k: int, y: float, more := 0.0) -> Vector3:
+		var one := corners[posmod(k, 8)]
+		return Vector3(sin(one.x), 0, cos(one.x)) * (lerpf(2.62, 1.72, clampf((y - foot) / (top - foot), 0.0, 1.0)) + one.y + more) + UP * y
+	# So much of a side is new, from where to where up it.
+	var renewed := {1: Vector2(0.0, 0.34), 2: Vector2(0.0, 1.0), 3: Vector2(0.0, 0.58), 6: Vector2(0.62, 0.8)}
 	for k in 8:
 		var y := foot - 0.05
 		while y < top - 0.05:
-			var up := minf(rng.randf_range(0.22, 0.31), top - y)
-			var a: Vector3 = corner.call(k, y + up / 2.0)
-			var b: Vector3 = corner.call(k + 1, y + up / 2.0)
+			var t := (y - foot + 0.05) / (top - foot)
+			var is_new: bool = renewed.has(k) and t >= renewed[k].x and t < renewed[k].y
+			var up := minf(rng.randf_range(0.27, 0.36) if is_new else rng.randf_range(0.2, 0.31), top - y)
+			var a: Vector3 = at.call(k, y + up / 2.0)
+			var b: Vector3 = at.call(k + 1, y + up / 2.0)
 			var out := ((a + b) * Vector3(1, 0, 1)).normalized()
-			var lies := (UP - out * 0.2).normalized()
-			box(TAR, (a + b) / 2.0 + out * off(0.006), Vector3(a.distance_to(b) + 0.02, up + 0.05, 0.035), Basis((b - a).normalized(), lies, (b - a).normalized().cross(lies)).orthonormalized(), 0)
+			if is_new:
+				part(newer, {}, _mill_row.bind(BOARDS, a, b, out, up))
+			elif rng.randf() < 0.07:
+				# One came down, and what was put there wasn't as long.
+				var until := rng.randf_range(0.35, 0.65)
+				_mill_row(TAR, a, a.lerp(b, until), out, up)
+				part(rng.randi_range(newer, newer + 12), {}, _mill_row.bind(BOARDS, a.lerp(b, until), b, out, up + 0.02))
+			else:
+				_mill_row(TAR, a, b, out, up)
 			y += up
 		var along := PackedVector3Array()
 		for i in 5:
-			along.append(corner.call(k, lerpf(foot - 0.1, top + 0.05, i / 4.0), 0.015))
-		skin.timber(TAR, along, 0.19, 0.16, (along[0] * Vector3(1, 0, 1)).normalized())
-	solid_round(UP * foot, 4.9, 4.0)
-	solid_round(UP * (foot + 4.0), 4.0, top - foot - 4.0)
-	# The door in the foot, with a step, and small windows that go up with the stairs.
-	var door := deg_to_rad(float(how.get("door", 118.0)))
-	_mill_door(Basis(UP, door), 3.2)
-	for i in 4:
-		var turn := TAU * ([1.0, 3.0, 6.0, 7.0][i] as float) / 8.0
-		var y: float = foot + ([1.2, 3.1, 4.8, 2.4][i] as float) * (top - foot) / 7.2
-		_mill_window(Transform3D(Basis(UP, turn), Vector3(sin(turn), 0, cos(turn)) * (float(wide.call(y)) * cos(PI / 8.0) + 0.02) + UP * y))
-	_mill_gallery(foot)
-	# The cap: a boat that lies upside down, painted, so that it is seen from the coast.
+			along.append(at.call(k, lerpf(foot - 0.1, top + 0.05, i / 4.0), 0.015))
+		skin.timber(TIMBER if k == 3 else TAR, along, 0.19, 0.16, (along[0] * Vector3(1, 0, 1)).normalized())
+	# Small windows go up with the stairs, each where one was needed and as large as the frame that was to be had.
+	for one: Array in [[0, 0.17, 0.86], [2, 0.44, 1.12], [5, 0.65, 0.95], [6, 0.33, 1.05]]:
+		var y := lerpf(foot, top, one[1])
+		var a: Vector3 = at.call(one[0], y)
+		var b: Vector3 = at.call(one[0] + 1, y)
+		var out := ((a + b) * Vector3(1, 0, 1)).normalized()
+		_mill_window(Transform3D(Basis(UP.cross(out), UP, out) * Basis(Vector3.BACK, off(0.05)) * Basis.from_scale(Vector3(one[2], one[2] * rng.randf_range(0.9, 1.15), 1.0)), a.lerp(b, 0.5 + off(0.1)) + out * 0.02), one[0] == 5)
+
+
+func _mill_row(name: String, a: Vector3, b: Vector3, out: Vector3, up: float) -> void:
+	var lies := (UP - out * 0.2).normalized()
+	var way := (b - a).normalized()
+	box(name, (a + b) / 2.0 + out * off(0.01), Vector3(a.distance_to(b) + 0.02, up + 0.05, 0.035), Basis(way, lies, way.cross(lies)).orthonormalized() * Basis(Vector3.BACK, off(0.008)), 0)
+
+
+## Where the ground gave way, stones were piled up against the foot until it stayed where it was.
+func _mill_pier(there: Basis) -> void:
+	const STEPS: Array[Vector3] = [Vector3(1.75, 1.0, -0.4), Vector3(1.6, 0.9, 0.02), Vector3(1.45, 0.78, 0.42), Vector3(1.2, 0.62, 0.8), Vector3(1.05, 0.48, 1.16), Vector3(0.8, 0.32, 1.5), Vector3(0.55, 0.2, 1.82)]
+	for i in STEPS.size():
+		var step := STEPS[i]
+		var wide := step.x
+		var x := -wide / 2.0
+		while x < wide / 2.0 - 0.05:
+			var own := minf(rng.randf_range(0.38, 0.72), wide / 2.0 - x)
+			if wide / 2.0 - x - own < 0.2:
+				own = wide / 2.0 - x
+			var out := _foot_wide(step.z) + step.y / 2.0 - 0.12 + off(0.03)
+			lump(STONE, there * Vector3(x + own / 2.0 + off(0.02), step.z + 0.19, out), Vector3(own, 0.42 + off(0.03), step.y + 0.24), 0.09, 0.035, there * Basis(UP, off(0.1)))
+			x += own
+	solid(there * Vector3(0, 0.25, 3.72), Vector3(1.6, 1.3, 0.95), there)
+	solid(there * Vector3(0, 1.4, 3.36), Vector3(1.05, 1.1, 0.7), there)
+
+
+## What the mill had no room for got a roof of its own, under the gallery where it is dry anyway. It was made with a roof as they make them on their house.
+func _mill_store() -> void:
+	const WIDE := 2.3
+	const FRONT := 4.55
+	var high := func(at: Vector2) -> float: return 1.98 - (at.y - 3.1) * 0.5
+	for side: float in [-1.0, 1.0]:
+		var x := side * WIDE / 2.0
+		beam(Vector3(x, -0.8, FRONT), Vector3(x + off(0.03), high.call(Vector2(0, FRONT)), FRONT), 0.15, 0.15)
+		var z := FRONT - 0.07
+		while z > 2.95:
+			var wide := rng.randf_range(0.16, 0.27)
+			board(BOARDS, Vector3(x, -0.4, z - wide / 2.0), Vector3(x, float(high.call(Vector2(0, z - wide / 2.0))) + 0.05, z - wide / 2.0), wide - 0.005, 0.028, Vector3.BACK)
+			z -= wide
+	beam(Vector3(-WIDE / 2.0 - 0.15, high.call(Vector2(0, FRONT)), FRONT), Vector3(WIDE / 2.0 + 0.15, high.call(Vector2(0, FRONT)) - 0.02, FRONT), 0.14, 0.13)
+	beam(Vector3(0.12, -0.5, FRONT), Vector3(0.1, high.call(Vector2(0, FRONT)), FRONT), 0.12, 0.13)
+	var x := -WIDE / 2.0 + 0.08
+	while x < WIDE / 2.0 - 0.1:
+		var wide := minf(rng.randf_range(0.17, 0.27), WIDE / 2.0 - 0.06 - x)
+		# The door was a shutter of the mill, and is as high as that was.
+		var is_door := x > 0.12 and x < 0.9
+		board(PAINT if is_door else BOARDS, Vector3(x + wide / 2.0, 0.06 if is_door else -0.4, FRONT + (0.035 if is_door else 0.0)), Vector3(x + wide / 2.0, 1.12 if is_door else float(high.call(Vector2(0, FRONT))), FRONT + (0.035 if is_door else 0.0)), wide - 0.006, 0.028, Vector3.RIGHT)
+		x += wide
+	for y: float in [0.3, 0.9]:
+		board(PAINT, Vector3(0.16, y, FRONT + 0.06), Vector3(1.02, y + 0.03, FRONT + 0.06), 0.1, 0.022)
+	_at_place(Transform3D(Basis.IDENTITY, Vector3(0, 0, 3.9)), func() -> void:
+		thatch(Vector2(WIDE / 2.0 + 0.24, 0.98), func(at: Vector2) -> float: return float(high.call(at + Vector2(0, 3.9))) + 0.25 + 0.03 * sin(at.x * 3.4) - 0.05 * smoothstep(0.6, 1.0, at.y), 0.2))
+	solid(Vector3(0, 0.75, 3.75), Vector3(WIDE + 0.1, 2.3, 1.7))
+
+
+func _mill_cap(hub: float, top: float, newer: int) -> void:
+	# A boat that lies upside down, painted, so that it is seen from the coast.
 	var rings := []
 	for i in 9:
 		var t := i / 8.0
 		var broad := 1.86 * pow(maxf(1.0 - t * t, 0.0), 0.56) + 0.05
-		rings.append([UP * (top - 0.1 + 1.95 * sin(t * PI / 2.0)), Vector3.RIGHT * broad * 0.94, Vector3.BACK * (broad * 1.16)])
+		rings.append([UP * (top - 0.1 + 1.95 * sin(t * PI / 2.0)) + Vector3(off(0.02), 0, off(0.02)), Vector3.RIGHT * broad * 0.94, Vector3.BACK * (broad * 1.16)])
 	_loft(PAINT, rings, 18)
+	# Laths hold down what the wind would take.
+	for i in 7:
+		var turn := TAU * (i + 0.3) / 7.0 + off(0.12)
+		var along := PackedVector3Array()
+		for k in 6:
+			var ring: Array = rings[k + 1]
+			along.append((ring[0] as Vector3) + ((ring[1] as Vector3) * sin(turn) + (ring[2] as Vector3) * cos(turn)) * 1.012)
+		skin.timber(PAINT, along, 0.09, 0.05, Vector3(sin(turn), 0.3, cos(turn)).normalized())
+	# It leaked there.
+	part(newer, {}, func() -> void:
+		for i in 4:
+			var turn := 1.35 + 0.16 * i
+			var from: Array = rings[1]
+			var to: Array = rings[4 - i % 2]
+			var out := func(ring: Array) -> Vector3: return (ring[0] as Vector3) + ((ring[1] as Vector3) * sin(turn) + (ring[2] as Vector3) * cos(turn)) * 1.03
+			board(BOARDS, out.call(from), out.call(to), 0.3 + off(0.03), 0.03, Vector3(cos(turn), 0, -sin(turn))))
 	lathe(TAR, UP * (top - 0.16), [Vector2(1.7, 0.0), Vector2(1.98, 0.02), Vector2(2.0, 0.17), Vector2(1.8, 0.2)], 18)
 	lathe(BRASS, UP * (top + 1.84), [Vector2(0.05, 0.0), Vector2(0.04, 0.28), Vector2(0.13, 0.36), Vector2(0.16, 0.47), Vector2(0.11, 0.58), Vector2(0.03, 0.62), Vector2(0.0, 0.9)], 10)
 	# The breast, out of which the axle comes.
-	box(PAINT, Vector3(0, hub - 0.1, 1.86), Vector3(1.5, 1.5, 0.36), Basis(Vector3.RIGHT, -0.12))
+	for i in 6:
+		board(PAINT, Vector3((i - 2.5) * 0.25, hub - 0.84 + off(0.04), 1.95), Vector3((i - 2.5) * 0.25, hub + 0.62 - 0.05 * absf(i - 2.5) + off(0.03), 1.79), 0.246, 0.3, Vector3.RIGHT)
 	pole(IRON, PackedVector3Array([Vector3(0, hub, 1.6), Vector3(0, hub + 0.13, 2.75)]), [0.24, 0.21], 12)
-	_mill_tail(hub, top)
-	var turns: Variant = _another()
-	turns._sails(long)
-	moves.append({"script": MILL_SAILS, "at": Transform3D(Basis(Vector3.RIGHT, -0.11), Vector3(0, hub + 0.13, 2.72)), "set": {}, "parts": [{"name": "Sails", "at": Transform3D(Basis(Vector3.BACK, 0.34), Vector3.ZERO), "stuff": turns}]})
 
 
 func _mill_door(there: Basis, away: float) -> void:
@@ -84,7 +206,11 @@ func _mill_door(there: Basis, away: float) -> void:
 	solid(out * (away + 0.5) + UP * -0.05, Vector3(1.4, 0.26, 0.66), there)
 
 
-func _mill_window(there: Transform3D) -> void:
+## Behind boards is one that broke.
+func _mill_window(there: Transform3D, is_shut := false) -> void:
+	if is_shut:
+		for i in 3:
+			board(BOARDS, there * Vector3(-0.36, -0.24 + 0.24 * i + off(0.02), 0.1), there * Vector3(0.36, -0.24 + 0.24 * i + off(0.05), 0.1), 0.21, 0.022, there.basis.y)
 	dark(there * Vector3(0, 0, 0.03), Vector3(0.5, 0.66, 0.04), there.basis)
 	for side: float in [-1.0, 1.0]:
 		beam(there * Vector3(side * 0.28, -0.4, 0.05), there * Vector3(side * 0.28, 0.4, 0.05), 0.08, 0.08, there.basis.z, PAINT)
@@ -93,32 +219,75 @@ func _mill_window(there: Transform3D) -> void:
 	beam(there * Vector3(-0.26, 0.02, 0.055), there * Vector3(0.26, 0.02, 0.055), 0.03, 0.03, there.basis.z, PAINT)
 
 
-## What one stands on to put the cloth on the sails: boards on struts, and a rail that somebody leaned on too often.
-func _mill_gallery(y: float) -> void:
+## What one stands on to put the cloth on the sails: boards on struts, and a rail that somebody leaned on too often. A stretch of it came down, and was made anew by somebody who lays boards the other way.
+func _mill_gallery(y: float, newer: int) -> void:
 	const PARTS := 14
+	const NEW: Array[int] = [2, 3, 4, 5]
+	var turns := PackedFloat32Array()
 	for i in PARTS:
-		var a := TAU * i / PARTS
-		var b := TAU * (i + 1) / PARTS
-		var at := func(turn: float, away: float, up: float) -> Vector3: return Vector3(sin(turn) * away, up, cos(turn) * away)
-		for k in 4:
-			var away := 2.86 + 0.34 * k
-			board(BOARDS, at.call(a - 0.006, away, y + 0.1 + off(0.008)), at.call(b + 0.006, away, y + 0.1 + off(0.008)), 0.32, 0.04, at.call((a + b) / 2.0, 1.0, 0.0))
-		beam(at.call(a, 2.4, y), at.call(a, 4.05, y + 0.02), 0.11, 0.13, Vector3(cos(a), 0, -sin(a)))
-		beam(at.call(a, 3.0, y - 1.02), at.call(a, 3.86, y - 0.06), 0.1, 0.1, Vector3(cos(a), 0, -sin(a)))
-		var leans := off(0.04)
-		beam(at.call(a, 3.94, y - 0.1), at.call(a + leans * 0.3, 3.97 + leans, y + 1.05), 0.08, 0.08, at.call(a, 1.0, 0.0))
-		for up: float in [0.56, 1.02]:
-			if i == 5 and up < 0.8:
-				continue
-			pole(TIMBER, PackedVector3Array([at.call(a, 3.96, y + up + off(0.02)), at.call((a + b) / 2.0, 3.94, y + up - 0.02), at.call(b, 3.96, y + up + off(0.02))]), [0.032, 0.03], 6)
+		turns.append(TAU * (i + off(0.16)) / PARTS)
+	turns.append(turns[0] + TAU)
+	for i in PARTS:
+		if i not in NEW:
+			_gallery_part(turns[i], turns[i + 1], y, i)
+	part(newer, {"built": "sawn"}, func() -> void:
+		for i in NEW:
+			_gallery_new(turns[i], turns[i + 1], y, i == NEW[-1]))
 
 
-## The beam at the back of the cap, held by two others, with a rope round a winch at its foot.
-func _mill_tail(hub: float, top: float) -> void:
+static func _way_round(turn: float, away: float, up: float) -> Vector3:
+	return Vector3(sin(turn) * away, up, cos(turn) * away)
+
+
+## The bearer of the gallery at [param a], with what holds that up and a post of the rail on it.
+func _gallery_post(a: float, y: float, thick: float, leans: float, high: float) -> void:
+	var across := Vector3(cos(a), 0, -sin(a))
+	beam(_way_round(a, 2.4, y), _way_round(a, 4.05 + off(0.06), y + 0.02), 0.11 * thick, 0.13 * thick, across)
+	beam(_way_round(a, 2.9, y - 1.02 + off(0.12)), _way_round(a, 3.86, y - 0.06), 0.1 * thick, 0.1 * thick, across)
+	beam(_way_round(a, 3.94, y - 0.1), _way_round(a + leans * 0.3, 3.97 + leans, y + high), 0.08 * thick, 0.08 * thick, _way_round(a, 1.0, 0.0))
+
+
+func _gallery_part(a: float, b: float, y: float, i: int) -> void:
+	var middle := (a + b) / 2.0
+	for k in 4:
+		var away := 2.86 + 0.34 * k
+		board(BOARDS, _way_round(a - 0.006, away, y + 0.1 + off(0.008)), _way_round(b + 0.006, away, y + 0.1 + off(0.008)), 0.32 + off(0.015), 0.04, _way_round(middle, 1.0, 0.0))
+	_gallery_post(a, y, 1.0, off(0.05), 1.05 + off(0.03))
+	for up: float in [0.56, 1.0]:
+		if i == 9 and up < 0.8:
+			continue
+		if i == 12:
+			# That one broke too, and a rope is as good.
+			rope(_way_round(a, 3.97, y + up), _way_round(b, 3.97, y + up), 0.017, 0.05)
+			continue
+		pole(TIMBER, PackedVector3Array([_way_round(a, 3.96, y + up + off(0.03)), _way_round(middle, 3.94, y + up - 0.03), _way_round(b, 3.96, y + up + off(0.03))]), [0.034, 0.03], 6)
+
+
+func _gallery_new(a: float, b: float, y: float, is_last: bool) -> void:
+	var count := 6
+	for k in count:
+		var turn := lerpf(a, b, (k + 0.5) / count)
+		board(BOARDS, _way_round(turn, 2.66, y + 0.1 + 0.006 * (k % 2)), _way_round(turn, 4.04 + off(0.05), y + 0.1 + 0.006 * (k % 2)), 3.5 * (b - a) / count, 0.04, Vector3(cos(turn), 0, -sin(turn)))
+	for one: float in [a, b] if is_last else [a]:
+		_gallery_post(one, y, 1.15, 0.0, 0.98)
+	for up: float in [0.5, 0.95]:
+		beam(_way_round(a - 0.02, 3.93, y + up), _way_round(b + 0.02, 3.93, y + up), 0.1, 0.035, _way_round((a + b) / 2.0, 1.0, 0.0))
+
+
+## The beam at the back of the cap, held by two others, with a rope round a winch at its foot. It split once, and was bound; one of the two that hold it is not the one it was made with.
+func _mill_tail(hub: float, top: float, newer: int) -> void:
 	var low := Vector3(0, 1.15, -6.6)
-	pole(TIMBER, PackedVector3Array([Vector3(0, top + 0.9, -1.7), Vector3(0.05, (top + 2.0) / 2.0, -4.4), low]), [0.13, 0.15, 0.16], 8)
+	var bend := Vector3(0.07, (top + 2.0) / 2.0, -4.4)
+	pole(TIMBER, PackedVector3Array([Vector3(0, top + 0.9, -1.7), bend, low]), [0.13, 0.15, 0.16], 8)
+	part(newer, {}, func() -> void: beam(bend.lerp(low, 0.12) + Vector3(0.17, 0.05, 0), bend.lerp(low, 0.52) + Vector3(0.17, 0.05, 0), 0.12, 0.1, Vector3.RIGHT))
+	for i in 8:
+		ring(ROPE, bend.lerp(low, 0.17 + 0.012 * i + (0.2 if i > 3 else 0.0)) + Vector3(0.07, 0.02, 0), 0.24, 0.02, low - bend)
 	for side: float in [-1.0, 1.0]:
-		pole(TIMBER, PackedVector3Array([Vector3(side * 1.75, top + 0.2, -0.7), Vector3(side * 0.95, (top + 2.2) / 2.0 + 0.2, -3.9), low + Vector3(side * 0.14, 0.35, 0.3)]), [0.09, 0.08], 7)
+		var path := PackedVector3Array([Vector3(side * 1.75, top + 0.2, -0.7), Vector3(side * 0.95, (top + 2.2) / 2.0 + 0.2, -3.9), low + Vector3(side * 0.14, 0.35, 0.3)])
+		if side > 0.0:
+			part(newer, {}, func() -> void: beam(path[0], path[2], 0.13, 0.11, Vector3.RIGHT))
+		else:
+			pole(TIMBER, path, [0.09, 0.08], 7)
 	pole(TIMBER, PackedVector3Array([low + Vector3(-0.5, 0.05, 0), low + Vector3(0.5, 0.07, 0)]), [0.12, 0.12], 9)
 	for i in 4:
 		var turn := TAU * i / 4.0 + 0.3
@@ -132,40 +301,59 @@ func _mill_tail(hub: float, top: float) -> void:
 	solid(low - UP * 0.35, Vector3(1.1, 1.6, 0.45))
 
 
-## The four sails, which go round the middle: each a beam with a lattice that is turned a little, with cloth on it. One was mended with what there was, and one is half rolled up.
-func _sails(long: float) -> void:
+## The four sails, which go round the middle: each a beam with a lattice that is turned a little, with cloth on it. They came with the cap, so many [param years] ago, and had their own luck since: one is half rolled up, one was
+## mended with a tablecloth, one lost some of its bars at the tip, and one is [param newer].
+func _sails(long: float, years: int, newer: int) -> void:
 	lathe(IRON, Vector3(0, 0, -0.3), [Vector2(0.0, 0.0), Vector2(0.34, 0.0), Vector2(0.36, 0.14), Vector2(0.3, 0.5), Vector2(0.12, 0.62), Vector2(0.0, 0.64)], 12, Vector3.BACK)
 	for i in 4:
-		var turn := TAU * i / 4.0
-		var way := Vector3(cos(turn), sin(turn), 0)
-		var side := Vector3(-sin(turn), cos(turn), 0)
-		var deep := 0.16 if i % 2 else -0.05
-		var at := func(r: float, s: float) -> Vector3:
-			# Steep near the middle and nearly flat at the tip, as the sails of mills are.
-			var twist := lerpf(0.36, 0.06, r / long)
-			return way * r + side * s * cos(twist) + Vector3(0, 0, deep - s * sin(twist))
-		pole(TIMBER, PackedVector3Array([at.call(0.0, 0.0), at.call(long * 0.5, 0.0) + Vector3(0, 0, 0.05), at.call(long, 0.0)]), [0.15, 0.065], 6)
-		var broad := 1.62
-		var r := 1.55
-		var bars := 0
-		while r < long - 0.05:
-			beam(at.call(r, -0.36), at.call(r + off(0.02), broad), 0.045, 0.045, Vector3.BACK)
-			r += 0.46 + off(0.02)
-			bars += 1
-		for s: float in [-0.34, 0.55, 1.08, broad - 0.02]:
-			beam(at.call(1.5, s), at.call(r - 0.44, s), 0.05, 0.035, Vector3.BACK)
-		# The boards along its front, and the cloth behind them.
-		board(BOARDS, at.call(1.5, -0.17) + Vector3(0, 0, 0.03), at.call(r - 0.44, -0.17) + Vector3(0, 0, 0.03), 0.3, 0.02, side)
-		var until: float = [1.0, 0.97, 0.52, 1.0][i]
-		var tip: float = r - 0.5
-		var on := skin.surface(SAILCLOTH)
-		var first := on.vertices.size()
-		_sail_cloth(at, tip, until, broad)
-		if i == 1:
-			# A patch of another colour: a tablecloth, by the look of it.
-			stain(SAILCLOTH, first, Color(0.62, 0.3, 0.2), func(there: Vector3) -> float: return 0.7 if there.dot(way) > 3.3 and there.dot(way) < 4.7 and there.dot(side) > 0.5 else 0.0)
-		if until < 0.9:
-			pole(SAILCLOTH, PackedVector3Array([at.call(tip - (tip - 1.6) * until, 0.05) + Vector3(0, 0, 0.1), at.call(tip - (tip - 1.6) * until - 0.06, 0.8) + Vector3(0, 0, 0.12), at.call(tip - (tip - 1.6) * until, broad - 0.05) + Vector3(0, 0, 0.1)]), [0.1, 0.12, 0.09], 7)
+		part(newer if i == 3 else years, {}, _sail.bind(i, long))
+
+
+func _sail(i: int, whole: float) -> void:
+	var long: float = whole - [0.0, 0.12, 0.05, 0.22][i]
+	var broad: float = [1.6, 1.52, 1.64, 1.7][i]
+	var turn: float = TAU * i / 4.0 + [0.0, 0.025, -0.02, 0.01][i]
+	var way := Vector3(cos(turn), sin(turn), 0)
+	var side := Vector3(-sin(turn), cos(turn), 0)
+	var deep := 0.16 if i % 2 else -0.05
+	var at := func(r: float, s: float) -> Vector3:
+		# Steep near the middle and nearly flat at the tip, as the sails of mills are.
+		var twist := lerpf(0.36, 0.06, r / long)
+		return way * r + side * s * cos(twist) + Vector3(0, 0, deep - s * sin(twist))
+	pole(TIMBER, PackedVector3Array([at.call(0.0, 0.0), at.call(long * 0.5, 0.0) + Vector3(0, 0, 0.05) + side * off(0.04), at.call(long, 0.0)]), [0.15, 0.065], 6)
+	var starts := 1.55
+	var gap: float = [0.46, 0.46, 0.5, 0.4][i]
+	var bars := ceili((long - 0.05 - starts) / gap)
+	var tip := starts + gap * (bars - 1)
+	for k in bars:
+		var r := starts + gap * k + off(0.02)
+		# Two went when it hit something, and a third is half as long.
+		if i == 0 and k in [bars - 3, bars - 2]:
+			continue
+		var until := broad * (0.5 if i == 0 and k == bars - 4 else 1.0)
+		beam(at.call(r, -0.36), at.call(r + off(0.03), until), 0.045, 0.045, Vector3.BACK)
+	for s: float in [-0.34, 0.55, 1.08, broad - 0.02]:
+		beam(at.call(1.5, s), at.call(tip - (gap * 2.0 + 0.2 if i == 0 and s > 1.0 else 0.0), s), 0.05, 0.035, Vector3.BACK)
+	# The boards along its front, and the cloth behind them.
+	if i == 1:
+		board(BOARDS, at.call(1.5, -0.17) + Vector3(0, 0, 0.03), at.call(3.4, -0.17) + Vector3(0, 0, 0.03), 0.3, 0.02, side)
+		part(2, {}, func() -> void: board(BOARDS, at.call(3.32, -0.19) + Vector3(0, 0, 0.05), at.call(tip, -0.17) + Vector3(0, 0, 0.05), 0.34, 0.02, side))
+	else:
+		board(BOARDS, at.call(1.5, -0.17) + Vector3(0, 0, 0.03), at.call(tip, -0.17) + Vector3(0, 0, 0.03), 0.3, 0.02, side)
+	var until: float = [0.72, 0.97, 0.52, 1.0][i]
+	# Cloth is rolled up from the tip; but that of the first was cut off there.
+	var end := tip - (gap * 2.0 if i == 0 else 0.0)
+	var on := skin.surface(SAILCLOTH)
+	var first := on.vertices.size()
+	_sail_cloth(at, end, until, broad)
+	if i == 1:
+		# A patch of another colour: a tablecloth, by the look of it.
+		stain(SAILCLOTH, first, Color(0.62, 0.3, 0.2), func(there: Vector3) -> float: return 0.7 if there.dot(way) > 3.3 and there.dot(way) < 4.7 and there.dot(side) > 0.5 else 0.0)
+	elif i == 0:
+		stain(SAILCLOTH, first, Color(0.2, 0.18, 0.15), func(there: Vector3) -> float: return 0.45 * smoothstep(2.0, 5.5, there.dot(way)))
+	if until < 0.9:
+		var from := end - (end - 1.6) * until
+		pole(SAILCLOTH, PackedVector3Array([at.call(from, 0.05) + Vector3(0, 0, 0.1), at.call(from - 0.06, 0.8) + Vector3(0, 0, 0.12), at.call(from, broad - 0.05) + Vector3(0, 0, 0.1)]), [0.1, 0.12, 0.09], 7)
 
 
 func _sail_cloth(at: Callable, tip: float, until: float, broad: float) -> void:

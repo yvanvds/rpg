@@ -148,3 +148,14 @@ func test_a_way_that_is_blocked_is_given_up() -> void:
 		ticks += 1
 	assert_eq(course.phase, PlayerClimbing.OVER)
 	assert_lt(ticks, 60)
+
+
+func test_its_pieces_are_the_same_ladder() -> void:
+	# (#585) A house gives each of them its own colour.
+	var ladder := _ladder(SIZES[0])
+	var pieces := LadderShape.pieces(ladder)
+	assert_eq(pieces.size(), 2 + ladder.count() - 1, "two poles, and the rungs")
+	var corners := 0
+	for arrays: Array in pieces:
+		corners += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+	assert_eq(corners, (LadderShape.build(ladder).surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size())

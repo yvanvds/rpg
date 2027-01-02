@@ -6,24 +6,26 @@ extends RefCounted
 ##
 ## The ground is asked at (x, z) seen from the house, and says how much higher it is there than where the house stands. [member problems] says what is wrong with a description; then build() returns null.
 
+const PlotDice := preload("res://tools/plots/plot_dice.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
 const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotGround := preload("res://tools/plots/plot_ground.gd")
 const PlotStuff := preload("res://tools/plots/plot_stuff.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
+const HouseHand := preload("res://tools/houses/house_hand.gd")
 const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
-	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts"],
-	"land": ["_comment", "around", "grass", "wild", "soft", "rough"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags", "moved"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern"],
-	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step"], "ground": ["_comment", "of", "around", "line", "wide", "at", "size", "turn", "round", "soft", "much", "grass", "wild"],
-	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
-	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays"],
-	"row": ["_comment", "plant", "line", "by", "aside", "from", "to", "gap", "wide", "scale"], "tree": ["tree", "at", "size", "turn", "up"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "kept", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far"],
+	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts", "dice"],
+	"land": ["_comment", "around", "grass", "wild", "soft", "rough", "dice"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags", "moved", "dice"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern", "dice"],
+	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step", "dice"], "ground": ["_comment", "of", "around", "line", "wide", "at", "size", "turn", "round", "soft", "much", "grass", "wild", "dice"],
+	"bed": ["_comment", "at", "size", "turn", "line", "wide", "rim", "high", "rows", "labels", "weeds", "dice"], "bed_row": ["plant", "gap", "from", "to", "scale", "label", "picked", "sown"],
+	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays", "dice"],
+	"row": ["_comment", "plant", "line", "by", "aside", "from", "to", "gap", "wide", "scale", "dice"], "tree": ["tree", "at", "size", "turn", "up"],
 	"grows": ["plant", "count", "high", "wide", "scale"],
-	"thing": ["_comment", "thing", "at", "faces", "how", "paint", "row", "groups", "apart", "up", "bears", "with", "from", "to", "grows"], "group": ["_comment", "at", "count", "faces"],
+	"thing": ["_comment", "thing", "at", "faces", "how", "paint", "row", "groups", "apart", "up", "bears", "with", "kept", "from", "to", "grows", "dice"], "group": ["_comment", "at", "count", "faces", "dice"],
 }
 ## Whatever is lower than SMALL is gone from FAR_SMALL metres on, and what is thinner than a pixel is from FAR_THIN on: it would only flicker.
 const SMALL := 0.62
@@ -63,8 +65,12 @@ var _plants: Dictionary[String, PackedFloat32Array] = {}
 var _gates: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _count := 0
+## The household on whose dice (PlotDice) all hangs that is made now.
+var _of := ""
 var _paint := Color.WHITE
 var _tidy := 0.35
+## How well they keep what is large, 0 to 1, or below 0 when nobody knows (#582).
+var _kept := -1.0
 ## Each {"line": as it was bent, "edge"}.
 var _edges: Array[Dictionary] = []
 var _keeps_free: Array[Dictionary] = []
@@ -107,16 +113,33 @@ func begin(plot: Dictionary, house: House, ground: Callable) -> bool:
 	check(plot)
 	if not problems.is_empty():
 		return false
-	_plot = plot
+	_plot = PlotDice.ready(plot)
+	_of = plot.household
 	_house = house
 	_ground = ground
-	_rng.seed = hash([plot.household, "plot"])
 	_paint = _color(plot.get("paint", ""), _paint_of(house))
 	_tidy = plot.get("tidy", 0.35)
+	_kept = kept_of(plot)
 	laid = PlotGround.new(ground, hash(plot.household))
 	_water = plot.get("water", NAN)
 	_is_large = _wide_of(plot) > PlotGround.LARGE
 	return true
+
+
+## How well who lives on [param plot] keeps what is large, 0 to 1: what it says itself, or else by the means of its household in the file of their town; below 0 when neither says so.
+static func kept_of(plot: Dictionary) -> float:
+	if plot.has("kept"):
+		return _how_kept(plot.kept)
+	if plot.get("town", "") in TownRecords.ids():
+		for household: Dictionary in TownRecords.read(plot.town).get("households", []):
+			if household.id == plot.household:
+				return _how_kept(household.get("means", ""))
+	return -1.0
+
+
+## A number, or the means of who keeps it so.
+static func _how_kept(of: Variant) -> float:
+	return HouseHand.KEPT.get(of, -1.0) if of is String else float(of)
 
 
 ## Metres from one end to the other of what it says of its ground and its edge.
@@ -162,6 +185,7 @@ func check(plot: Dictionary) -> void:
 		problems.append("there is no such plot")
 		return
 	_known("plot", plot, "the plot")
+	_check_kept(plot, "the plot")
 	if not plot.has("household"):
 		problems.append("the plot has no household")
 	if plot.has("land"):
@@ -215,6 +239,7 @@ func check(plot: Dictionary) -> void:
 
 func _check_thing(thing: Dictionary) -> void:
 	_known("thing", thing, "the thing '%s'" % thing.get("thing", ""))
+	_check_kept(thing, "the thing '%s'" % thing.get("thing", ""))
 	if not PlotEdges.THINGS.has(thing.get("thing", "")):
 		problems.append("there is no thing '%s'" % thing.get("thing", ""))
 	for one: Dictionary in thing.get("groups", []):
@@ -224,6 +249,11 @@ func _check_thing(thing: Dictionary) -> void:
 	if thing.has("grows"):
 		_known("grows", thing.grows, "what grows in '%s'" % thing.get("thing", ""))
 		_is_plant(thing.grows.get("plant", ""))
+
+
+func _check_kept(one: Dictionary, called: String) -> void:
+	if one.has("kept") and not (one.kept is String and HouseHand.KEPT.has(one.kept) or (one.kept is float or one.kept is int) and one.kept >= 0.0 and one.kept <= 1.0):
+		problems.append("%s can't be kept '%s': 0 to 1, or as by who is %s" % [called, one.kept, ", ".join(HouseHand.KEPT.keys())])
 
 
 func _known(what: String, one: Dictionary, called: String) -> void:
@@ -260,11 +290,23 @@ static func _color(of: String, otherwise: Color) -> Color:
 	return otherwise if of.is_empty() else Color(of)
 
 
+## From here on chance is that of [param one], whatever was made before it. The next time it is another: for where a group goes and then for what is in it, or for what stands on the next table of a row.
+func _throw(one: Dictionary) -> void:
+	var dice: PlotDice = one.dice
+	var next := dice.next()
+	_of = dice.of if not dice.of.is_empty() else String(_plot.household)
+	_count = next[0]
+	# The state at the start, which the dice count from.
+	_rng.seed = hash([_of, "plot"])
+	_rng.state = PlotDice.state_after(_rng.state, next[1])
+
+
 func _new_stuff() -> PlotEdges:
 	_count += 1
-	var stuff := PlotEdges.new(hash([_plot.household, _count]), float(_plot.get("age", 0.45)))
+	var stuff := PlotEdges.new(hash([_of, _count]), float(_plot.get("age", 0.45)))
 	stuff.ground = _ground
 	stuff.tidy = _tidy
+	stuff.kept = _kept
 	return stuff
 
 
@@ -279,7 +321,7 @@ func _mow(shape: Dictionary) -> void:
 ## [param of] as it was walked, dug or built: never quite as it was meant.
 func _bent(of: Array, closed := false, wanders := 1.0) -> PackedVector2Array:
 	_count += 1
-	return PlotHand.bent(_line(of), closed, wanders * lerpf(1.0, 0.6, _tidy), hash([_plot.household, _count, "line"]))
+	return PlotHand.bent(_line(of), closed, wanders * lerpf(1.0, 0.6, _tidy), hash([_of, _count, "line"]))
 
 
 ## Every [param by] metres of a line that was bent, for what doesn't have to be that fine.
@@ -307,11 +349,13 @@ func _is_in_house(at: Vector2, by := 0.0) -> bool:
 
 func _lay_ground() -> void:
 	for path: Dictionary in _plot.get("paths", []):
+		_throw(path)
 		var line := _bent(path.line, false, 0.8)
 		var wide: float = path.get("wide", 1.1)
 		var of: String = path.get("of", "worn")
 		var is_laid := of in ["flags", "cobbles", "gravel"]
 		var shape := {"of": of if of != "flags" else "worn", "line": _coarse(line), "half": wide / 2.0, "soft": 0.35, "much": path.get("much", 0.55 if of == "flags" else 1.0), "wild": 0.18 if is_laid else 0.36}
+		_waver(shape)
 		if path.has("ruts"):
 			shape["ruts"] = path.ruts
 		laid.shapes.append_array(PlotGround.parts_of(shape))
@@ -319,6 +363,7 @@ func _lay_ground() -> void:
 		if of == "flags":
 			_lay_flags(PlotHand.Track.new(line), wide, float(path.get("step", 0.62)))
 	for one: Dictionary in _plot.get("ground", []):
+		_throw(one)
 		var shape := _shape(one)
 		shape["wild"] = one.get("wild", 0.7)
 		if one.has("of"):
@@ -329,6 +374,7 @@ func _lay_ground() -> void:
 			_mow(mown)
 	if _plot.has("land"):
 		# Theirs, also where nothing stands round it: cut or eaten up to there, and beyond it the grass is as it likes (#547).
+		_throw(_plot.land)
 		var shape := _shape(_plot.land)
 		shape.merge({"wild": _plot.land.get("wild", 1.2), "soft": _plot.land.get("soft", 0.9), "grass": _plot.land.get("grass", 0.6), "rough": _plot.land.get("rough", 0.0)}, true)
 		_mow(shape)
@@ -343,7 +389,8 @@ func _lay_ground() -> void:
 func _lay_decks() -> void:
 	var bed := _ground
 	for how: Dictionary in _plot.get("decks", []):
-		var deck := PlotEdges.deck_of(_bent(how.line, false, 0.8), how, bed, hash([_plot.household, _count, "deck"]))
+		_throw(how)
+		var deck := PlotEdges.deck_of(_bent(how.line, false, 0.8), how, bed, hash([_of, _count, "deck"]))
 		_decks.append(deck)
 		var stuff := _new_stuff()
 		stuff.lay_deck(deck, how)
@@ -391,7 +438,14 @@ func _shape(one: Dictionary) -> Dictionary:
 		var size: Vector2 = _at(one.size) if one.size is Array else Vector2.ONE * float(one.size)
 		# There is nothing round or square that nobody measured.
 		shape.merge({"at": _at(one.at), "half": size / 2.0, "turn": -deg_to_rad(float(one.get("turn", 0.0))), "round": one.get("round", true)})
+	_waver(shape)
 	return shape
+
+
+## Has the rim of [param shape] waver as it did on the plot on which its dice were thrown, when that was another.
+func _waver(shape: Dictionary) -> void:
+	if _of != _plot.household:
+		shape["wavers"] = hash(_of)
 
 
 ## Flat stones, about as far apart as a step: whatever came out of the quarry, laid as it fitted.
@@ -432,6 +486,7 @@ func _level(at: Vector2, by: float) -> Basis:
 # -- The edge -------------------------------------------------------------------------------
 
 func _put_edge(edge: Dictionary) -> void:
+	_throw(edge)
 	# A string goes straight from stick to stick; nothing else does.
 	var closed: bool = edge.get("closed", false)
 	var line := _line(edge.line) if edge.kind == "string" else _bent(edge.line, closed, 1.0)
@@ -506,6 +561,7 @@ static func _in_lengths(pieces: Array[PackedVector2Array], goes_on: Dictionary) 
 
 func _hang_gate(root: Plot, gate: Dictionary) -> void:
 	var how: Dictionary = gate.how
+	_throw(how)
 	var kind: String = how.get("kind", "gap")
 	var hinge: Vector2 = gate.hinge
 	var way: Vector2 = gate.way
@@ -583,6 +639,7 @@ func _hang_leaf(root: Plot, frame: Transform3D, gate: Dictionary, wide: float, n
 # -- The things -----------------------------------------------------------------------------
 
 func _put_things(thing: Dictionary) -> void:
+	_throw(thing)
 	var count := int(thing.row.count) if thing.has("row") else 1
 	var at := _at(thing.at)
 	for i in count:
@@ -621,7 +678,10 @@ func _put_groups(thing: Dictionary) -> void:
 	var apart: float = thing.get("apart", 0.9)
 	var is_free := func(at: Vector2) -> bool: return not _is_taken(at, false, apart * 0.42)
 	for group: Dictionary in thing.groups:
+		_throw(group)
 		var all := PlotHand.next_to(_at(group.at), int(group.count), apart, is_free, _rng)
+		# What stands in the way changes where they go, and not how they look.
+		_throw(group)
 		for at in all:
 			_put(thing, _how(thing, i, count), at, deg_to_rad(float(group.get("faces", 0.0)) + _rng.randfn(0.0, 15.0) * lerpf(1.0, 0.6, _tidy)))
 			i += 1
@@ -631,6 +691,8 @@ func _put_groups(thing: Dictionary) -> void:
 
 func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := Transform3D.IDENTITY, is_borne := false) -> void:
 	var stuff := _new_stuff()
+	if thing.has("kept"):
+		stuff.kept = _how_kept(thing.kept)
 	if thing.thing == "lantern_post" and not is_borne and _water > float(_ground.call(at)):
 		# It stands in the bed beside a deck, and is so high over that, or over the water (#545).
 		how = how.merged({"high": float(how.get("high", 2.1)) + _over_water(at) - float(_ground.call(at))}, true)
@@ -694,14 +756,21 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		var count := int(grows.get("count", 3))
 		for i in count:
 			var out := Vector2.from_angle(i * 2.39996 + _rng.randf()) * float(grows.get("wide", 0.4)) / 2.0 * sqrt((i + 0.6 * _rng.randf()) / count)
-			_grow(grows.plant, there * Vector3(out.x, float(grows.get("high", 0.35)), out.y), float(grows.get("scale", 1.0)))
+			var place := Vector3(out.x, float(grows.get("high", 0.35)), out.y)
+			_grow(grows.plant, there * stuff.carries(place) * place, float(grows.get("scale", 1.0)))
+	var goes_on := [_of, _count, _rng.state]
 	for one: Dictionary in thing.get("bears", []):
+		_throw(one)
 		var count := int(one.row.count) if one.has("row") else 1
 		var step := Vector2.ZERO
 		for i in count:
 			if i > 0:
 				step += _uneven(_at(one.row.step))
-			_put(one, _how(one, i, count), _at(one.at) + step, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there, true)
+			var stands_at := _at(one.at) + step
+			_put(one, _how(one, i, count), stands_at, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there * stuff.carries(Vector3(stands_at.x, one.get("up", 0.0), stands_at.y)), true)
+	_of = goes_on[0]
+	_count = goes_on[1]
+	_rng.state = goes_on[2]
 
 
 ## How high one stands over the bed by [param at]: on the deck next to it, or else the water.
@@ -767,6 +836,7 @@ func _stand(at: Vector2, turned: Basis, foot: Rect2, deep: float) -> Transform3D
 ## Digs a bed: along a "line" and so "wide", or "at" a place with a "size" and a "turn". Whichever, it is no rectangle: it bends, is wider here than there, and its ends are round. Its rows bend with it, begin and end where
 ## the seed did, and have gaps; part of them has been "picked".
 func _dig(bed: Dictionary) -> void:
+	_throw(bed)
 	var stuff := _new_stuff()
 	var through := PackedVector2Array()
 	var wides: Array = []
@@ -780,10 +850,10 @@ func _dig(bed: Dictionary) -> void:
 		through = PackedVector2Array([_at(bed.at) - ahead - bows, _at(bed.at) + bows, _at(bed.at) + ahead - bows * 0.6])
 		wides = [size.y * 0.9, size.y * 1.06, size.y * 0.94]
 	_count += 1
-	var track := PlotHand.Track.new(PlotHand.bent(through, false, 0.4, hash([_plot.household, _count, "bed"])))
+	var track := PlotHand.Track.new(PlotHand.bent(through, false, 0.4, hash([_of, _count, "bed"])))
 	var long := track.long
 	var noise := FastNoiseLite.new()
-	noise.seed = hash([_plot.household, _count])
+	noise.seed = hash([_of, _count])
 	noise.frequency = 1.6
 	var high: float = bed.get("high", 0.12)
 	var rim: String = bed.get("rim", "none")
@@ -818,7 +888,7 @@ func _dig(bed: Dictionary) -> void:
 			var along := (float(top.call(maxf(s - 0.05, 0.0), v)) - float(top.call(minf(s + 0.05, long), v))) / 0.1
 			var over := (float(top.call(s, v - 0.05 / wide)) - float(top.call(s, v + 0.05 / wide))) / 0.1
 			var normal := Vector3(ahead.x * along + aside.x * over, 1.0, ahead.y * along + aside.y * over).normalized()
-			known.append(on.add(Vector3(there.x, top.call(s, v), there.y), normal, Vector3(ahead.x, 0, ahead.y), there / 1.6 + Vector2(0.37 * _count, 0), 0.0, Vector2(0.5, 0.4)))
+			known.append(on.add(Vector3(there.x, top.call(s, v), there.y), normal, Vector3(ahead.x, 0, ahead.y), there / 1.6 + Vector2(0.37 * (_count % 997), 0), 0.0, Vector2(0.5, 0.4)))
 	for k in across.y:
 		for i in across.x:
 			var a := k * (across.x + 1) + i
@@ -906,8 +976,16 @@ func _grow(plant: String, at: Vector3, scale: float) -> void:
 	_plants[plant].append_array([at.x, at.y, at.z, _rng.randf() * TAU, scale * _rng.randf_range(0.84, 1.14)])
 
 
+## Throws the dice of a plant for which there is no room, so that the next ones stay as they are. What was sown before #581 didn't: where something is put in that, it grows otherwise from there on.
+func _grow_not(sown: Dictionary) -> void:
+	if not sown.dice.is_from_before:
+		_rng.randf()
+		_rng.randf()
+
+
 ## Plants along a "line", or "by" one of the edges (its number) and so far "aside" of it. They come up where they like it, close together here and none there.
 func _plant_row(row: Dictionary) -> void:
+	_throw(row)
 	var line := _bent(row.line) if row.has("line") else _edges[int(row.by)].line as PackedVector2Array
 	var track := PlotHand.Track.new(line)
 	var noise := FastNoiseLite.new()
@@ -919,8 +997,11 @@ func _plant_row(row: Dictionary) -> void:
 	while s < track.long * float(row.get("to", 1.0)):
 		var there := track.at(s) + track.aside(s) * (float(row.get("aside", 0.0)) + _rng.randf_range(-wide, wide) / 2.0)
 		var likes := noise.get_noise_1d(s)
-		if likes > -0.25 and not _is_taken(there, true):
-			_grow(row.plant, Vector3(there.x, _ground.call(there), there.y), float(row.get("scale", 1.0)) * (1.0 + 0.3 * likes))
+		if likes > -0.25:
+			if _is_taken(there, true):
+				_grow_not(row)
+			else:
+				_grow(row.plant, Vector3(there.x, _ground.call(there), there.y), float(row.get("scale", 1.0)) * (1.0 + 0.3 * likes))
 		s += gap * _rng.randf_range(0.6, 1.5)
 
 
@@ -933,6 +1014,7 @@ func _is_taken(at: Vector2, in_edge := false, by := 0.04) -> bool:
 
 ## What grows as it likes: thick in one place, thin or not at all in the next, with some that strayed ("strays": how many metres).
 func _plant_patch(patch: Dictionary) -> void:
+	_throw(patch)
 	var shape := _shape(patch)
 	shape["wild"] = 0.7
 	if patch.has("grass"):
@@ -942,7 +1024,7 @@ func _plant_patch(patch: Dictionary) -> void:
 		return
 	_count += 1
 	var noise := FastNoiseLite.new()
-	noise.seed = hash([_plot.household, _count, "drift"])
+	noise.seed = hash([_of, _count, "drift"])
 	noise.frequency = 0.3
 	noise.fractal_octaves = 2
 	var strays: float = patch.get("strays", 1.4)
@@ -968,6 +1050,7 @@ func _plant_patch(patch: Dictionary) -> void:
 				for other: Vector2 in stand.get(square + Vector2i(x, z), []):
 					is_close = is_close or other.distance_to(at) < least
 		if is_close or _is_taken(at) or laid.is_bare(at) > 0.35:
+			_grow_not(patch)
 			continue
 		if not stand.has(square):
 			stand[square] = []
