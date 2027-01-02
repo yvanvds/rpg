@@ -95,16 +95,16 @@
 			"lives_from": "Dark mead of heather honey, which lies three years before anybody may taste it; and the mead house, where it is tasted.",
 			"about": "The first family of Honeywell, and it doesn't say so more than once an evening. Aldous makes the mead and is praised for it; Gwenna sells it, keeps the house standing, and isn't. Each day at noon he opens the hatch and tells his bees the family news, loud enough for his sister to hear.",
 			"people": [
-				{"id": "aldous_merrydew", "name": "Aldous Merrydew", "age": 58, "race": "human", "partner": "gwenna_merrydew", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Slow, large and certain. Has not said a word to his sister for nineteen years, and knows exactly what she had for supper."},
-				{"id": "gwenna_merrydew", "name": "Gwenna Merrydew", "age": 55, "race": "human", "partner": "aldous_merrydew", "about": "Runs the mead house and everybody in it. Closes at nine, by turning the chairs over, also those that are in use."},
-				{"id": "thomasin_merrydew", "name": "Thomasin Merrydew", "age": 84, "race": "human", "partner": "gervase_merrydew", "about": "Mother of both mead makers. Asked which mead is better, she says: the last cup I had. She has sworn to outlive the quarrel."},
-				{"id": "corin_merrydew", "name": "Corin Merrydew", "age": 29, "race": "human", "partner": "tibby_merrydew", "parents": ["aldous_merrydew", "gwenna_merrydew"], "about": "Will have it all one day, and would like to change one thing about it: he has bought a barrel of beet syrup, and hidden it."},
-				{"id": "tibby_merrydew", "name": "Tibby Merrydew", "age": 27, "race": "human", "partner": "corin_merrydew", "parents": ["walter_brindle", "hettie_brindle"], "about": "A Brindle by birth, who grew up between cows and her father's fear of bees. Waves at her aunt Damaris when nobody looks."},
-				{"id": "wat_merrydew", "name": "Wat Merrydew", "age": 6, "race": "human", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Tells the bees things too. Not all of them have happened."},
-				{"id": "merrin_merrydew", "name": "Merrin Merrydew", "age": 3, "race": "human", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Has been found asleep in a mead tub, an empty one, twice."}
+				{"id": "aldous_merrydew", "name": "Aldous Merrydew", "age": 58, "race": "human", "pronouns": "he", "partner": "gwenna_merrydew", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Slow, large and certain. Has not said a word to his sister for nineteen years, and knows exactly what she had for supper."},
+				{"id": "gwenna_merrydew", "name": "Gwenna Merrydew", "age": 55, "race": "human", "pronouns": "she", "partner": "aldous_merrydew", "about": "Runs the mead house and everybody in it. Closes at nine, by turning the chairs over, also those that are in use."},
+				{"id": "thomasin_merrydew", "name": "Thomasin Merrydew", "age": 84, "race": "human", "pronouns": "she", "partner": "gervase_merrydew", "about": "Mother of both mead makers. Asked which mead is better, she says: the last cup I had. She has sworn to outlive the quarrel."},
+				{"id": "corin_merrydew", "name": "Corin Merrydew", "age": 29, "race": "human", "pronouns": "he", "partner": "tibby_merrydew", "parents": ["aldous_merrydew", "gwenna_merrydew"], "about": "Will have it all one day, and would like to change one thing about it: he has bought a barrel of beet syrup, and hidden it."},
+				{"id": "tibby_merrydew", "name": "Tibby Merrydew", "age": 27, "race": "human", "pronouns": "she", "partner": "corin_merrydew", "parents": ["walter_brindle", "hettie_brindle"], "about": "A Brindle by birth, who grew up between cows and her father's fear of bees. Waves at her aunt Damaris when nobody looks."},
+				{"id": "wat_merrydew", "name": "Wat Merrydew", "age": 6, "race": "human", "pronouns": "he", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Tells the bees things too. Not all of them have happened."},
+				{"id": "merrin_merrydew", "name": "Merrin Merrydew", "age": 3, "race": "human", "pronouns": "she", "parents": ["corin_merrydew", "tibby_merrydew"], "about": "Has been found asleep in a mead tub, an empty one, twice."}
 			],
 			"gone": [
-				{"id": "gervase_merrydew", "name": "Gervase Merrydew", "age": 66, "race": "human", "partner": "thomasin_merrydew", "how": "died", "years_ago": 22, "about": "While he lived, his children made one mead together. He mixed the two honeys himself and wouldn't say how much of each."}
+				{"id": "gervase_merrydew", "name": "Gervase Merrydew", "age": 66, "race": "human", "pronouns": "he", "partner": "thomasin_merrydew", "how": "died", "years_ago": 22, "about": "While he lived, his children made one mead together. He mixed the two honeys himself and wouldn't say how much of each."}
 			],
 			"house": {
 				"called": "The mead house", "kind": "farmhouse", "door": "heather purple", "chimneys": "three: a very fat one over the first hearth, a wide one for the cauldrons, and that of the mead room, which smokes longest",
@@ -145,10 +145,10 @@
 			"lives_from": "Light mead of clover honey, in bottles, drunk young. It sparkles. Now and then it does so all at once.",
 			"about": "Damaris Merrydew wanted to make mead from clover, and to drink it in the year itself. Her brother said that that was lemonade. It is nineteen years ago, and both can still say word for word what was said, except for the word that she claims he used. She married Joss Pellow that summer, and built a house with its back to her brother's.",
 			"people": [
-				{"id": "damaris_pellow", "name": "Damaris Pellow", "age": 54, "race": "human", "partner": "joss_pellow", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Quick, sharp, and right about clover. Answers her brother's news by telling her own bees that somebody ought to see to his cough."},
-				{"id": "joss_pellow", "name": "Joss Pellow", "age": 56, "race": "human", "partner": "damaris_pellow", "about": "Fills and corks the bottles, wears a cooper's apron with a pillow under it, and is the calmest man in Honeywell. He has had to be."},
-				{"id": "clemency_pellow", "name": "Clemency Pellow", "age": 17, "race": "human", "parents": ["damaris_pellow", "joss_pellow"], "about": "Has the best nose of the family, and a secret: at the cooper's lies a barrel in which she mixes both meads, as her grandfather did."},
-				{"id": "perrin_pellow", "name": "Perrin Pellow", "age": 13, "race": "human", "parents": ["damaris_pellow", "joss_pellow"], "about": "Keeps count of the bottles that burst. This year's record is eleven in a row, and it had a tune."}
+				{"id": "damaris_pellow", "name": "Damaris Pellow", "age": 54, "race": "human", "pronouns": "she", "partner": "joss_pellow", "parents": ["thomasin_merrydew", "gervase_merrydew"], "about": "Mead maker. Quick, sharp, and right about clover. Answers her brother's news by telling her own bees that somebody ought to see to his cough."},
+				{"id": "joss_pellow", "name": "Joss Pellow", "age": 56, "race": "human", "pronouns": "he", "partner": "damaris_pellow", "about": "Fills and corks the bottles, wears a cooper's apron with a pillow under it, and is the calmest man in Honeywell. He has had to be."},
+				{"id": "clemency_pellow", "name": "Clemency Pellow", "age": 17, "race": "human", "pronouns": "she", "parents": ["damaris_pellow", "joss_pellow"], "about": "Has the best nose of the family, and a secret: at the cooper's lies a barrel in which she mixes both meads, as her grandfather did."},
+				{"id": "perrin_pellow", "name": "Perrin Pellow", "age": 13, "race": "human", "pronouns": "he", "parents": ["damaris_pellow", "joss_pellow"], "about": "Keeps count of the bottles that burst. This year's record is eleven in a row, and it had a tune."}
 			],
 			"gone": [],
 			"house": {
@@ -180,17 +180,17 @@
 			"lives_from": "Honey and wax, of thirty hives: the most in Honeywell. Both Merrydew and Pellow buy from them, and each thinks to get the better half.",
 			"about": "Three generations, thirty hives and one table. There is always somebody shouting, and it is never in anger. When a swarm hangs in a tree they all run out with pans and spoons, since whoever drums behind it may keep it. They would have bees without that, but not supper.",
 			"people": [
-				{"id": "rafe_hobday", "name": "Rafe Hobday", "age": 43, "race": "human", "partner": "linnet_hobday", "parents": ["barnabas_hobday", "sarey_hobday"], "about": "Beekeeper. Hums when he works, always the same three notes, and the bees and his children have learned to go quiet for it."},
-				{"id": "linnet_hobday", "name": "Linnet Hobday", "age": 42, "race": "human", "partner": "rafe_hobday", "about": "Boils the honey out and the wax clean, and settles over the hedge with Hettie Brindle what their husbands can't."},
-				{"id": "barnabas_hobday", "name": "Barnabas Hobday", "age": 74, "race": "human", "partner": "sarey_hobday", "about": "Sits on the porch and watches the hives. He says that he is counting them. For a year after Sarey died he didn't come outside at all."},
-				{"id": "jory_hobday", "name": "Jory Hobday", "age": 16, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Loads carts for Bronwen Maddock, and asks what is behind each hill. Has been as far as Brookholt."},
-				{"id": "peg_hobday", "name": "Peg Hobday", "age": 14, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Got her sister's room when Posy married, and has let everybody know. Shares it with Dilly, and has let everybody know that too."},
-				{"id": "tam_hobday", "name": "Tam Hobday", "age": 11, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Quiet, in a house where nobody notices. Spends his days with old Enoch, and knows all nine of Enoch's hives by name."},
-				{"id": "dilly_hobday", "name": "Dilly Hobday", "age": 8, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Knows the hole in the museum's hedge. Has never paid, and leaves her opinions all the same."},
-				{"id": "thirza_hobday", "name": "Thirza Hobday", "age": 1, "race": "human", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Has been stung once, and looked at the bee until it was sorry."}
+				{"id": "rafe_hobday", "name": "Rafe Hobday", "age": 43, "race": "human", "pronouns": "he", "partner": "linnet_hobday", "parents": ["barnabas_hobday", "sarey_hobday"], "about": "Beekeeper. Hums when he works, always the same three notes, and the bees and his children have learned to go quiet for it."},
+				{"id": "linnet_hobday", "name": "Linnet Hobday", "age": 42, "race": "human", "pronouns": "she", "partner": "rafe_hobday", "about": "Boils the honey out and the wax clean, and settles over the hedge with Hettie Brindle what their husbands can't."},
+				{"id": "barnabas_hobday", "name": "Barnabas Hobday", "age": 74, "race": "human", "pronouns": "he", "partner": "sarey_hobday", "about": "Sits on the porch and watches the hives. He says that he is counting them. For a year after Sarey died he didn't come outside at all."},
+				{"id": "jory_hobday", "name": "Jory Hobday", "age": 16, "race": "human", "pronouns": "he", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Loads carts for Bronwen Maddock, and asks what is behind each hill. Has been as far as Brookholt."},
+				{"id": "peg_hobday", "name": "Peg Hobday", "age": 14, "race": "human", "pronouns": "she", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Got her sister's room when Posy married, and has let everybody know. Shares it with Dilly, and has let everybody know that too."},
+				{"id": "tam_hobday", "name": "Tam Hobday", "age": 11, "race": "human", "pronouns": "he", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Quiet, in a house where nobody notices. Spends his days with old Enoch, and knows all nine of Enoch's hives by name."},
+				{"id": "dilly_hobday", "name": "Dilly Hobday", "age": 8, "race": "human", "pronouns": "she", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Knows the hole in the museum's hedge. Has never paid, and leaves her opinions all the same."},
+				{"id": "thirza_hobday", "name": "Thirza Hobday", "age": 1, "race": "human", "pronouns": "she", "parents": ["rafe_hobday", "linnet_hobday"], "about": "Has been stung once, and looked at the bee until it was sorry."}
 			],
 			"gone": [
-				{"id": "sarey_hobday", "name": "Sarey Hobday", "age": 63, "race": "human", "partner": "barnabas_hobday", "how": "died", "years_ago": 9, "about": "Barnabas's wife. It was he who had to tell the bees. It took him until dark."}
+				{"id": "sarey_hobday", "name": "Sarey Hobday", "age": 63, "race": "human", "pronouns": "she", "partner": "barnabas_hobday", "how": "died", "years_ago": 9, "about": "Barnabas's wife. It was he who had to tell the bees. It took him until dark."}
 			],
 			"house": {
 				"called": "Hobday's", "kind": "cottage", "door": "yellow", "chimneys": "one fat one in the middle of the old roof, a bit crooked since they went up a floor around it",
@@ -220,8 +220,8 @@
 			"lives_from": "Jem's work at the Merrydews' press, Posy's at her mother's wax tubs, and what people give who once began like this.",
 			"about": "Married last year, and in their own house since the autumn: one room that they built themselves, on land that Posy got from her father. The child comes in winter. The second room should be ready by then, and Jem says so every Sunday, sitting in it.",
 			"people": [
-				{"id": "jem_sallow", "name": "Jem Sallow", "age": 23, "race": "human", "partner": "posy_sallow", "about": "A fisher's son from Reedby who gets sick in a boat. Works hard, builds slowly, and has cut the same beam too short three times."},
-				{"id": "posy_sallow", "name": "Posy Sallow", "age": 21, "race": "human", "partner": "jem_sallow", "parents": ["rafe_hobday", "linnet_hobday"], "about": "The eldest Hobday. Grew up with seven people in earshot, and now and then walks home to hear somebody shout."}
+				{"id": "jem_sallow", "name": "Jem Sallow", "age": 23, "race": "human", "pronouns": "he", "partner": "posy_sallow", "about": "A fisher's son from Reedby who gets sick in a boat. Works hard, builds slowly, and has cut the same beam too short three times."},
+				{"id": "posy_sallow", "name": "Posy Sallow", "age": 21, "race": "human", "pronouns": "she", "partner": "jem_sallow", "parents": ["rafe_hobday", "linnet_hobday"], "about": "The eldest Hobday. Grew up with seven people in earshot, and now and then walks home to hear somebody shout."}
 			],
 			"gone": [],
 			"house": {
@@ -247,7 +247,7 @@
 			"lives_from": "Nine log hives, of which he takes so little that the bees hardly notice. He finds swarms for others, and gets bread for it.",
 			"about": "The best beekeeper of Honeywell, and the poorest. Others cut their honey in autumn; Enoch asks first what they can spare. His house is the oldest one here, and is no larger than it was when his grandfather built it. The only thing that was ever added is for the bees.",
 			"people": [
-				{"id": "enoch_dunnock", "name": "Enoch Dunnock", "age": 71, "race": "human", "about": "Wears no veil, says little, and says it to the bees. All his hives have names. He has never told anybody that number four is called Prudence."}
+				{"id": "enoch_dunnock", "name": "Enoch Dunnock", "age": 71, "race": "human", "pronouns": "he", "about": "Wears no veil, says little, and says it to the bees. All his hives have names. He has never told anybody that number four is called Prudence."}
 			],
 			"gone": [],
 			"house": {
@@ -274,10 +274,10 @@
 			"lives_from": "A pension from the patent office in Gearhaven, which comes as tea, paper and brass screws; and eggs, from visitors.",
 			"about": "The wheelwright's daughter. She left for Gearhaven at 22 and came back at 52, after a career of refusing inventors, with the refused ones in crates. She doesn't keep bees and never did. She doesn't much like honey. The museum isn't about bees.",
 			"people": [
-				{"id": "euphemia_thrupp", "name": "Euphemia Thrupp", "age": 66, "race": "human", "parents": ["gideon_thrupp"], "about": "Upright, exact, and not to be argued with, though it is all that she hopes for. She corrects the opinions of visitors in red."}
+				{"id": "euphemia_thrupp", "name": "Euphemia Thrupp", "age": 66, "race": "human", "pronouns": "she", "parents": ["gideon_thrupp"], "about": "Upright, exact, and not to be argued with, though it is all that she hopes for. She corrects the opinions of visitors in red."}
 			],
 			"gone": [
-				{"id": "gideon_thrupp", "name": "Gideon Thrupp", "age": 80, "race": "human", "how": "died", "years_ago": 15, "about": "The wheelwright. Wrote to her each month what had broken. She came home a year too late, and has kept his workbench as it was."}
+				{"id": "gideon_thrupp", "name": "Gideon Thrupp", "age": 80, "race": "human", "pronouns": "he", "how": "died", "years_ago": 15, "about": "The wheelwright. Wrote to her each month what had broken. She came home a year too late, and has kept his workbench as it was."}
 			],
 			"house": {
 				"called": "The Museum House", "kind": "cottage", "door": "the green of the patent office, with the number 0 on it", "chimneys": "one, narrow and straight",
@@ -306,12 +306,12 @@
 			"lives_from": "Skeps: hives of straw rope, sewn with split bramble. Baskets and chair seats in winter.",
 			"about": "Hal Skepper lost his sight little by little, and his hands took over so well that nobody can tell the skeps from then and now apart, except by touch. He lives with his granddaughter Wren. Her mother went to Copperquay for a season, nine years ago. Twice a year a letter comes. Wren reads it to him, and it is always kinder than such a thin sheet of paper could be.",
 			"people": [
-				{"id": "hal_skepper", "name": "Hal Skepper", "age": 62, "race": "human", "partner": "joan_skepper", "about": "Skep maker, blind for eight years. Knows people by their step and letters by their weight. He has never asked Wren to read one twice."},
-				{"id": "wren_skepper", "name": "Wren Skepper", "age": 13, "race": "human", "parents": ["ellen_skepper"], "about": "Splits the bramble, does the talking, and writes the best letters of Honeywell, all of them in her mother's name."}
+				{"id": "hal_skepper", "name": "Hal Skepper", "age": 62, "race": "human", "pronouns": "he", "partner": "joan_skepper", "about": "Skep maker, blind for eight years. Knows people by their step and letters by their weight. He has never asked Wren to read one twice."},
+				{"id": "wren_skepper", "name": "Wren Skepper", "age": 13, "race": "human", "pronouns": "she", "parents": ["ellen_skepper"], "about": "Splits the bramble, does the talking, and writes the best letters of Honeywell, all of them in her mother's name."}
 			],
 			"gone": [
-				{"id": "joan_skepper", "name": "Joan Skepper", "age": 41, "race": "human", "partner": "hal_skepper", "how": "died", "years_ago": 20, "about": "Hal's wife. He could still see her, he says, and leaves it at that."},
-				{"id": "ellen_skepper", "name": "Ellen Skepper", "age": 29, "race": "human", "parents": ["hal_skepper", "joan_skepper"], "how": "left", "years_ago": 9, "about": "Wren's mother. Went to Copperquay to earn a winter's money. It isn't clear what holds her there. She writes that she is well."}
+				{"id": "joan_skepper", "name": "Joan Skepper", "age": 41, "race": "human", "pronouns": "she", "partner": "hal_skepper", "how": "died", "years_ago": 20, "about": "Hal's wife. He could still see her, he says, and leaves it at that."},
+				{"id": "ellen_skepper", "name": "Ellen Skepper", "age": 29, "race": "human", "pronouns": "she", "parents": ["hal_skepper", "joan_skepper"], "how": "left", "years_ago": 9, "about": "Wren's mother. Went to Copperquay to earn a winter's money. It isn't clear what holds her there. She writes that she is well."}
 			],
 			"house": {
 				"called": "The Skep", "kind": "cottage", "door": "left bare, with a skep carved in it by Wren, since a colour is no use to Hal", "chimneys": "one, round",
@@ -341,8 +341,8 @@
 			"lives_from": "Barrels and tubs for both mead makers, and honey pails for everybody. The fiddles bring in nothing.",
 			"about": "Osric needed one more customer than a cooper with one mead maker has, and Honeywell had two, who couldn't be in one room. So he cut a second door. Both have come for eleven years now, often at the same time, and both find him admirably discreet. Piers came to deliver staves from Brookholt, and forgot to go home.",
 			"people": [
-				{"id": "osric_tunstall", "name": "Osric Tunstall", "age": 36, "race": "human", "partner": "piers_tunstall", "about": "Cooper. Speaks softly, and to only one side of the room at a time. Sleeps badly because of what lies in the corner under a cloth, marked: vinegar."},
-				{"id": "piers_tunstall", "name": "Piers Tunstall", "age": 34, "race": "human", "partner": "osric_tunstall", "about": "Splits the staves, and builds fiddles from those that are over. They are curved the wrong way and smell of mead. He is a terrible player, and is asked to every feast."}
+				{"id": "osric_tunstall", "name": "Osric Tunstall", "age": 36, "race": "human", "pronouns": "he", "partner": "piers_tunstall", "about": "Cooper. Speaks softly, and to only one side of the room at a time. Sleeps badly because of what lies in the corner under a cloth, marked: vinegar."},
+				{"id": "piers_tunstall", "name": "Piers Tunstall", "age": 34, "race": "human", "pronouns": "he", "partner": "osric_tunstall", "about": "Splits the staves, and builds fiddles from those that are over. They are curved the wrong way and smell of mead. He is a terrible player, and is asked to every feast."}
 			],
 			"gone": [],
 			"house": {
@@ -372,12 +372,12 @@
 			"lives_from": "Candles of beeswax. Tall ones for the halls of Barleymoot, and small ones for whoever can't sleep.",
 			"about": "Constance came from Barleymoot for love, 21 years ago. Of that is left a good trade, a son, and her husband's mother, who took her side. Edmund went to Stillmere for two weeks, eight years ago. At the top of the house she burns one candle for him each night. People find it moving. It is so that he can see from wherever he is what he can't come back to.",
 			"people": [
-				{"id": "constance_lightbourne", "name": "Constance Lightbourne", "age": 44, "race": "human", "partner": "edmund_lightbourne", "about": "Candle maker, well dressed, with wax on one cuff. She knows to the inch what a candle costs, and sits in the dark."},
-				{"id": "florian_lightbourne", "name": "Florian Lightbourne", "age": 19, "race": "human", "parents": ["constance_lightbourne", "edmund_lightbourne"], "about": "Wants to be a tinkerer in Gearhaven. He hasn't told his mother, and practises in the evening how to say it. She can hear him through the floor."},
-				{"id": "prudence_lightbourne", "name": "Prudence Lightbourne", "age": 70, "race": "human", "about": "Edmund's mother. Says that she raised one fool and got a daughter for it, so it wasn't a bad trade. Cheats at draughts."}
+				{"id": "constance_lightbourne", "name": "Constance Lightbourne", "age": 44, "race": "human", "pronouns": "she", "partner": "edmund_lightbourne", "about": "Candle maker, well dressed, with wax on one cuff. She knows to the inch what a candle costs, and sits in the dark."},
+				{"id": "florian_lightbourne", "name": "Florian Lightbourne", "age": 19, "race": "human", "pronouns": "he", "parents": ["constance_lightbourne", "edmund_lightbourne"], "about": "Wants to be a tinkerer in Gearhaven. He hasn't told his mother, and practises in the evening how to say it. She can hear him through the floor."},
+				{"id": "prudence_lightbourne", "name": "Prudence Lightbourne", "age": 70, "race": "human", "pronouns": "she", "about": "Edmund's mother. Says that she raised one fool and got a daughter for it, so it wasn't a bad trade. Cheats at draughts."}
 			],
 			"gone": [
-				{"id": "edmund_lightbourne", "name": "Edmund Lightbourne", "age": 40, "race": "human", "partner": "constance_lightbourne", "parents": ["prudence_lightbourne"], "how": "left", "years_ago": 8, "about": "Charming, and good with customers. Too good with one of them."}
+				{"id": "edmund_lightbourne", "name": "Edmund Lightbourne", "age": 40, "race": "human", "pronouns": "he", "partner": "constance_lightbourne", "parents": ["prudence_lightbourne"], "how": "left", "years_ago": 8, "about": "Charming, and good with customers. Too good with one of them."}
 			],
 			"house": {
 				"called": "The Candle House", "kind": "house", "door": "black, with a brass knocker in the form of a flame", "chimneys": "two: a tall one, and one with a brass cowl that turns by itself and squeaks in an east wind",
@@ -411,10 +411,10 @@
 			"lives_from": "Two carts: mead, candles and honey out, straw, flour, reed and gossip in. And one loaf in ten from the shared oven.",
 			"about": "Bronwen is on the road five days of seven, and one hears her come home from as far as the Brindles'. Ifor stays at home, bakes, plaits the twins' hair, and is afraid of horses. They are the happiest couple of Honeywell, and both say that it is because of the five days.",
 			"people": [
-				{"id": "bronwen_maddock", "name": "Bronwen Maddock", "age": 38, "race": "human", "partner": "ifor_maddock", "about": "Carter. Whispers one night a year, on the Heather Walk, and has a sore throat of it for a week."},
-				{"id": "ifor_maddock", "name": "Ifor Maddock", "age": 40, "race": "human", "partner": "bronwen_maddock", "about": "Has the key of the oven. He knows how everybody is by what they ask him to bake."},
-				{"id": "gethin_maddock", "name": "Gethin Maddock", "age": 9, "race": "human", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "The elder twin by ten minutes. Wants to be a baker, as his mother isn't often told."},
-				{"id": "carys_maddock", "name": "Carys Maddock", "age": 9, "race": "human", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "Drives better than Jory Hobday, and he knows. Sleeps with a bridle under her pillow."}
+				{"id": "bronwen_maddock", "name": "Bronwen Maddock", "age": 38, "race": "human", "pronouns": "she", "partner": "ifor_maddock", "about": "Carter. Whispers one night a year, on the Heather Walk, and has a sore throat of it for a week."},
+				{"id": "ifor_maddock", "name": "Ifor Maddock", "age": 40, "race": "human", "pronouns": "he", "partner": "bronwen_maddock", "about": "Has the key of the oven. He knows how everybody is by what they ask him to bake."},
+				{"id": "gethin_maddock", "name": "Gethin Maddock", "age": 9, "race": "human", "pronouns": "he", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "The elder twin by ten minutes. Wants to be a baker, as his mother isn't often told."},
+				{"id": "carys_maddock", "name": "Carys Maddock", "age": 9, "race": "human", "pronouns": "she", "parents": ["bronwen_maddock", "ifor_maddock"], "about": "Drives better than Jory Hobday, and he knows. Sleeps with a bridle under her pillow."}
 			],
 			"gone": [],
 			"house": {
@@ -446,11 +446,11 @@
 			"lives_from": "Officially, geese. In fact, from what travellers leave under the plate, which she takes for forgetfulness.",
 			"about": "Ottoline doesn't keep an inn. She has said so to every traveller for thirty years, while showing them where to put their boots. She wouldn't dream of asking for anything, since that would make it an inn. Mr Crake came for one night, eleven years ago, and they haven't finished talking.",
 			"people": [
-				{"id": "ottoline_fairweather", "name": "Ottoline Fairweather", "age": 69, "race": "human", "partner": "lambert_fairweather", "about": "Stern at the door, and then there is soup. She has built five rooms for people whom she doesn't lodge."},
-				{"id": "tobias_crake", "name": "Tobias Crake", "age": 57, "race": "human", "about": "A travelling schoolmaster who stopped travelling. He teaches the children three mornings a week and has offered to marry Ottoline once, in the form of a sum. She told him that there was a mistake in it."}
+				{"id": "ottoline_fairweather", "name": "Ottoline Fairweather", "age": 69, "race": "human", "pronouns": "she", "partner": "lambert_fairweather", "about": "Stern at the door, and then there is soup. She has built five rooms for people whom she doesn't lodge."},
+				{"id": "tobias_crake", "name": "Tobias Crake", "age": 57, "race": "human", "pronouns": "he", "about": "A travelling schoolmaster who stopped travelling. He teaches the children three mornings a week and has offered to marry Ottoline once, in the form of a sum. She told him that there was a mistake in it."}
 			],
 			"gone": [
-				{"id": "lambert_fairweather", "name": "Lambert Fairweather", "age": 44, "race": "human", "partner": "ottoline_fairweather", "how": "died", "years_ago": 31, "about": "Her husband. Built the two rooms upstairs for the children whom they hoped for. The first traveller came the winter after he died, in the snow."}
+				{"id": "lambert_fairweather", "name": "Lambert Fairweather", "age": 44, "race": "human", "pronouns": "he", "partner": "ottoline_fairweather", "how": "died", "years_ago": 31, "about": "Her husband. Built the two rooms upstairs for the children whom they hoped for. The first traveller came the winter after he died, in the snow."}
 			],
 			"house": {
 				"called": "Not An Inn", "kind": "house", "door": "sky blue", "chimneys": "three, all of them in use, for one woman and one man",
@@ -482,9 +482,9 @@
 			"lives_from": "Eleven cows on the best clover for miles, and the cheese that Hettie makes of it.",
 			"about": "Walter is afraid of bees. He was born in the wrong town for that, and his fields are what the town lives from: it is his clover. He is paid for it in honey, which he won't have in the house. Each June there is a quarrel, since he wants to mow before the clover flowers, and everybody else after.",
 			"people": [
-				{"id": "walter_brindle", "name": "Walter Brindle", "age": 52, "race": "human", "partner": "hettie_brindle", "about": "Farmer. Sat down on a skep when he was nine. Goes to his fields before sunrise and after sunset, and has never seen his own clover in flower at noon."},
-				{"id": "hettie_brindle", "name": "Hettie Brindle", "age": 50, "race": "human", "partner": "walter_brindle", "about": "Makes the cheese, and turns the honey that Walter won't have into something that he likes. She has never told him what is in it."},
-				{"id": "rowan_brindle", "name": "Rowan Brindle", "age": 22, "race": "human", "parents": ["walter_brindle", "hettie_brindle"], "about": "Milks the cows, and has two hives behind the far hedge, which her father doesn't know of. Smells of smoke, and says that it is the cheese."}
+				{"id": "walter_brindle", "name": "Walter Brindle", "age": 52, "race": "human", "pronouns": "he", "partner": "hettie_brindle", "about": "Farmer. Sat down on a skep when he was nine. Goes to his fields before sunrise and after sunset, and has never seen his own clover in flower at noon."},
+				{"id": "hettie_brindle", "name": "Hettie Brindle", "age": 50, "race": "human", "pronouns": "she", "partner": "walter_brindle", "about": "Makes the cheese, and turns the honey that Walter won't have into something that he likes. She has never told him what is in it."},
+				{"id": "rowan_brindle", "name": "Rowan Brindle", "age": 22, "race": "human", "pronouns": "she", "parents": ["walter_brindle", "hettie_brindle"], "about": "Milks the cows, and has two hives behind the far hedge, which her father doesn't know of. Smells of smoke, and says that it is the cheese."}
 			],
 			"gone": [],
 			"house": {
@@ -517,8 +517,8 @@
 			"lives_from": "The tallies. She keeps the other half of every stick, and gets one notch in twenty.",
 			"about": "Fairies, from Poppy Ring. People say that a fairy never forgets a promise. Quillwort says that that is nonsense: she writes them down. She left the grove because nobody there ever finished a sum. In Honeywell they are afraid of her for one evening a year, when she reads out what is still open.",
 			"people": [
-				{"id": "quillwort", "name": "Quillwort", "age": 58, "race": "fairy", "about": "Tally keeper. Small, brisk and grey at the wings. She can't bear it when something is given for nothing: where should she write it?"},
-				{"id": "nib", "name": "Nib", "age": 22, "race": "fairy", "parents": ["quillwort"], "about": "Her son, who carries the sticks round. Rounds down when he likes somebody. His mother has noticed, and rounds up."}
+				{"id": "quillwort", "name": "Quillwort", "age": 58, "race": "fairy", "pronouns": "she", "about": "Tally keeper. Small, brisk and grey at the wings. She can't bear it when something is given for nothing: where should she write it?"},
+				{"id": "nib", "name": "Nib", "age": 22, "race": "fairy", "pronouns": "he", "parents": ["quillwort"], "about": "Her son, who carries the sticks round. Rounds down when he likes somebody. His mother has noticed, and rounds up."}
 			],
 			"gone": [],
 			"house": {

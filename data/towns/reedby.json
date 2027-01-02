@@ -117,10 +117,10 @@
 			"lives_from": "A barrel in every hundred, for being the lake reeve: she settles who fishes where, with what, and who was wrong.",
 			"about": "The lake has rules, and Maud is what they look like. A net must let her thumb through at every mesh, or it goes into the stove. At 61 she had that thumb between a door and its frame, and the perch had a very good year. She is against the walking boat, and it was her own daughter who built its hull.",
 			"people": [
-				{"id": "maud_stannard", "name": "Maud Stannard", "age": 70, "race": "human", "partner": "josiah_stannard", "about": "Lake reeve for 31 years. Hears both sides out, says one sentence, and goes in. Every spring she cuts the notch in the Post, and has never told anybody that she stands on a box for it now."}
+				{"id": "maud_stannard", "name": "Maud Stannard", "age": 70, "race": "human", "pronouns": "she", "partner": "josiah_stannard", "about": "Lake reeve for 31 years. Hears both sides out, says one sentence, and goes in. Every spring she cuts the notch in the Post, and has never told anybody that she stands on a box for it now."}
 			],
 			"gone": [
-				{"id": "josiah_stannard", "name": "Josiah Stannard", "age": 66, "race": "human", "partner": "maud_stannard", "how": "died", "years_ago": 8, "about": "Fished, and was fined by his wife four times. He was proud of it, and told it to strangers."}
+				{"id": "josiah_stannard", "name": "Josiah Stannard", "age": 66, "race": "human", "pronouns": "he", "partner": "maud_stannard", "how": "died", "years_ago": 8, "about": "Fished, and was fined by his wife four times. He was proud of it, and told it to strangers."}
 			],
 			"house": {
 				"called": "The Reeve's House", "kind": "house", "door": "tarred, with a net nailed on it that was too fine", "chimneys": "one, square, of stones that came as ballast",
@@ -149,14 +149,14 @@
 			"lives_from": "Perch and bream, with one boat and two nets.",
 			"about": "Fishers over the water for three generations, and then there was Jem, who got sick in a boat. He was sick in the house too, when the wind stood on it. He married a beekeeper's daughter at Honeywell last year, and Abel tells everybody that his son works on the brook. The first grandchild comes in winter. The cradle has gone up the footpath already. Abel built it for Jem, in the shape of a boat, so that he would get used to it.",
 			"people": [
-				{"id": "abel_sallow", "name": "Abel Sallow", "age": 51, "race": "human", "partner": "nessa_sallow", "parents": ["keturah_sallow", "simon_sallow"], "about": "Fisher. Asks the thatcher how the fishing is on the brook, and nods at the answer for longer than it takes."},
-				{"id": "nessa_sallow", "name": "Nessa Sallow", "age": 48, "race": "human", "partner": "abel_sallow", "about": "Rows better than Abel, and lets him think that it is the current. Knits for the grandchild, with net knots, since she knows no others."},
-				{"id": "davy_sallow", "name": "Davy Sallow", "age": 20, "race": "human", "parents": ["abel_sallow", "nessa_sallow"], "about": "Good in a boat, and doesn't like it. He can't say so any more: his brother has used that up."},
-				{"id": "kezia_sallow", "name": "Kezia Sallow", "age": 14, "race": "human", "parents": ["abel_sallow", "nessa_sallow"], "about": "Dives for lost things, for a fee. Has found two anchors, a kettle and somebody's teeth, and is keeping quiet about the teeth until she knows whose they are."},
-				{"id": "keturah_sallow", "name": "Keturah Sallow", "age": 76, "race": "human", "partner": "simon_sallow", "about": "Sits by the hatch with a line round her toe. Hasn't been on land since the dry summer, when it came to her. She says that she misses nothing, and asks everybody what it was."}
+				{"id": "abel_sallow", "name": "Abel Sallow", "age": 51, "race": "human", "pronouns": "he", "partner": "nessa_sallow", "parents": ["keturah_sallow", "simon_sallow"], "about": "Fisher. Asks the thatcher how the fishing is on the brook, and nods at the answer for longer than it takes."},
+				{"id": "nessa_sallow", "name": "Nessa Sallow", "age": 48, "race": "human", "pronouns": "she", "partner": "abel_sallow", "about": "Rows better than Abel, and lets him think that it is the current. Knits for the grandchild, with net knots, since she knows no others."},
+				{"id": "davy_sallow", "name": "Davy Sallow", "age": 20, "race": "human", "pronouns": "he", "parents": ["abel_sallow", "nessa_sallow"], "about": "Good in a boat, and doesn't like it. He can't say so any more: his brother has used that up."},
+				{"id": "kezia_sallow", "name": "Kezia Sallow", "age": 14, "race": "human", "pronouns": "she", "parents": ["abel_sallow", "nessa_sallow"], "about": "Dives for lost things, for a fee. Has found two anchors, a kettle and somebody's teeth, and is keeping quiet about the teeth until she knows whose they are."},
+				{"id": "keturah_sallow", "name": "Keturah Sallow", "age": 76, "race": "human", "pronouns": "she", "partner": "simon_sallow", "about": "Sits by the hatch with a line round her toe. Hasn't been on land since the dry summer, when it came to her. She says that she misses nothing, and asks everybody what it was."}
 			],
 			"gone": [
-				{"id": "simon_sallow", "name": "Simon Sallow", "age": 68, "race": "human", "partner": "keturah_sallow", "how": "died", "years_ago": 10, "about": "Built the house in the year he married, and measured the piles by his own height. He was tall, which has been a blessing twice."}
+				{"id": "simon_sallow", "name": "Simon Sallow", "age": 68, "race": "human", "pronouns": "he", "partner": "keturah_sallow", "how": "died", "years_ago": 10, "about": "Built the house in the year he married, and measured the piles by his own height. He was tall, which has been a blessing twice."}
 			],
 			"house": {
 				"called": "Sallows' Landing", "kind": "cottage", "door": "tarred, in two halves, against waves", "chimneys": "one of clay, on a stone slab, that leans away from the west wind",
@@ -187,12 +187,12 @@
 			"lives_from": "Perch, with three boats and the longest net of the lake.",
 			"about": "The largest catch of Reedby, and the loudest opinion about the reed. On some days, when a mead maker at Honeywell rinses her tubs, the perch swim in circles, and one can take them out with a hat. Each year Luke sends her word that this is a disgrace. Not one of them has asked her to stop. Bet sits at the brook to smell the water, and when it is time she waves her father's red shirt.",
 			"people": [
-				{"id": "luke_dace", "name": "Luke Dace", "age": 47, "race": "human", "partner": "judith_dace", "about": "Fisher. Broad, red and certain. Hung the first net on the walking boat out of spite, and is now the one who draws up the list."},
-				{"id": "judith_dace", "name": "Judith Dace", "age": 45, "race": "human", "partner": "luke_dace", "parents": ["keturah_sallow", "simon_sallow"], "about": "A Sallow by birth. Sells the catch to Septimus Brack across a table, without a word, and gets what she had in mind."},
-				{"id": "sim_dace", "name": "Sim Dace", "age": 21, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Named after his grandfather, and taller. Has bet a boat that the Punctual will walk before he marries, and hasn't told the girl."},
-				{"id": "hannah_dace", "name": "Hannah Dace", "age": 17, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Steers the third boat and has never lost a net. Says in a fog which house they are at before anybody has heard it."},
-				{"id": "micah_dace", "name": "Micah Dace", "age": 12, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Said pike on the water, on purpose, on four days in a row, because he wanted to be home for the pies."},
-				{"id": "bet_dace", "name": "Bet Dace", "age": 9, "race": "human", "parents": ["luke_dace", "judith_dace"], "about": "Has the best nose of Reedby, for which there is little use here. Can tell clover mead from heather at a mile, in water."}
+				{"id": "luke_dace", "name": "Luke Dace", "age": 47, "race": "human", "pronouns": "he", "partner": "judith_dace", "about": "Fisher. Broad, red and certain. Hung the first net on the walking boat out of spite, and is now the one who draws up the list."},
+				{"id": "judith_dace", "name": "Judith Dace", "age": 45, "race": "human", "pronouns": "she", "partner": "luke_dace", "parents": ["keturah_sallow", "simon_sallow"], "about": "A Sallow by birth. Sells the catch to Septimus Brack across a table, without a word, and gets what she had in mind."},
+				{"id": "sim_dace", "name": "Sim Dace", "age": 21, "race": "human", "pronouns": "he", "parents": ["luke_dace", "judith_dace"], "about": "Named after his grandfather, and taller. Has bet a boat that the Punctual will walk before he marries, and hasn't told the girl."},
+				{"id": "hannah_dace", "name": "Hannah Dace", "age": 17, "race": "human", "pronouns": "she", "parents": ["luke_dace", "judith_dace"], "about": "Steers the third boat and has never lost a net. Says in a fog which house they are at before anybody has heard it."},
+				{"id": "micah_dace", "name": "Micah Dace", "age": 12, "race": "human", "pronouns": "he", "parents": ["luke_dace", "judith_dace"], "about": "Said pike on the water, on purpose, on four days in a row, because he wanted to be home for the pies."},
+				{"id": "bet_dace", "name": "Bet Dace", "age": 9, "race": "human", "pronouns": "she", "parents": ["luke_dace", "judith_dace"], "about": "Has the best nose of Reedby, for which there is little use here. Can tell clover mead from heather at a mile, in water."}
 			],
 			"gone": [],
 			"house": {
@@ -224,15 +224,15 @@
 			"lives_from": "Reed, cut in the frost and sold in the spring: eleven thousand bundles in a good winter.",
 			"about": "They stand in cold water from November to March, side by side, and don't talk, because it lets the warmth out. By summer it has become a habit. The reed is theirs to cut, and has been since before there was a town. When Luke Dace says that it eats the lake, Garrett looks at the roof over Luke's head, and waits.",
 			"people": [
-				{"id": "garrett_rushworth", "name": "Garrett Rushworth", "age": 49, "race": "human", "partner": "olive_rushworth", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Reed cutter. Is said to have spoken for a whole minute at his wedding. Against the walking boat, and sells it a stack a week to burn."},
-				{"id": "olive_rushworth", "name": "Olive Rushworth", "age": 46, "race": "human", "partner": "garrett_rushworth", "about": "Does the talking that has to be done, on Tuesdays, for the whole family."},
-				{"id": "martin_rushworth", "name": "Martin Rushworth", "age": 25, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Can cut and bind a bundle in one movement. Can't do anything else in one movement, and knocks his head on every beam."},
-				{"id": "noll_rushworth", "name": "Noll Rushworth", "age": 22, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Whistles in the reed. His father thinks that it is a bird, and that it should have gone south."},
-				{"id": "cecily_rushworth", "name": "Cecily Rushworth", "age": 18, "race": "human", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Has measured with sticks how far the reed goes each year. She knows that Luke Dace is right, and hasn't slept well since."},
-				{"id": "dorothy_rushworth", "name": "Dorothy Rushworth", "age": 73, "race": "human", "partner": "ralph_rushworth", "about": "Sharpens the sickles. Still sets out nine plates: six for the house, and three for Hester and her children, in case they smell the soup."}
+				{"id": "garrett_rushworth", "name": "Garrett Rushworth", "age": 49, "race": "human", "pronouns": "he", "partner": "olive_rushworth", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Reed cutter. Is said to have spoken for a whole minute at his wedding. Against the walking boat, and sells it a stack a week to burn."},
+				{"id": "olive_rushworth", "name": "Olive Rushworth", "age": 46, "race": "human", "pronouns": "she", "partner": "garrett_rushworth", "about": "Does the talking that has to be done, on Tuesdays, for the whole family."},
+				{"id": "martin_rushworth", "name": "Martin Rushworth", "age": 25, "race": "human", "pronouns": "he", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Can cut and bind a bundle in one movement. Can't do anything else in one movement, and knocks his head on every beam."},
+				{"id": "noll_rushworth", "name": "Noll Rushworth", "age": 22, "race": "human", "pronouns": "he", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Whistles in the reed. His father thinks that it is a bird, and that it should have gone south."},
+				{"id": "cecily_rushworth", "name": "Cecily Rushworth", "age": 18, "race": "human", "pronouns": "she", "parents": ["garrett_rushworth", "olive_rushworth"], "about": "Has measured with sticks how far the reed goes each year. She knows that Luke Dace is right, and hasn't slept well since."},
+				{"id": "dorothy_rushworth", "name": "Dorothy Rushworth", "age": 73, "race": "human", "pronouns": "she", "partner": "ralph_rushworth", "about": "Sharpens the sickles. Still sets out nine plates: six for the house, and three for Hester and her children, in case they smell the soup."}
 			],
 			"gone": [
-				{"id": "ralph_rushworth", "name": "Ralph Rushworth", "age": 70, "race": "human", "partner": "dorothy_rushworth", "how": "died", "years_ago": 9, "about": "His last words were that the reed was good this year. It was."}
+				{"id": "ralph_rushworth", "name": "Ralph Rushworth", "age": 70, "race": "human", "pronouns": "he", "partner": "dorothy_rushworth", "how": "died", "years_ago": 9, "about": "His last words were that the reed was good this year. It was."}
 			],
 			"house": {
 				"called": "Reed End", "kind": "farmhouse", "door": "tarred, and behind it a second one of reed, for the draught", "chimneys": "one, as far from the barn as the house allows",
@@ -265,13 +265,13 @@
 			"lives_from": "Nets: new ones in winter, and other people's holes all the year round.",
 			"about": "Hester is a cutter's daughter who married a fisher, so she has heard about the reed from both sides, in one bed. Stephen went out over the mud six summers ago. The nets that he wanted to save were hers. She has made them ever since with bigger knots, and nobody has said anything about it, though they are slower in the water.",
 			"people": [
-				{"id": "hester_lovell", "name": "Hester Lovell", "age": 41, "race": "human", "partner": "stephen_lovell", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Net maker. Her hands go on when she looks up. For three years she sat with her back to the lake."},
-				{"id": "asa_lovell", "name": "Asa Lovell", "age": 15, "race": "human", "parents": ["hester_lovell", "stephen_lovell"], "about": "Carries, oils and holds things for the gnomes. Has learned to read from the list. He is going to steer the Punctual, and has told only everybody."},
-				{"id": "annis_lovell", "name": "Annis Lovell", "age": 10, "race": "human", "parents": ["hester_lovell", "stephen_lovell"], "about": "Has it from the gnomes that every fault has a cause. Asks people what theirs is."}
+				{"id": "hester_lovell", "name": "Hester Lovell", "age": 41, "race": "human", "pronouns": "she", "partner": "stephen_lovell", "parents": ["dorothy_rushworth", "ralph_rushworth"], "about": "Net maker. Her hands go on when she looks up. For three years she sat with her back to the lake."},
+				{"id": "asa_lovell", "name": "Asa Lovell", "age": 15, "race": "human", "pronouns": "he", "parents": ["hester_lovell", "stephen_lovell"], "about": "Carries, oils and holds things for the gnomes. Has learned to read from the list. He is going to steer the Punctual, and has told only everybody."},
+				{"id": "annis_lovell", "name": "Annis Lovell", "age": 10, "race": "human", "pronouns": "she", "parents": ["hester_lovell", "stephen_lovell"], "about": "Has it from the gnomes that every fault has a cause. Asks people what theirs is."}
 			],
 			"gone": [
-				{"id": "stephen_lovell", "name": "Stephen Lovell", "age": 38, "race": "human", "partner": "hester_lovell", "parents": ["matthew_lovell"], "how": "died", "years_ago": 6, "about": "He was the one who tested the ice each winter, because he was light and careful. He tested the mud too."},
-				{"id": "matthew_lovell", "name": "Matthew Lovell", "age": 63, "race": "human", "how": "died", "years_ago": 14, "about": "Stephen's father. His house stood empty until the gnomes came. Hester gave them the key, and hasn't thought of a rent."}
+				{"id": "stephen_lovell", "name": "Stephen Lovell", "age": 38, "race": "human", "pronouns": "he", "partner": "hester_lovell", "parents": ["matthew_lovell"], "how": "died", "years_ago": 6, "about": "He was the one who tested the ice each winter, because he was light and careful. He tested the mud too."},
+				{"id": "matthew_lovell", "name": "Matthew Lovell", "age": 63, "race": "human", "pronouns": "he", "how": "died", "years_ago": 14, "about": "Stephen's father. His house stood empty until the gnomes came. Hester gave them the key, and hasn't thought of a rent."}
 			],
 			"house": {
 				"called": "Lovell's", "kind": "cottage", "door": "tarred, with a net needle for a handle", "chimneys": "one, low",
@@ -302,10 +302,10 @@
 			"lives_from": "What was in the Dry Chest, which went into the knees; and mending kettles, pumps, locks and clocks, for fish.",
 			"about": "Gnomes from Cogwater, who came to sell pumps and stayed to build a boat that walks. They were to be home again in three years. By now they know who takes how much salt, and when the water rises Thaddeus carries the neighbours' hens upstairs. Everybody asks them, kindly, when it will be finished. The answer is spring. It has been spring six times.",
 			"people": [
-				{"id": "wilhelmina_tumblewick", "name": "Wilhelmina Tumblewick", "age": 58, "race": "gnome", "partner": "thaddeus_tumblewick", "parents": ["erasmus_tumblewick"], "about": "Tinkerer. Has made a drawing of everything that ever went wrong. She is certain of the legs, and goes at night, when nobody sees her, to push at the hull and feel whether it leans."},
-				{"id": "thaddeus_tumblewick", "name": "Thaddeus Tumblewick", "age": 61, "race": "gnome", "partner": "wilhelmina_tumblewick", "about": "Keeps the boiler warm, since it took him eleven weeks to light it, and bakes on it. Puts a coin on next spring every year, with a wink, and has lost six."},
-				{"id": "juniper_tumblewick", "name": "Juniper Tumblewick", "age": 24, "race": "gnome", "parents": ["wilhelmina_tumblewick", "thaddeus_tumblewick"], "about": "Keeps the list, and is honest about it. She has found a third sum, in which the boat leans and the hull doesn't. It would mean that both were wrong, so she is waiting for a good moment."},
-				{"id": "erasmus_tumblewick", "name": "Erasmus Tumblewick", "age": 83, "race": "gnome", "about": "Wilhelmina's father, who has the cabin in his care. It has been ready for years, and has curtains, a teapot that can't slide, and a bed in which he sleeps after lunch, as a test."}
+				{"id": "wilhelmina_tumblewick", "name": "Wilhelmina Tumblewick", "age": 58, "race": "gnome", "pronouns": "she", "partner": "thaddeus_tumblewick", "parents": ["erasmus_tumblewick"], "about": "Tinkerer. Has made a drawing of everything that ever went wrong. She is certain of the legs, and goes at night, when nobody sees her, to push at the hull and feel whether it leans."},
+				{"id": "thaddeus_tumblewick", "name": "Thaddeus Tumblewick", "age": 61, "race": "gnome", "pronouns": "he", "partner": "wilhelmina_tumblewick", "about": "Keeps the boiler warm, since it took him eleven weeks to light it, and bakes on it. Puts a coin on next spring every year, with a wink, and has lost six."},
+				{"id": "juniper_tumblewick", "name": "Juniper Tumblewick", "age": 24, "race": "gnome", "pronouns": "she", "parents": ["wilhelmina_tumblewick", "thaddeus_tumblewick"], "about": "Keeps the list, and is honest about it. She has found a third sum, in which the boat leans and the hull doesn't. It would mean that both were wrong, so she is waiting for a good moment."},
+				{"id": "erasmus_tumblewick", "name": "Erasmus Tumblewick", "age": 83, "race": "gnome", "pronouns": "he", "about": "Wilhelmina's father, who has the cabin in his care. It has been ready for years, and has curtains, a teapot that can't slide, and a bed in which he sleeps after lunch, as a test."}
 			],
 			"gone": [],
 			"house": {
@@ -335,7 +335,7 @@
 			"lives_from": "A line out of the window, and small work in brass that he does better than the Tumblewicks, as he mentions.",
 			"about": "He made the knees of the Punctual, came with the Tumblewicks to fit them, and left on the day that it put its foot through a roof. It was said that it was the knee. It wasn't the knee. There was no money left to pay him, so he took what he was owed: one leg. It holds up his house, it has never failed, and it can be seen from the scaffold.",
 			"people": [
-				{"id": "bodkin_plum", "name": "Bodkin Plum", "age": 45, "race": "gnome", "about": "Fitter. Proud, sharp and by himself. Oils the leg on Sundays. On Saturdays, when it is dark, he goes and oils the other five."}
+				{"id": "bodkin_plum", "name": "Bodkin Plum", "age": 45, "race": "gnome", "pronouns": "he", "about": "Fitter. Proud, sharp and by himself. Oils the leg on Sundays. On Saturdays, when it is dark, he goes and oils the other five."}
 			],
 			"gone": [],
 			"house": {
@@ -361,9 +361,9 @@
 			"lives_from": "Smoked fish: over alder for the town, and over reed and juniper for people who pay.",
 			"about": "One smells them before one sees them, and none of the three can smell anything at all. Three years ago the walking boat put its foot through the roof of the smokehouse, with forty perch in it. It was the only step that it ever took. The gnomes put a window in the hole, and come every Friday to say sorry, with biscuits.",
 			"people": [
-				{"id": "dorcas_reek", "name": "Dorcas Reek", "age": 55, "race": "human", "partner": "amos_reek", "about": "Knows by the colour when it is done, and by the neighbours when it burns. The smoke has drawn better since the hole. She will tell the gnomes some day, when she has had enough biscuits."},
-				{"id": "amos_reek", "name": "Amos Reek", "age": 57, "race": "human", "partner": "dorcas_reek", "about": "Cuts the alder and guts the fish. Was in the smokehouse at the time. The foot came down on his left and on his right, he says, and he is still thinking about that."},
-				{"id": "jabez_reek", "name": "Jabez Reek", "age": 26, "race": "human", "parents": ["dorcas_reek", "amos_reek"], "about": "Loads the baskets for Philippa Pannell at midnight. Before that he scrubs himself for an hour, with sand. She hasn't told him that she likes the smell."}
+				{"id": "dorcas_reek", "name": "Dorcas Reek", "age": 55, "race": "human", "pronouns": "she", "partner": "amos_reek", "about": "Knows by the colour when it is done, and by the neighbours when it burns. The smoke has drawn better since the hole. She will tell the gnomes some day, when she has had enough biscuits."},
+				{"id": "amos_reek", "name": "Amos Reek", "age": 57, "race": "human", "pronouns": "he", "partner": "dorcas_reek", "about": "Cuts the alder and guts the fish. Was in the smokehouse at the time. The foot came down on his left and on his right, he says, and he is still thinking about that."},
+				{"id": "jabez_reek", "name": "Jabez Reek", "age": 26, "race": "human", "pronouns": "he", "parents": ["dorcas_reek", "amos_reek"], "about": "Loads the baskets for Philippa Pannell at midnight. Before that he scrubs himself for an hour, with sand. She hasn't told him that she likes the smell."}
 			],
 			"gone": [],
 			"house": {
@@ -394,9 +394,9 @@
 			"lives_from": "Beer, soup, and the book of wagers, of which the house gets one coin in ten.",
 			"about": "The alehouse is called the Dry Foot. In most springs the lake comes in for a week, about a hand deep, and one is served all the same: that is what the high benches are for. Mabel keeps the book. The largest pot in it is for the day on which the Punctual walks, and by now half the town would lose money if it did, and the other half if it didn't.",
 			"people": [
-				{"id": "mabel_gudgeon", "name": "Mabel Gudgeon", "age": 53, "race": "human", "partner": "cuthbert_gudgeon", "about": "Keeps the beer, the peace and the book. Never bets herself. When somebody asks her what she thinks, the whole room goes quiet, and she says: soup."},
-				{"id": "cuthbert_gudgeon", "name": "Cuthbert Gudgeon", "age": 55, "race": "human", "partner": "mabel_gudgeon", "about": "Brews. Has believed everything that he was told over that counter for thirty years, and has had a wonderful life."},
-				{"id": "barty_gudgeon", "name": "Barty Gudgeon", "age": 18, "race": "human", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Rows home those who missed the Planks. Has worked out the chances of every wager in the book, and shows them to nobody, because his mother asked him to."}
+				{"id": "mabel_gudgeon", "name": "Mabel Gudgeon", "age": 53, "race": "human", "pronouns": "she", "partner": "cuthbert_gudgeon", "about": "Keeps the beer, the peace and the book. Never bets herself. When somebody asks her what she thinks, the whole room goes quiet, and she says: soup."},
+				{"id": "cuthbert_gudgeon", "name": "Cuthbert Gudgeon", "age": 55, "race": "human", "pronouns": "he", "partner": "mabel_gudgeon", "about": "Brews. Has believed everything that he was told over that counter for thirty years, and has had a wonderful life."},
+				{"id": "barty_gudgeon", "name": "Barty Gudgeon", "age": 18, "race": "human", "pronouns": "he", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Rows home those who missed the Planks. Has worked out the chances of every wager in the book, and shows them to nobody, because his mother asked him to."}
 			],
 			"gone": [],
 			"house": {
@@ -429,7 +429,7 @@
 			"lives_from": "Bream and roach, which he calls being interrupted.",
 			"about": "For thirty years he has fished for one pike: the Old Gentleman himself, as long as a boat. He tells in the alehouse how near it was. Nine years ago he caught it. He knew it by the hook in its lip, which was his. It was as long as his arm. He looked at it for a while, and put it back. Since then it has grown a good deal.",
 			"people": [
-				{"id": "isaac_thole", "name": "Isaac Thole", "age": 66, "race": "human", "about": "Thin, patient and polite, also to fish. Goes out before sunrise with a second sandwich, and doesn't say for whom."}
+				{"id": "isaac_thole", "name": "Isaac Thole", "age": 66, "race": "human", "pronouns": "he", "about": "Thin, patient and polite, also to fish. Goes out before sunrise with a second sandwich, and doesn't say for whom."}
 			],
 			"gone": [],
 			"house": {
@@ -456,11 +456,11 @@
 			"lives_from": "Three donkeys and the night. Fish doesn't wait: what is caught at dusk is at Goldthorpe or Cragfoot when the shutters open.",
 			"about": "Philippa goes out at midnight with lanterns on the baskets, and is back at noon with flour and other people's news, half asleep. She has driven since she was sixteen. Her grandfather did it before her, and sits up until he can't hear the bells any more. Then he tells the town about the bend at the second willow, and how she takes it.",
 			"people": [
-				{"id": "philippa_pannell", "name": "Philippa Pannell", "age": 24, "race": "human", "parents": ["mark_pannell"], "about": "Carrier. Knows every road by its smell and by the frogs. Has seen things out there at two in the morning, and says that they were polite."},
-				{"id": "jethro_pannell", "name": "Jethro Pannell", "age": 78, "race": "human", "about": "Drove for forty years, and still gives directions. Talks with the donkeys through a hole in the wall. They agree with him more than people do."}
+				{"id": "philippa_pannell", "name": "Philippa Pannell", "age": 24, "race": "human", "pronouns": "she", "parents": ["mark_pannell"], "about": "Carrier. Knows every road by its smell and by the frogs. Has seen things out there at two in the morning, and says that they were polite."},
+				{"id": "jethro_pannell", "name": "Jethro Pannell", "age": 78, "race": "human", "pronouns": "he", "about": "Drove for forty years, and still gives directions. Talks with the donkeys through a hole in the wall. They agree with him more than people do."}
 			],
 			"gone": [
-				{"id": "mark_pannell", "name": "Mark Pannell", "age": 37, "race": "human", "parents": ["jethro_pannell"], "how": "died", "years_ago": 10, "about": "Philippa's father. A fever, in three days. Jethro took the reins again at 68, and she walked beside him until she could do it alone."}
+				{"id": "mark_pannell", "name": "Mark Pannell", "age": 37, "race": "human", "pronouns": "he", "parents": ["jethro_pannell"], "how": "died", "years_ago": 10, "about": "Philippa's father. A fever, in three days. Jethro took the reins again at 68, and she walked beside him until she could do it alone."}
 			],
 			"house": {
 				"called": "Pannell's", "kind": "cottage", "door": "tarred, with a lantern on each side, so that she can find it with her eyes shut", "chimneys": "one, against the stable wall, to warm both sides",
@@ -490,15 +490,15 @@
 			"lives_from": "Two hundred ducks, for eggs and down, and oats and cabbages on fields that are half ditch.",
 			"about": "Edwin's father had a field at Goldthorpe, and then he hadn't. He never said how that went. He bought what nobody wanted here, a strip of wet land behind the reed. What the reed takes from the lake becomes meadow in the end, and it lies next to Edwin's. His strip is half as large again as the one that his father bought. He doesn't mention it. Others do.",
 			"people": [
-				{"id": "edwin_mallory", "name": "Edwin Mallory", "age": 44, "race": "human", "partner": "sabina_mallory", "parents": ["ambrose_mallory"], "about": "Farmer. Can't swim, and lives in a town where they ask that before they ask one's name. Goes round by the road to visit somebody on the Planks, and then shouts."},
-				{"id": "sabina_mallory", "name": "Sabina Mallory", "age": 40, "race": "human", "partner": "edwin_mallory", "about": "Plucks, stuffs and sews: half the pillows of Barleymoot. Sneezes from September to November."},
-				{"id": "rhoda_mallory", "name": "Rhoda Mallory", "age": 16, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Leads the ducks to the lake each morning, with a stick and a straight face. Has right of way over everybody, and uses it."},
-				{"id": "giles_mallory", "name": "Giles Mallory", "age": 13, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Learns to swim from Kezia Sallow, in secret, for eggs. He wants to walk past his father one day, wet."},
-				{"id": "hugo_mallory", "name": "Hugo Mallory", "age": 8, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Has been followed by one duck since it came out of the egg. It has slept under his bed for two years, and everybody pretends to look for it."},
-				{"id": "dot_mallory", "name": "Dot Mallory", "age": 3, "race": "human", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Quacks. She can talk, but gets further with it."}
+				{"id": "edwin_mallory", "name": "Edwin Mallory", "age": 44, "race": "human", "pronouns": "he", "partner": "sabina_mallory", "parents": ["ambrose_mallory"], "about": "Farmer. Can't swim, and lives in a town where they ask that before they ask one's name. Goes round by the road to visit somebody on the Planks, and then shouts."},
+				{"id": "sabina_mallory", "name": "Sabina Mallory", "age": 40, "race": "human", "pronouns": "she", "partner": "edwin_mallory", "about": "Plucks, stuffs and sews: half the pillows of Barleymoot. Sneezes from September to November."},
+				{"id": "rhoda_mallory", "name": "Rhoda Mallory", "age": 16, "race": "human", "pronouns": "she", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Leads the ducks to the lake each morning, with a stick and a straight face. Has right of way over everybody, and uses it."},
+				{"id": "giles_mallory", "name": "Giles Mallory", "age": 13, "race": "human", "pronouns": "he", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Learns to swim from Kezia Sallow, in secret, for eggs. He wants to walk past his father one day, wet."},
+				{"id": "hugo_mallory", "name": "Hugo Mallory", "age": 8, "race": "human", "pronouns": "he", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Has been followed by one duck since it came out of the egg. It has slept under his bed for two years, and everybody pretends to look for it."},
+				{"id": "dot_mallory", "name": "Dot Mallory", "age": 3, "race": "human", "pronouns": "she", "parents": ["edwin_mallory", "sabina_mallory"], "about": "Quacks. She can talk, but gets further with it."}
 			],
 			"gone": [
-				{"id": "ambrose_mallory", "name": "Ambrose Mallory", "age": 71, "race": "human", "how": "died", "years_ago": 5, "about": "Edwin's father. When a cart from Goldthorpe came by he went indoors. He kept one ear of its wheat behind the clock."}
+				{"id": "ambrose_mallory", "name": "Ambrose Mallory", "age": 71, "race": "human", "pronouns": "he", "how": "died", "years_ago": 5, "about": "Edwin's father. When a cart from Goldthorpe came by he went indoors. He kept one ear of its wheat behind the clock."}
 			],
 			"house": {
 				"called": "Duck Farm", "kind": "farmhouse", "door": "tarred, with a small one in it at the bottom, for ducks", "chimneys": "one broad one, with a nest on it",
@@ -529,8 +529,8 @@
 			"lives_from": "Leeches, in jars, for the healers of Barleymoot. She catches them by standing in the ditch with bare legs.",
 			"about": "She came with a bundle, and took the hut that the reed cutters had left because it leaned. When they asked her who Ivo's father was she said: a leech. They still don't know whether it was an answer. She sends the boy to school at Honeywell, along the brook, on three mornings a week, because he shouldn't have to stand in anything.",
 			"people": [
-				{"id": "mercy_blandish", "name": "Mercy Blandish", "age": 37, "race": "human", "about": "Leech gatherer. Pale, dry and unhurried. Prescribes a leech for toothache, grief and debts, and in the case of debts it helped."},
-				{"id": "ivo_blandish", "name": "Ivo Blandish", "age": 7, "race": "human", "parents": ["mercy_blandish"], "about": "Can do long division, and has been asked to stop. Reads the wagers aloud to those who signed them. Brings Mr Crake a jar at the end of each month, for his knee."}
+				{"id": "mercy_blandish", "name": "Mercy Blandish", "age": 37, "race": "human", "pronouns": "she", "about": "Leech gatherer. Pale, dry and unhurried. Prescribes a leech for toothache, grief and debts, and in the case of debts it helped."},
+				{"id": "ivo_blandish", "name": "Ivo Blandish", "age": 7, "race": "human", "pronouns": "he", "parents": ["mercy_blandish"], "about": "Can do long division, and has been asked to stop. Reads the wagers aloud to those who signed them. Brings Mr Crake a jar at the end of each month, for his knee."}
 			],
 			"gone": [],
 			"house": {
@@ -557,10 +557,10 @@
 			"lives_from": "Salt from Samphire. Without it a perch is worth something for one day. So he buys the catch, salts it, and sells it as far as Barleymoot.",
 			"about": "In the dry summer Septimus put up the price of salt. It was sound business, and since then everybody pays him and nobody greets him. He gave more for the walking boat than anybody, and it has his name on a plate. That was to have made up for it. It isn't finished. His wife gives dinners, with twelve chairs, and afterwards puts eight clean plates back herself.",
 			"people": [
-				{"id": "septimus_brack", "name": "Septimus Brack", "age": 54, "race": "human", "partner": "honoria_brack", "about": "Salt merchant. Exact and lonely, and has noticed only the first. Walks by the Punctual every evening, to see whether somebody has cleaned the plate. It is always clean. It is Asa Lovell who does it."},
-				{"id": "honoria_brack", "name": "Honoria Brack", "age": 50, "race": "human", "partner": "septimus_brack", "about": "Comes from Hazelmouth, where one had neighbours. Says good morning to everybody, first, and has counted: of ten, four answer. Last year it was three."},
-				{"id": "leonora_brack", "name": "Leonora Brack", "age": 21, "race": "human", "parents": ["septimus_brack", "honoria_brack"], "about": "Cuts reed on the ice with the Rushworths each winter, with her hair under a cap. The whole town knows who that is. Her father has remarked that they have a good new lad."},
-				{"id": "julian_brack", "name": "Julian Brack", "age": 16, "race": "human", "parents": ["septimus_brack", "honoria_brack"], "about": "Keeps the salt book. Found the page of the dry summer, did the sum with the old price, and doesn't know to whom he should say it."}
+				{"id": "septimus_brack", "name": "Septimus Brack", "age": 54, "race": "human", "pronouns": "he", "partner": "honoria_brack", "about": "Salt merchant. Exact and lonely, and has noticed only the first. Walks by the Punctual every evening, to see whether somebody has cleaned the plate. It is always clean. It is Asa Lovell who does it."},
+				{"id": "honoria_brack", "name": "Honoria Brack", "age": 50, "race": "human", "pronouns": "she", "partner": "septimus_brack", "about": "Comes from Hazelmouth, where one had neighbours. Says good morning to everybody, first, and has counted: of ten, four answer. Last year it was three."},
+				{"id": "leonora_brack", "name": "Leonora Brack", "age": 21, "race": "human", "pronouns": "she", "parents": ["septimus_brack", "honoria_brack"], "about": "Cuts reed on the ice with the Rushworths each winter, with her hair under a cap. The whole town knows who that is. Her father has remarked that they have a good new lad."},
+				{"id": "julian_brack", "name": "Julian Brack", "age": 16, "race": "human", "pronouns": "he", "parents": ["septimus_brack", "honoria_brack"], "about": "Keeps the salt book. Found the page of the dry summer, did the sum with the old price, and doesn't know to whom he should say it."}
 			],
 			"gone": [],
 			"house": {
@@ -591,8 +591,8 @@
 			"lives_from": "Mats of reed and rush: for floors, for doors, and for the walls of every house here, under the clay.",
 			"about": "Two sisters who talk both at once, the whole day, about different things, and answer each other. They wove the walls of half the town, and so they know what is behind the other half. They took theirs out. Inside, their house is one long room with mats hung in it, and they hang them differently whenever they feel like it. One doesn't know where one will find the kitchen.",
 			"people": [
-				{"id": "tace_withers", "name": "Tace Withers", "age": 64, "race": "human", "about": "Weaver. Her name is an old word for being silent. Their mother had two wishes, and got neither."},
-				{"id": "unity_withers", "name": "Unity Withers", "age": 62, "race": "human", "about": "Weaver. Has not agreed with her sister once in 62 years, and wouldn't know what to do with a day without her."}
+				{"id": "tace_withers", "name": "Tace Withers", "age": 64, "race": "human", "pronouns": "she", "about": "Weaver. Her name is an old word for being silent. Their mother had two wishes, and got neither."},
+				{"id": "unity_withers", "name": "Unity Withers", "age": 62, "race": "human", "pronouns": "she", "about": "Weaver. Has not agreed with her sister once in 62 years, and wouldn't know what to do with a day without her."}
 			],
 			"gone": [],
 			"house": {
@@ -620,13 +620,13 @@
 			"lives_from": "The piles and the Planks. The town pays him by the plank, in fish.",
 			"about": "An alder pile lasts for ever under water and for ever in the air, and rots where the one meets the other. So Gilbert goes round, the year through, with a hammer, and listens. He has replaced each pile under his own house twice, one at a time, each new one a little beside the old. It now stands four strides further out than his father built it, and nobody in it has noticed except Ada.",
 			"people": [
-				{"id": "gilbert_stoop", "name": "Gilbert Stoop", "age": 42, "race": "human", "partner": "ada_stoop", "about": "Knows each plank by its sound, and walks in the dark by ear. On land he trips."},
-				{"id": "ada_stoop", "name": "Ada Stoop", "age": 39, "race": "human", "partner": "gilbert_stoop", "about": "It was she who asked for the loud plank before the alehouse. The other wives have thanked her. So has one husband."},
-				{"id": "enid_stoop", "name": "Enid Stoop", "age": 17, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Dives to see how the piles stand, and can hold her breath for as long as her mother can be angry, nearly."},
-				{"id": "ned_stoop", "name": "Ned Stoop", "age": 14, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Lent the pile and the boot for the sixth leg, and has asked five times when they get it back. The boot was his."},
-				{"id": "lettice_stoop", "name": "Lettice Stoop", "age": 11, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Takes a coin from strangers for walking on the Planks. There has never been such a toll."},
-				{"id": "humphrey_stoop", "name": "Humphrey Stoop", "age": 8, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Has fallen in from every plank there is. He is doing them in order."},
-				{"id": "ivy_stoop", "name": "Ivy Stoop", "age": 5, "race": "human", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Can't swim yet, so she is on a rope, from the lowest ring. Unties it, waits until somebody has seen it, and ties it again."}
+				{"id": "gilbert_stoop", "name": "Gilbert Stoop", "age": 42, "race": "human", "pronouns": "he", "partner": "ada_stoop", "about": "Knows each plank by its sound, and walks in the dark by ear. On land he trips."},
+				{"id": "ada_stoop", "name": "Ada Stoop", "age": 39, "race": "human", "pronouns": "she", "partner": "gilbert_stoop", "about": "It was she who asked for the loud plank before the alehouse. The other wives have thanked her. So has one husband."},
+				{"id": "enid_stoop", "name": "Enid Stoop", "age": 17, "race": "human", "pronouns": "she", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Dives to see how the piles stand, and can hold her breath for as long as her mother can be angry, nearly."},
+				{"id": "ned_stoop", "name": "Ned Stoop", "age": 14, "race": "human", "pronouns": "he", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Lent the pile and the boot for the sixth leg, and has asked five times when they get it back. The boot was his."},
+				{"id": "lettice_stoop", "name": "Lettice Stoop", "age": 11, "race": "human", "pronouns": "she", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Takes a coin from strangers for walking on the Planks. There has never been such a toll."},
+				{"id": "humphrey_stoop", "name": "Humphrey Stoop", "age": 8, "race": "human", "pronouns": "he", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Has fallen in from every plank there is. He is doing them in order."},
+				{"id": "ivy_stoop", "name": "Ivy Stoop", "age": 5, "race": "human", "pronouns": "she", "parents": ["gilbert_stoop", "ada_stoop"], "about": "Can't swim yet, so she is on a rope, from the lowest ring. Unties it, waits until somebody has seen it, and ties it again."}
 			],
 			"gone": [],
 			"house": {
@@ -659,11 +659,11 @@
 			"lives_from": "Eels, with traps of willow. Nobody at Reedby eats them. The donkeys take them to Goldthorpe, under a cloth.",
 			"about": "He came from Eelstow, by sea and up the Reed River, with a barge, a daughter of two and no wish to be on the water again. Ruth had died the winter before. He sailed until there was no more river, pulled the barge on the shore, and turned it over, so that he couldn't change his mind. It is a good roof. In the evening Minnow asks which way it was going.",
 			"people": [
-				{"id": "eli_wadlow", "name": "Eli Wadlow", "age": 33, "race": "human", "partner": "ruth_wadlow", "about": "Eel catcher. Says of himself that he is only here until spring, and has planted an apple tree."},
-				{"id": "minnow_wadlow", "name": "Minnow Wadlow", "age": 4, "race": "human", "parents": ["eli_wadlow", "ruth_wadlow"], "about": "Calls the ceiling the floor. Is at the Withers sisters' by day, and talks for two."}
+				{"id": "eli_wadlow", "name": "Eli Wadlow", "age": 33, "race": "human", "pronouns": "he", "partner": "ruth_wadlow", "about": "Eel catcher. Says of himself that he is only here until spring, and has planted an apple tree."},
+				{"id": "minnow_wadlow", "name": "Minnow Wadlow", "age": 4, "race": "human", "pronouns": "she", "parents": ["eli_wadlow", "ruth_wadlow"], "about": "Calls the ceiling the floor. Is at the Withers sisters' by day, and talks for two."}
 			],
 			"gone": [
-				{"id": "ruth_wadlow", "name": "Ruth Wadlow", "age": 28, "race": "human", "partner": "eli_wadlow", "how": "died", "years_ago": 3, "about": "Eli's wife. She steered, and he did the traps. It was the coughing sickness of the Fens."}
+				{"id": "ruth_wadlow", "name": "Ruth Wadlow", "age": 28, "race": "human", "pronouns": "she", "partner": "eli_wadlow", "how": "died", "years_ago": 3, "about": "Eli's wife. She steered, and he did the traps. It was the coughing sickness of the Fens."}
 			],
 			"house": {
 				"called": "The Barge", "kind": "other", "door": "a hatch from its deck, hung upright, tarred; the name RUTH is on it, and he has left it on", "chimneys": "one, through the hole for the mast",
@@ -688,10 +688,10 @@
 			"lives_from": "Bread in the morning, and at noon fish pies, with the head looking out, so that one knows what one gets.",
 			"about": "A miller's son from Goldthorpe and an innkeeper's daughter, who met over a sack that had got wet. Flour is never quite dry here, and Reedby likes its bread heavy, but there are limits. Every morning Rupert throws the first roll into the lake. If it floats, he opens. If it sinks, the ducks have a good day, and everybody eats pie.",
 			"people": [
-				{"id": "rupert_larkin", "name": "Rupert Larkin", "age": 34, "race": "human", "partner": "winifred_larkin", "about": "Baker. Up at midnight, and so the only one who sees what goes over the Planks at that hour. He nods, and bakes."},
-				{"id": "winifred_larkin", "name": "Winifred Larkin", "age": 29, "race": "human", "partner": "rupert_larkin", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Makes the pies, and gives each head an expression. People have recognised themselves."},
-				{"id": "alfie_larkin", "name": "Alfie Larkin", "age": 5, "race": "human", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Runs after the roll, along the shore, and says how it went. He takes it very seriously."},
-				{"id": "june_larkin", "name": "June Larkin", "age": 1, "race": "human", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Rises when put in a warm place, like everything here."}
+				{"id": "rupert_larkin", "name": "Rupert Larkin", "age": 34, "race": "human", "pronouns": "he", "partner": "winifred_larkin", "about": "Baker. Up at midnight, and so the only one who sees what goes over the Planks at that hour. He nods, and bakes."},
+				{"id": "winifred_larkin", "name": "Winifred Larkin", "age": 29, "race": "human", "pronouns": "she", "partner": "rupert_larkin", "parents": ["mabel_gudgeon", "cuthbert_gudgeon"], "about": "Makes the pies, and gives each head an expression. People have recognised themselves."},
+				{"id": "alfie_larkin", "name": "Alfie Larkin", "age": 5, "race": "human", "pronouns": "he", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Runs after the roll, along the shore, and says how it went. He takes it very seriously."},
+				{"id": "june_larkin", "name": "June Larkin", "age": 1, "race": "human", "pronouns": "she", "parents": ["rupert_larkin", "winifred_larkin"], "about": "Rises when put in a warm place, like everything here."}
 			],
 			"gone": [],
 			"house": {
@@ -721,11 +721,11 @@
 			"lives_from": "Boats: flat ones for the reed, narrow ones for the nets. Each boat on the lake was built here, except one very small one with an engine.",
 			"about": "No boat of a Strake has ever leaned. That is what they sell. So when Wilhelmina Tumblewick asked for a hull of oak, as large as a barn, Agnes built her the best one of her life; and when she was told that it had to lean, she put down her adze. She has offered to build legs that don't lean either. The two of them have not raised their voices once in three years. People find that worse.",
 			"people": [
-				{"id": "agnes_strake", "name": "Agnes Strake", "age": 47, "race": "human", "partner": "conrad_strake", "parents": ["maud_stannard", "josiah_stannard"], "about": "Boatbuilder, and the reeve's daughter. Looks along things with one eye shut, also along people. Goes at night to look at her hull, and has twice met Wilhelmina there."},
-				{"id": "conrad_strake", "name": "Conrad Strake", "age": 50, "race": "human", "partner": "agnes_strake", "parents": ["obadiah_strake"], "about": "Tars and caulks what she builds, and most of the town's doors. He thinks that it could lean a little, and has been careful to say it to nobody."},
-				{"id": "elias_strake", "name": "Elias Strake", "age": 22, "race": "human", "parents": ["agnes_strake", "conrad_strake"], "about": "Has built a boat by himself. It leans. It is under a tarpaulin behind the hall, and nobody mentions the tarpaulin."},
-				{"id": "marian_strake", "name": "Marian Strake", "age": 18, "race": "human", "parents": ["agnes_strake", "conrad_strake"], "about": "Carves the names. Painted that of the Punctual, on the first day, and asked if they were sure."},
-				{"id": "obadiah_strake", "name": "Obadiah Strake", "age": 79, "race": "human", "about": "Taught Agnes the trade when she was fifteen, and then hoped very hard that his son would marry her. Sleeps in a bunk, with a board, although the house has never moved."}
+				{"id": "agnes_strake", "name": "Agnes Strake", "age": 47, "race": "human", "pronouns": "she", "partner": "conrad_strake", "parents": ["maud_stannard", "josiah_stannard"], "about": "Boatbuilder, and the reeve's daughter. Looks along things with one eye shut, also along people. Goes at night to look at her hull, and has twice met Wilhelmina there."},
+				{"id": "conrad_strake", "name": "Conrad Strake", "age": 50, "race": "human", "pronouns": "he", "partner": "agnes_strake", "parents": ["obadiah_strake"], "about": "Tars and caulks what she builds, and most of the town's doors. He thinks that it could lean a little, and has been careful to say it to nobody."},
+				{"id": "elias_strake", "name": "Elias Strake", "age": 22, "race": "human", "pronouns": "he", "parents": ["agnes_strake", "conrad_strake"], "about": "Has built a boat by himself. It leans. It is under a tarpaulin behind the hall, and nobody mentions the tarpaulin."},
+				{"id": "marian_strake", "name": "Marian Strake", "age": 18, "race": "human", "pronouns": "she", "parents": ["agnes_strake", "conrad_strake"], "about": "Carves the names. Painted that of the Punctual, on the first day, and asked if they were sure."},
+				{"id": "obadiah_strake", "name": "Obadiah Strake", "age": 79, "race": "human", "pronouns": "he", "about": "Taught Agnes the trade when she was fifteen, and then hoped very hard that his son would marry her. Sleeps in a bunk, with a board, although the house has never moved."}
 			],
 			"gone": [],
 			"house": {
@@ -756,9 +756,9 @@
 			"lives_from": "Thatching, from April to November, wherever a roof of the plain has had enough: Honeywell in spring, then Goldthorpe, then whoever shouts loudest.",
 			"about": "A thatcher sits for days beside a smoke hole, and hears everything. Silas tells it all in the alehouse, but he changes the town. So at Reedby they laugh about something that happened at Lapwing Green, and only at Lapwing Green do they know that it was here. He has known for a year that Jem Sallow works at a honey press. When Abel asks, he says that the boy has his hands wet all day.",
 			"people": [
-				{"id": "silas_reddaway", "name": "Silas Reddaway", "age": 46, "race": "human", "partner": "blanche_reddaway", "about": "Thatcher. Starts at Honeywell each spring with Damaris Pellow's bottle shed, because it is the roof most likely to need him again before he leaves."},
-				{"id": "blanche_reddaway", "name": "Blanche Reddaway", "age": 45, "race": "human", "partner": "silas_reddaway", "about": "Ties the bundles and the bargains. Has put a bucket under the leak each autumn for fifteen years, and moves it a little closer to his chair."},
-				{"id": "una_reddaway", "name": "Una Reddaway", "age": 20, "race": "human", "parents": ["silas_reddaway", "blanche_reddaway"], "about": "On roofs since she was six, and by now better than he is. Puts a bird of straw on each ridge that she did herself. He has counted eleven of them on roofs that he thought were his."}
+				{"id": "silas_reddaway", "name": "Silas Reddaway", "age": 46, "race": "human", "pronouns": "he", "partner": "blanche_reddaway", "about": "Thatcher. Starts at Honeywell each spring with Damaris Pellow's bottle shed, because it is the roof most likely to need him again before he leaves."},
+				{"id": "blanche_reddaway", "name": "Blanche Reddaway", "age": 45, "race": "human", "pronouns": "she", "partner": "silas_reddaway", "about": "Ties the bundles and the bargains. Has put a bucket under the leak each autumn for fifteen years, and moves it a little closer to his chair."},
+				{"id": "una_reddaway", "name": "Una Reddaway", "age": 20, "race": "human", "pronouns": "she", "parents": ["silas_reddaway", "blanche_reddaway"], "about": "On roofs since she was six, and by now better than he is. Puts a bird of straw on each ridge that she did herself. He has counted eleven of them on roofs that he thought were his."}
 			],
 			"gone": [],
 			"house": {

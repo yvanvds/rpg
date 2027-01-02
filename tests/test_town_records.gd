@@ -31,7 +31,7 @@ static func _town() -> Dictionary:
 
 
 static func _person(id: String, age: int, parents := [], partner := "") -> Dictionary:
-	var person := {"id": id, "name": id.capitalize(), "age": age, "race": "human", "about": "A."}
+	var person := {"id": id, "name": id.capitalize(), "age": age, "race": "human", "pronouns": "they", "about": "A."}
 	if not parents.is_empty():
 		person["parents"] = parents
 	if partner != "":
@@ -51,7 +51,7 @@ static func _household(id: String, people: Array, places: Dictionary, history: A
 
 
 static func _around() -> Dictionary:
-	return {"settlements": {"ham": {"id": "ham", "name": "Ham", "people": ["human"], "others": []}, "farport": {"id": "farport", "name": "Farport"}},
+	return {"settlements": {"ham": {"id": "ham", "name": "Ham", "people": ["human"], "others": []}, "farport": {"id": "farport", "name": "Farport", "people": ["gnome", "elf"]}},
 		"npcs": {}}
 
 
@@ -143,15 +143,20 @@ func test_each_problem_is_one_line() -> void:
 		"$.households[0]: missing required property \"plot\"": func(t: Dictionary) -> void: t.households[0].erase("plot"),
 		"two people \"bo_ash\"": func(t: Dictionary) -> void: t.households[0].people.append(_person("bo_ash", 30, ["ann_ash"])),
 		"\"Bo Ash\" is no id: lower case, with underscores": func(t: Dictionary) -> void: t.households[0].gone = [
-			{"id": "Bo Ash", "name": "B", "age": 3, "race": "human", "about": "A.", "how": "died", "years_ago": 1}],
+			{"id": "Bo Ash", "name": "B", "age": 3, "race": "human", "pronouns": "he", "about": "A.", "how": "died", "years_ago": 1}],
 		"bo_ash: partner \"nobody\" doesn't exist": func(t: Dictionary) -> void: t.households[0].people[1].partner = "nobody",
 		"cy_birch: di_birch doesn't name them as partner": func(t: Dictionary) -> void: t.households[1].people[1].erase("partner"),
 		"di_birch: too young for a partner": func(t: Dictionary) -> void: t.households[1].people[1].age = 17,
 		"bo_ash: parent \"nobody\" doesn't exist": func(t: Dictionary) -> void: t.households[0].people[1].parents = ["ann_ash", "nobody"],
-		"bo_ash: only 10 years younger than parent ann_ash": func(t: Dictionary) -> void: t.households[0].people[1].age = 50,
+		"bo_ash: only 17 years younger than parent ann_ash": func(t: Dictionary) -> void: t.households[0].people[1].age = 43,
+		"$.households[0].people[1]: missing required property \"pronouns\"": func(t: Dictionary) -> void: t.households[0].people[1].erase("pronouns"),
+		"$.households[0].gone[0]: missing required property \"pronouns\"": func(t: Dictionary) -> void: t.households[0].gone = [
+			{"id": "old_ash", "name": "O", "age": 50, "race": "human", "about": "A.", "how": "died", "years_ago": 3}],
+		"bo_ash: their half is human, and so is their race": func(t: Dictionary) -> void: t.households[0].people[1].half = "human",
+		"bo_ash: the layout has no mermaid anywhere": func(t: Dictionary) -> void: t.households[0].people[1].half = "mermaid",
 		"bo_ash: born after parent old_ash was gone": func(t: Dictionary) -> void:
 			t.households[0].people[1].parents = ["ann_ash", "old_ash"]
-			t.households[0].gone = [{"id": "old_ash", "name": "O", "age": 50, "race": "human", "about": "A.", "how": "died", "years_ago": 32}],
+			t.households[0].gone = [{"id": "old_ash", "name": "O", "age": 50, "race": "human", "pronouns": "he", "about": "A.", "how": "died", "years_ago": 32}],
 		"bo_ash: the layout has no gnome in Ham": func(t: Dictionary) -> void: t.households[0].people[1].race = "gnome",
 		"big_thing: keeper \"nobody\" doesn't live here": func(t: Dictionary) -> void: t.big_thing.keeper = "nobody",
 		"has: household \"oak\" doesn't exist": func(t: Dictionary) -> void: t.has[0].households = ["oak"],
@@ -199,6 +204,30 @@ func test_each_problem_is_one_line() -> void:
 		cases[problem].call(town)
 		var problems := TownRecords.problems(town, _around())
 		assert_eq(Array(problems), [problem])
+
+
+func test_a_child_of_two_peoples_has_something_of_each_parent() -> void:
+	var around := _around()
+	around.settlements.ham.others = ["gnome"]
+	var town := _town()
+	town.households[1].people[0].age = 35
+	town.households[1].people[1].merge({"race": "gnome", "age": 36}, true)
+	town.households[1].people.append(_person("ed_birch", 3, ["cy_birch", "di_birch"]))
+	town.households[1].house.history[0].rooms[0].sleeps = ["ed_birch"]
+	assert_eq(TownRecords.problems(town, around), PackedStringArray(), "a child without a half may be adopted")
+	town.households[1].people[2].half = "gnome"
+	assert_eq(TownRecords.problems(town, around), PackedStringArray())
+	# The layout knows elves, but not in this town: half of somebody may come from elsewhere, if a parent does.
+	town.households[1].people[2].half = "elf"
+	assert_eq(Array(TownRecords.problems(town, around)), ["ed_birch: human and half elf, and parent di_birch is neither", "ed_birch: elf, and neither parent is"])
+	town.households[1].people[1].half = "elf"
+	assert_eq(TownRecords.problems(town, around), PackedStringArray())
+
+
+func test_a_parent_may_be_eighteen_years_older() -> void:
+	var town := _town()
+	town.households[0].people[1].age = 42
+	assert_eq(TownRecords.problems(town, _around()), PackedStringArray())
 
 
 func test_a_sheet_is_about_the_same_person() -> void:

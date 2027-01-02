@@ -141,22 +141,22 @@
 			"lives_from": "Wheat: nearly all that one can see. And horses, which cost more than the wheat brings in, but one can show them to people.",
 			"about": "Everybody calls the house the Hall, as the family asked. Its real name is Puddle End. It was a farm of one room with a floor of clay, and it was never pulled down: they only kept building in front of it. It is still there, in the middle, and Temperance sits in it. Visitors are told that it is where the coal is kept. The family isn't wicked. They pay on the day they said, they ask after one's children, and they have never understood why a room goes quiet when they come in.",
 			"people": [
-				{"id": "temperance_gildersleeve", "name": "Temperance Gildersleeve", "age": 86, "race": "human", "partner": "bartholomew_gildersleeve", "parents": ["jabin_gildersleeve"], "about": "Born in the old kitchen, under the low beam, when there was no other. Sits there still, since it is the only warm room in the house. She tells guests exactly how many pigs they had, so when guests come she is said to be resting."},
-				{"id": "lavinia_gildersleeve", "name": "Lavinia Gildersleeve", "age": 58, "race": "human", "partner": "crispin_gildersleeve", "parents": ["temperance_gildersleeve", "bartholomew_gildersleeve"], "about": "Runs the wheat, and does it well: knows what each field gave in each year since she was twenty. She has the sums of everything and a story about nothing. Rises at five, as her grandfather did, and lets it be thought that she rises at nine."},
-				{"id": "crispin_gildersleeve", "name": "Crispin Gildersleeve", "age": 61, "race": "human", "partner": "lavinia_gildersleeve", "about": "Married in, for love, of Lavinia and of the stables. Knows forty horses by their breathing, and calls every servant Thomas. He cries when a horse wins, and then again when it is sold."},
-				{"id": "lucian_gildersleeve", "name": "Lucian Gildersleeve", "age": 33, "race": "human", "partner": "arabella_gildersleeve", "parents": ["lavinia_gildersleeve", "crispin_gildersleeve"], "about": "The heir. Wants to do everything as it is done in the cities, as soon as he has found out how that is. Has ordered a second staircase like the first, since the first is on one side."},
-				{"id": "arabella_gildersleeve", "name": "Arabella Gildersleeve", "age": 31, "race": "human", "partner": "lucian_gildersleeve", "about": "Came from Barleymoot eight years ago. She has been told that the house is three hundred years old. She has noticed that the floor drops a step behind the dining room, that the wall there is as thick as her arm is long, and that somebody lives in it. She is waiting to be told."},
-				{"id": "rosamund_gildersleeve", "name": "Rosamund Gildersleeve", "age": 27, "race": "human", "parents": ["lavinia_gildersleeve", "crispin_gildersleeve"], "about": "Rides better than anybody the family has ever paid to do it. Gildersleeves own horses in the race and don't ride in it. She is up before light, with Jocasta Farthingale's stopwatch."},
-				{"id": "octavia_gildersleeve", "name": "Octavia Gildersleeve", "age": 9, "race": "human", "parents": ["lucian_gildersleeve", "arabella_gildersleeve"], "about": "Has found the old kitchen from four sides, and made a map of the house in which the middle is right."},
-				{"id": "jasper_gildersleeve", "name": "Jasper Gildersleeve", "age": 6, "race": "human", "parents": ["lucian_gildersleeve", "arabella_gildersleeve"], "about": "Spends his days with his great-grandmother and says 'pigs' at table."},
-				{"id": "hepzibah_crowle", "name": "Hepzibah Crowle", "age": 57, "race": "human", "about": "Housekeeper. Keeps the keys, and the story of the coal. There are nine doors to the old kitchen's part of the house, and when a carriage comes in she can have all of them shut before it stops."},
-				{"id": "dulcie_ormerod", "name": "Dulcie Ormerod", "age": 49, "race": "human", "about": "Cook. Feeds the Hall at the front door and, on Saturdays, half of the Row at the back. It is written down as spoiled."},
-				{"id": "percival_suddaby", "name": "Percival Suddaby", "age": 22, "race": "human", "parents": ["marjorie_suddaby"], "about": "Footman. Tall, grave, and the laundress's son. He irons better than he opens doors, and isn't allowed to say so."},
-				{"id": "nan_mudge", "name": "Nan Mudge", "age": 18, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Housemaid. Eldest of seven, and for the first time in her life has a bed with one person in it. The first month she couldn't sleep for the quiet."}
+				{"id": "temperance_gildersleeve", "name": "Temperance Gildersleeve", "age": 86, "race": "human", "pronouns": "she", "partner": "bartholomew_gildersleeve", "parents": ["jabin_gildersleeve"], "about": "Born in the old kitchen, under the low beam, when there was no other. Sits there still, since it is the only warm room in the house. She tells guests exactly how many pigs they had, so when guests come she is said to be resting."},
+				{"id": "lavinia_gildersleeve", "name": "Lavinia Gildersleeve", "age": 58, "race": "human", "pronouns": "she", "partner": "crispin_gildersleeve", "parents": ["temperance_gildersleeve", "bartholomew_gildersleeve"], "about": "Runs the wheat, and does it well: knows what each field gave in each year since she was twenty. She has the sums of everything and a story about nothing. Rises at five, as her grandfather did, and lets it be thought that she rises at nine."},
+				{"id": "crispin_gildersleeve", "name": "Crispin Gildersleeve", "age": 61, "race": "human", "pronouns": "he", "partner": "lavinia_gildersleeve", "about": "Married in, for love, of Lavinia and of the stables. Knows forty horses by their breathing, and calls every servant Thomas. He cries when a horse wins, and then again when it is sold."},
+				{"id": "lucian_gildersleeve", "name": "Lucian Gildersleeve", "age": 33, "race": "human", "pronouns": "he", "partner": "arabella_gildersleeve", "parents": ["lavinia_gildersleeve", "crispin_gildersleeve"], "about": "The heir. Wants to do everything as it is done in the cities, as soon as he has found out how that is. Has ordered a second staircase like the first, since the first is on one side."},
+				{"id": "arabella_gildersleeve", "name": "Arabella Gildersleeve", "age": 31, "race": "human", "pronouns": "she", "partner": "lucian_gildersleeve", "about": "Came from Barleymoot eight years ago. She has been told that the house is three hundred years old. She has noticed that the floor drops a step behind the dining room, that the wall there is as thick as her arm is long, and that somebody lives in it. She is waiting to be told."},
+				{"id": "rosamund_gildersleeve", "name": "Rosamund Gildersleeve", "age": 27, "race": "human", "pronouns": "she", "parents": ["lavinia_gildersleeve", "crispin_gildersleeve"], "about": "Rides better than anybody the family has ever paid to do it. Gildersleeves own horses in the race and don't ride in it. She is up before light, with Jocasta Farthingale's stopwatch."},
+				{"id": "octavia_gildersleeve", "name": "Octavia Gildersleeve", "age": 9, "race": "human", "pronouns": "she", "parents": ["lucian_gildersleeve", "arabella_gildersleeve"], "about": "Has found the old kitchen from four sides, and made a map of the house in which the middle is right."},
+				{"id": "jasper_gildersleeve", "name": "Jasper Gildersleeve", "age": 6, "race": "human", "pronouns": "he", "parents": ["lucian_gildersleeve", "arabella_gildersleeve"], "about": "Spends his days with his great-grandmother and says 'pigs' at table."},
+				{"id": "hepzibah_crowle", "name": "Hepzibah Crowle", "age": 57, "race": "human", "pronouns": "she", "about": "Housekeeper. Keeps the keys, and the story of the coal. There are nine doors to the old kitchen's part of the house, and when a carriage comes in she can have all of them shut before it stops."},
+				{"id": "dulcie_ormerod", "name": "Dulcie Ormerod", "age": 49, "race": "human", "pronouns": "she", "about": "Cook. Feeds the Hall at the front door and, on Saturdays, half of the Row at the back. It is written down as spoiled."},
+				{"id": "percival_suddaby", "name": "Percival Suddaby", "age": 22, "race": "human", "pronouns": "he", "parents": ["marjorie_suddaby"], "about": "Footman. Tall, grave, and the laundress's son. He irons better than he opens doors, and isn't allowed to say so."},
+				{"id": "nan_mudge", "name": "Nan Mudge", "age": 18, "race": "human", "pronouns": "she", "parents": ["barnet_mudge", "lil_mudge"], "about": "Housemaid. Eldest of seven, and for the first time in her life has a bed with one person in it. The first month she couldn't sleep for the quiet."}
 			],
 			"gone": [
-				{"id": "bartholomew_gildersleeve", "name": "Bartholomew Gildersleeve", "age": 72, "race": "human", "partner": "temperance_gildersleeve", "how": "died", "years_ago": 20, "about": "Temperance's husband. He bought the fields. He did it one at a time and politely, and always paid what he had said. More than that nobody in the town will tell."},
-				{"id": "jabin_gildersleeve", "name": "Jabin Gildersleeve", "age": 70, "race": "human", "how": "died", "years_ago": 48, "about": "Temperance's father. Could plough a straight line in the dark, and put up the dovecote because he had once seen one."}
+				{"id": "bartholomew_gildersleeve", "name": "Bartholomew Gildersleeve", "age": 72, "race": "human", "pronouns": "he", "partner": "temperance_gildersleeve", "how": "died", "years_ago": 20, "about": "Temperance's husband. He bought the fields. He did it one at a time and politely, and always paid what he had said. More than that nobody in the town will tell."},
+				{"id": "jabin_gildersleeve", "name": "Jabin Gildersleeve", "age": 70, "race": "human", "pronouns": "he", "how": "died", "years_ago": 48, "about": "Temperance's father. Could plough a straight line in the dark, and put up the dovecote because he had once seen one."}
 			],
 			"house": {
 				"called": "The Hall; before that, Puddle End", "kind": "mansion", "door": "white, two leaves, and nobody of the town has ever gone in by it", "chimneys": "nine; eight are the same, and the fat one in the middle smokes",
@@ -207,8 +207,8 @@
 			"lives_from": "He is the Gildersleeves' steward: says who works, where, for how many sacks. She does his accounts, and finds the mistakes before the Hall does.",
 			"about": "Who wants something from the Hall has to pass the Grieves' window first. It was built that way, and it isn't Mortimer's fault; he would have preferred it on the other side. He was a labourer's son himself, in Sedgeford. In the Row they know it, and hold it against him more than if he had been born with a hat on.",
 			"people": [
-				{"id": "mortimer_grieve", "name": "Mortimer Grieve", "age": 59, "race": "human", "partner": "eudora_grieve", "about": "Steward. Carries a notebook with a strap round it. He has more than once written down a sick man as working, and looks angry when anybody finds out."},
-				{"id": "eudora_grieve", "name": "Eudora Grieve", "age": 57, "race": "human", "partner": "mortimer_grieve", "about": "Sees the two sides of everything, since her sewing chair stands at the window in the corner. Has not been asked to tea by anybody below the Hall for twenty-six years, nor by anybody in it."}
+				{"id": "mortimer_grieve", "name": "Mortimer Grieve", "age": 59, "race": "human", "pronouns": "he", "partner": "eudora_grieve", "about": "Steward. Carries a notebook with a strap round it. He has more than once written down a sick man as working, and looks angry when anybody finds out."},
+				{"id": "eudora_grieve", "name": "Eudora Grieve", "age": 57, "race": "human", "pronouns": "she", "partner": "mortimer_grieve", "about": "Sees the two sides of everything, since her sewing chair stands at the window in the corner. Has not been asked to tea by anybody below the Hall for twenty-six years, nor by anybody in it."}
 			],
 			"gone": [],
 			"house": {
@@ -237,9 +237,9 @@
 			"lives_from": "The Gildersleeves' horses. She trains them, he feeds them, and the family wins.",
 			"about": "They live against the stables and have the same hours. Each horse has its own porridge. Visitors have taken the pot for the household's, and asked for more.",
 			"people": [
-				{"id": "jocasta_farthingale", "name": "Jocasta Farthingale", "age": 51, "race": "human", "partner": "tiberius_farthingale", "about": "Trainer. Says about ten words a day, and eight of them to horses. Rode herself until a fall, and limps on days that it will rain; the whole town plans its washing by it."},
-				{"id": "tiberius_farthingale", "name": "Tiberius Farthingale", "age": 53, "race": "human", "partner": "jocasta_farthingale", "about": "Cooks for twelve horses: bran, beer, an egg, and something that he won't tell. He has been offered a field for the recipe. It is honey from Honeywell, and he is ashamed of how simple it is."},
-				{"id": "robin_farthingale", "name": "Robin Farthingale", "age": 14, "race": "human", "parents": ["jocasta_farthingale", "tiberius_farthingale"], "about": "Waters the course in the evening with the cart, and has been told which half. Has begun to wonder why."}
+				{"id": "jocasta_farthingale", "name": "Jocasta Farthingale", "age": 51, "race": "human", "pronouns": "she", "partner": "tiberius_farthingale", "about": "Trainer. Says about ten words a day, and eight of them to horses. Rode herself until a fall, and limps on days that it will rain; the whole town plans its washing by it."},
+				{"id": "tiberius_farthingale", "name": "Tiberius Farthingale", "age": 53, "race": "human", "pronouns": "he", "partner": "jocasta_farthingale", "about": "Cooks for twelve horses: bran, beer, an egg, and something that he won't tell. He has been offered a field for the recipe. It is honey from Honeywell, and he is ashamed of how simple it is."},
+				{"id": "robin_farthingale", "name": "Robin Farthingale", "age": 14, "race": "human", "pronouns": "he", "parents": ["jocasta_farthingale", "tiberius_farthingale"], "about": "Waters the course in the evening with the cart, and has been told which half. Has begun to wonder why."}
 			],
 			"gone": [],
 			"house": {
@@ -269,13 +269,13 @@
 			"lives_from": "The windmill. They grind for the town, for Honeywell and for Reedby, and keep one sack in sixteen.",
 			"about": "Larkins have said for three generations that they will stay until the wind stops. Of two brothers one got the mill and the other got to leave, and each thinks that he was robbed.",
 			"people": [
-				{"id": "roland_larkin", "name": "Roland Larkin", "age": 41, "race": "human", "partner": "nerys_larkin", "parents": ["walden_larkin"], "about": "Miller. Deaf on the left, from the gears, and only when it suits him. He has kept his brother's bed made up for eight years, for when Rupert has had enough of the damp. Once a month he sends a sack by Philippa Pannell that is not on the bill."},
-				{"id": "nerys_larkin", "name": "Nerys Larkin", "age": 40, "race": "human", "partner": "roland_larkin", "about": "Sets the sails. Smells a change of wind through a shut window, and has stopped a wedding for one. It was her own, and they ground until dark."},
-				{"id": "edith_larkin", "name": "Edith Larkin", "age": 15, "race": "human", "parents": ["roland_larkin", "nerys_larkin"], "about": "Writes to her cousins in Reedby on the insides of flour sacks. Rupert answers on the next empty one. It is how the brothers know everything about each other."},
-				{"id": "wilf_larkin", "name": "Wilf Larkin", "age": 12, "race": "human", "parents": ["roland_larkin", "nerys_larkin"], "about": "Can jump onto a sail as it comes by and off again at the top, and isn't allowed to. His shoes hang on the third sail."}
+				{"id": "roland_larkin", "name": "Roland Larkin", "age": 41, "race": "human", "pronouns": "he", "partner": "nerys_larkin", "parents": ["walden_larkin"], "about": "Miller. Deaf on the left, from the gears, and only when it suits him. He has kept his brother's bed made up for eight years, for when Rupert has had enough of the damp. Once a month he sends a sack by Philippa Pannell that is not on the bill."},
+				{"id": "nerys_larkin", "name": "Nerys Larkin", "age": 40, "race": "human", "pronouns": "she", "partner": "roland_larkin", "about": "Sets the sails. Smells a change of wind through a shut window, and has stopped a wedding for one. It was her own, and they ground until dark."},
+				{"id": "edith_larkin", "name": "Edith Larkin", "age": 15, "race": "human", "pronouns": "she", "parents": ["roland_larkin", "nerys_larkin"], "about": "Writes to her cousins in Reedby on the insides of flour sacks. Rupert answers on the next empty one. It is how the brothers know everything about each other."},
+				{"id": "wilf_larkin", "name": "Wilf Larkin", "age": 12, "race": "human", "pronouns": "he", "parents": ["roland_larkin", "nerys_larkin"], "about": "Can jump onto a sail as it comes by and off again at the top, and isn't allowed to. His shoes hang on the third sail."}
 			],
 			"gone": [
-				{"id": "walden_larkin", "name": "Walden Larkin", "age": 66, "race": "human", "how": "died", "years_ago": 9, "about": "The brothers' father. In his last week he asked each of them which would rather have the mill, and both said what they thought that he wanted to hear."}
+				{"id": "walden_larkin", "name": "Walden Larkin", "age": 66, "race": "human", "pronouns": "he", "how": "died", "years_ago": 9, "about": "The brothers' father. In his last week he asked each of them which would rather have the mill, and both said what they thought that he wanted to hear."}
 			],
 			"house": {
 				"called": "Sixteenth Sack", "kind": "house", "door": "white, from the inside out", "chimneys": "one, on the side away from the mill, with a brass hood against sparks",
@@ -305,9 +305,9 @@
 			"lives_from": "Two fields, which they let. A mare, who eats the rent of one. And what is still on the walls: each spring there is a paler spot where a painting hung.",
 			"about": "When the Gildersleeves still had pigs, the Vavasours had a carriage. They have it now, but it doesn't go out, since it has no floor. Their horse comes second. It has come second four times, always to the Hall's, and they have never complained. They say that it is enough to have bred it. Nobody believes them, and everybody takes his hat off. Eighty-eight years ago a Vavasour had a man named Dace thrown out of the town for his opinions. Peregrine has looked them up. They were quite right.",
 			"people": [
-				{"id": "peregrine_vavasour", "name": "Peregrine Vavasour", "age": 70, "race": "human", "about": "Breeds one foal in three years, and talks to it as to an equal. Wears his father's coat, turned twice. He would sooner eat turnips in white gloves than be asked to dinner out of pity, and has done it."},
-				{"id": "euphrasia_vavasour", "name": "Euphrasia Vavasour", "age": 68, "race": "human", "about": "His sister. Keeps up eleven rooms by living in two and shutting the door of the others quickly. She bets, through the laundress, on the Hall's horse. It pays for the oats."},
-				{"id": "gregor_mabbott", "name": "Gregor Mabbott", "age": 74, "race": "human", "about": "Their man. Hasn't been paid for nine years, and brings it up each New Year, so that they can all be embarrassed together and get it over with."}
+				{"id": "peregrine_vavasour", "name": "Peregrine Vavasour", "age": 70, "race": "human", "pronouns": "he", "about": "Breeds one foal in three years, and talks to it as to an equal. Wears his father's coat, turned twice. He would sooner eat turnips in white gloves than be asked to dinner out of pity, and has done it."},
+				{"id": "euphrasia_vavasour", "name": "Euphrasia Vavasour", "age": 68, "race": "human", "pronouns": "she", "about": "His sister. Keeps up eleven rooms by living in two and shutting the door of the others quickly. She bets, through the laundress, on the Hall's horse. It pays for the oats."},
+				{"id": "gregor_mabbott", "name": "Gregor Mabbott", "age": 74, "race": "human", "pronouns": "he", "about": "Their man. Hasn't been paid for nine years, and brings it up each New Year, so that they can all be embarrassed together and get it over with."}
 			],
 			"gone": [],
 			"house": {
@@ -341,10 +341,10 @@
 			"lives_from": "The Nosebag, the inn on the Pound: beer, beds, stables. Fifty-one weeks of the year keep the house up, and one pays for it.",
 			"about": "In the week of the fair they sell each bed three times a day, in shifts, and wake people with a handbell. The family sleeps in the hay then, and people have offered for that too. The other weeks there are nine guests, a dog, and a great deal of space.",
 			"people": [
-				{"id": "hyacinth_bellwether", "name": "Hyacinth Bellwether", "age": 52, "race": "human", "partner": "desmond_bellwether", "about": "Innkeeper. Remembers what everybody drank, with whom, and what it led to. She gives the change slowly, in case one wants to tell her something."},
-				{"id": "desmond_bellwether", "name": "Desmond Bellwether", "age": 55, "race": "human", "partner": "hyacinth_bellwether", "about": "Cook and cellarman. Has made the same stew since the year they married. It has never been off the fire, and there is a theory that some of it is from the wedding."},
-				{"id": "lottie_bellwether", "name": "Lottie Bellwether", "age": 26, "race": "human", "parents": ["hyacinth_bellwether", "desmond_bellwether"], "about": "Runs the stables, and a horse of her own, called Nearly. He has never won and has never minded, and half of the town bets on him because of it."},
-				{"id": "felix_bellwether", "name": "Felix Bellwether", "age": 19, "race": "human", "parents": ["hyacinth_bellwether", "desmond_bellwether"], "about": "Plays the fiddle in the taproom. He knows one sad song, and is asked for it by people who have bet."}
+				{"id": "hyacinth_bellwether", "name": "Hyacinth Bellwether", "age": 52, "race": "human", "pronouns": "she", "partner": "desmond_bellwether", "about": "Innkeeper. Remembers what everybody drank, with whom, and what it led to. She gives the change slowly, in case one wants to tell her something."},
+				{"id": "desmond_bellwether", "name": "Desmond Bellwether", "age": 55, "race": "human", "pronouns": "he", "partner": "hyacinth_bellwether", "about": "Cook and cellarman. Has made the same stew since the year they married. It has never been off the fire, and there is a theory that some of it is from the wedding."},
+				{"id": "lottie_bellwether", "name": "Lottie Bellwether", "age": 26, "race": "human", "pronouns": "she", "parents": ["hyacinth_bellwether", "desmond_bellwether"], "about": "Runs the stables, and a horse of her own, called Nearly. He has never won and has never minded, and half of the town bets on him because of it."},
+				{"id": "felix_bellwether", "name": "Felix Bellwether", "age": 19, "race": "human", "pronouns": "he", "parents": ["hyacinth_bellwether", "desmond_bellwether"], "about": "Plays the fiddle in the taproom. He knows one sad song, and is asked for it by people who have bet."}
 			],
 			"gone": [],
 			"house": {
@@ -381,9 +381,9 @@
 			"lives_from": "The fair. She is its warden: gives out the places, rings it open and shut, and has one sack in forty of what is sold.",
 			"about": "Tollivers have run the fair since it began. There is a book with every horse that was ever sold on the Pound, and with what was wrong with it. Who buys may ask to see it, afterwards.",
 			"people": [
-				{"id": "ambrosine_tolliver", "name": "Ambrosine Tolliver", "age": 54, "race": "human", "parents": ["clarimond_tolliver"], "about": "Warden of the fair. During that week her word is law, and the other fifty-one it is only loud. She can hear a horse that is being walked slowly so that one doesn't see it limp."},
-				{"id": "clarimond_tolliver", "name": "Clarimond Tolliver", "age": 80, "race": "human", "about": "Was warden before her, for thirty years. Sits at the upper window in fair week with a green flag and a red one. Dealers look up before they give a price."},
-				{"id": "jude_tolliver", "name": "Jude Tolliver", "age": 20, "race": "human", "parents": ["ambrosine_tolliver"], "about": "Is to be warden after them, and would rather paint. He draws the horses in the book. They come out much more beautiful than they were, and it has led to complaints."}
+				{"id": "ambrosine_tolliver", "name": "Ambrosine Tolliver", "age": 54, "race": "human", "pronouns": "she", "parents": ["clarimond_tolliver"], "about": "Warden of the fair. During that week her word is law, and the other fifty-one it is only loud. She can hear a horse that is being walked slowly so that one doesn't see it limp."},
+				{"id": "clarimond_tolliver", "name": "Clarimond Tolliver", "age": 80, "race": "human", "pronouns": "she", "about": "Was warden before her, for thirty years. Sits at the upper window in fair week with a green flag and a red one. Dealers look up before they give a price."},
+				{"id": "jude_tolliver", "name": "Jude Tolliver", "age": 20, "race": "human", "pronouns": "he", "parents": ["ambrosine_tolliver"], "about": "Is to be warden after them, and would rather paint. He draws the horses in the book. They come out much more beautiful than they were, and it has led to complaints."}
 			],
 			"gone": [],
 			"house": {
@@ -413,9 +413,9 @@
 			"lives_from": "Corn. They buy it, weigh it, and send it to Hazelmouth and the ships. And they keep the Sack Book, in which it says who owes whom how many.",
 			"about": "Their scales are the town's. In Goldthorpe a thing costs so many sacks, and nobody has ever carried one along to pay with: it is written down here. So the Pennyfeathers know what everybody has. They have never said a word about it, and everybody has heard them not say it.",
 			"people": [
-				{"id": "horatio_pennyfeather", "name": "Horatio Pennyfeather", "age": 63, "race": "human", "partner": "cordelia_pennyfeather", "about": "Corn merchant. Puts his hand in a sack up to the elbow, and says which field it is from and which week it was cut in."},
-				{"id": "cordelia_pennyfeather", "name": "Cordelia Pennyfeather", "age": 60, "race": "human", "partner": "horatio_pennyfeather", "about": "Keeps the Sack Book. Three families in the Row are written down in pencil, and that is all that she has ever said about it."},
-				{"id": "eugene_pennyfeather", "name": "Eugene Pennyfeather", "age": 29, "race": "human", "parents": ["horatio_pennyfeather", "cordelia_pennyfeather"], "about": "Would like to sell something other than wheat. Has tried oats. The town still talks about it."}
+				{"id": "horatio_pennyfeather", "name": "Horatio Pennyfeather", "age": 63, "race": "human", "pronouns": "he", "partner": "cordelia_pennyfeather", "about": "Corn merchant. Puts his hand in a sack up to the elbow, and says which field it is from and which week it was cut in."},
+				{"id": "cordelia_pennyfeather", "name": "Cordelia Pennyfeather", "age": 60, "race": "human", "pronouns": "she", "partner": "horatio_pennyfeather", "about": "Keeps the Sack Book. Three families in the Row are written down in pencil, and that is all that she has ever said about it."},
+				{"id": "eugene_pennyfeather", "name": "Eugene Pennyfeather", "age": 29, "race": "human", "pronouns": "he", "parents": ["horatio_pennyfeather", "cordelia_pennyfeather"], "about": "Would like to sell something other than wheat. Has tried oats. The town still talks about it."}
 			],
 			"gone": [],
 			"house": {
@@ -449,9 +449,9 @@
 			"lives_from": "Saddles and harness. People come for them from Sedgeford and from Barleymoot, and wait half a year. Who can't pay for one gets his old one mended so well that it is worse for business.",
 			"about": "Leopold makes a saddle for a horse and not for a rider. Auberon, who does the talking, says it in a different way. They took Verity in when she was two and had been left at the fair, in a feed basket, with a label for the wrong horse.",
 			"people": [
-				{"id": "leopold_surcingle", "name": "Leopold Surcingle", "age": 49, "race": "human", "partner": "auberon_surcingle", "about": "Saddler. Measures a horse with his forearm and a closed eye, and can't remember the names of its owners. Cries over bad leather."},
-				{"id": "auberon_surcingle", "name": "Auberon Surcingle", "age": 46, "race": "human", "partner": "leopold_surcingle", "about": "Does the stitching, twelve to the inch, and the customers, one at a time. Has never told anybody a price without first giving him a chair."},
-				{"id": "verity_surcingle", "name": "Verity Surcingle", "age": 12, "race": "human", "parents": ["leopold_surcingle", "auberon_surcingle"], "about": "Makes saddles for cats, geese and a tortoise. They fit. She intends to ask, one day, which horse was on the label."}
+				{"id": "leopold_surcingle", "name": "Leopold Surcingle", "age": 49, "race": "human", "pronouns": "he", "partner": "auberon_surcingle", "about": "Saddler. Measures a horse with his forearm and a closed eye, and can't remember the names of its owners. Cries over bad leather."},
+				{"id": "auberon_surcingle", "name": "Auberon Surcingle", "age": 46, "race": "human", "pronouns": "he", "partner": "leopold_surcingle", "about": "Does the stitching, twelve to the inch, and the customers, one at a time. Has never told anybody a price without first giving him a chair."},
+				{"id": "verity_surcingle", "name": "Verity Surcingle", "age": 12, "race": "human", "pronouns": "she", "parents": ["leopold_surcingle", "auberon_surcingle"], "about": "Makes saddles for cats, geese and a tortoise. They fit. She intends to ask, one day, which horse was on the label."}
 			],
 			"gone": [],
 			"house": {
@@ -483,10 +483,10 @@
 			"lives_from": "Bread. Nine kinds on ordinary days and fourteen at the fair, and a horse bread of bran and beans that people who have bet all they had also buy.",
 			"about": "With such wheat one can't bake bad bread, people say, and Nicodemus has asked them to stop saying it. Rupert Larkin learned it here before he went to Reedby. There is a mark on the doorpost of how tall he was, among those of the Cobbs' own.",
 			"people": [
-				{"id": "nicodemus_cobb", "name": "Nicodemus Cobb", "age": 50, "race": "human", "partner": "griselda_cobb", "about": "Baker. Speaks to dough and not to people until nine in the morning. He has never said that he misses Rupert, but his peel still hangs there, oiled."},
-				{"id": "griselda_cobb", "name": "Griselda Cobb", "age": 48, "race": "human", "partner": "nicodemus_cobb", "about": "Sells it. Cuts every loaf in half if one asks her, and always gives the larger half. Those of the Row know that they have to ask."},
-				{"id": "miles_cobb", "name": "Miles Cobb", "age": 21, "race": "human", "parents": ["nicodemus_cobb", "griselda_cobb"], "about": "Bakes beside his father since he could reach, and dreams of pastry. He is courting Celestine Selvedge by way of a bun in a different shape each day."},
-				{"id": "pip_cobb", "name": "Pip Cobb", "age": 12, "race": "human", "parents": ["nicodemus_cobb", "griselda_cobb"], "about": "Brings the bread round before school and knows what everybody has for breakfast. Was given a horse for it by the Hall once, for a day, by mistake."}
+				{"id": "nicodemus_cobb", "name": "Nicodemus Cobb", "age": 50, "race": "human", "pronouns": "he", "partner": "griselda_cobb", "about": "Baker. Speaks to dough and not to people until nine in the morning. He has never said that he misses Rupert, but his peel still hangs there, oiled."},
+				{"id": "griselda_cobb", "name": "Griselda Cobb", "age": 48, "race": "human", "pronouns": "she", "partner": "nicodemus_cobb", "about": "Sells it. Cuts every loaf in half if one asks her, and always gives the larger half. Those of the Row know that they have to ask."},
+				{"id": "miles_cobb", "name": "Miles Cobb", "age": 21, "race": "human", "pronouns": "he", "parents": ["nicodemus_cobb", "griselda_cobb"], "about": "Bakes beside his father since he could reach, and dreams of pastry. He is courting Celestine Selvedge by way of a bun in a different shape each day."},
+				{"id": "pip_cobb", "name": "Pip Cobb", "age": 12, "race": "human", "pronouns": "he", "parents": ["nicodemus_cobb", "griselda_cobb"], "about": "Brings the bread round before school and knows what everybody has for breakfast. Was given a horse for it by the Hall once, for a day, by mistake."}
 			],
 			"gone": [],
 			"house": {
@@ -518,9 +518,9 @@
 			"lives_from": "Clothes. The Hall's grey coats for its servants, the colours that the riders wear, and turning the town's collars when they are worn on one side.",
 			"about": "One can tell who somebody is in Goldthorpe by where his coat was made. They were all made here. Araminta cuts the same coat for everybody, and only takes another cloth.",
 			"people": [
-				{"id": "araminta_selvedge", "name": "Araminta Selvedge", "age": 47, "race": "human", "partner": "ludovic_selvedge", "about": "Cuts. Sees a person's back before she sees his face, and can tell from a pocket what has been carried in it and since when."},
-				{"id": "ludovic_selvedge", "name": "Ludovic Selvedge", "age": 50, "race": "human", "partner": "araminta_selvedge", "about": "Sews, cross-legged on a table, and has the whole town's news from people who are standing still with pins in them."},
-				{"id": "celestine_selvedge", "name": "Celestine Selvedge", "age": 16, "race": "human", "parents": ["araminta_selvedge", "ludovic_selvedge"], "about": "Sews the riders' colours. Once put a wrong one in on purpose, to see who would say something. It was the horse."}
+				{"id": "araminta_selvedge", "name": "Araminta Selvedge", "age": 47, "race": "human", "pronouns": "she", "partner": "ludovic_selvedge", "about": "Cuts. Sees a person's back before she sees his face, and can tell from a pocket what has been carried in it and since when."},
+				{"id": "ludovic_selvedge", "name": "Ludovic Selvedge", "age": 50, "race": "human", "pronouns": "he", "partner": "araminta_selvedge", "about": "Sews, cross-legged on a table, and has the whole town's news from people who are standing still with pins in them."},
+				{"id": "celestine_selvedge", "name": "Celestine Selvedge", "age": 16, "race": "human", "pronouns": "she", "parents": ["araminta_selvedge", "ludovic_selvedge"], "about": "Sews the riders' colours. Once put a wrong one in on purpose, to see who would say something. It was the horse."}
 			],
 			"gone": [],
 			"house": {
@@ -550,8 +550,8 @@
 			"lives_from": "Shoes. New ones for who can pay, and for who can't the old ones of who could.",
 			"about": "A shelf with pairs that were ordered by rich people and never fetched goes round all of the shop, and when somebody in the Row needs shoes before the winter, it is found that one of them happens to be paid for.",
 			"people": [
-				{"id": "solomon_pegler", "name": "Solomon Pegler", "age": 58, "race": "human", "partner": "tabitha_pegler", "about": "Shoemaker. Looks down when he greets somebody, and knows everybody by what he sees there. He knew from the steward's walk that his father had worn clogs."},
-				{"id": "tabitha_pegler", "name": "Tabitha Pegler", "age": 56, "race": "human", "partner": "solomon_pegler", "about": "Puts in the nails, and holds them between her lips, so that she says everything short. She told Solomon to marry her in two words."}
+				{"id": "solomon_pegler", "name": "Solomon Pegler", "age": 58, "race": "human", "pronouns": "he", "partner": "tabitha_pegler", "about": "Shoemaker. Looks down when he greets somebody, and knows everybody by what he sees there. He knew from the steward's walk that his father had worn clogs."},
+				{"id": "tabitha_pegler", "name": "Tabitha Pegler", "age": 56, "race": "human", "pronouns": "she", "partner": "solomon_pegler", "about": "Puts in the nails, and holds them between her lips, so that she says everything short. She told Solomon to marry her in two words."}
 			],
 			"gone": [],
 			"house": {
@@ -579,10 +579,10 @@
 			"lives_from": "The bets. They are taken at the kitchen window on ordinary days and in a booth by the Headland on the day itself. They live well from it, and deny it.",
 			"about": "Gnomes, from Gearhaven, and in the town for two days, seventeen years ago. Ozwin does sums faster than people can regret things. He has never cheated. He says that he has never had to, and that it is the sorrow of his life.",
 			"people": [
-				{"id": "ozwin_thimblerigg", "name": "Ozwin Thimblerigg", "age": 47, "race": "gnome", "partner": "tansy_thimblerigg", "about": "Bookmaker. Three feet tall, and stands on a crate that says THIS WAY UP. Offers odds on everything except on his own children. He paid out in full in the year that Bix won, and hasn't got over it."},
-				{"id": "tansy_thimblerigg", "name": "Tansy Thimblerigg", "age": 45, "race": "gnome", "partner": "ozwin_thimblerigg", "parents": ["hobbin_fidgewheel"], "about": "Keeps the book and the winnings. Pindle Fidgewheel is her brother. When she wants to annoy her husband she tells him what time it is."},
-				{"id": "ib_thimblerigg", "name": "Ib Thimblerigg", "age": 11, "race": "gnome", "parents": ["ozwin_thimblerigg", "tansy_thimblerigg"], "about": "Twin. Runs from the far bend to the booth with who is ahead. Since there are two of them, they are there before they have left."},
-				{"id": "ab_thimblerigg", "name": "Ab Thimblerigg", "age": 11, "race": "gnome", "parents": ["ozwin_thimblerigg", "tansy_thimblerigg"], "about": "The other twin. One of them has a scar on the chin, and they won't say which, and they take bets on it."}
+				{"id": "ozwin_thimblerigg", "name": "Ozwin Thimblerigg", "age": 47, "race": "gnome", "pronouns": "he", "partner": "tansy_thimblerigg", "about": "Bookmaker. Three feet tall, and stands on a crate that says THIS WAY UP. Offers odds on everything except on his own children. He paid out in full in the year that Bix won, and hasn't got over it."},
+				{"id": "tansy_thimblerigg", "name": "Tansy Thimblerigg", "age": 45, "race": "gnome", "pronouns": "she", "partner": "ozwin_thimblerigg", "parents": ["hobbin_fidgewheel"], "about": "Keeps the book and the winnings. Pindle Fidgewheel is her brother. When she wants to annoy her husband she tells him what time it is."},
+				{"id": "ib_thimblerigg", "name": "Ib Thimblerigg", "age": 11, "race": "gnome", "pronouns": "he", "parents": ["ozwin_thimblerigg", "tansy_thimblerigg"], "about": "Twin. Runs from the far bend to the booth with who is ahead. Since there are two of them, they are there before they have left."},
+				{"id": "ab_thimblerigg", "name": "Ab Thimblerigg", "age": 11, "race": "gnome", "pronouns": "he", "parents": ["ozwin_thimblerigg", "tansy_thimblerigg"], "about": "The other twin. One of them has a scar on the chin, and they won't say which, and they take bets on it."}
 			],
 			"gone": [],
 			"house": {
@@ -611,9 +611,9 @@
 			"lives_from": "The smithy. Shoes for every horse from the Brook Hills to the sea, sickles and ploughshares, hinges for Honeywell, and for Reedby an anchor a year.",
 			"about": "Dwarves from Underfrost. They came to shoe one horse at one fair, and the queue behind it has never stopped. Dagna says that iron is the same everywhere, and that it is the only thing in this flat place of which one can say so.",
 			"people": [
-				{"id": "dagna_coalbraid", "name": "Dagna Coalbraid", "age": 71, "race": "dwarf", "partner": "orm_coalbraid", "about": "Smith. Shoes the front half of a horse standing up straight, and has a box for the back half. Horses that kick everybody else put up their feet for her, one after another."},
-				{"id": "orm_coalbraid", "name": "Orm Coalbraid", "age": 74, "race": "dwarf", "partner": "dagna_coalbraid", "about": "Sharpens. In the weeks before the harvest he sits at the wheel from light to dark, with the sickles of the whole Row in a line beside him, and gives the ones of the poorest the longest time."},
-				{"id": "sigga_coalbraid", "name": "Sigga Coalbraid", "age": 29, "race": "dwarf", "parents": ["dagna_coalbraid", "orm_coalbraid"], "about": "Has never seen Underfrost, and is asked about it every day. She has begun to make it up. In her version there are more stairs."}
+				{"id": "dagna_coalbraid", "name": "Dagna Coalbraid", "age": 71, "race": "dwarf", "pronouns": "she", "partner": "orm_coalbraid", "about": "Smith. Shoes the front half of a horse standing up straight, and has a box for the back half. Horses that kick everybody else put up their feet for her, one after another."},
+				{"id": "orm_coalbraid", "name": "Orm Coalbraid", "age": 74, "race": "dwarf", "pronouns": "he", "partner": "dagna_coalbraid", "about": "Sharpens. In the weeks before the harvest he sits at the wheel from light to dark, with the sickles of the whole Row in a line beside him, and gives the ones of the poorest the longest time."},
+				{"id": "sigga_coalbraid", "name": "Sigga Coalbraid", "age": 29, "race": "dwarf", "pronouns": "she", "parents": ["dagna_coalbraid", "orm_coalbraid"], "about": "Has never seen Underfrost, and is asked about it every day. She has begun to make it up. In her version there are more stairs."}
 			],
 			"gone": [],
 			"house": {
@@ -645,10 +645,10 @@
 			"lives_from": "Wheels and carts. He makes the wheel, next door they put the iron on it while it smokes, and both families stop talking until it has hissed.",
 			"about": "There are always more wheels than carts about, and there is a tale to each of them: who broke it, on what, and what he said that it was. Four good yellow ones hang on the wall that belong to Lysander Threlfall. He lost them in a bet. Nathaniel won't sell them, and goes on oiling them.",
 			"people": [
-				{"id": "nathaniel_felloe", "name": "Nathaniel Felloe", "age": 44, "race": "human", "partner": "imogen_felloe", "about": "Wheelwright. Thinks slowly, and comes out where he meant to. He rolls each new wheel down the lane by himself, and runs after it, laughing. It is the one time that one sees him run."},
-				{"id": "imogen_felloe", "name": "Imogen Felloe", "age": 43, "race": "human", "partner": "nathaniel_felloe", "about": "Paints the carts, and the rail of the Headland when Ezekiel's back won't let him. She puts a small mouse on every cart where the owner won't find it for a year."},
-				{"id": "basil_felloe", "name": "Basil Felloe", "age": 17, "race": "human", "parents": ["nathaniel_felloe", "imogen_felloe"], "about": "Apprentice to his father, and in love with speed. Is building something with three wheels behind the shed. Bix Fidgewheel has been seen going in there."},
-				{"id": "maisie_felloe", "name": "Maisie Felloe", "age": 10, "race": "human", "parents": ["nathaniel_felloe", "imogen_felloe"], "about": "Can walk on a rolling wheel from the door to the brook. She is waiting for somebody to be impressed who isn't her mother."}
+				{"id": "nathaniel_felloe", "name": "Nathaniel Felloe", "age": 44, "race": "human", "pronouns": "he", "partner": "imogen_felloe", "about": "Wheelwright. Thinks slowly, and comes out where he meant to. He rolls each new wheel down the lane by himself, and runs after it, laughing. It is the one time that one sees him run."},
+				{"id": "imogen_felloe", "name": "Imogen Felloe", "age": 43, "race": "human", "pronouns": "she", "partner": "nathaniel_felloe", "about": "Paints the carts, and the rail of the Headland when Ezekiel's back won't let him. She puts a small mouse on every cart where the owner won't find it for a year."},
+				{"id": "basil_felloe", "name": "Basil Felloe", "age": 17, "race": "human", "pronouns": "he", "parents": ["nathaniel_felloe", "imogen_felloe"], "about": "Apprentice to his father, and in love with speed. Is building something with three wheels behind the shed. Bix Fidgewheel has been seen going in there."},
+				{"id": "maisie_felloe", "name": "Maisie Felloe", "age": 10, "race": "human", "pronouns": "she", "parents": ["nathaniel_felloe", "imogen_felloe"], "about": "Can walk on a rolling wheel from the door to the brook. She is waiting for somebody to be impressed who isn't her mother."}
 			],
 			"gone": [],
 			"house": {
@@ -678,8 +678,8 @@
 			"lives_from": "Horses that are ill. There are two horse doctors, and one of them is allowed to say so.",
 			"about": "A healer for people the town hasn't got. Most go to Ignatius, who is kind, and gives them what he would give a small pony. The horses would rather have Beatrix.",
 			"people": [
-				{"id": "ignatius_drench", "name": "Ignatius Drench", "age": 66, "race": "human", "about": "Horse doctor. Gentle and absent, and out of date by about thirty years. At the fair he says of each horse that it has an honest face. It has cost some people a great deal."},
-				{"id": "beatrix_drench", "name": "Beatrix Drench", "age": 38, "race": "human", "parents": ["ignatius_drench"], "about": "His daughter, and the better doctor. Goes over at night to those to whom her father has been that day, and puts it right. He has noticed that his old cures work best after dark, and has written a paper on it."}
+				{"id": "ignatius_drench", "name": "Ignatius Drench", "age": 66, "race": "human", "pronouns": "he", "about": "Horse doctor. Gentle and absent, and out of date by about thirty years. At the fair he says of each horse that it has an honest face. It has cost some people a great deal."},
+				{"id": "beatrix_drench", "name": "Beatrix Drench", "age": 38, "race": "human", "pronouns": "she", "parents": ["ignatius_drench"], "about": "His daughter, and the better doctor. Goes over at night to those to whom her father has been that day, and puts it right. He has noticed that his old cures work best after dark, and has written a paper on it."}
 			],
 			"gone": [],
 			"house": {
@@ -709,8 +709,8 @@
 			"lives_from": "Stone, brick and lime. He has built, or mended, everything in the town that isn't held up by habit.",
 			"about": "Dwarves, and the oldest pair here. Balfrid has worked on the Hall for fifty years. He is the only one who knows where all its walls go, and he was paid double to forget it. He took the money and told them that he would do his best.",
 			"people": [
-				{"id": "balfrid_deepmortar", "name": "Balfrid Deepmortar", "age": 92, "race": "dwarf", "partner": "ingrid_deepmortar", "about": "Mason. Taps walls, also other people's, in the middle of a conversation. It was he who lost the measuring stick at the Hall. He has known for forty-nine years where it is: in the wall."},
-				{"id": "ingrid_deepmortar", "name": "Ingrid Deepmortar", "age": 88, "race": "dwarf", "partner": "balfrid_deepmortar", "about": "Burns the lime and mixes the colours. All the walls of the town are her yellow. She could say from any of them how long it is since there was something left over in that house."}
+				{"id": "balfrid_deepmortar", "name": "Balfrid Deepmortar", "age": 92, "race": "dwarf", "pronouns": "he", "partner": "ingrid_deepmortar", "about": "Mason. Taps walls, also other people's, in the middle of a conversation. It was he who lost the measuring stick at the Hall. He has known for forty-nine years where it is: in the wall."},
+				{"id": "ingrid_deepmortar", "name": "Ingrid Deepmortar", "age": 88, "race": "dwarf", "pronouns": "she", "partner": "balfrid_deepmortar", "about": "Burns the lime and mixes the colours. All the walls of the town are her yellow. She could say from any of them how long it is since there was something left over in that house."}
 			],
 			"gone": [],
 			"house": {
@@ -738,8 +738,8 @@
 			"lives_from": "The school. The Hall pays him for it in wheat, and the town adds what it can: an egg, a day's digging, a tooth for the collection.",
 			"about": "Since the Hall pays, the sums are about wheat. Evander writes them himself. If a man has one field, and another man has all the fields round it, how long is it until he has none? It was in the exercise book for one day. Since then the sums have been about apples.",
 			"people": [
-				{"id": "evander_quennell", "name": "Evander Quennell", "age": 62, "race": "human", "partner": "adelaide_quennell", "about": "Teacher. Speaks five languages and is silent in all of them when the Hall is mentioned. He teaches everybody for as long as they can be missed from the fields, and knows to the day when that ends."},
-				{"id": "adelaide_quennell", "name": "Adelaide Quennell", "age": 59, "race": "human", "partner": "evander_quennell", "about": "Teaches grown people to read in the evening, in the dark half of the year, behind a closed shutter. There is nothing forbidden about it. They would rather that it wasn't known."}
+				{"id": "evander_quennell", "name": "Evander Quennell", "age": 62, "race": "human", "pronouns": "he", "partner": "adelaide_quennell", "about": "Teacher. Speaks five languages and is silent in all of them when the Hall is mentioned. He teaches everybody for as long as they can be missed from the fields, and knows to the day when that ends."},
+				{"id": "adelaide_quennell", "name": "Adelaide Quennell", "age": 59, "race": "human", "pronouns": "she", "partner": "evander_quennell", "about": "Teaches grown people to read in the evening, in the dark half of the year, behind a closed shutter. There is nothing forbidden about it. They would rather that it wasn't known."}
 			],
 			"gone": [],
 			"house": {
@@ -767,10 +767,10 @@
 			"lives_from": "Clocks. The one at the track made them famous, and nobody has paid for it yet, since it is so exact that there has been a complaint after every race.",
 			"about": "Gnomes from Gearhaven. They tell each other the time instead of good morning. Before them a race was won by who people said had won it. It could take until Thursday, and there was a good deal of fighting, and people still say that it was nicer.",
 			"people": [
-				{"id": "hobbin_fidgewheel", "name": "Hobbin Fidgewheel", "age": 88, "race": "gnome", "about": "Made clocks in Gearhaven for sixty years, and now makes one that runs backwards, in order to see what it was about."},
-				{"id": "pindle_fidgewheel", "name": "Pindle Fidgewheel", "age": 42, "race": "gnome", "partner": "ottilie_fidgewheel", "parents": ["hobbin_fidgewheel"], "about": "Made the clock at the Headland. Somebody stuffed it with bread once. He isn't angry; he knows to the second when it was done, and is waiting for somebody to ask."},
-				{"id": "ottilie_fidgewheel", "name": "Ottilie Fidgewheel", "age": 40, "race": "gnome", "partner": "pindle_fidgewheel", "about": "Mends what the town has: spits, pumps, locks, a wooden leg. It pays for the clocks. She has never mentioned that."},
-				{"id": "bix_fidgewheel", "name": "Bix Fidgewheel", "age": 20, "race": "gnome", "parents": ["pindle_fidgewheel", "ottilie_fidgewheel"], "about": "Rode in the race when she was fourteen, and won by eleven lengths, as a gnome weighs nothing. There has been a rule since. She has the cup, and no horse."}
+				{"id": "hobbin_fidgewheel", "name": "Hobbin Fidgewheel", "age": 88, "race": "gnome", "pronouns": "he", "about": "Made clocks in Gearhaven for sixty years, and now makes one that runs backwards, in order to see what it was about."},
+				{"id": "pindle_fidgewheel", "name": "Pindle Fidgewheel", "age": 42, "race": "gnome", "pronouns": "he", "partner": "ottilie_fidgewheel", "parents": ["hobbin_fidgewheel"], "about": "Made the clock at the Headland. Somebody stuffed it with bread once. He isn't angry; he knows to the second when it was done, and is waiting for somebody to ask."},
+				{"id": "ottilie_fidgewheel", "name": "Ottilie Fidgewheel", "age": 40, "race": "gnome", "pronouns": "she", "partner": "pindle_fidgewheel", "about": "Mends what the town has: spits, pumps, locks, a wooden leg. It pays for the clocks. She has never mentioned that."},
+				{"id": "bix_fidgewheel", "name": "Bix Fidgewheel", "age": 20, "race": "gnome", "pronouns": "she", "parents": ["pindle_fidgewheel", "ottilie_fidgewheel"], "about": "Rode in the race when she was fourteen, and won by eleven lengths, as a gnome weighs nothing. There has been a rule since. She has the cup, and no horse."}
 			],
 			"gone": [],
 			"house": {
@@ -800,11 +800,11 @@
 			"lives_from": "The Headland. He is clerk of the course: keeps the turf, the sand, the rules and the rail. The Hall pays him, and the town tells him how.",
 			"about": "The rail is white, and is broken somewhere every week. He mends it each time in the same way, with whatever there is. So no two lengths of it are of the same wood, and it has come a little further in each year on the far bend. People have asked him why. He says: nails.",
 			"people": [
-				{"id": "ezekiel_paling", "name": "Ezekiel Paling", "age": 69, "race": "human", "about": "Clerk of the course. Knows every rule, and the person whose fault it was. Will stop a race for a lark's nest, and has. It took three weeks, and all the horses were put up at the Nosebag's cost."},
-				{"id": "sukey_paling", "name": "Sukey Paling", "age": 15, "race": "human", "parents": ["ansel_paling"], "about": "His granddaughter. Holds the other end of the board. She has worked out which way the rail is going, and that in thirty-one years it will be round the Hall."}
+				{"id": "ezekiel_paling", "name": "Ezekiel Paling", "age": 69, "race": "human", "pronouns": "he", "about": "Clerk of the course. Knows every rule, and the person whose fault it was. Will stop a race for a lark's nest, and has. It took three weeks, and all the horses were put up at the Nosebag's cost."},
+				{"id": "sukey_paling", "name": "Sukey Paling", "age": 15, "race": "human", "pronouns": "she", "parents": ["ansel_paling"], "about": "His granddaughter. Holds the other end of the board. She has worked out which way the rail is going, and that in thirty-one years it will be round the Hall."}
 			],
 			"gone": [
-				{"id": "ansel_paling", "name": "Ansel Paling", "age": 29, "race": "human", "parents": ["ezekiel_paling"], "how": "left", "years_ago": 10, "about": "Sukey's father, Ezekiel's son. Left behind a horse, in both senses. Writes each year from somewhere else that it was nearly the one."}
+				{"id": "ansel_paling", "name": "Ansel Paling", "age": 29, "race": "human", "pronouns": "he", "parents": ["ezekiel_paling"], "how": "left", "years_ago": 10, "about": "Sukey's father, Ezekiel's son. Left behind a horse, in both senses. Writes each year from somewhere else that it was nearly the one."}
 			],
 			"house": {
 				"called": "The Winning Post", "kind": "cottage", "door": "white, like everything that he had to paint anyway", "chimneys": "one, white to the height of his arm",
@@ -833,9 +833,9 @@
 			"lives_from": "Horses, bought cheaply and sold otherwise. On Monday it is a brown one with a limp, and on Friday a black one with fire.",
 			"about": "Jolyon is the nicest man at the fair, and nobody can stay angry with him for longer than it takes to walk home. He has married the steward's daughter. The steward has not yet found words for it, and looks for them every Sunday at dinner.",
 			"people": [
-				{"id": "jolyon_pickersgill", "name": "Jolyon Pickersgill", "age": 36, "race": "human", "partner": "delphine_pickersgill", "about": "Horse dealer. Has a good word for every horse, and often the same one. His hands have been brown to the wrist since a spring three years ago, and he wears gloves in the rain."},
-				{"id": "delphine_pickersgill", "name": "Delphine Pickersgill", "age": 30, "race": "human", "partner": "jolyon_pickersgill", "parents": ["mortimer_grieve", "eudora_grieve"], "about": "Keeps his accounts as she learned it from her mother: with one column more than he knows about. It has saved them twice."},
-				{"id": "cosmo_pickersgill", "name": "Cosmo Pickersgill", "age": 5, "race": "human", "parents": ["jolyon_pickersgill", "delphine_pickersgill"], "about": "Sold his grandfather a hen that was his grandfather's."}
+				{"id": "jolyon_pickersgill", "name": "Jolyon Pickersgill", "age": 36, "race": "human", "pronouns": "he", "partner": "delphine_pickersgill", "about": "Horse dealer. Has a good word for every horse, and often the same one. His hands have been brown to the wrist since a spring three years ago, and he wears gloves in the rain."},
+				{"id": "delphine_pickersgill", "name": "Delphine Pickersgill", "age": 30, "race": "human", "pronouns": "she", "partner": "jolyon_pickersgill", "parents": ["mortimer_grieve", "eudora_grieve"], "about": "Keeps his accounts as she learned it from her mother: with one column more than he knows about. It has saved them twice."},
+				{"id": "cosmo_pickersgill", "name": "Cosmo Pickersgill", "age": 5, "race": "human", "pronouns": "he", "parents": ["jolyon_pickersgill", "delphine_pickersgill"], "about": "Sold his grandfather a hen that was his grandfather's."}
 			],
 			"gone": [],
 			"house": {
@@ -866,8 +866,8 @@
 			"lives_from": "Washing. The Hall's on Monday, the inn's on Tuesday, and on the other days that of whoever has had something happen.",
 			"about": "On the lines by the brook one can read the town like a letter. Marjorie knew of two weddings and a bankruptcy before those concerned. She doesn't gossip. She hangs it out in a certain order.",
 			"people": [
-				{"id": "marjorie_suddaby", "name": "Marjorie Suddaby", "age": 53, "race": "human", "about": "Laundress. Arms like a smith, and a voice that carries over the brook. She is very proud of her son at the Hall, and has to curtsy to his gloves when she fetches the wash."},
-				{"id": "flora_suddaby", "name": "Flora Suddaby", "age": 19, "race": "human", "parents": ["marjorie_suddaby"], "about": "Irons. Carries the basket up to the Hall, and comes back with it, and between the sheets there are slips of paper for Ozwin Thimblerigg from the best bedrooms."}
+				{"id": "marjorie_suddaby", "name": "Marjorie Suddaby", "age": 53, "race": "human", "pronouns": "she", "about": "Laundress. Arms like a smith, and a voice that carries over the brook. She is very proud of her son at the Hall, and has to curtsy to his gloves when she fetches the wash."},
+				{"id": "flora_suddaby", "name": "Flora Suddaby", "age": 19, "race": "human", "pronouns": "she", "parents": ["marjorie_suddaby"], "about": "Irons. Carries the basket up to the Hall, and comes back with it, and between the sheets there are slips of paper for Ozwin Thimblerigg from the best bedrooms."}
 			],
 			"gone": [],
 			"house": {
@@ -897,9 +897,9 @@
 			"lives_from": "Carting: wheat to Hazelmouth and whatever comes back, which has been slate, salt herring, a harp, and once a stuffed seal.",
 			"about": "They are on the road four days in six. They bring letters, and bets from Mabel Gudgeon at Reedby to the Thimbleriggs, and what Gus says about both on the way. By the time that a story is here it has wheels of its own.",
 			"people": [
-				{"id": "gus_whipple", "name": "Gus Whipple", "age": 37, "race": "human", "partner": "rhea_whipple", "about": "Carter. Talks without a stop, and the horses walk faster to hear less. He has never been known to get a thing wrong that was written down, nor right that wasn't."},
-				{"id": "rhea_whipple", "name": "Rhea Whipple", "age": 34, "race": "human", "partner": "gus_whipple", "about": "Drives the second cart, and says nothing at all for miles. Was brought up by the sea, and keeps a shell in the oat box."},
-				{"id": "toddy_whipple", "name": "Toddy Whipple", "age": 7, "race": "human", "parents": ["gus_whipple", "rhea_whipple"], "about": "Was born between two towns. They each think that he is from the other."}
+				{"id": "gus_whipple", "name": "Gus Whipple", "age": 37, "race": "human", "pronouns": "he", "partner": "rhea_whipple", "about": "Carter. Talks without a stop, and the horses walk faster to hear less. He has never been known to get a thing wrong that was written down, nor right that wasn't."},
+				{"id": "rhea_whipple", "name": "Rhea Whipple", "age": 34, "race": "human", "pronouns": "she", "partner": "gus_whipple", "about": "Drives the second cart, and says nothing at all for miles. Was brought up by the sea, and keeps a shell in the oat box."},
+				{"id": "toddy_whipple", "name": "Toddy Whipple", "age": 7, "race": "human", "pronouns": "he", "parents": ["gus_whipple", "rhea_whipple"], "about": "Was born between two towns. They each think that he is from the other."}
 			],
 			"gone": [],
 			"house": {
@@ -927,7 +927,7 @@
 			"lives_from": "The odd day's work, and the next race. He is always about to be rich.",
 			"about": "He had half of the saddler's shop, a house with a bow window, and a carriage with yellow wheels. He lost them in that order. The carriage he has still, without the wheels. It was let down behind the stand on a race day, very gently, and he has lived in it since.",
 			"people": [
-				{"id": "lysander_threlfall", "name": "Lysander Threlfall", "age": 46, "race": "human", "about": "Was Leopold Surcingle's partner. Wears the coat of a rich man and the boots of two others. He knows more about horses than anybody here but Jocasta, and can't stop knowing it aloud. He owns a quarter of a mare, and has never found out which quarter."}
+				{"id": "lysander_threlfall", "name": "Lysander Threlfall", "age": 46, "race": "human", "pronouns": "he", "about": "Was Leopold Surcingle's partner. Wears the coat of a rich man and the boots of two others. He knows more about horses than anybody here but Jocasta, and can't stop knowing it aloud. He owns a quarter of a mare, and has never found out which quarter."}
 			],
 			"gone": [],
 			"house": {
@@ -953,8 +953,8 @@
 			"lives_from": "The Stubble, the alehouse of the Row. The beer is thinner than at the Nosebag, and one may sit longer over it.",
 			"about": "Here the harvest is settled before it is settled at the Hall. Who has nothing pays with a log, or a song, or by listening to Hob. When the steward comes in, they all begin to talk about the weather. He has never stayed for a second glass, and they have never asked themselves whether he would have liked to.",
 			"people": [
-				{"id": "drusilla_maltby", "name": "Drusilla Maltby", "age": 61, "race": "human", "about": "Landlady. Throws people out by asking after their mother. Keeps a jar on the shelf into which one puts something when one has had a good day, and from which something is missing when somebody has had a bad one. She has never looked who."},
-				{"id": "hob_maltby", "name": "Hob Maltby", "age": 35, "race": "human", "parents": ["drusilla_maltby"], "about": "Brews, and has a plan for how everybody can win at the races together. It needs forty people who can keep a secret. He has told forty-three."}
+				{"id": "drusilla_maltby", "name": "Drusilla Maltby", "age": 61, "race": "human", "pronouns": "she", "about": "Landlady. Throws people out by asking after their mother. Keeps a jar on the shelf into which one puts something when one has had a good day, and from which something is missing when somebody has had a bad one. She has never looked who."},
+				{"id": "hob_maltby", "name": "Hob Maltby", "age": 35, "race": "human", "pronouns": "he", "parents": ["drusilla_maltby"], "about": "Brews, and has a plan for how everybody can win at the races together. It needs forty people who can keep a secret. He has told forty-three."}
 			],
 			"gone": [],
 			"house": {
@@ -984,10 +984,10 @@
 			"lives_from": "The harvest. Magnus leads the forty reapers, those of the Row and those who come walking in for the season: he agrees on the sacks with the Hall for all of them, and mows in front.",
 			"about": "Each August he walks up to the Hall with his sickle over his shoulder, and comes back in the evening with a number. Once he came back without one, and for three days nobody mowed, and one could hear the wheat drop. They don't talk about it at the Hall. In the Row there is a song.",
 			"people": [
-				{"id": "magnus_swathe", "name": "Magnus Swathe", "age": 45, "race": "human", "partner": "averil_swathe", "about": "Leader of the reapers. A large calm man who can't say no to children. He practises what he is going to say to Lavinia Gildersleeve to the pig."},
-				{"id": "averil_swathe", "name": "Averil Swathe", "age": 43, "race": "human", "partner": "magnus_swathe", "parents": ["reuben_tillotson"], "about": "Binds behind him, and does the sums that he says at the Hall. Reuben Tillotson is her father. She was born in a house that isn't there any more, and can point out where the door was."},
-				{"id": "rollo_swathe", "name": "Rollo Swathe", "age": 20, "race": "human", "parents": ["magnus_swathe", "averil_swathe"], "about": "Mows second, and wants to go first. He is for asking twice as much. Is quite often right, and always at the wrong moment."},
-				{"id": "fern_swathe", "name": "Fern Swathe", "age": 16, "race": "human", "parents": ["magnus_swathe", "averil_swathe"], "about": "Sings in front of the line, for the pace. When she is angry with somebody the whole field finds it out in the legs."}
+				{"id": "magnus_swathe", "name": "Magnus Swathe", "age": 45, "race": "human", "pronouns": "he", "partner": "averil_swathe", "about": "Leader of the reapers. A large calm man who can't say no to children. He practises what he is going to say to Lavinia Gildersleeve to the pig."},
+				{"id": "averil_swathe", "name": "Averil Swathe", "age": 43, "race": "human", "pronouns": "she", "partner": "magnus_swathe", "parents": ["reuben_tillotson"], "about": "Binds behind him, and does the sums that he says at the Hall. Reuben Tillotson is her father. She was born in a house that isn't there any more, and can point out where the door was."},
+				{"id": "rollo_swathe", "name": "Rollo Swathe", "age": 20, "race": "human", "pronouns": "he", "parents": ["magnus_swathe", "averil_swathe"], "about": "Mows second, and wants to go first. He is for asking twice as much. Is quite often right, and always at the wrong moment."},
+				{"id": "fern_swathe", "name": "Fern Swathe", "age": 16, "race": "human", "pronouns": "she", "parents": ["magnus_swathe", "averil_swathe"], "about": "Sings in front of the line, for the pace. When she is angry with somebody the whole field finds it out in the legs."}
 			],
 			"gone": [],
 			"house": {
@@ -1017,11 +1017,11 @@
 			"lives_from": "Ploughing. The Hall's fields, with the Hall's ploughs, and with horses of which they say: ours.",
 			"about": "The plough horses are as high as a door and get up at four. Eleven years ago one of them, Dumpling, got loose during the race and came in first, because her supper lay beyond the finish. It has been forbidden since. Nobody had ever said that she wasn't allowed to; they had only thought that it was clear.",
 			"people": [
-				{"id": "angus_coulter", "name": "Angus Coulter", "age": 55, "race": "human", "partner": "bethany_coulter", "about": "Ploughman. His furrows are so straight that swallows follow them. He takes his hat off for a well-ploughed field, and not for everybody who owns one."},
-				{"id": "bethany_coulter", "name": "Bethany Coulter", "age": 52, "race": "human", "partner": "angus_coulter", "about": "Sows, by hand, from a basket. Has walked, she has worked out, as far as the city and back eleven times, and has never been to it."},
-				{"id": "duncan_coulter", "name": "Duncan Coulter", "age": 25, "race": "human", "partner": "lorna_coulter", "parents": ["angus_coulter", "bethany_coulter"], "about": "Ploughs the second team, and can lift a foal, a gate or Lysander Threlfall over a fence. Blushes."},
-				{"id": "lorna_coulter", "name": "Lorna Coulter", "age": 24, "race": "human", "partner": "duncan_coulter", "about": "Came for one harvest from Lapwing Green. Is teaching Dumpling's daughter to trot, in the evening, behind the barn. She isn't a plough horse if she has never ploughed."},
-				{"id": "roy_coulter", "name": "Roy Coulter", "age": 1, "race": "human", "parents": ["duncan_coulter", "lorna_coulter"], "about": "Falls asleep only on a horse."}
+				{"id": "angus_coulter", "name": "Angus Coulter", "age": 55, "race": "human", "pronouns": "he", "partner": "bethany_coulter", "about": "Ploughman. His furrows are so straight that swallows follow them. He takes his hat off for a well-ploughed field, and not for everybody who owns one."},
+				{"id": "bethany_coulter", "name": "Bethany Coulter", "age": 52, "race": "human", "pronouns": "she", "partner": "angus_coulter", "about": "Sows, by hand, from a basket. Has walked, she has worked out, as far as the city and back eleven times, and has never been to it."},
+				{"id": "duncan_coulter", "name": "Duncan Coulter", "age": 25, "race": "human", "pronouns": "he", "partner": "lorna_coulter", "parents": ["angus_coulter", "bethany_coulter"], "about": "Ploughs the second team, and can lift a foal, a gate or Lysander Threlfall over a fence. Blushes."},
+				{"id": "lorna_coulter", "name": "Lorna Coulter", "age": 24, "race": "human", "pronouns": "she", "partner": "duncan_coulter", "about": "Came for one harvest from Lapwing Green. Is teaching Dumpling's daughter to trot, in the evening, behind the barn. She isn't a plough horse if she has never ploughed."},
+				{"id": "roy_coulter", "name": "Roy Coulter", "age": 1, "race": "human", "pronouns": "he", "parents": ["duncan_coulter", "lorna_coulter"], "about": "Falls asleep only on a horse."}
 			],
 			"gone": [],
 			"house": {
@@ -1051,11 +1051,11 @@
 			"lives_from": "He reaps, she binds, and in winter they thresh. And their Kit wins races, in a coat that has to be handed in again at night.",
 			"about": "For one day a year the whole town shouts the name of a boy from the Row. He has won five times for the Hall. He gets a sack for it, and a hand on the shoulder, and the horse gets its portrait painted.",
 			"people": [
-				{"id": "kit_sparrow", "name": "Kit Sparrow", "age": 24, "race": "human", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Rides for the Gildersleeves. Small, quiet, and weighed twice a day. He has noticed who watches him at dawn with a stopwatch, and that she would have won by a length. He hasn't said so to her, because he is afraid of how he would say it."},
-				{"id": "dan_sparrow", "name": "Dan Sparrow", "age": 50, "race": "human", "partner": "molly_sparrow", "about": "Reaper. Has never seen his son win. Each time he shuts his eyes at the last bend, and asks Molly."},
-				{"id": "molly_sparrow", "name": "Molly Sparrow", "age": 49, "race": "human", "partner": "dan_sparrow", "about": "Binder. She sees everything, tells Dan, and makes it closer than it was."},
-				{"id": "tess_sparrow", "name": "Tess Sparrow", "age": 17, "race": "human", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Binds as well, and is going to be the first of the Row to read a whole book. It is Adelaide Quennell's, about drains. She has reached the locks."},
-				{"id": "bobbin_sparrow", "name": "Bobbin Sparrow", "age": 9, "race": "human", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Is being kept small by his own wish, for the races. Eats like a wolf and sleeps with a brick on his head."}
+				{"id": "kit_sparrow", "name": "Kit Sparrow", "age": 24, "race": "human", "pronouns": "he", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Rides for the Gildersleeves. Small, quiet, and weighed twice a day. He has noticed who watches him at dawn with a stopwatch, and that she would have won by a length. He hasn't said so to her, because he is afraid of how he would say it."},
+				{"id": "dan_sparrow", "name": "Dan Sparrow", "age": 50, "race": "human", "pronouns": "he", "partner": "molly_sparrow", "about": "Reaper. Has never seen his son win. Each time he shuts his eyes at the last bend, and asks Molly."},
+				{"id": "molly_sparrow", "name": "Molly Sparrow", "age": 49, "race": "human", "pronouns": "she", "partner": "dan_sparrow", "about": "Binder. She sees everything, tells Dan, and makes it closer than it was."},
+				{"id": "tess_sparrow", "name": "Tess Sparrow", "age": 17, "race": "human", "pronouns": "she", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Binds as well, and is going to be the first of the Row to read a whole book. It is Adelaide Quennell's, about drains. She has reached the locks."},
+				{"id": "bobbin_sparrow", "name": "Bobbin Sparrow", "age": 9, "race": "human", "pronouns": "he", "parents": ["dan_sparrow", "molly_sparrow"], "about": "Is being kept small by his own wish, for the races. Eats like a wolf and sleeps with a brick on his head."}
 			],
 			"gone": [],
 			"house": {
@@ -1084,11 +1084,11 @@
 			"lives_from": "Straw: what is left when everybody else has had the corn. Rope, hats, horse collars, roofs for the Row, and the straw of which Honeywell makes its skeps.",
 			"about": "Nobody buys straw without paying for it, and yet nobody thinks that it is worth anything, and they have lived for forty-six years off the difference. Twenty-six years ago Honeywell bought enough for a year. It is still told at table.",
 			"people": [
-				{"id": "esmond_yelm", "name": "Esmond Yelm", "age": 39, "race": "human", "partner": "phoebe_yelm", "about": "Twists rope while he talks, and when he is moved it comes out thicker. Has a rope of eleven metres from the night that Cressida was born."},
-				{"id": "phoebe_yelm", "name": "Phoebe Yelm", "age": 37, "race": "human", "partner": "esmond_yelm", "about": "Makes the straw horses that are put on a ridge. She makes one for each new roof, and each looks like whoever lives below."},
-				{"id": "bertie_yelm", "name": "Bertie Yelm", "age": 13, "race": "human", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Sneezes from June to November, in the one trade where it matters."},
-				{"id": "cressida_yelm", "name": "Cressida Yelm", "age": 8, "race": "human", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Plaits everything: straw, grass, and the fringe of the steward's scarf, while he wore it."},
-				{"id": "lally_yelm", "name": "Lally Yelm", "age": 4, "race": "human", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Has been lost in the stack twice, and was asleep both times."}
+				{"id": "esmond_yelm", "name": "Esmond Yelm", "age": 39, "race": "human", "pronouns": "he", "partner": "phoebe_yelm", "about": "Twists rope while he talks, and when he is moved it comes out thicker. Has a rope of eleven metres from the night that Cressida was born."},
+				{"id": "phoebe_yelm", "name": "Phoebe Yelm", "age": 37, "race": "human", "pronouns": "she", "partner": "esmond_yelm", "about": "Makes the straw horses that are put on a ridge. She makes one for each new roof, and each looks like whoever lives below."},
+				{"id": "bertie_yelm", "name": "Bertie Yelm", "age": 13, "race": "human", "pronouns": "he", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Sneezes from June to November, in the one trade where it matters."},
+				{"id": "cressida_yelm", "name": "Cressida Yelm", "age": 8, "race": "human", "pronouns": "she", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Plaits everything: straw, grass, and the fringe of the steward's scarf, while he wore it."},
+				{"id": "lally_yelm", "name": "Lally Yelm", "age": 4, "race": "human", "pronouns": "she", "parents": ["esmond_yelm", "phoebe_yelm"], "about": "Has been lost in the stack twice, and was asleep both times."}
 			],
 			"gone": [],
 			"house": {
@@ -1118,10 +1118,10 @@
 			"lives_from": "Day work for the Hall, all three of them, on a field of which Reuben knows every stone.",
 			"about": "They had a farm. It doesn't come up, and if it does, somebody gets up to see to the fire. On the nail by the door hangs a key. It is for a gate, and the gate stands in the wheat with a bit of hedge at each side, and there is nothing behind it.",
 			"people": [
-				{"id": "reuben_tillotson", "name": "Reuben Tillotson", "age": 79, "race": "human", "about": "Was a farmer. Digs his garden in one direction only, slantwise to the house. It is the way that the furrows ran. He and Ambrose Mallory were boys together, and he once asked Philippa Pannell how he was. Then he talked about the fish."},
-				{"id": "clement_tillotson", "name": "Clement Tillotson", "age": 51, "race": "human", "partner": "rowena_tillotson", "parents": ["reuben_tillotson"], "about": "Reaper. He was fourteen when they moved, and carried the clock. He wound it on the way so that it wouldn't stop, and it hasn't."},
-				{"id": "rowena_tillotson", "name": "Rowena Tillotson", "age": 50, "race": "human", "partner": "clement_tillotson", "about": "Gets everybody to laugh, and up, and out. Isn't from here. She has once asked what happened, and was given three different answers by three people who had been there."},
-				{"id": "bess_tillotson", "name": "Bess Tillotson", "age": 22, "race": "human", "parents": ["clement_tillotson", "rowena_tillotson"], "about": "Wants a field. She has said it aloud, at the Stubble, and it became so quiet that one heard the beer."}
+				{"id": "reuben_tillotson", "name": "Reuben Tillotson", "age": 79, "race": "human", "pronouns": "he", "about": "Was a farmer. Digs his garden in one direction only, slantwise to the house. It is the way that the furrows ran. He and Ambrose Mallory were boys together, and he once asked Philippa Pannell how he was. Then he talked about the fish."},
+				{"id": "clement_tillotson", "name": "Clement Tillotson", "age": 51, "race": "human", "pronouns": "he", "partner": "rowena_tillotson", "parents": ["reuben_tillotson"], "about": "Reaper. He was fourteen when they moved, and carried the clock. He wound it on the way so that it wouldn't stop, and it hasn't."},
+				{"id": "rowena_tillotson", "name": "Rowena Tillotson", "age": 50, "race": "human", "pronouns": "she", "partner": "clement_tillotson", "about": "Gets everybody to laugh, and up, and out. Isn't from here. She has once asked what happened, and was given three different answers by three people who had been there."},
+				{"id": "bess_tillotson", "name": "Bess Tillotson", "age": 22, "race": "human", "pronouns": "she", "parents": ["clement_tillotson", "rowena_tillotson"], "about": "Wants a field. She has said it aloud, at the Stubble, and it became so quiet that one heard the beer."}
 			],
 			"gone": [],
 			"house": {
@@ -1147,14 +1147,14 @@
 			"lives_from": "Whatever is going: picking stones, scaring crows, holding horses. Six children are six pairs of hands, and seven mouths with Nan's day off.",
 			"about": "They are the poorest of the Row, and the loudest, and nobody has ever been sent away from the door. There is one good pair of boots, and who has to be seen wears them.",
 			"people": [
-				{"id": "barnet_mudge", "name": "Barnet Mudge", "age": 40, "race": "human", "partner": "lil_mudge", "about": "Labourer. Has a song for each kind of work, and no voice. He has bet on the race once, on Lil's birthday, and she still has the slip."},
-				{"id": "lil_mudge", "name": "Lil Mudge", "age": 39, "race": "human", "partner": "barnet_mudge", "parents": ["philomena_gleed"], "about": "Can make soup of a promise. Philomena Gleed is her mother. Counts the children by feel, at night, and counts seven, and then remembers that Nan is at the Hall."},
-				{"id": "jack_mudge", "name": "Jack Mudge", "age": 15, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Scares crows with a rattle, and has become friends with one."},
-				{"id": "meg_mudge", "name": "Meg Mudge", "age": 13, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Runs the house when Lil is on the fields, and runs Lil when she isn't."},
-				{"id": "sid_mudge", "name": "Sid Mudge", "age": 10, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Holds horses at the fair for a bun each. Last year he held eleven at once, and was pulled as far as the brook."},
-				{"id": "dora_mudge", "name": "Dora Mudge", "age": 8, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Is always the one who is wearing the boots."},
-				{"id": "archie_mudge", "name": "Archie Mudge", "age": 5, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Eats earth, and can say which field."},
-				{"id": "elsie_mudge", "name": "Elsie Mudge", "age": 2, "race": "human", "parents": ["barnet_mudge", "lil_mudge"], "about": "Is passed on. In the evening somebody asks who has her."}
+				{"id": "barnet_mudge", "name": "Barnet Mudge", "age": 40, "race": "human", "pronouns": "he", "partner": "lil_mudge", "about": "Labourer. Has a song for each kind of work, and no voice. He has bet on the race once, on Lil's birthday, and she still has the slip."},
+				{"id": "lil_mudge", "name": "Lil Mudge", "age": 39, "race": "human", "pronouns": "she", "partner": "barnet_mudge", "parents": ["philomena_gleed"], "about": "Can make soup of a promise. Philomena Gleed is her mother. Counts the children by feel, at night, and counts seven, and then remembers that Nan is at the Hall."},
+				{"id": "jack_mudge", "name": "Jack Mudge", "age": 15, "race": "human", "pronouns": "he", "parents": ["barnet_mudge", "lil_mudge"], "about": "Scares crows with a rattle, and has become friends with one."},
+				{"id": "meg_mudge", "name": "Meg Mudge", "age": 13, "race": "human", "pronouns": "she", "parents": ["barnet_mudge", "lil_mudge"], "about": "Runs the house when Lil is on the fields, and runs Lil when she isn't."},
+				{"id": "sid_mudge", "name": "Sid Mudge", "age": 10, "race": "human", "pronouns": "he", "parents": ["barnet_mudge", "lil_mudge"], "about": "Holds horses at the fair for a bun each. Last year he held eleven at once, and was pulled as far as the brook."},
+				{"id": "dora_mudge", "name": "Dora Mudge", "age": 8, "race": "human", "pronouns": "she", "parents": ["barnet_mudge", "lil_mudge"], "about": "Is always the one who is wearing the boots."},
+				{"id": "archie_mudge", "name": "Archie Mudge", "age": 5, "race": "human", "pronouns": "he", "parents": ["barnet_mudge", "lil_mudge"], "about": "Eats earth, and can say which field."},
+				{"id": "elsie_mudge", "name": "Elsie Mudge", "age": 2, "race": "human", "pronouns": "she", "parents": ["barnet_mudge", "lil_mudge"], "about": "Is passed on. In the evening somebody asks who has her."}
 			],
 			"gone": [],
 			"house": {
@@ -1180,10 +1180,10 @@
 			"lives_from": "Gleaning. When the harvest is in, and the bell has rung, one may pick up what was left lying. She does it better than people with two good eyes.",
 			"about": "She has one window, one goat, one eye and one opinion, and that is that it was a better place when it was smaller. She has buried a husband and brought up four, and three have gone to sea or to the city. In the evening Lil sends one of the children over to sleep there, and says it is because of the noise.",
 			"people": [
-				{"id": "philomena_gleed", "name": "Philomena Gleed", "age": 77, "race": "human", "about": "Gleaner. Finds seventeen ears where somebody else finds ten. The reapers let a little more fall when she is behind them, and she knows, and picks it up crossly."}
+				{"id": "philomena_gleed", "name": "Philomena Gleed", "age": 77, "race": "human", "pronouns": "she", "about": "Gleaner. Finds seventeen ears where somebody else finds ten. The reapers let a little more fall when she is behind them, and she knows, and picks it up crossly."}
 			],
 			"gone": [
-				{"id": "jonas_gleed", "name": "Jonas Gleed", "age": 59, "race": "human", "how": "died", "years_ago": 22, "about": "Philomena's husband. Threshed, and coughed from it. Was going to build a real house."}
+				{"id": "jonas_gleed", "name": "Jonas Gleed", "age": 59, "race": "human", "pronouns": "he", "how": "died", "years_ago": 22, "about": "Philomena's husband. Threshed, and coughed from it. Was going to build a real house."}
 			],
 			"house": {
 				"called": "The Crooked Candle", "kind": "hovel", "door": "grey, and it was green", "chimneys": "one, of clay, leaning",
@@ -1208,8 +1208,8 @@
 			"lives_from": "Rats, at one sack for a hundred tails. And now and then a ferret, lent out, and no questions.",
 			"about": "People say that where Jonty has been there are fewer rats, and that before he came there were no rats. He thinks that it is funny, and a bit too near. In the week of the race he has alibis, without having been asked for them.",
 			"people": [
-				{"id": "jonty_fitchew", "name": "Jonty Fitchew", "age": 43, "race": "human", "about": "Rat-catcher. Smells of ferret, and so he sits alone at the Stubble, by the window, which is the best place. He can't bear to kill a rat that looks at him, and lets those go in the Hall's barn."},
-				{"id": "vixie_fitchew", "name": "Vixie Fitchew", "age": 14, "race": "human", "parents": ["jonty_fitchew"], "about": "Brings up the ferrets, and teaches one of them to fetch. She is better at it than he is, and would like to have another smell."}
+				{"id": "jonty_fitchew", "name": "Jonty Fitchew", "age": 43, "race": "human", "pronouns": "he", "about": "Rat-catcher. Smells of ferret, and so he sits alone at the Stubble, by the window, which is the best place. He can't bear to kill a rat that looks at him, and lets those go in the Hall's barn."},
+				{"id": "vixie_fitchew", "name": "Vixie Fitchew", "age": 14, "race": "human", "pronouns": "she", "parents": ["jonty_fitchew"], "about": "Brings up the ferrets, and teaches one of them to fetch. She is better at it than he is, and would like to have another smell."}
 			],
 			"gone": [],
 			"house": {
@@ -1237,11 +1237,11 @@
 			"lives_from": "The last small farm: one field, with a hedge round it, four cows, and apples. They sell everybody milk, and nobody the field.",
 			"about": "Of the nine farms that the town began with two are left. One is in the middle of the Hall. The other is this. Every New Year a letter comes, with a figure in it. Ursula reads it aloud to the cows, and puts it in the box. There are thirty-eight.",
 			"people": [
-				{"id": "ursula_hawtrey", "name": "Ursula Hawtrey", "age": 66, "race": "human", "parents": ["godfrey_hawtrey"], "about": "Farmer. Says what she thinks, but not about that. When people ask her why she was the one who kept hers, she says that it was luck, and looks as if she would rather have had none."},
-				{"id": "bevis_hawtrey", "name": "Bevis Hawtrey", "age": 63, "race": "human", "parents": ["godfrey_hawtrey"], "about": "Her brother. Lays the hedge, and has done so much to it that it has become the best of the plain: eleven kinds of wood, and a nest in every metre. He has asked Ursula once whether they shouldn't. She didn't talk to him until the swallows left."}
+				{"id": "ursula_hawtrey", "name": "Ursula Hawtrey", "age": 66, "race": "human", "pronouns": "she", "parents": ["godfrey_hawtrey"], "about": "Farmer. Says what she thinks, but not about that. When people ask her why she was the one who kept hers, she says that it was luck, and looks as if she would rather have had none."},
+				{"id": "bevis_hawtrey", "name": "Bevis Hawtrey", "age": 63, "race": "human", "pronouns": "he", "parents": ["godfrey_hawtrey"], "about": "Her brother. Lays the hedge, and has done so much to it that it has become the best of the plain: eleven kinds of wood, and a nest in every metre. He has asked Ursula once whether they shouldn't. She didn't talk to him until the swallows left."}
 			],
 			"gone": [
-				{"id": "godfrey_hawtrey", "name": "Godfrey Hawtrey", "age": 74, "race": "human", "how": "died", "years_ago": 27, "about": "Father of Ursula and Bevis. Went up to Puddle End one evening, thirty-eight years ago, and came back late. He never told anybody what he had been asked, or what he had answered. Nobody of the other farms visited after that."}
+				{"id": "godfrey_hawtrey", "name": "Godfrey Hawtrey", "age": 74, "race": "human", "pronouns": "he", "how": "died", "years_ago": 27, "about": "Father of Ursula and Bevis. Went up to Puddle End one evening, thirty-eight years ago, and came back late. He never told anybody what he had been asked, or what he had answered. Nobody of the other farms visited after that."}
 			],
 			"house": {
 				"called": "Hawtrey's", "kind": "farmhouse", "door": "apple green, in two halves", "chimneys": "two, one at each end, as with a loaf that two people hold",
@@ -1274,9 +1274,9 @@
 			"lives_from": "Horses that are dead. They make glue, hides, horn buttons, bone meal for the fields, and bristles for brushes: nobody in town has a day without something of theirs in it.",
 			"about": "Everybody is very polite to them, from two metres off. They are the kindest people of Goldthorpe, and have never cheated at anything, and nobody has noticed. Nobody would bet with them in any case. A horse walks past their gate on the other side of the road.",
 			"people": [
-				{"id": "caspar_hindmarsh", "name": "Caspar Hindmarsh", "age": 56, "race": "human", "partner": "salome_hindmarsh", "about": "Knacker. Fetches them himself, walks beside the cart with his hat off, and has the name of each in a book. It is the other book of the fair, and the two don't always say the same about a horse's age."},
-				{"id": "salome_hindmarsh", "name": "Salome Hindmarsh", "age": 54, "race": "human", "partner": "caspar_hindmarsh", "about": "Boils the glue. Has lost her sense of smell, and has beautiful roses. She doesn't know why people look so surprised when they smell of roses."},
-				{"id": "linus_hindmarsh", "name": "Linus Hindmarsh", "age": 27, "race": "human", "parents": ["caspar_hindmarsh", "salome_hindmarsh"], "about": "Carves buttons and combs of horn, very fine ones, which are sold at the saddler's as being from Barleymoot. He is in love with somebody, and has washed."}
+				{"id": "caspar_hindmarsh", "name": "Caspar Hindmarsh", "age": 56, "race": "human", "pronouns": "he", "partner": "salome_hindmarsh", "about": "Knacker. Fetches them himself, walks beside the cart with his hat off, and has the name of each in a book. It is the other book of the fair, and the two don't always say the same about a horse's age."},
+				{"id": "salome_hindmarsh", "name": "Salome Hindmarsh", "age": 54, "race": "human", "pronouns": "she", "partner": "caspar_hindmarsh", "about": "Boils the glue. Has lost her sense of smell, and has beautiful roses. She doesn't know why people look so surprised when they smell of roses."},
+				{"id": "linus_hindmarsh", "name": "Linus Hindmarsh", "age": 27, "race": "human", "pronouns": "he", "parents": ["caspar_hindmarsh", "salome_hindmarsh"], "about": "Carves buttons and combs of horn, very fine ones, which are sold at the saddler's as being from Barleymoot. He is in love with somebody, and has washed."}
 			],
 			"gone": [],
 			"house": {

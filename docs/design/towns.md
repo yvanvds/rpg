@@ -265,10 +265,27 @@ houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, link
 | `means` | `poor`, `getting_by`, `comfortable`, `well_off` or `rich`. |
 | `came` | How many years ago the family came, at most the age of the house. |
 | `lives_from` | |
-| `people` | `id`, `name`, `age`, `race`, `about`, and where it applies `partner` and `parents` (ids, in any household). |
-| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. Who moved to a town with a file of its own is only in that one, since an id is used once. |
+| `people` | `id`, `name`, `age`, `race`, `pronouns` (`he`, `she` or `they`), `about`, and where it applies `half`, `partner` and `parents` (ids, in any household). |
+| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. They have the same fields as `people`. Who moved to a town with a file of its own is only in that one, since an id is used once. |
 | `house` | `called`, `kind` (`hovel`, `cottage`, `house`, `farmhouse`, `mansion`, `other`), `door`, `chimneys`, `looks`, `history`. |
 | `plot` | Where it `lies`, `near` and `far_from` (households and landmarks), its `edge`, `garden`, `yard` (what it is `for`, what it `has`) and the `state` it is in. |
+
+- **`half`** is the second people of somebody of two peoples, beside `race`, and another one than that. Who has it
+  has something of each of their `parents`, and is nothing that neither parent is. It may be a people that doesn't live in this
+  town. A child without `half` isn't compared with their parents, since they may be adopted.
+- **Partners are at least 18, and parents at least 18 years older than their child.** The check has the same number for every
+  people so far.
+
+[`tools/town_families.py`](../../tools/town_families.py) (#601) counts the couples of each town and of all together, living and
+with somebody who is gone: how many are of two women, of two men or with somebody who is `they`, how many are of two
+peoples, the age gaps, and who is the older. It lists those with more than 10 years between them. Who is gone is counted as
+old as they would be now. It compares with [Who lives together](#who-lives-together) what one can count, and **never fails on
+the mix**: a quota for each town would make them alike.
+
+```sh
+tools/town_families.py              # every town, and all together
+tools/town_families.py honeywell    # one town
+```
 
 ### The history of a house
 
