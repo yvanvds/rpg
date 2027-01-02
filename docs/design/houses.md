@@ -218,7 +218,7 @@ Limewash wears off, and who can afford it and cares chalks the walls every sprin
 | 0.5 | Clean and whole, but not white any more. |
 | 1 | Chalked this spring: nearly white, also where the wash was cream or yellow. |
 
-When a file doesn't say it, it follows from the `means` of the household (`KEPT` in [`house_hand.gd`](../../tools/houses/house_hand.gd)): 0 for the `poor`, 0.2 for who is `getting_by`, 0.6 for the `comfortable`, 0.9 for the
+Other buildings are [kept by means](buildings.md#how-a-large-structure-bends) too. When a file doesn't say it, it follows from the `means` of the household (`KEPT` in [`house_hand.gd`](../../tools/houses/house_hand.gd)): 0 for the `poor`, 0.2 for who is `getting_by`, 0.6 for the `comfortable`, 0.9 for the
 `well_off` and 1 for the `rich`. `kept_inside` is as `kept` when it is left out. A room can have its own, such as a stable that nobody chalks. A new part is white by itself, as nothing has worn off yet. The timbers stay as old as they are.
 
 ### The yellow of Goldthorpe
@@ -367,7 +367,7 @@ the stair are real steps, for the feet and for the eye. What is solid is simpler
 
 ### Built bit by bit
 
-The owner, of the first version: "It rather looks like everything was planned instead of expanded when needed." So who walks
+What this section and the next two say of a house [holds for every building](buildings.md#the-rules); here is how a house does it. The owner, of the first version: "It rather looks like everything was planned instead of expanded when needed." So who walks
 round a house sees **in how many steps it was built, and in what order**. Each step of its history has its own hand, and all of that follows from its
 `kind` and its `years_ago`:
 
@@ -390,7 +390,7 @@ round a house sees **in how many steps it was built, and in what order**. Each s
 ### Nothing is straight
 
 The owner, of the same version: "handcrafted is never that straight", and of the plan, "everything is just perfectly aligned. That does not
-happen with manually built houses."
+happen with manually built houses." ([For all buildings](buildings.md#the-rules).)
 
 Everything of a house goes through **one bend**: what is on the plan at one place is in the house at another. So nothing is where a ruler would put it, and what fits together on the plan still does.
 No corner of the first part is square, and each of them is up to 0.24 m off. What was added stands at an angle of 2 to 4 degrees to it. Corners have sunk, and the walls lean, wave and

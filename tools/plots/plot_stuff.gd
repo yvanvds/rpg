@@ -8,6 +8,7 @@ extends RefCounted
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseHand := preload("res://tools/houses/house_hand.gd")
 const PlotHand := preload("res://tools/plots/plot_hand.gd")
+const PlotBend := preload("res://tools/plots/plot_bend.gd")
 const TIMBER := "outside/timber"
 const BOARDS := "outside/boards"
 const PAINT := "outside/paint"
@@ -55,7 +56,14 @@ var under := func(_at: Vector2) -> float: return 0.0
 var feet: Array[Vector3] = []
 ## How tidy they are who made it, 0 to 1: how much it leans, sags and misses. Not even at 1 is anything straight.
 var tidy := 0.35
+## How well they keep what they have, 0 to 1, by their means (HouseHand.KEPT); below 0 nobody knows. Only a [method structure] goes by it.
+var kept := -1.0
 
+## How each large structure of it bends, and the one that is being made, with the boards of that which stay flat: {"on": Surface, "from", "to": its corners, "at", "size"}.
+var _structures: Array[PlotBend] = []
+var _bending: PlotBend
+var _flats: Array[Dictionary] = []
+var _parts := 0
 var _sways := FastNoiseLite.new()
 var _seed := 0
 
@@ -107,6 +115,18 @@ func solid_round(foot: Vector3, wide: float, high: float) -> void:
 
 ## [param planed]: it is flat however long it is, because something is written on it or lies on it ([method say]).
 func box(name: String, middle: Vector3, size: Vector3, turned := Basis.IDENTITY, grain := -1, soot := 0.0, planed := false) -> void:
+	if planed and _bending != null:
+		var on := skin.surface(name)
+		_flats.append({"on": on, "from": on.vertices.size(), "at": Transform3D(turned, middle), "size": size})
+		on._known.clear()
+		_make_box(name, middle, size, turned, grain, soot, true)
+		_flats[-1].to = on.vertices.size()
+		on._known.clear()
+	else:
+		_make_box(name, middle, size, turned, grain, soot, planed)
+
+
+func _make_box(name: String, middle: Vector3, size: Vector3, turned: Basis, grain: int, soot: float, planed: bool) -> void:
 	var along: int = size.max_axis_index()
 	if size[along] > 0.6 and (grain < 0 or grain == along) and maxf(size[(along + 1) % 3], size[(along + 2) % 3]) < size[along] * 0.6:
 		_plank(name, middle, size, turned, along, soot, planed)
@@ -201,6 +221,190 @@ func lathe(name: String, foot: Vector3, profile: Array[Vector2], count := 14, up
 
 func lump(name: String, middle: Vector3, size: Vector3, round := 0.05, rough := 0.012, turned := Basis.IDENTITY) -> void:
 	skin.lump(name, middle, turned, size, round, rough, HouseSkin.SEEN)
+
+
+# -- What is large ------------------------------------------------------------------
+
+## What is as good as new again when it gets a new coat, for who can afford that.
+const COATED: PackedStringArray = ["paint", "tar"]
+## How somebody builds: how thick the timbers are and how bent, against those of their age, and how worn the edges. What was put together of "scrap" has wood of any age in it.
+const BUILT := {"hewn": {"wide": 1.1, "bow": 1.1, "wear": 1.45}, "sawn": {"wide": 0.88, "bow": 0.65, "wear": 1.0}, "scrap": {"wide": 1.0, "bow": 1.5, "wear": 1.6}}
+## Nothing that bends has a side that is longer than this.
+const LONGEST := 1.0
+## Younger than this it was sawn, when nobody says how it was built.
+const SAWN := 45
+
+
+## A large structure (#582; docs/design/buildings.md, "How a large structure bends"): whatever [param makes] makes is then as crooked as somebody builds, all of it together: what is seen, solid, written and lit, and where its
+## moving parts hang. It stands on [param foot], seen from above, and is [param high]; [param how] says how crooked, as PlotBend has it, and how many "years" ago it was built and how ("built"), as [method part] has them.
+## What is borne by it goes along ([method carries]). It is not for what is within an [code]_at_place()[/code], but that can be within it.
+func structure(foot: Rect2, high: float, how: Dictionary, makes: Callable) -> void:
+	assert(_bending == null, "a structure in a structure: that is a part")
+	var bend := PlotBend.new(foot, high, hash([_seed, _structures.size()]), {"crooked": lerpf(1.25, 0.75, (tidy + _well_kept()) / 2.0)}.merged(how, true), under)
+	var before := {}
+	for name: String in skin.surfaces:
+		before[name] = skin.surfaces[name].vertices.size()
+		skin.surfaces[name]._known.clear()
+	var counts := [solids.size(), words.size(), lamps.size(), moves.size(), leaning.size(), feet.size()]
+	_bending = bend
+	_flats = []
+	# As old as the rest of the plot, if nobody says so.
+	part(how.get("years", roundi(HouseHand.OLD * pow(skin.hand.age, 1.0 / 0.7))), {"built": how.built} if how.has("built") else {}, makes)
+	_bending = null
+	_structures.append(bend)
+	for name: String in skin.surfaces:
+		_bend_surface(skin.surfaces[name], before.get(name, 0), bend, kept if name.get_file() in COATED else -1.0)
+	var all := solids.slice(counts[0])
+	solids.resize(counts[0])
+	for one in all:
+		solids.append_array(bend.solids_of(one))
+	for i in range(counts[1], words.size()):
+		words[i].at = _word_on(words[i].at, bend)
+	for i in range(counts[2], lamps.size()):
+		lamps[i] = bend.at(lamps[i])
+	for i in range(counts[3], moves.size()):
+		moves[i].at = bend.lay(moves[i].at, Vector3.ONE * 2.0)
+	for i in range(counts[4], leaning.size()):
+		leaning[i] = PackedVector3Array(Array(leaning[i]).map(bend.at))
+	for i in range(counts[5], feet.size()):
+		feet[i] = bend.at(feet[i])
+	_flats = []
+
+
+## What was built by itself: so many [param years] ago, in the way of those days, and of the wood of then. [param how] can say how it was "built" (BUILT), and what it is made "of": {surface: the one that it has instead}. When it was added to
+## a [method structure] it says on which "side" and "from" where, as [method PlotBend.adds] has them; then it stands there as something that was added does.
+func part(years: int, how: Dictionary, makes: Callable) -> void:
+	var was := [skin.hand, skin.wear, skin.instead]
+	_parts += 1
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([_seed, _parts, "part"])
+	var hand := HouseHand.new()
+	hand._build(years, false, false, dice)
+	hand.keep(kept, kept)
+	var built: String = how.get("built", "sawn" if years < SAWN else "hewn")
+	hand.wide *= BUILT[built].wide
+	hand.bow *= BUILT[built].bow
+	skin.hand = hand
+	skin.wear = BUILT[built].wear
+	skin.instead = skin.instead.merged(how.get("of", {}), true)
+	if how.has("side") and _bending != null:
+		_bending.adds(how.side, how.from, how)
+	var before := {}
+	for name: String in [TIMBER, BOARDS, PAINT, BARK] if built == "scrap" else []:
+		before[name] = skin.surface(name).vertices.size()
+	makes.call()
+	for name: String in before:
+		var on := skin.surface(name)
+		for i in range(before[name], on.vertices.size()):
+			# Far more apart in age than the boards of one tree are; but not what is a part of its own in it.
+			var older := on.others[i].y - hand.age
+			if absf(older) < 0.21:
+				on.others[i].y = clampf(hand.age + older * 5.0, 0.0, 1.0)
+	skin.hand = was[0]
+	skin.wear = was[1]
+	skin.instead = was[2]
+
+
+## One in [param among] of its pieces didn't last. Who keeps things has put another in since, of newer wood, and who can't has a hole there; where people are tidy it is seldom so.
+func mended(among: float, makes: Callable) -> void:
+	if not _is_off(among):
+		makes.call()
+	elif rng.randf() < lerpf(0.4, 1.0, _well_kept()):
+		part(rng.randi_range(0, maxi(1, skin.hand.years / 3)), {}, makes)
+
+
+## How what stands at [param place] has moved with it: on a structure that leans it does too, and everywhere else it hasn't.
+func carries(place: Vector3) -> Transform3D:
+	for i in range(_structures.size() - 1, -1, -1):
+		if _structures[i].foot.grow(0.6).has_point(Vector2(place.x, place.z)):
+			return _structures[i].lay(Transform3D(Basis.IDENTITY, place), Vector3(0.6, 0.1, 0.6)) * Transform3D(Basis.IDENTITY, -place)
+	return Transform3D.IDENTITY
+
+
+func _well_kept() -> float:
+	return kept if kept >= 0.0 else tidy
+
+
+## Cuts what is longer than LONGEST of what was put on since it had [param first] corners, so that a long side can bend with what lies against it. What stays flat is left as it is. Two sides that share an edge are both cut there.
+func _divide(on: HouseSkin.Surface, first: int) -> void:
+	var flat: Dictionary[int, bool] = {}
+	for one in _flats:
+		if is_same(one.on, on):
+			for i in range(one.from, one.to):
+				flat[i] = true
+	var halves: Dictionary[Vector2i, int] = {}
+	var done := PackedInt32Array()
+	var left: Array[Vector3i] = []
+	for i in range(0, on.indices.size(), 3):
+		left.append(Vector3i(on.indices[i], on.indices[i + 1], on.indices[i + 2]))
+	while not left.is_empty():
+		var one: Vector3i = left.pop_back()
+		var longest := 0
+		var most := 0.0
+		if one[one.min_axis_index()] >= first and not flat.has(one.x):
+			for k in 3:
+				var long := on.vertices[one[k]].distance_to(on.vertices[one[(k + 1) % 3]])
+				if long > most + 0.0001:
+					most = long
+					longest = k
+		if most <= LONGEST:
+			done.append_array([one.x, one.y, one.z])
+			continue
+		var a := one[longest]
+		var b := one[(longest + 1) % 3]
+		var c := one[(longest + 2) % 3]
+		var edge := Vector2i(mini(a, b), maxi(a, b))
+		if not halves.has(edge):
+			halves[edge] = on.vertices.size()
+			on.vertices.append((on.vertices[a] + on.vertices[b]) / 2.0)
+			on.normals.append((on.normals[a] + on.normals[b]).normalized())
+			for k in 3:
+				on.tangents.append((on.tangents[a * 4 + k] + on.tangents[b * 4 + k]) / 2.0)
+			on.tangents.append(on.tangents[a * 4 + 3])
+			on.uvs.append((on.uvs[a] + on.uvs[b]) / 2.0)
+			on.others.append((on.others[a] + on.others[b]) / 2.0)
+			on.colors.append(on.colors[a].lerp(on.colors[b], 0.5))
+		left.append(Vector3i(a, halves[edge], c))
+		left.append(Vector3i(halves[edge], b, c))
+	on.indices = done
+
+
+func _bend_surface(on: HouseSkin.Surface, first: int, bend: PlotBend, coated: float) -> void:
+	on._known.clear()
+	_divide(on, first)
+	var laid: Dictionary[int, Transform3D] = {}
+	for flat in _flats:
+		if is_same(flat.on, on):
+			var moves_to := bend.lay(flat.at, flat.size) * (flat.at as Transform3D).affine_inverse()
+			for i in range(flat.from, flat.to):
+				laid[i] = moves_to
+	var known: Dictionary[Vector3, Transform3D] = {}
+	for i in range(first, on.vertices.size()):
+		var at := on.vertices[i]
+		var there: Transform3D
+		if laid.has(i):
+			there = laid[i]
+			on.vertices[i] = there * at
+		else:
+			if not known.has(at):
+				known[at] = bend.near(at)
+			there = known[at]
+			on.vertices[i] = there.origin
+		on.normals[i] = (there.basis.inverse().transposed() * on.normals[i]).normalized()
+		var along := (there.basis * Vector3(on.tangents[i * 4], on.tangents[i * 4 + 1], on.tangents[i * 4 + 2])).normalized()
+		for k in 3:
+			on.tangents[i * 4 + k] = along[k]
+		if coated >= 0.0:
+			on.others[i] = Vector2(clampf(on.others[i].x + 0.5 - coated, 0.0, 1.0), HouseHand._washed(on.others[i].y, coated))
+
+
+## Words go with the board that they are on, which stays flat.
+func _word_on(at: Transform3D, bend: PlotBend) -> Transform3D:
+	for flat in _flats:
+		var from := ((flat.at as Transform3D).affine_inverse() * at.origin).abs() - (flat.size as Vector3) / 2.0
+		if from[from.max_axis_index()] < 0.05:
+			return bend.lay(flat.at, flat.size) * (flat.at as Transform3D).affine_inverse() * at
+	return bend.lay(at, Vector3(0.8, 0.4, 0.02))
 
 
 # -- Round, bent and soft -------------------------------------------------------------

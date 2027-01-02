@@ -381,6 +381,8 @@ says what else is meant for it. Characters, props and foliage follow
 
 ## Made by hand, not with a ruler
 
+What is built and larger than a person, a house or not, has rules of its own on top of these: [Buildings](buildings.md).
+
 The owner's verdict of 2026-12-30 on the first plots (#495). It holds for **everything that people make, build, plant or
 put down**: houses, fences, gardens, streets, fields, market stalls, and what stands on them.
 

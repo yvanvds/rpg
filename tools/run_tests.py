@@ -226,8 +226,8 @@ TOOLS = {
         "paths": ["scenes/debug/house_look.tscn", "scripts/debug/house_look.gd", "scripts/debug/exact_view.gd", "scripts/world/look_grass.gd", "tools/houses/*.gd", "tools/plots/*.gd", "tools/worldgen/built_regions.gd"],
     },
     "plots": {
-        "tests": ["test_plot_looks.gd", "test_plots.gd"],
-        "paths": ["tools/plots/*.gd", "tools/plots/compare_plots.py", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scripts/world/clock_hands.gd", "scripts/world/lap_clock.gd", "scripts/world/lap_run.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
+        "tests": ["test_plot_looks.gd", "test_plot_structures.gd", "test_plots.gd"],
+        "paths": ["tools/plots/*.gd", "tools/plots/compare_plots.py", "tests/assets/sample_barn.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scripts/world/clock_hands.gd", "scripts/world/lap_clock.gd", "scripts/world/lap_run.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
     "town_families": {
         "tests": ["test_town_families.gd"],
@@ -466,7 +466,7 @@ SECONDS = {
     "tests/assets/test_house_look.gd": 99,
     "tests/assets/test_houses_drawn.gd": 9,
     "tests/assets/test_plot_looks.gd": 4,
-    "tests/assets/test_plots.gd": 14,
+    "tests/assets/test_plot_structures.gd": 5, "tests/assets/test_plots.gd": 14,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 16,
     "tests/assets/test_worldgen_causes.gd": 16,

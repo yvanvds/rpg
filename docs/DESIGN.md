@@ -122,8 +122,11 @@ Honeywell and Reedby, are built, and still empty. Human towns on the Goldmead co
 
 Round each house lies its plot: a garden, and a yard that shows what the household does.
 
-More: [Towns and houses](design/towns.md), [Houses](design/houses.md) for how one is made, and
-[Plots](design/plots.md) for what lies round it.
+Everything that is built, a house, a mill or a stand, looks as if people made it without a ruler, added to it
+when they had to, and kept it up as far as they could afford.
+
+More: [Towns and houses](design/towns.md), [Buildings](design/buildings.md) for what holds for all of them,
+[Houses](design/houses.md) for how one is made, and [Plots](design/plots.md) for what lies round it.
 
 ### Dryads
 

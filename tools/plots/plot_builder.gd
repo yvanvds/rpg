@@ -12,11 +12,12 @@ const PlotEdges := preload("res://tools/plots/plot_edges.gd")
 const PlotGround := preload("res://tools/plots/plot_ground.gd")
 const PlotStuff := preload("res://tools/plots/plot_stuff.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
+const HouseHand := preload("res://tools/houses/house_hand.gd")
 const DATA := "res://data/plots/%s.json"
 const PLANT := "res://assets/plants/%s.res"
 const TREE := "res://assets/trees/%s.scn"
 const KEYS := {
-	"plot": ["_comment", "household", "town", "house", "age", "tidy", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far", "in_order"],
+	"plot": ["_comment", "household", "town", "house", "age", "tidy", "kept", "paint", "gravel", "land", "edge", "paths", "ground", "beds", "patches", "rows", "things", "trees", "stands", "decks", "water", "lake", "far", "in_order"],
 	"deck": ["_comment", "line", "wide", "up", "ramp", "rail", "from", "to", "posts", "dice"],
 	"land": ["_comment", "around", "grass", "wild", "soft", "rough", "dice"], "edge": ["_comment", "kind", "line", "high", "wall", "gates", "leaves", "holes", "thick", "flowers", "rails", "knots", "paint", "closed", "chewed", "aside", "rags", "moved", "dice"], "gate": ["at", "kind", "wide", "high", "two", "piers", "open", "closes_after", "paint", "lantern", "dice"],
 	"path": ["_comment", "of", "line", "wide", "much", "ruts", "step", "dice"], "ground": ["_comment", "of", "around", "line", "wide", "at", "size", "turn", "round", "soft", "much", "grass", "wild", "dice"],
@@ -24,7 +25,7 @@ const KEYS := {
 	"patch": ["_comment", "plant", "around", "at", "size", "round", "turn", "line", "wide", "gap", "scale", "grass", "strays", "dice"],
 	"row": ["_comment", "plant", "line", "by", "aside", "from", "to", "gap", "wide", "scale", "dice"], "tree": ["tree", "at", "size", "turn", "up"],
 	"grows": ["plant", "count", "high", "wide", "scale"],
-	"thing": ["_comment", "thing", "at", "faces", "how", "paint", "row", "groups", "apart", "up", "bears", "with", "from", "to", "grows", "dice"], "group": ["_comment", "at", "count", "faces", "dice"],
+	"thing": ["_comment", "thing", "at", "faces", "how", "paint", "row", "groups", "apart", "up", "bears", "with", "kept", "from", "to", "grows", "dice"], "group": ["_comment", "at", "count", "faces", "dice"],
 }
 ## Whatever is lower than SMALL is gone from FAR_SMALL metres on, and what is thinner than a pixel is from FAR_THIN on: it would only flicker.
 const SMALL := 0.62
@@ -70,6 +71,8 @@ var _first := 0
 var _is_in_order := false
 var _paint := Color.WHITE
 var _tidy := 0.35
+## How well they keep what is large, 0 to 1, or below 0 when nobody knows (#582).
+var _kept := -1.0
 ## Each {"line": as it was bent, "edge"}.
 var _edges: Array[Dictionary] = []
 var _keeps_free: Array[Dictionary] = []
@@ -120,10 +123,27 @@ func begin(plot: Dictionary, house: House, ground: Callable) -> bool:
 	_first = _rng.state
 	_paint = _color(plot.get("paint", ""), _paint_of(house))
 	_tidy = plot.get("tidy", 0.35)
+	_kept = kept_of(plot)
 	laid = PlotGround.new(ground, hash(plot.household))
 	_water = plot.get("water", NAN)
 	_is_large = _wide_of(plot) > PlotGround.LARGE
 	return true
+
+
+## How well who lives on [param plot] keeps what is large, 0 to 1: what it says itself, or else by the means of its household in the file of their town; below 0 when neither says so.
+static func kept_of(plot: Dictionary) -> float:
+	if plot.has("kept"):
+		return _how_kept(plot.kept)
+	if plot.get("town", "") in TownRecords.ids():
+		for household: Dictionary in TownRecords.read(plot.town).get("households", []):
+			if household.id == plot.household:
+				return _how_kept(household.get("means", ""))
+	return -1.0
+
+
+## A number, or the means of who keeps it so.
+static func _how_kept(of: Variant) -> float:
+	return HouseHand.KEPT.get(of, -1.0) if of is String else float(of)
 
 
 ## Metres from one end to the other of what it says of its ground and its edge.
@@ -169,6 +189,7 @@ func check(plot: Dictionary) -> void:
 		problems.append("there is no such plot")
 		return
 	_known("plot", plot, "the plot")
+	_check_kept(plot, "the plot")
 	if not plot.has("household"):
 		problems.append("the plot has no household")
 	if plot.has("land"):
@@ -222,6 +243,7 @@ func check(plot: Dictionary) -> void:
 
 func _check_thing(thing: Dictionary) -> void:
 	_known("thing", thing, "the thing '%s'" % thing.get("thing", ""))
+	_check_kept(thing, "the thing '%s'" % thing.get("thing", ""))
 	if not PlotEdges.THINGS.has(thing.get("thing", "")):
 		problems.append("there is no thing '%s'" % thing.get("thing", ""))
 	for one: Dictionary in thing.get("groups", []):
@@ -231,6 +253,11 @@ func _check_thing(thing: Dictionary) -> void:
 	if thing.has("grows"):
 		_known("grows", thing.grows, "what grows in '%s'" % thing.get("thing", ""))
 		_is_plant(thing.grows.get("plant", ""))
+
+
+func _check_kept(one: Dictionary, called: String) -> void:
+	if one.has("kept") and not (one.kept is String and HouseHand.KEPT.has(one.kept) or (one.kept is float or one.kept is int) and one.kept >= 0.0 and one.kept <= 1.0):
+		problems.append("%s can't be kept '%s': 0 to 1, or as by who is %s" % [called, one.kept, ", ".join(HouseHand.KEPT.keys())])
 
 
 func _known(what: String, one: Dictionary, called: String) -> void:
@@ -281,6 +308,7 @@ func _new_stuff() -> PlotEdges:
 	var stuff := PlotEdges.new(hash([_plot.household, _count]), float(_plot.get("age", 0.45)))
 	stuff.ground = _ground
 	stuff.tidy = _tidy
+	stuff.kept = _kept
 	return stuff
 
 
@@ -657,6 +685,8 @@ func _put_groups(thing: Dictionary) -> void:
 
 func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := Transform3D.IDENTITY, is_borne := false) -> void:
 	var stuff := _new_stuff()
+	if thing.has("kept"):
+		stuff.kept = _how_kept(thing.kept)
 	if thing.thing == "lantern_post" and not is_borne and _water > float(_ground.call(at)):
 		# It stands in the bed beside a deck, and is so high over that, or over the water (#545).
 		how = how.merged({"high": float(how.get("high", 2.1)) + _over_water(at) - float(_ground.call(at))}, true)
@@ -720,7 +750,8 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		var count := int(grows.get("count", 3))
 		for i in count:
 			var out := Vector2.from_angle(i * 2.39996 + _rng.randf()) * float(grows.get("wide", 0.4)) / 2.0 * sqrt((i + 0.6 * _rng.randf()) / count)
-			_grow(grows.plant, there * Vector3(out.x, float(grows.get("high", 0.35)), out.y), float(grows.get("scale", 1.0)))
+			var place := Vector3(out.x, float(grows.get("high", 0.35)), out.y)
+			_grow(grows.plant, there * stuff.carries(place) * place, float(grows.get("scale", 1.0)))
 	var goes_on := [_count, _rng.state]
 	for one: Dictionary in thing.get("bears", []):
 		_throw(one)
@@ -729,7 +760,8 @@ func _put(thing: Dictionary, how: Dictionary, at: Vector2, faces: float, on := T
 		for i in count:
 			if i > 0:
 				step += _uneven(_at(one.row.step))
-			_put(one, _how(one, i, count), _at(one.at) + step, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there, true)
+			var stands_at := _at(one.at) + step
+			_put(one, _how(one, i, count), stands_at, deg_to_rad(float(one.get("faces", 0.0))) + _askew(6.0), there * stuff.carries(Vector3(stands_at.x, one.get("up", 0.0), stands_at.y)), true)
 	if not _is_in_order:
 		_count = goes_on[0]
 		_rng.state = goes_on[1]

@@ -36,6 +36,7 @@ about** something is. `tools/plots/plot_hand.gd` makes the line of it:
 - **The file starts from a good shape too.** Give an outline a reason: Brindle's hedge follows a lane that
   went askew, Lightbourne's wall was drawn in where the ground falls away, Tunstall's hoops stop where he has no more of
   them. `_comment` is the place to say so.
+- **What is larger than a person**, such as a shed or a mill, [is a building](buildings.md): it bends as a whole, has a history, and is kept by means.
 - **The check says what is still too neat**: more than 6 m of a fence that is straight, a right angle in an
   outline, four or more of one thing in a line, on a circle or all as far apart.
 
@@ -49,6 +50,7 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 |---|---|
 | `household`, `town` | Whose it is. `house`: which house it is measured with, when that is another, or `none` for a place without one, such as [the museum](#the-museum). |
 | `age`, `tidy` | How weathered everything is, and how orderly, 0 to 1. |
+| `kept` | How well [what is large](buildings.md#how-a-large-structure-bends) on it is kept, 0 to 1 or one of the `means`; without it by those of the household. A thing can have its own. |
 | `paint` | The colour of what is painted; without it that of the shutters. |
 | `land` | What is theirs, `around` which its outline goes, for a plot that is not fenced all round: see [when there is a fence](#when-there-is-a-fence). |
 | `edge` | What stands round it, in pieces: see [the edge](#the-edge). |
