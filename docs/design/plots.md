@@ -98,7 +98,7 @@ Asked for by the owner on 2026-12-31 (#547): "there is a lot of fences here".
 
 | Whose | What stands there still, and why |
 |---|---|
-| Maddock | Rails on the side of the stable, for the horses. Boards between the onions and the cart that turns: Ifor is afraid of horses. The rest he burned in the oven. |
+| Maddock | Rails on the side of the stable, for the horses. Boards between the onions and the cart that turns: Nesta is afraid of horses. The rest she burned in the oven. |
 | Lightbourne | The wall, as far as one sees it from the road. Behind the house there is lavender, and the hedge of the field. |
 | Merrydew | The low wall on the side of the road and the green, for the geese. At one end it is only a row of stones: they got no farther. |
 | Fairweather | Pickets round the yard of the geese, from one corner of the house to the other, and along the road, for a guest needs a gate. |
