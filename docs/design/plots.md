@@ -79,6 +79,7 @@ A line with openings. Each kind is in `KINDS` in `tools/plots/plot_edges.gd`:
   `rails` can be `chewed`, where horses have stood and waited, and of `pickets` one board can hang on a single nail, so many metres along (`aside`), for who doesn't use the gate.
 - **Of what was there** (#571): `bales` of straw, which stand otherwise each week, and hurdles that are `leaning`, each on the last one.
 - **By who works with what is heavy, or has nothing** (#579): `trunks`, as thick as a leg, on forks, which horses can rub against; and a `string` with `rags` on it.
+- **By the brook and at the track** (#570): `ribs` of something large, a pair to a place along a pole, with `flowers` when roses grow in them; and `limed` stones along a path, which keep nothing in. `railings` can have a `paint` of their own.
 - **Along a course** (#506): `race_rail`, a white rail on posts that was mended often, with whatever was there. `moved` says how many metres aside it stood before, as often as it was moved: there are the holes, filled.
 
 It follows the ground, step by step, and goes into it.
@@ -129,11 +130,11 @@ and what may be said in `how` is written above the function of that thing.
   metres, as there was room. `row` (a `count`, a `step` apart) is for what stands on a shelf or was put side by side for a reason. `with` is a list of what differs from one to the next, `from` and `to` what changes from the first to the
   last.
 - **Washing** is a list of what hangs there, `"hangs": ["sheet", "shirt:0.6", "stocking"]`, with the size after it: that of
-  the people who live there.
+  the people who live there. From 2.6 m `high` on it can hang over a lane, and then only its two posts take land. What hangs there has to end over the head of who goes under it, so no sheets (#570).
 - **On each other**: `bears` is what stands on or in a thing, or under its roof; `grows` is a plant in a tub.
 - **What leans has something behind it** (#545): a wheel, a ladder or a broom stands against a wall, and `check_plots.gd` says when there is nothing within 0.2 m. A `broom` or a `rake` can also lie in the grass (`"leans": false`).
 - **Soot is a stain** (#545): `PlotStuff.stain()` colours the corners of what is there, so that it fades out. Nothing black is laid on top.
-- **A pond's water ends under its mud** (#545), which goes round all of it; one that is much longer than wide bends, as the groove of the Wadlows' keel.
+- **A pond's water ends under its mud** (#545), which goes round all of it; one that is much longer than wide bends, as the groove of the Wadlows' keel. One that is a bay of a brook (`brook`) lies in its bank, and only the half on this side is land of the plot (#570).
 - **What is open has an inside** (#544): the staves or the weave down to its floor, or to what is in it, and what lies loose in it lies on more of the same. Between two staves or rods it is dark, by a skin (`plot/dark`) that stays within them.
   The shader of that skin is one for plants, which moves a place in the wind by its second UV: `PlotBuilder` sets that to 0 for whatever is dark.
 - **Not twice the same**: each is made anew, with its own warp, wear and boards. So the same bench in two
@@ -270,6 +271,19 @@ Who lives there, at the brook and over it (#579) is as poor, each in another way
 - **Who gleans**: `ear_bundles`, a `hand_mill` and a `cat_stool`, each small, and each in its place.
 - **Who catches rats**: a `tail_line` with tails in tens, `traps` that are mended and not set, and a `drainpipe` that goes into the ground here and comes out there.
 - **Who has the last farm**: `named_cans` for who can't pay, a `numbered_cart` from when the farms had a number, and `pomace` by the press.
+
+### By the brook and at the track
+
+The last six households of Goldthorpe (#570). Their things are in `tools/plots/plot_brook.gd`.
+
+- **Who makes a horse look better**: two bay trees at the door (`bay_tub`), of which one is a board. A `dye_trough` behind the house, a `ramp` of which one end is higher, so that a limp goes away on it, and a `tooth_board` with what a horse of each age should have in its mouth.
+- **Who carts**: `nosebag_hooks`, `walnut_shells`, `stood_slates`, a `sent_crate` that went to two towns and came back from both, and one `sunflower`. Everything stands so that one can be gone in ten minutes.
+- **Who washes**: eleven lines of `washing` that hang in the order in which Marjorie reads them, two of them over the lane. There are `wash_stones` at a bay in the brook, one for each of four, and baskets that hold `stockings`, no two of them alike.
+- **Who keeps the course**: a `lime_tub`, a `course_roller`, `six_rails` of six kinds of wood, a `sacked_bell`, and `lost_shoes` in a row. All that stands still has been limed.
+- **Who had a carriage**: a `folding_step`, `mended_boots` from a fairy, a `polished_bucket`, and a `slip_row` of slips that didn't win.
+- **Who takes away what is dead**: `wall_rose`s and a `bath_pot`, a `hide_frame`, `named_shoes` with the name of each horse, a `cloth_cart` and `hollyhocks`. Their path is wider than it has to be, and nobody has said so to them.
+
+What breathes isn't there yet: the hen and the geese come with the animals.
 
 ## Over the water
 
@@ -411,7 +425,7 @@ The Headland of Goldthorpe (#506), `data/plots/goldthorpe_headland.json`: a plot
 - **One can run it.** The gnome's clock has its line across the course before the stand, and seven ears along it. A lap is about 430 m, more than a minute for who runs.
 - **The course** is a strip of `sand` in the grass, which is ragged where they cut the bends, with a white rail on the inside and, where people stand, on the outside. In the far bend the rail has been `moved` twice.
 - **The stand** (`race_stand`) is three pieces that don't stand in one line: six benches, the box of the Hall with its own stair, carpet and seven chairs, and five benches that somebody else built. One can go up into all of it. Under the lowest bench is the place of the children of the Row.
-  The pillar of the box's roof stands before the seats of everybody else. From the box one sees all of the course, but for what the clock hides, and for that one takes another chair.
+  The pillar of the box's roof stands before the seats of everybody else. From the box one sees all of the course, but for what the clock hides, and for that one takes another chair, and some 14 m of the far side behind the Palings' house (#570), where a horse is gone for about a second.
 - **The rest of a race day**: a bell with a wire (`finish_bell`), a post (`finish_post`), the board with the odds (`odds_board`, which has the last race in the wet on its front and the dry one on its back), ten stalls (`race_stalls`), the ring, and the crate where the bookmaker's booth stands on the day.
 - **What one can find**: brown hands on the wall of a stall, walnut shells, a pipe to the inside of the last bend, the greener grass on the inside, and the holes of the rail.
 - **A plot as large as this is drawn in squares** of 48 m, and its rails in lengths of at most 24, so what is behind one or far away isn't drawn. Its skin of ground has coarser cells than that of a garden. The plot tool does both by itself.
@@ -441,6 +455,8 @@ The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the str
 
 The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms
 by night (the same laptop, 2027-01-01, from the line, the clock and the far side, with and without the plot, on its own field). That is with 210 to 230 more draws, as each of its moving parts is one or more by itself; what lies close before it, such as the plates, casts no shadow for that reason.
+
+The six plots by the brook and at the track (#570) have 8,000 to 202,000 triangles, and aren't measured yet either.
 
 The race track has 234,000 triangles, most of them in the rail, the stand and the ground with its sand. What it costs isn't measured yet: that is for when the town is whole (#505).
 

@@ -56,6 +56,10 @@ const THINGS := {
 	# At a race track (plot_clock.gd).
 	"lap_clock": "up", "lap_post": "up", "lap_line": "lies",
 	"race_stand": "spans", "race_stalls": "spans", "finish_bell": "up", "finish_post": "up", "odds_board": "up", "ferret_pipe": "lies",
+	# What those have who live at the brook and at that track, and the far house (plot_brook.gd).
+	"bay_tub": "up", "dye_trough": "up", "ramp": "up", "tooth_board": "up", "walnut_shells": "lies", "nosebag_hooks": "wall", "sent_crate": "lies", "sunflower": "up", "wash_stones": "lies",
+	"lime_tub": "lies", "course_roller": "lies", "six_rails": "lies", "sacked_bell": "lies", "lost_shoes": "lies", "folding_step": "lies", "mended_boots": "lies", "polished_bucket": "lies", "slip_row": "lies",
+	"wall_rose": "wall", "bath_pot": "up", "hide_frame": "up", "named_shoes": "wall", "cloth_cart": "lies", "hollyhocks": "up", "stood_slates": "lies",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {
@@ -65,6 +69,7 @@ const WASH := {
 	"apron": {"wide": 0.58, "down": 0.68, "colors": ["#cfc7b2", "#7a8794", "#b59a6a"]}, "cloth": {"wide": 0.42, "down": 0.42, "colors": ["#d9d2be", "#b8563f", "#c9b98a", "#8fa0a8"]},
 	"towel": {"wide": 0.44, "down": 0.86, "colors": ["#d6ceb8", "#c2b490"]}, "pillow": {"wide": 0.5, "down": 0.68, "colors": ["#e2ddcd", "#d6cfba"]}, "veil": {"wide": 0.56, "down": 0.74, "colors": ["#c7c9bd", "#bfc2b4"]},
 	"coat": {"wide": 0.5, "down": 1.28, "colors": ["#453b31", "#4e3d2c", "#45443a", "#5e4636", "#47413c"]},
+	"collar": {"wide": 0.3, "down": 0.11, "colors": ["#e6e2d8", "#dedac9"]}, "tablecloth": {"wide": 1.15, "down": 1.05, "over": true, "colors": ["#ddd6c2", "#d9cfae", "#e0dccf"]},
 }
 const WAX := Color(0.86, 0.63, 0.24)
 const WAX_PALE := Color(0.93, 0.86, 0.66)
@@ -75,6 +80,7 @@ const SAND := Color(0.72, 0.6, 0.41)
 const CHALK := Color(0.88, 0.88, 0.84)
 const PAPER := Color(0.85, 0.79, 0.62)
 const COPPER := Color(0.68, 0.36, 0.2)
+const WHITEWASH := Color(0.84, 0.83, 0.77)
 const GLASS := Color(0.17, 0.27, 0.1)
 const EGG := Color(0.86, 0.74, 0.58)
 const APPLE := Color(0.62, 0.2, 0.1)
@@ -450,7 +456,18 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			bed.call(PAPER.darkened(0.45))
 		"walnut":
 			tint(WALNUT, func() -> void: _disc(SHINY, below, radius, UP))
+		"stockings":
+			bed.call(Color(0.2, 0.18, 0.16))
 	match what:
+		"lime":
+			tint(WHITEWASH, func() -> void: _disc(SHINY, middle, radius, UP), 0.0)
+		"stockings":
+			# One of each, and no two that belong together (#570).
+			for i in ceili(radius * 62.0):
+				var at := middle + Vector3(off(radius * 0.68), rng.randf_range(-0.02, 0.05), off(radius * 0.68))
+				var turn := rng.randf() * TAU
+				var way := Vector3(cos(turn), 0, sin(turn)) * 0.11
+				tint([Color(0.66, 0.62, 0.52), Color(0.25, 0.27, 0.33), Color(0.42, 0.2, 0.17), Color(0.5, 0.45, 0.37), Color(0.3, 0.33, 0.24)][i % 5], func() -> void: pole(MATTE, PackedVector3Array([at - way, at + UP * 0.025, at + way * 0.8, at + way * 0.8 + Vector3(-way.z, -0.01, way.x) * 0.7]), [0.026, 0.034], 6))
 		"water":
 			_disc(WATER, middle, radius, UP)
 		"sand", "daub", "honey", "wax":
@@ -2070,11 +2087,11 @@ func _scarecrow_hat(_how: Dictionary) -> void:
 # -- On a line, and on a wall -----------------------------------------------------------------
 
 ## A line between two posts, "long" metres, with what "hangs" on it: a list of pieces, each one of [constant WASH], or with its size after it, as "shirt:0.6" for that of a child. It is what the people of that house wear and
-## sleep in, hung up by whoever did it with the pegs that there were. "size": of all of it; that of fairies is 0.3.
+## sleep in, hung up by whoever did it with the pegs that there were. "high" when one goes under it with a cart. "size": of all of it; that of fairies is 0.3.
 func _washing(how: Dictionary) -> void:
 	var size: float = how.get("size", 1.0)
 	var long: float = how.get("long", 4.2)
-	var high := 1.95 * size
+	var high: float = how.get("high", 1.95) * size
 	for x: float in [-1.0, 1.0]:
 		stick(Vector3(x * long / 2.0, -0.45, 0), Vector3(x * (long / 2.0 - rng.randf_range(0.0, 0.16) * size), high + rng.randf_range(0.03, 0.2) * size, off(0.07) * size), maxf(0.045 * size, 0.011), maxf(0.036 * size, 0.009), BARK, 6, 2.2)
 		if size > 0.6:

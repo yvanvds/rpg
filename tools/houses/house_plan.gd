@@ -66,9 +66,12 @@ const FIREPLACE := Vector3(1.3, 1.2, 0.62)
 const HEARTHS: Dictionary[String, Vector2] = {
 	"beam": Vector2(1.3, 1.2), "plastered": Vector2(1.25, 1.15), "hood": Vector2(1.45, 1.25), "clay": Vector2(1.0, 0.95), "inglenook": Vector2(1.56, 1.5), "arch": Vector2(1.3, 1.22),
 	"dressed": Vector2(1.15, 1.1), "blocks": Vector2(1.4, 1.2), "slabs": Vector2(1.2, 1.15), "skep": Vector2(1.1, 1.1), "cobbles": Vector2(1.1, 1.1),
+	"stove": Vector2(1.1, 1.1), "copper": Vector2(1.2, 1.1),
 }
 ## Those with a smooth front. Their fires burn deeper in: light along such a wall would show every grain of it.
 const SMOOTH: Array[String] = ["plastered", "clay", "inglenook", "arch", "dressed", "slabs", "skep"]
+## Chimneys that don't go up through the roof: that of a hearth on the back of another one, into which it draws, and the pipe of a stove (#570).
+const NO_STACK: Array[String] = ["shared", "pipe"]
 const STAIR_SIDES: Array[String] = ["boards", "plaster", "panels", "stones"]
 const RAILS: Array[String] = ["sticks", "turned", "sawn", "bars", "rope"]
 const STAIR_STEPS: Array[String] = ["boards", "solid", "stone", "painted"]
@@ -922,6 +925,7 @@ func _add_hearth(one: Room, side: String, rect: Rect2) -> void:
 	hearth.side = side
 	hearth.rect = rect
 	hearth.style = how(one.id, "chimney", "")
+	hearth.has_stack = not hearth.style in NO_STACK
 	hearth.kind = _one_of("hearth", one.id, HEARTHS.keys())
 	hearths.append(hearth)
 	one.hearth = hearth
@@ -975,7 +979,8 @@ func _add_bay(step: Dictionary, index: int) -> void:
 		block.rect = block.rect.merge(one.rect)
 	for i in laid.size():
 		if data[i].get("hearth", false):
-			_add_hearth_at(laid[i], step.side)
+			# On the far side, or on the back of the one in the house (#570).
+			_add_hearth_at(laid[i], how(data[i].id, "hearth_at", step.side))
 	# What the floor that came later has over it.
 	for over_it in rooms:
 		if over_it.floor_number == 1 and over_it.block == block:
@@ -1195,7 +1200,7 @@ func _settle_roofs() -> void:
 				block.ridge = "z" if parent.ridge == "x" else "x"
 			else:
 				block.ridge = "z" if along_x else "x"
-		block.is_hull = builder(block).roof == "hull"
+		block.is_hull = builder(block).roof in HouseStuff.BENT
 		if block.parent == null:
 			block.ridge = how(block.id, "ridge", block.ridge)
 		var ends: Dictionary = how(block.id, "ends", {})
@@ -1231,7 +1236,7 @@ func _raise_roofs() -> void:
 			block.plate = top + block.knee
 			if block.floors == 1 or block.host != null:
 				block.collar = block.plate + 0.9
-		if builder(block).roof == "hull":
+		if block.is_hull:
 			# Its ribs are the ceiling, nearly up to the keel.
 			block.collar = block.plate + block.pitch * _wide(block) / 2.0 * 0.92
 		if low_collar > 0.0:

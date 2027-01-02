@@ -1,0 +1,44 @@
+{
+	"_comment": "The Far House: broad, well limed, and by itself (#570; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/hindmarsh.scn from it.",
+	"town": "goldthorpe",
+	"household": "hindmarsh",
+	"seed": 6075,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 1.0,
+			"lime": "limewash",
+			"hearth": "arch",
+			"hearth_side": "left",
+			"shoes": 1,
+			"stair_side": "panels",
+			"stair_rail": "sawn",
+			"stair_steps": "painted"
+		},
+		"kitchen": {
+			"deep": 7.0,
+			"long": 7.6,
+			"pitch": 1.05,
+			"walls": 2.6,
+			"chimney": "wide",
+			"ends": {
+				"left": "half_hip"
+			}
+		},
+		"boiling_house": {
+			"deep": 8.2,
+			"long": 5.4,
+			"chimney": "very_tall"
+		},
+		"hide_store": {},
+		"parlour": {
+			"long": 4.8,
+			"chimney": "narrow"
+		},
+		"horn_shop": {
+			"deep": 3.2,
+			"long": 4.6,
+			"combs": 7
+		}
+	}
+}

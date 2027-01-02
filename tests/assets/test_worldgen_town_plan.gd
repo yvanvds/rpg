@@ -289,6 +289,43 @@ func test_a_plot_lies_on_the_free_land_that_it_names() -> void:
 	assert_eq(built[0], 0, built[1])
 
 
+## Who lives on free land (#570) says so as a plot does, and then may be farther out than the land of the settlement goes.
+func test_a_house_stands_on_the_free_land_that_it_names() -> void:
+	if not _has_world():
+		return
+	_write("forests.json", {"kinds": {}})
+	var town := _hamlet()
+	var at: Array = town.houses[0].at
+	town.free = [{"id": "headland", "around": [[at[0] - 21, at[1] - 22], [at[0] + 22, at[1] - 20], [at[0] + 20, at[1] + 18], [at[0] - 22, at[1] + 19]]}]
+	assert_string_contains(_build_town(town)[1], "the land of headland and that of hobday")
+	town.houses[0].on = "meadow"
+	assert_string_contains(_build_town(town)[1], "\"on\" is the id of a piece of \"free\" land")
+	town.houses[0].on = "headland"
+	var built := _build_town(town)
+	assert_eq(built[0], 0, built[1])
+
+
+## Washing that hangs over a lane (#570) takes only the land of its two posts, and of a pond in a brook only this side is the plot's.
+func test_washing_hangs_over_a_lane_and_half_a_pond_is_the_brooks() -> void:
+	if not _has_world():
+		return
+	# How far from the middle of the thing its land goes: to the sides, to the back and to the front.
+	var code := """import json, sys; sys.path.insert(0, sys.argv[1]); import town_plan
+import numpy as np
+parts = list(town_plan._shapes('things', json.loads(sys.argv[3].replace(chr(39), chr(34)))))
+line = np.concatenate([part[0] for part in parts])
+print(json.dumps({'parts': len(parts), 'round': max(part[1] for part in parts), 'x': float(np.abs(line[:, 0]).max()), 'back': float(line[:, 1].min()), 'front': float(line[:, 1].max())}))"""
+	var of := func(thing: Dictionary) -> Dictionary: return _ask(code, [JSON.stringify(thing).replace('"', "'")])
+	var low: Dictionary = of.call({"thing": "washing", "at": [0, 0], "how": {"long": 7.0}})
+	assert_gt(low.round, 3.0)
+	var high: Dictionary = of.call({"thing": "washing", "at": [0, 0], "how": {"long": 7.0, "high": 3.4}})
+	assert_eq([int(high.parts), high.x], [2, 3.5])
+	assert_lt(high.round, 0.5)
+	var pond: Dictionary = of.call({"thing": "pond", "at": [0, 0], "how": {"wide": 5.0, "deep": 3.0, "brook": true}})
+	assert_almost_eq(float(pond.back), 0.0, 0.01)
+	assert_gt(pond.front, 1.4)
+
+
 ## Over a lake (#500) a house stands on its piles, and nothing is dug; the planks of the town are one piece, with what stands on them, and one is on them when one is over them.
 func test_a_town_can_stand_over_a_lake() -> void:
 	if not _has_world():

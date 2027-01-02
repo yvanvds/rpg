@@ -58,14 +58,16 @@ def read_settings(folder=SETTINGS, layout=None):
         town_plan.check(name, about)
         for one in houses:
             what = f"{name}: {one.get('house', 'a house without a name') if isinstance(one, dict) else one}"
-            if not isinstance(one, dict) or set(one) - {"id", "over", "sunk"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
-                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", be \"over\" the water or \"sunk\" into the land, and nothing else")
+            if not isinstance(one, dict) or set(one) - {"id", "over", "sunk", "on"} != {"house", "at", "faces"} or not re.fullmatch(r"[a-z0-9_]+", str(one["house"])):
+                raise SettingsError(f"{what} needs \"house\", \"at\" and \"faces\", and can have an \"id\", be \"over\" the water, \"sunk\" into the land or \"on\" a piece of \"free\" land, and nothing else")
             if not (isinstance(one["at"], list) and len(one["at"]) == 2 and all(isinstance(v, (int, float)) for v in [*one["at"], one["faces"]])):
                 raise SettingsError(f"{what}: \"at\" is x and z, and \"faces\" the degrees from north over east that its front looks")
             if "over" in one and not (isinstance(one["over"], (int, float)) and 0.2 <= one["over"] <= 4.0):
                 raise SettingsError(f"{what}: \"over\" is how many metres it stands over its lake, on piles: 0.2 to 4")
             if "sunk" in one and ("over" in one or not (isinstance(one["sunk"], (int, float)) and SUNK[0] <= one["sunk"] <= SUNK[1])):
                 raise SettingsError(f"{what}: \"sunk\" is how many metres it lies lower than it would stand, on land: {SUNK[0]} to {SUNK[1]}")
+            if "on" in one and one["on"] not in [free.get("id") for free in about.get("free", [])]:
+                raise SettingsError(f"{what}: \"on\" is the id of a piece of \"free\" land of this town, on which its plot lies")
             one["id"] = one.get("id", one["house"])
             if one["id"] in known:
                 raise SettingsError(f"{what}: there are two {one['id']}; a house that stands twice needs an \"id\" of its own")
@@ -108,7 +110,9 @@ def lake_of(world, plan):
 
 
 def is_of(one, settlement, plan):
-    """Whether the house [one] stands where a house of the [settlement] of the layout can, which has that [plan] (None when it is not laid out)."""
+    """Whether the house [one] stands where a house of the [settlement] of the layout can, which has that [plan] (None when it is not laid out). What is "on" land that the town keeps free is where the town goes on."""
+    if "on" in one:
+        return True
     if np.hypot(*(np.array(one["at"]) - settlement["at"])) <= settlement.get("radius", 100.0) + (OVER_THE_WATER if "over" in one else 0.0):
         return True
     return plan is not None and min(float(np.hypot(*(street["line"][:, :2] - one["at"]).T).min()) for street in plan.streets) <= FROM_STREET

@@ -86,7 +86,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 
 | In the file | What it is |
 |---|---|
-| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). One that is `sunk` stands so many metres deeper than its land, in a level place that `build_towns.py` digs for it, as the Fitchews' in the bank of the brook (#579); the earth round its walls is part of [the house](houses.md#what-makes-a-house-its-own) (`banked`). |
+| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). One that is `sunk` stands so many metres deeper than its land, in a level place that `build_towns.py` digs for it, as the Fitchews' in the bank of the brook (#579); the earth round its walls is part of [the house](houses.md#what-makes-a-house-its-own) (`banked`). One that is `on` a piece of `free` land, by its `id`, stands on land that was kept for it, as the two at the track do (#570). |
 | `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. `on`: the `id` of the `free` land that was kept for it; on any other it is refused. |
 | `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
@@ -148,10 +148,17 @@ New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell 
 
 **A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
 
-**Built so far** are the plan with all its streets, the Pound, and the houses of 29 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
+**Built so far** is all of it: the plan with its streets, the Pound, and the houses of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
 the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. And the trades of the east road (#569): the Felloes, who make wheels, beside the smithy, as they share the pit where the iron goes on;
 the Drenches, who doctor horses, and the Deepmortars, who build, farther out on it; and behind the square the Quennells with the school and the Fidgewheels with their clocks. And the near half of the Row (#571): the Maltbys' alehouse, the Swathes, the Sparrows, the Yelms and the Tillotsons. And its far end (#579): the Coulters with the plough stable, the Mudges and Philomena Gleed; on the low path along the brook the Fitchews' hole, and over the brook Hawtrey's farm.
-The streets of the other six are there, and where they end the wheat still comes up to them. Those come with #570 (by the brook and at the track), where it says for each where it can stand.
+And the last six (#570), who live by the brook and at the track.
+
+**By the brook** (#570) live who need its water or its distance:
+
+- **The Pickersgills** have the corner where the lane to the brook begins, so that who comes by sees the front and not the rest.
+- **The Whipples** are across from them, a little lower, with the open side of the shelter to the lane.
+- **The Suddabys** have the last house before the water, and two of their lines hang over the lane, higher than a cart.
+- **The Hindmarshes** have a path of their own towards the sea, nearly 200 m from the next house. It is wider than it needs to be, and the wheat stands all round them.
 
 **The Row** (#571, #579) is poor by how it is built and kept, and by nothing that says so:
 
@@ -166,7 +173,7 @@ The streets of the other six are there, and where they end the wheat still comes
 
 **Hawtrey's** (#579) shows what was there before the wheat: a house, a cowshed and a barn under one roof, with a hedge all round, the last of it. Nothing of it was made for the Hall, and it has the yellow of the good houses on the side that one sees from the road, and not on the other two.
 
-**The Headland** has [the race track](plots.md#the-race-track) (#506), on the land that was kept `free` for it, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Who lives by the track still has to come (#570), and that land is free: inside the wide bend, and behind the stand.
+**The Headland** has [the race track](plots.md#the-race-track) (#506), on the land that was kept `free` for it, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Two households live at it (#570): the Palings inside the wide bend, in a small white house, which is turned so that it hides as little as it can of the course from the Hall's box; and Threlfall behind the stand, where one can't see the finish. Each has the land that was kept for it, and the rest of the Headland is free.
 
 ### Grazing land
 

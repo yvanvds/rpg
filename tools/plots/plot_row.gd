@@ -5,7 +5,6 @@ extends "res://tools/plots/plot_trades.gd"
 
 const EARS := Color(0.78, 0.6, 0.26)
 const CHAFF := Color(0.83, 0.72, 0.47)
-const WHITEWASH := Color(0.84, 0.83, 0.77)
 
 
 # -- An alehouse of what there was -----------------------------------------------------------

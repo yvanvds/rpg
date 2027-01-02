@@ -1,0 +1,57 @@
+{
+	"_comment": "Halfway (#570). Everything in it stands so that one can be gone in ten minutes, and was left where it came down at four in the morning.",
+	"household": "whipple",
+	"town": "goldthorpe",
+	"age": 0.65,
+	"tidy": 0.05,
+	"paint": "#3f5a3a",
+	"land": {"around": [[-7.9, 8.6], [-3.4, 12.0], [3.2, 12.6], [10.2, 10.0], [14.7, 9.4], [16.6, 4.1], [16.1, -3.6], [12.9, -7.9], [5.1, -10.6], [-3.6, -10.4], [-7.4, -6.9], [-7.9, 0.6]], "grass": 0.8},
+	"paths": [
+		{"of": "worn", "line": [[6.0, 15.6], [5.9, 11.4], [6.8, 7.6], [7.1, 3.7]], "wide": 2.9, "ruts": true, "much": 1.0},
+		{"of": "worn", "line": [[5.4, 10.4], [1.9, 7.2], [0.3, 5.2], [0.15, 2.9]], "wide": 1.1},
+		{"of": "worn", "line": [[9.2, 12.6], [11.9, 8.2], [14.0, 4.1], [14.2, 0.5]], "wide": 2.2, "ruts": true}
+	],
+	"ground": [
+		{"_comment": "Where two carts have turned for eleven years, and never in the same way.", "of": "worn", "at": [7.9, 7.5], "size": [13.8, 6.8], "turn": -8, "round": true, "wild": 1.5, "soft": 1.4, "much": 0.95},
+		{"of": "mud", "at": [3.7, 6.6], "size": [3.0, 2.0], "turn": 24, "round": true, "wild": 0.8, "soft": 0.8, "much": 0.8},
+		{"of": "straw", "at": [12.7, 1.6], "size": [2.6, 4.4], "turn": 6, "round": true, "wild": 0.9, "soft": 0.9, "much": 0.6}
+	],
+	"edge": [
+		{"_comment": "On two sides. This is one,", "kind": "rails", "rails": 2, "chewed": true, "line": [[-5.0, 10.3], [-6.6, 6.9], [-7.3, 2.6], [-6.9, -2.7], [-6.3, -7.2]]},
+		{"_comment": "and this is the other, for the wind.", "kind": "hawthorn", "high": 1.6, "thick": 1.2, "line": [[-6.3, -7.2], [-2.9, -9.5], [2.3, -9.9], [6.9, -8.7], [11.6, -6.9]]}
+	],
+	"things": [
+		{"_comment": "Long, as they come home late and from either side.", "thing": "lantern_post", "at": [3.3, 9.2], "faces": 160, "how": {"high": 3.9}},
+		{"_comment": "The one for short ways. The other is in the shelter when it isn't on the road.", "thing": "cart", "at": [14.3, 3.0], "faces": -164},
+		{"_comment": "The third, which is what the other two are mended with.", "thing": "cart", "at": [-4.0, 7.4], "faces": 128},
+		{"_comment": "Four horses, and one of them eats on the way.", "thing": "nosebag_hooks", "at": [9.85, 3.72], "faces": 0, "up": 1.75, "how": {"count": 3}},
+		{"_comment": "Somebody's. He will be back for them.", "thing": "stood_slates", "at": [11.9, 6.4], "faces": 68, "how": {"count": 24}},
+		{"thing": "label", "at": [11.5, 7.5], "faces": 40, "how": {"text": "NOT OURS"}},
+		{"_comment": "It has been to the sea twice. Salt herring was sent back in it, by mistake.", "thing": "sent_crate", "at": [1.9, 4.25], "faces": -9, "how": {"says": ["SEDGEFORD", "HAZELMOUTH", "HONEYWELL"], "out": 2, "letters": 0.072}},
+		{"_comment": "It fell off a cart. Nobody had time to do anything about it, and now it is the garden.", "thing": "sunflower", "at": [-5.3, 3.4], "faces": 20, "how": {"high": 2.3}},
+		{"thing": "trough", "at": [13.4, -2.6], "faces": 84},
+		{"thing": "tie_rail", "at": [14.9, -0.2], "faces": 82, "how": {"long": 2.6}},
+		{"thing": "dung_heap", "at": [14.2, -6.3], "faces": 10},
+		{"thing": "fork", "at": [12.9, -5.6], "faces": 50},
+		{"thing": "wheel", "at": [11.55, -2.5], "faces": 90},
+		{"thing": "crate", "at": [3.1, 5.3], "faces": 34, "how": {"high": 0.45, "long": 0.8}},
+		{"thing": "barrel", "at": [2.1, -4.2], "faces": 0},
+		{"thing": "bucket", "at": [12.6, -0.7], "faces": 0, "how": {"holds": "water"}},
+		{"_comment": "Wheat, for Hazelmouth. They are early, or late.", "thing": "sacks", "at": [10.2, 5.0], "faces": -10, "how": {"count": 4}},
+		{"thing": "firewood", "at": [-2.5, -6.6], "faces": 178, "how": {"long": 1.5, "high": 0.6}},
+		{"_comment": "A harp. It is a long story, and it isn't finished.", "thing": "covered", "at": [-3.4, 11.0], "faces": 24, "how": {"size": 0.8}}
+	],
+	"patches": [
+		{"plant": "nettle", "at": [-4.9, 2.4], "size": [2.6, 4.6], "gap": 0.34, "strays": 0.5},
+		{"plant": "nettle", "at": [-4.7, -3.7], "size": [2.0, 4.2], "gap": 0.38, "strays": 0.5},
+		{"plant": "nettle", "at": [3.1, -6.9], "size": [5.4, 2.0], "gap": 0.44, "strays": 0.6},
+		{"plant": "thistle", "at": [6.6, -7.4], "size": [2.8, 1.4], "gap": 0.9, "strays": 0.5},
+		{"plant": "wheat", "at": [10.9, 10.2], "size": [1.6, 0.8], "gap": 0.3, "strays": 0.6},
+		{"plant": "poppy", "at": [-5.9, 8.8], "size": [1.5, 1.6], "gap": 0.4, "strays": 0.6}
+	],
+	"trees": [
+		{"tree": "elder", "at": [-4.7, -7.3], "size": 1.0, "turn": 30},
+		{"tree": "hazel_young", "at": [14.6, -6.7], "size": 0.9, "turn": 80}
+	],
+	"stands": {"gate": [6.0, 12.6], "door": [0.3, 4.9], "yard": [7.2, 8.4], "garden": [-2.9, 4.9], "back": [4.9, -5.9], "cart": [6.4, 6.2]}
+}

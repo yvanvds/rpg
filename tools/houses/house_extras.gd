@@ -8,6 +8,7 @@ const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseRoof := preload("res://tools/houses/house_roof.gd")
 const HouseShore := preload("res://tools/houses/house_shore.gd")
+const HouseBrook := preload("res://tools/houses/house_brook.gd")
 const UP := Vector3.UP
 const DORMER_PITCH := 0.95
 ## A step of the stair on the outside: so many up to a floor, and how thick its treads are.
@@ -592,6 +593,8 @@ func _put_on_door(what: String) -> void:
 			"flame":
 				leaf.lathe("inside/brass", at - UP * 0.12 + out * 0.03, [Vector2(0.0, 0.0), Vector2(0.05, 0.03), Vector2(0.062, 0.09), Vector2(0.045, 0.16), Vector2(0.02, 0.23), Vector2(0.0, 0.29)], 10)
 				leaf.box("inside/brass", at + UP * 0.13 + out * 0.012, basis, Vector3(0.09, 0.09, 0.024), HouseSkin.SEEN)
+			"crest":
+				HouseBrook.new(shape).paint_crest(leaf, at - UP * 1.62, how[1], out, opening.wide, opening.high)
 			"skep":
 				for i in 7:
 					var wide := 0.3 * sqrt(maxf(1.0 - pow(i / 7.2, 2.4), 0.05))

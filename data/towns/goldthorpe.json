@@ -834,7 +834,7 @@
 					{"kind": "lean_to", "years_ago": 13, "side": "back", "against": "kitchen", "for": ["jolyon_pickersgill"], "why": "The stable for what hasn't been improved yet. The door is at the back.",
 						"rooms": [{"id": "back_stable", "name": "the back stable", "floor": 0, "use": "animals"}]},
 					{"kind": "bay", "years_ago": 9, "side": "right", "against": "kitchen", "for": ["delphine_pickersgill", "jolyon_pickersgill"], "why": "For Delphine, who had asked what was behind the front door. It was the kitchen. Now it is a parlour with a clock that is the right time twice a day.",
-						"rooms": [{"id": "parlour", "name": "the parlour", "floor": 0, "use": "guests"}, {"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["jolyon_pickersgill", "delphine_pickersgill"]}]},
+						"rooms": [{"id": "parlour", "name": "the parlour", "floor": 0, "use": "guests", "hearth": true}, {"id": "chamber", "name": "the chamber", "floor": 0, "use": "bedroom", "sleeps": ["jolyon_pickersgill", "delphine_pickersgill"]}]},
 					{"kind": "change", "years_ago": 8, "against": "kitchen", "for": ["jolyon_pickersgill", "delphine_pickersgill"], "built_of": {"front": "boards, painted as brick, and a row of windows with painted curtains"}, "why": "The front. The steward was coming to dinner for the first time.", "rooms": []},
 					{"kind": "roof_room", "years_ago": 4, "against": "kitchen", "for": ["cosmo_pickersgill"], "stair": {"kind": "ladder", "from": "kitchen"}, "why": "Cosmo's. He can look out over the top of the front, and say who is coming.",
 						"rooms": [{"id": "cosmos_room", "name": "Cosmo's room", "floor": 1, "use": "bedroom", "sleeps": ["cosmo_pickersgill"]}]}
@@ -921,9 +921,9 @@
 				"called": "The Carriage", "kind": "other", "door": "yellow, with a glass window and somebody else's crest", "chimneys": "an iron pipe, out of the window",
 				"looks": "The body of a fine yellow carriage, sitting on the ground like a hen. Against one side leans what he has nailed together from the boards of the old stand, with the numbers of the seats still on them. He sleeps in 14 to 19.",
 				"history": [
-					{"kind": "first_room", "years_ago": 3, "for": ["lysander_threlfall"], "built_of": {"walls": "ash and leather, and glass on one side"}, "why": "It held six people, and it holds one, lying across. When the wheels went to the wheelwright he asked whether it could be put down with a view.",
+					{"kind": "first_room", "years_ago": 3, "for": ["lysander_threlfall"], "built_of": {"walls": "ash and leather, and glass on one side", "roof": "black leather over hoops"}, "why": "It held six people, and it holds one, lying across. When the wheels went to the wheelwright he asked whether it could be put down with a view.",
 						"rooms": [{"id": "carriage", "name": "the carriage", "floor": 0, "use": "living"}]},
-					{"kind": "lean_to", "years_ago": 2, "side": "back", "against": "carriage", "for": ["lysander_threlfall"], "built_of": {"walls": "boards of the old stand, with numbers"}, "why": "After the first winter. Ezekiel Paling had left some boards lying, and had gone home, and had called over his shoulder that he was not going to count them.",
+					{"kind": "lean_to", "years_ago": 2, "side": "back", "against": "carriage", "for": ["lysander_threlfall"], "built_of": {"walls": "boards of the old stand, with numbers", "roof": "sods of the headland"}, "why": "After the first winter. Ezekiel Paling had left some boards lying, and had gone home, and had called over his shoulder that he was not going to count them.",
 						"rooms": [{"id": "seats", "name": "the room of seats", "floor": 0, "use": "bedroom", "hearth": true, "sleeps": ["lysander_threlfall"]}]}
 				]
 			},

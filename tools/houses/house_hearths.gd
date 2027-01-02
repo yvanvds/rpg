@@ -7,6 +7,7 @@ extends RefCounted
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseStones := preload("res://tools/houses/house_stones.gd")
+const HouseBrook := preload("res://tools/houses/house_brook.gd")
 const UP := Vector3.UP
 ## Of each kind: what its breast is clad with, what is over the fire, the shape of what goes up from there ("" is straight), what lies on it, and whether a pot hangs in it.
 const KINDS := {
@@ -21,6 +22,8 @@ const KINDS := {
 	"slabs": {"breast": "plaster", "over": "slabs", "goes": "hood"},
 	"skep": {"breast": "plaster", "over": "", "goes": "skep"},
 	"cobbles": {"breast": "cobbles", "over": "wedges"},
+	"stove": {"breast": "plaster", "over": ""},
+	"copper": {"breast": "stones", "over": ""},
 }
 const NO_HOLES: Array[Rect2] = []
 ## What one sees in letters that are cut in old, black wood, from which the dirt is rubbed once a year.
@@ -117,6 +120,9 @@ static func _free_of(span: Vector2, tall: Vector2, holes: Array[Rect2]) -> Array
 
 ## A hearth with its fire, up to the ceiling; its chimney is the work of HouseShape.
 func build(hearth: HousePlan.Hearth) -> void:
+	match hearth.kind:
+		"stove": return HouseBrook.new(shape).build_stove(hearth)
+		"copper": return HouseBrook.new(shape).build_copper(hearth, clad)
 	skin.hand = hearth.room.hand
 	var room := hearth.room
 	var rect := hearth.rect

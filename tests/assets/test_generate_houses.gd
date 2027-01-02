@@ -649,7 +649,7 @@ func test_each_kind_of_hearth_stands_on_the_same_floor() -> void:
 		assert_lt(shape.fires[0].origin.distance_to(usual.fires[0].origin), 0.2, "%s: its fire is where it always is" % kind)
 		for name: String in shape.skin.surfaces:
 			assert_true(ResourceLoader.exists("res://assets/houses/%s.tres" % name.trim_suffix("/bars").replace("/", "_")) or name.begins_with("glass"), "%s: %s has a material" % [kind, name])
-	assert_string_contains(HousePlan.of(SMALL, SEED, {"house": {"hearth": "stove"}}).problem, "stove")
+	assert_string_contains(HousePlan.of(SMALL, SEED, {"house": {"hearth": "bonfire"}}).problem, "bonfire")
 
 
 func test_each_kind_of_stair_is_walked_in_the_same_way() -> void:
@@ -1544,3 +1544,82 @@ func test_hutches_stand_beside_the_door_and_not_before_it() -> void:
 	var plan := HousePlan.of(history, SEED, {"pen": {"hutches": 9}})
 	assert_eq(plan.problem, "")
 	assert_eq(HouseShape.new(plan, SEED).hutches, 9)
+
+
+# What the houses by the brook and at the race track brought (#570).
+
+
+## A front of boards before a house is higher than its roof, one goes in under it by the same door, and its ground is painted: no window of it is one of the house.
+func test_a_false_front_is_higher_than_the_house() -> void:
+	var of := func(built: Dictionary) -> HouseShape: return HouseShape.new(HousePlan.of([SMALL[0]] as Array[Dictionary], SEED, {"house": built}), SEED)
+	var plain: HouseShape = of.call({})
+	var fronted: HouseShape = of.call({"false_front": true})
+	assert_eq(fronted.plan.problem, "")
+	var eaves: float = plain.plan.blocks[0].plate
+	assert_gt(_top_of(fronted, "outside/gold"), eaves + 2.0)
+	assert_false(plain.skin.surfaces.has("outside/gold"))
+	assert_eq(fronted.doors.size(), plain.doors.size())
+	assert_eq(fronted.plan.front_door.at, plain.plan.front_door.at)
+
+
+## Who lives in a carriage has walls of ash and leather and a roof over hoops, and steps down from it.
+func test_a_carriage_is_a_room() -> void:
+	var coach := SMALL[0].duplicate(true)
+	coach.built_of = {"walls": "ash and leather", "roof": "black leather over hoops"}
+	coach.rooms[0].hearth = false
+	var history: Array[Dictionary] = [coach]
+	var plan := HousePlan.of(history, SEED, {"room": {"deep": 3.0, "long": 4.2, "pitch": 0.5, "on_door": "crest"}})
+	assert_eq(plan.problem, "")
+	var shape := HouseShape.new(plan, SEED)
+	assert_true(plan.blocks[0].is_hull, "it has no ridge")
+	assert_eq([shape.skin.surfaces.has("outside/gold"), shape.skin.surfaces.has("outside/thatch")], [true, false])
+	for name: String in shape.skin.surfaces:
+		assert_true(ResourceLoader.exists("res://assets/houses/%s.tres" % name.trim_suffix("/bars").replace("/", "_")) or name.begins_with("glass"), "%s has a material" % name)
+
+
+## The pipe of a stove goes out through the wall and up past the roof, and smokes there; nothing of stone goes through the roof.
+func test_the_pipe_of_a_stove_goes_up_beside_the_house() -> void:
+	var usual := _shape(SMALL)
+	var shape := HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"hearth": "stove", "chimney": "pipe"}}), SEED)
+	assert_eq(shape.plan.problem, "")
+	assert_eq([shape.smokes.size(), shape.fires.size()], [1, 1])
+	assert_false(shape.plan.hearths[0].has_stack)
+	assert_almost_eq(shape.smokes[0].y, _top_of(shape, "outside/iron"), 0.3)
+	var outer: Rect2 = shape.plan.blocks[0].outer()
+	assert_false(outer.has_point(Vector2(shape.smokes[0].x, shape.smokes[0].z)), "beside it")
+	assert_lt(_top_of(shape, "outside/stone"), _top_of(usual, "outside/stone"))
+
+
+## The soup and the sheets are boiled on one chimney: of two hearths back to back the one draws into the other.
+func test_two_hearths_share_a_chimney() -> void:
+	var bay := BAY.duplicate(true)
+	bay.rooms[0].merge({"use": "living", "hearth": true}, true)
+	var history: Array[Dictionary] = [SMALL[0], bay]
+	var built := {"room": {"hearth": "copper", "hearth_at": "left"}, "end": {"hearth_at": "right"}}
+	var two := HouseShape.new(HousePlan.of(history, SEED, built.merged({"end": {"hearth_at": "right", "chimney": "narrow"}}, true)), SEED)
+	var one := HouseShape.new(HousePlan.of(history, SEED, built.merged({"end": {"hearth_at": "right", "chimney": "shared"}}, true)), SEED)
+	assert_eq([two.plan.problem, one.plan.problem], ["", ""])
+	assert_eq([two.smokes.size(), one.smokes.size()], [2, 1])
+	assert_eq(one.fires.size(), 2)
+	var apart := (one.plan.hearths[0].rect.get_center() - one.plan.hearths[1].rect.get_center()).abs()
+	assert_lt(apart.x, 2.2, "they stand back to back")
+
+
+func test_chimneys_are_short_very_tall_or_limed() -> void:
+	var of := func(style: String) -> HouseShape: return HouseShape.new(HousePlan.of(SMALL, SEED, {"room": {"chimney": style}}), SEED)
+	var tops := ["short", "narrow", "very_tall"].map(func(style: String) -> float: return of.call(style).smokes[0].y)
+	assert_lt(tops[0], tops[1])
+	assert_gt(tops[2], tops[1] + 1.0)
+	var limed := ["narrow", "white"].map(func(style: String) -> int: return of.call(style).skin.surfaces["outside/limewash"].vertices.size())
+	assert_gt(limed[1], limed[0] + 100)
+
+
+## Combs hang in a window, and the boards of an old stand have their numbers still: both only where the house's file says so.
+func test_a_window_with_combs_and_a_wall_with_numbers() -> void:
+	var count := func(built: Dictionary) -> int:
+		var shape := HouseShape.new(HousePlan.of(SMALL, SEED, built), SEED)
+		assert_eq(shape.plan.problem, "")
+		return shape.skin.surfaces.values().reduce(func(sum: int, surface: HouseSkin.Surface) -> int: return sum + surface.vertices.size(), 0)
+	var plain: int = count.call({})
+	assert_gt(count.call({"room": {"combs": 7}}), plain + 200)
+	assert_gt(count.call({"shed": {"numbers": [["back", 20, 31]]}}), plain + 100)

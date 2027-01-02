@@ -104,7 +104,7 @@ the Moss Fens to Snow Cup, high in the Frostspine.
 ### The people of the towns
 
 A town starts from who lives there, so its people are made up first. They are nowhere in the
-game yet; of their towns Honeywell, Reedby and the middle of Goldthorpe are built, and stand empty. Each town has a page of its own:
+game yet; of their towns Honeywell, Reedby and Goldthorpe are built, and stand empty. Each town has a page of its own:
 
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not

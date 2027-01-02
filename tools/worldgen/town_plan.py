@@ -2,7 +2,7 @@
 data/plots/ round it. The farmland leaves that land to the town, the regions paint its streets, build_towns.py puts its houses there, and walk_towns.gd walks it.
 
     {"streets": [{"id": "the_road", "line": [[x, z], ...], "width": 4.4, "surface": "earth"}],     # the line is bent through those places, and wavers
-     "houses": [{"house": "hobday", "at": [x, z], "faces": 61}],                                     # with the plot of that name round it, or of its "plot", if there is one
+     "houses": [{"house": "hobday", "at": [x, z], "faces": 61}],                                     # with the plot of that name round it, or of its "plot", if there is one; "on" as below
      "plots": [{"id": "museum", "plot": "beehive_museum", "at": [x, z], "faces": 180}],              # one of data/plots/ that has no house; "at" is its middle, and x east and z south when it faces 180. With "on": the id of a piece of "free" land, it lies on that
      "greens": [{"id": "green", "around": [[x, z], ...]}],                                           # common land, which geese keep short
      "free": [{"id": "museum", "around": [[x, z], ...]}],                                            # land that is kept for what comes later
@@ -35,8 +35,9 @@ WAVERS = 0.35  # metres that it is off a smooth line, at most
 FADES = 9.0  # over how many metres the ground beyond the town becomes that of the land
 CELL = 0.5  # metres, of the map of a plot
 ROUND_THING = 0.9  # metres round what stands on a plot that go with it
+OVER_A_CART = 2.6  # from so high on a line of washing takes no land, only its two posts do: it can hang over a lane
 BESIDE = 1.4  # metres beside a street that go with it
-LOW = {"hoops", "string", "rope", "parts"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
+LOW = {"hoops", "string", "rope", "parts", "limed"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
 YARD = 250.0  # square metres that are more than a kitchen garden
 JOINS = 0.8  # metres between the ends of two pieces of such an edge that are one
 GAP = 7.0  # what is closed in between plots and streets by less than twice this is the town's too
@@ -175,11 +176,20 @@ def _shapes(of, one):
             yield np.array([group["at"][:2]], float), one.get("apart", 1.0) * np.sqrt(group["count"]) / 2 + ROUND_THING, False
     elif "at" in one:
         at, how = np.array(one["at"][:2], float), one.get("how", {})
+        faces = np.radians(one.get("faces", 0.0))
         if isinstance(one.get("size"), list):
             turn, half = np.radians(one.get("turn", 0.0)), np.array(one["size"]) / 2
             round_ = np.linspace(0.0, 2 * np.pi, 20, endpoint=False)
             x, z = half[0] * np.cos(round_), half[1] * np.sin(round_)
             yield at + np.column_stack([x * np.cos(turn) - z * np.sin(turn), x * np.sin(turn) + z * np.cos(turn)]), 0.3, True
+        elif one.get("thing") == "washing" and how.get("high", 0.0) >= OVER_A_CART:
+            for side in (-0.5, 0.5):
+                yield (at + np.array([np.cos(faces), -np.sin(faces)]) * side * how.get("long", 4.2))[None], 0.3, False
+        elif one.get("thing") == "pond" and how.get("brook", False):
+            # A bay of a brook that runs behind it: only the half on this side is land of the plot.
+            turns = np.linspace(0.0, np.pi, 12)
+            x, z = np.cos(turns) * how["wide"] / 2, np.sin(turns) * how["deep"] / 2
+            yield at + np.column_stack([x * np.cos(faces) + z * np.sin(faces), z * np.cos(faces) - x * np.sin(faces)]), 0.3, True
         else:
             yield at[None], 1.5 if of == "trees" else max(how.get("long", 0.0), how.get("wide", 0.0), 4.4 if one.get("thing") == "cart" else 0.0) / 2 + ROUND_THING, False
 
@@ -227,7 +237,7 @@ class Plan:
             if os.path.exists(os.path.join(plots, f"{name}.json")):
                 self.plots[one.get("id", one["house"])] = Plot(name, plots)
         # Of each plot, with a house or without one: its id and where it lies.
-        self.on = {(one["id"], one["on"]) for one in about.get("plots", []) if "on" in one}  # which plot lies on which free land
+        self.on = {(one.get("id", one.get("house")), one["on"]) for kind in ("plots", "houses") for one in about.get(kind, []) if "on" in one}  # which plot lies on which free land
         self.lots = [(one.get("id", one["house"]), place) for one, place in self.places if one.get("id", one["house"]) in self.plots]
         for one in about.get("plots", []):
             if one["id"] in {house.get("id", house["house"]) for house, _ in self.places}:

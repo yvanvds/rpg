@@ -22,7 +22,7 @@ const MATERIAL := "res://assets/houses/%s.tres"
 ## The colours that a front door and the shutters are painted in, by the word that the town's file has for it.
 const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
-	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2),
+	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2), "gold": Color(0.72, 0.55, 0.22), "plum": Color(0.36, 0.16, 0.26),
 	# A door of slate, and not one that is slate blue.
 	"slate,": Color(0.24, 0.26, 0.28),
 }

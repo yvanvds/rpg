@@ -1,0 +1,47 @@
+{
+	"_comment": "The Winning Post, white to the height of an arm (#570; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/paling.scn from it.",
+	"town": "goldthorpe",
+	"household": "paling",
+	"seed": 6070,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.95,
+			"lime": "limewash",
+			"hearth": "plastered",
+			"hearth_side": "left",
+			"shoes": 1,
+			"stair_side": "boards",
+			"stair_rail": "sticks",
+			"stair_steps": "solid"
+		},
+		"rake_room": {
+			"chimney": "white",
+			"deep": 5.8,
+			"long": 5.0,
+			"pitch": 1.5,
+			"walls": 2.1,
+			"eaves": 0.75,
+			"hearth_at": "left",
+			"ends": {
+				"right": "half_hip"
+			}
+		},
+		"rake_shed": {
+			"deep": 2.6,
+			"long": 2.8,
+			"from": 0.6
+		},
+		"chamber": {
+			"deep": 3.6,
+			"long": 3.4,
+			"from": 0.6
+		},
+		"sukeys_room": {
+			"stair_at": "back",
+			"dormers": {
+				"front": 1
+			}
+		}
+	}
+}

@@ -92,6 +92,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `halves`, `door_leaf` | A front door that is cut across, to lean on the lower half of; both open as one. Or `hurdle`: sticks with straw between them, by who has no door (#579). |
 | | `roof_tree` | `false` for who doesn't let one see the big timber under the roof on the gables: there was none. |
 | | `banked` | The sides, such as `["back", "left"]`, on which the earth comes up to the roof, with grass on it, so that one walks from the hill on to the house. It comes down steeply where a wall is free. The town's file says how deep the house itself is [dug in](towns.md#how-a-town-is-laid-out), with `sunk` (#579). |
+| | `false_front` | A front that is a storey higher than the house behind it, of boards with painted windows, and held up by struts at the back (#570). |
 | `house`, or a room that differs | `kept`, `kept_inside` | [How well the limewash is kept](#how-well-the-walls-are-kept) outside and inside, from 0 to 1. |
 | | `ochre`, `lime` | How much [ochre](#the-yellow-of-goldthorpe) is in the wash, from 0 to 1, in a town that has it; `limewash` for who wants none. |
 | | `pale` | The sides for which too little of the ochre was left: the same hand, and much paler (#579). |
@@ -102,7 +103,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `layers`, `straw_horse` | How many roofs of straw lie on each other, where somebody thatched over the old one each time: it gets thicker, and inside nothing changes. And a horse of straw on the ridge (#571). |
 | | `hills` | How deep the dips are in a roof that is very long and very old, in metres: its ridge goes up and down, as a hill does (#579). |
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
-| | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, `stork`, with a cartwheel on four irons over it for a nest (#569), `cowl`, with a brass hood that turns with the wind, or for who had no stone `barrel` (barrels, one on the other, over a bit of wall) and `turf` (sods, with a pot of clay on top) (#571), or `pot`, which is a pot without a bottom (#579). |
+| | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, `stork`, with a cartwheel on four irons over it for a nest (#569), `cowl`, with a brass hood that turns with the wind, or for who had no stone `barrel` (barrels, one on the other, over a bit of wall) and `turf` (sods, with a pot of clay on top) (#571), or `pot`, which is a pot without a bottom (#579). And `short`, `very_tall` or `white`, limed as far as somebody could reach; `shared`, of a hearth that draws into the one on its back; and `pipe`, that of a stove, which goes out through the wall (#570). |
 | | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`, for a flight outside too; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
 | | `hinge` | On which side the door to this room turns, as who goes in sees it: where its leaf would shut off the foot of a stair (#505). |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
@@ -112,7 +113,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `ridge`, `over`, `over_all`, `landing`, `at_end` | Which way the ridge of the first part goes (`x` or `z`); which room downstairs one upstairs also lies over, or that a room under the roof lies over all of the house; that one comes up in this room instead of on a landing; at which end of the house it is. |
 | | `clad`, `base`, `inner`, `limed` | The side that somebody tarred, such as `{"back": "tar"}`; how high the wet comes up a wall, from 0 to 1; `limewash` or `clay` on the inside; and lime over the clay, as in other towns. |
 | | `hutches` | How many small doors there are along the outside of this room, for what lives in there and doesn't ask: each of what was left (#579). |
-| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with [words painted on it](plots.md#what-is-written), that have to fit, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, a door for a fairy. |
+| | `sign`, `candle`, `skeps`, `barrels`, `holes`, `patched`, `overgrown`, `on_door`, `gold_door` | What only one house has: a board with [words painted on it](plots.md#what-is-written), that have to fit, a candle in a window, skeps under the eaves, barrels under the stair, the holes of a dovecote, a roof mended in four colours or with flowers and a birch on it, a sign of brass on the door, or the `crest` of a family, a door for a fairy. And `combs` of horn in the window, and the `numbers` of the boards of an old stand, each with its wall, the first and the last (#570). |
 
 What a house should look like is written in `looks` in the town's file. From before its front door one should be able to tell something about who lives there.
 
@@ -124,6 +125,7 @@ The two are apart, since [the land decides the material and the people decide th
 `roof` are of, and [`house_stuff.gd`](../../tools/houses/house_stuff.gd) finds the stuff in them:
 
 - **Walls**: `daub` (with limewash, between timbers), `stone`, `boards`. And [on the lake](#on-the-lake): `clay`, `brick`, `half_brick` (up to the windows, clay above that) and `bundles`. And `limed_brick`, for [who is rich](#plaster-and-white-paint).
+- **Of a carriage** (#570): walls of `coach`, which is ash and leather with glass in it, and a roof of `leather` over hoops.
 - **Roofs**: `thatch`, `slate` (with stones along the ridge to hold it down), `turf`. And on the lake: `reed` and `hull`.
 
 Nothing in the plan looks at it: the same history gives the same rooms in stone and slate. A roof can be partly of the one and partly of the other. Honeywell only has slate and turf where its records say so; for a town that is all of slate, look at it first: it was only tried on small parts.
@@ -186,6 +188,17 @@ model of the rooms, and not a `Label3D`: a room lights its own walls and timbers
 Every part is lower or higher, older or younger than the one beside it, so a room is known by its floor, its walls and its light. The front is pale and high, with a hall that one comes back to from everywhere; the back is limed timber. The middle is **the old farmhouse**:
 from the hall a dark passage, a step down, a doorway almost a metre deep, and then a floor of clay, crooked beams at the height of a raised hand, smoke on the walls and the largest fire of the house.
 
+### By the brook and at the track
+
+The last six of Goldthorpe (#570) each were something else before, or look like something else. What only they have is in [`house_brook.gd`](../../tools/houses/house_brook.gd).
+
+- **The Pickersgills'** has a `false_front`: boards painted as brick, a storey higher than what is behind them, with windows of which some are only paint, and a third chimney on a board. From the road it is the best house of the street, and from the side one sees a cowshed with struts.
+- **The Suddabys'** was put round a copper. The kitchen has its hearth on the back of it, and the two have one chimney (`shared`).
+- **The Whipples'** is smaller than the shelter for the carts, which has the same roof.
+- **The Palings'** was a hut for rakes, and everything of it that can be limed is, the chimney too.
+- **Threlfall** lives in a carriage without wheels: panels, glass that was made to slide, a crest on the door and a step that folds. It is higher than a carriage was, because the tallest have to stand in it. Behind it is a room of boards that still have their numbers, with a stove.
+- **The Hindmarshes'** is a good house in every way, with a chimney over the boiling house that stands 2.6 m over its roof, for the smell.
+
 ### Plaster and white paint
 
 The parts of a drawn house whose walls are of `limed_brick` (the history says "with lime on it") are **fine** ([`house_fine.gd`](../../tools/houses/house_fine.gd)): a flat ceiling with a cornice, panels up to the waist, white frames, doors with six panels, a stair with white balusters. Outside, the lime on
@@ -240,6 +253,8 @@ as easy to walk and as good for the camera as those of the Hobdays, which are th
 | `slabs` | Two standing stones with a third on them, from before there was a mason. |
 | `skep` | A round hood with ridges, as a skep has. |
 | `cobbles` | Small round stones, with an arch of longer ones. |
+| `stove` | Of iron, on a flagstone, with a kettle: for who has no chimney, so its `chimney` is a `pipe` (#570). |
+| `copper` | A copper to boil linen in, in a ring of stones with the fire under it (#570). |
 
 **Its chimney goes up through every room over it as a breast** (#541), of what the hearth is built of and against the same wall: also in a loft whose low wall stands right before that of the room below, on a second floor, and in the
 upper room of a wing, where the window goes beside it. The plan keeps its place free (`_take_flues()` in [`house_plan.gd`](../../tools/houses/house_plan.gd)), and the generator refuses a house where a chimney still hangs through a

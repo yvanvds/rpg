@@ -4,8 +4,10 @@ extends RefCounted
 
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
+const HouseStuff := preload("res://tools/houses/house_stuff.gd")
+const HouseBrook := preload("res://tools/houses/house_brook.gd")
 ## Slates are thinner than reed, and turf is thicker; both straight up.
-const THICKS := {"thatch": 0.44, "reed": 0.62, "slate": 0.17, "turf": 0.5, "hull": 0.12}
+const THICKS := {"thatch": 0.44, "reed": 0.62, "slate": 0.17, "turf": 0.5, "hull": 0.12, "leather": 0.1}
 ## How thick it is, straight up, and so far its underside is over the slope that the rooms' ceilings have.
 const THICK := 0.44
 const CLEAR := 0.2
@@ -114,7 +116,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.is_patched = plan.how(one.id, "patched", false)
 		part.layers = int(plan.how(one.id, "layers", 1))
 		part.stuff = plan.builder(one).roof
-		if part.stuff in ["slate", "hull"]:
+		if part.stuff == "slate" or part.stuff in HouseStuff.BENT:
 			part.sharp = 0.004
 		if one.parent != null and not one.joins:
 			var whole := part.ground
@@ -132,7 +134,7 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 			part.hills = plan.how(one.id, "hills", 0.0)
 			# A new roof is still straight.
 			part.sags = SAGS * clampf(plan.builder(one).age / 0.9, 0.12, 1.0) if one.parent == null else SAGS_NEW
-			if one.host != null or one.is_round or part.stuff in ["slate", "hull"]:
+			if one.host != null or one.is_round or part.stuff == "slate" or part.stuff in HouseStuff.BENT:
 				part.sags = 0.02
 			elif one.parent == null:
 				var joins := plan.blocks.filter(func(other: HousePlan.Block) -> bool: return HousePlan.joined(other, one))
@@ -436,8 +438,8 @@ func build(skin: HouseSkin) -> void:
 	var is_open := is_out if outs.is_empty() and not hides.is_valid() else func(at: Vector2) -> bool: return is_out.call(at) or outs.any(func(out: Rect2) -> bool: return out.has_point(at)) or hides.is_valid() and hides.call(at)
 	for one in _stuffs():
 		var is_other := func(at: Vector2) -> bool: return is_open.call(at) or _stuff_at(at) != one
-		var made_of := one if one != "hull" else "tar"
-		skin.sheet("outside/" + made_of, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT if one != "hull" or parts[0].ridge == "x" else Vector3.BACK, _lay if one == "slate" else Callable())
+		var made_of := one if not one in HouseStuff.BENT else "tar"
+		skin.sheet("outside/" + made_of, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT if not one in HouseStuff.BENT or parts[0].ridge == "x" else Vector3.BACK, _lay if one == "slate" else Callable())
 		skin.sheet("outside/" + made_of, across, deep, under, false, func(at: Vector2) -> bool:
 			return is_other.call(at) or walls.any(func(wall: Rect2) -> bool: return wall.has_point(at)))
 	_close_edges(skin, across, deep, is_out)
@@ -451,6 +453,8 @@ func build(skin: HouseSkin) -> void:
 				_ridge_stones(skin, part)
 			elif one == "hull":
 				_plank(skin, part)
+			elif one == "leather":
+				HouseBrook.batten(skin, part, top)
 	skin.ages = Callable()
 
 
@@ -593,7 +597,7 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 				looks = straight
 			var inside := (Vector2(xs[edge[1].x] + xs[edge[2].x], zs[edge[1].y] + zs[edge[2].y]) / 2.0) - Vector2(edge[0]) * 0.03
 			var made_of := _stuff_at(inside)
-			if made_of == "hull":
+			if made_of in HouseStuff.BENT:
 				made_of = "tar"
 			var laid := PackedVector2Array()
 			if made_of == "slate":

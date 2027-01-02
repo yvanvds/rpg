@@ -1,0 +1,68 @@
+{
+	"_comment": "The Far House (#570), where the wind has passed everybody else. It is the best kept plot of the town, and there is a bench at the gate for whoever comes by.",
+	"household": "hindmarsh",
+	"town": "goldthorpe",
+	"age": 0.55,
+	"tidy": 0.95,
+	"paint": "#5a2f45",
+	"gravel": "#d6cfba",
+	"land": {"around": [[-3.6, 15.1], [1.7, 15.7], [7.2, 14.4], [12.6, 10.3], [15.5, 3.6], [16.3, -5.4], [13.4, -13.2], [6.7, -17.7], [-2.9, -18.4], [-10.1, -15.1], [-14.6, -7.6], [-15.9, 0.6], [-14.7, 8.4], [-9.9, 13.3]], "grass": 0.9},
+	"paths": [
+		{"of": "gravel", "line": [[0.5, 15.8], [0.1, 11.0], [-1.5, 7.4], [-1.1, 3.9]], "wide": 2.2},
+		{"of": "gravel", "line": [[-0.9, 6.0], [5.4, 6.4], [10.7, 4.9], [11.5, -0.4], [9.9, -4.6], [6.2, -4.5], [6.2, -2.7]], "wide": 1.7},
+		{"of": "worn", "line": [[10.1, -4.4], [7.9, -9.3], [3.9, -13.9], [-2.4, -14.6], [-7.2, -9.9]], "wide": 1.6},
+		{"of": "gravel", "line": [[-2.1, 6.0], [-7.9, 6.7], [-12.3, 3.2], [-12.2, -1.2]], "wide": 1.0}
+	],
+	"ground": [
+		{"_comment": "Scrubbed, down to the stones.", "of": "cobbles", "at": [6.3, -9.9], "size": [7.2, 9.2], "turn": 12, "round": true, "wild": 1.0, "soft": 0.5, "much": 0.9},
+		{"of": "sand", "at": [-8.4, -8.4], "size": [6.2, 6.8], "turn": -14, "round": true, "wild": 1.1, "soft": 0.9, "much": 0.55}
+	],
+	"edge": [
+		{"_comment": "Roses on a fence of ribs. One has to look twice.", "kind": "ribs", "high": 1.25, "flowers": true, "line": [[-13.9, 2.0], [-13.6, 6.6], [-10.7, 10.8], [-5.9, 13.1], [-1.4, 14.1], [0.5, 14.3], [4.6, 13.6], [9.3, 11.2], [12.7, 6.9], [13.6, 2.8]], "gates": [{"at": [0.5, 14.3], "kind": "iron", "wide": 2.6, "high": 1.3, "two": true, "open": true}]}
+	],
+	"things": [
+		{"_comment": "They were planted for who would come by.", "thing": "wall_rose", "at": [-9.45, 3.83], "faces": 0, "how": {"wide": 1.5, "high": 5.7, "roots": 2}},
+		{"thing": "wall_rose", "at": [-5.35, 3.83], "faces": 0, "how": {"wide": 2.4, "high": 6.0, "roots": 3}},
+		{"thing": "wall_rose", "at": [2.62, 3.83], "faces": 0, "how": {"wide": 1.05, "high": 5.6, "roots": 2}},
+		{"_comment": "Each of them was somebody. Linus does the letters, and Salome says something.", "thing": "named_shoes", "at": [-10.33, 1.0], "faces": -90, "up": 1.35, "how": {"names": ["NORA I", "BRIAR", "CAPTAIN", "OLD TOM", "THE OTHER", "SUNDAY", "MISS PLUM"]}},
+		{"_comment": "A good bench, in the sun, out of the wind. Nobody has ever sat on it.", "thing": "bench", "at": [4.4, 15.3], "faces": 4, "how": {"of": "backed", "long": 1.9}},
+		{"_comment": "It fetches, and never on a day on which there is something to celebrate.", "thing": "cloth_cart", "at": [12.9, -6.6], "faces": -28},
+		{"_comment": "As large as a bath. Caspar has had a bath in it, and says so.", "thing": "bath_pot", "at": [4.9, -8.5], "faces": 20, "how": {"wide": 1.5}},
+		{"thing": "bath_pot", "at": [7.2, -11.6], "faces": -35, "how": {"wide": 1.32}},
+		{"thing": "bath_pot", "at": [3.9, -12.3], "faces": 65, "how": {"wide": 1.4, "lies": true}},
+		{"thing": "steam", "at": [4.9, -8.5], "faces": 20, "how": {"wide": 1.1, "deep": 1.1, "high": 1.0, "much": 0.6, "always": 0.3}},
+		{"_comment": "They hold still now.", "thing": "hide_frame", "at": [-7.3, -6.0], "faces": -12, "how": {"wide": 1.8}},
+		{"thing": "hide_frame", "at": [-10.3, -6.4], "faces": 31, "how": {"wide": 1.6}},
+		{"thing": "hide_frame", "at": [-8.9, -11.3], "faces": -34, "how": {"wide": 1.9}},
+		{"thing": "hide_frame", "at": [-5.9, -13.0], "faces": 8, "how": {"wide": 1.65}},
+		{"thing": "hollyhocks", "at": [-3.1, 5.0], "faces": 4, "how": {"count": 4, "wide": 1.3}},
+		{"thing": "hollyhocks", "at": [3.9, 4.9], "faces": -3, "how": {"count": 5, "wide": 1.7}},
+		{"thing": "hollyhocks", "at": [-11.9, 5.6], "faces": -60, "how": {"count": 6, "wide": 2.2}},
+		{"thing": "hollyhocks", "at": [10.1, 2.7], "faces": 70, "how": {"count": 4, "wide": 1.4}},
+		{"thing": "tub", "at": [2.7, -5.0], "faces": 0, "how": {"holds": "water"}},
+		{"thing": "broom", "at": [5.5, -3.1], "faces": 180},
+		{"thing": "firewood", "at": [-4.35, -9.9], "faces": -90, "how": {"long": 2.3, "high": 1.1}},
+		{"thing": "barrel_rack", "at": [0.0, -13.1], "faces": 180},
+		{"thing": "bucket", "at": [3.4, -6.6], "faces": 0, "how": {"holds": "water"}},
+		{"_comment": "It burns until the last one is home, whoever that is.", "thing": "lantern_post", "at": [-1.9, 12.7], "faces": 150, "how": {"high": 2.4}},
+		{"thing": "standing", "at": [11.0, -11.4], "faces": 40}
+	],
+	"beds": [
+		{"line": [[3.1, 9.4], [5.6, 9.9], [8.0, 8.8]], "wide": [1.9, 2.4], "rim": "stones", "rows": [{"plant": "cabbages", "gap": 0.95, "scale": 1.75}, {"plant": "cabbages", "gap": 0.98, "scale": 1.7}], "weeds": 0.0},
+		{"line": [[-5.2, 9.2], [-7.6, 9.3], [-9.6, 7.9]], "wide": [1.7, 2.2], "rim": "stones", "rows": [{"plant": "garden_rose", "gap": 0.8, "scale": 1.25}, {"plant": "cabbages", "gap": 0.95, "scale": 1.65}], "weeds": 0.0}
+	],
+	"patches": [
+		{"plant": "garden_rose", "at": [1.6, 5.6], "size": [0.9, 1.0], "gap": 0.5, "strays": 0.2},
+		{"plant": "garden_rose", "at": [9.9, 7.9], "size": [2.0, 1.4], "gap": 0.6, "strays": 0.3},
+		{"plant": "lavender", "at": [-2.6, 10.7], "size": [1.0, 2.2], "gap": 0.34, "strays": 0.1},
+		{"plant": "lavender", "at": [2.2, 11.4], "size": [1.0, 1.8], "gap": 0.34, "strays": 0.1},
+		{"plant": "daisy", "at": [-12.9, -3.9], "size": [2.0, 3.4], "gap": 0.5, "strays": 0.6},
+		{"plant": "foxglove", "at": [13.6, -1.6], "size": [1.6, 2.6], "gap": 0.6, "strays": 0.5}
+	],
+	"trees": [
+		{"tree": "pear_old", "at": [-12.1, -11.6], "size": 0.95, "turn": 30},
+		{"tree": "apple", "at": [9.6, -15.0], "size": 0.9, "turn": 120},
+		{"tree": "wild_rose", "at": [14.9, 0.4], "size": 0.9, "turn": 0}
+	],
+	"stands": {"gate": [1.2, 13.3], "door": [-1.1, 5.7], "yard": [9.6, -7.9], "garden": [-6.9, 6.7], "back": [-1.1, -15.5], "bench": [3.0, 16.5], "shoes": [-11.9, 1.0]}
+}

@@ -1,0 +1,43 @@
+{
+	"_comment": "Monday: a house that was put round a copper (#570; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/suddaby.scn from it.",
+	"town": "goldthorpe",
+	"household": "suddaby",
+	"seed": 6072,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.7,
+			"ochre": 0.15,
+			"hearth": "slabs",
+			"hearth_side": "left",
+			"stair_side": "stones",
+			"stair_rail": "rope",
+			"stair_steps": "boards"
+		},
+		"wash_house": {
+			"deep": 6.0,
+			"long": 5.4,
+			"pitch": 1.4,
+			"walls": 2.2,
+			"eaves": 0.8,
+			"chimney": "wide",
+			"hearth": "copper",
+			"hearth_at": "left",
+			"ends": {
+				"right": "hip"
+			}
+		},
+		"kitchen": {
+			"long": 5.3,
+			"hearth_at": "right",
+			"chimney": "shared"
+		},
+		"ironing_room": {
+			"deep": 2.8,
+			"long": 4.0
+		},
+		"drying_loft": {
+			"stair_at": "left"
+		}
+	}
+}

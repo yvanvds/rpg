@@ -99,7 +99,7 @@ static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array
 			part.walls = HouseStuff.walls(of.walls)
 		if of.has("roof"):
 			part.roof = HouseStuff.roof(of.roof)
-		if part.walls == "boards" and part.fashion != "boards":
+		if part.walls in ["boards", "coach"] and part.fashion != "boards":
 			part.fashion = "boards"
 			part.posts = 9.0
 			part.braces = Vector2.ZERO

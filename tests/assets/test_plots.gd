@@ -391,7 +391,7 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
 		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(5, 0), Vector2(5, 3)]), {})
-		assert_true(stuff.solids.size() > 0 or kind in ["hoops", "parts"], "%s, but for what one steps over" % kind)
+		assert_true(stuff.solids.size() > 0 or kind in ["hoops", "parts", "limed"], "%s, but for what one steps over" % kind)
 	for kind: String in PlotEdges.GATES:
 		var plot := DYER.duplicate(true)
 		plot.edge[0].gates[0].kind = kind
@@ -501,6 +501,42 @@ func test_what_the_far_end_writes_and_where_its_horses_go() -> void:
 		stalls += int(free and not is_open)
 		is_open = free
 	assert_eq(stalls, 3)
+
+
+## By the brook (#570): a fence of ribs stops who walks into it, and a row of limed stones one steps over; railings are iron until somebody paints them.
+func test_ribs_are_a_fence_and_limed_stones_are_none() -> void:
+	var edge := func(kind: String, how: Dictionary) -> PlotEdges:
+		var stuff := PlotEdges.new(7)
+		stuff.ground = func(_at: Vector2) -> float: return 0.0
+		stuff.edge(kind, PackedVector2Array([Vector2(0, 0), Vector2(3, 0.5), Vector2(7, 0)]), how)
+		return stuff
+	var high := func(stuff: PlotEdges) -> float: return stuff.solids.reduce(func(most: float, one: Dictionary) -> float: return maxf(most, (one.at as Transform3D).origin.y + (one.size as Vector3).y / 2.0), 0.0)
+	assert_gt(high.call(edge.call("ribs", {})), 0.9)
+	assert_lt(high.call(edge.call("limed", {})), 0.3)
+	var corners := func(stuff: PlotEdges, name: String) -> int: return stuff.skin.surfaces[name].vertices.size() if stuff.skin.surfaces.has(name) else 0
+	assert_gt(corners.call(edge.call("ribs", {"flowers": true}), PlotEdges.MATTE), corners.call(edge.call("ribs", {}), PlotEdges.MATTE) + 500, "roses")
+	assert_eq(corners.call(edge.call("railings", {}), PlotEdges.PAINT), 0)
+	assert_gt(corners.call(edge.call("railings", {"paint": "#dddad0"}), PlotEdges.PAINT), 200)
+
+
+## Under washing that hangs "high" one goes with a cart; and all that hung so stays off the ground.
+func test_washing_can_hang_over_a_lane() -> void:
+	var lowest := func(how: Dictionary) -> float:
+		var stuff := PlotEdges.new(7)
+		stuff.make("washing", {"long": 6.0, "hangs": ["pillow", "collar", "cloth"]}.merged(how))
+		assert_eq(Array(stuff.problems), [])
+		return Array(stuff.skin.surfaces[PlotEdges.CLOTH].vertices).reduce(func(least: float, at: Vector3) -> float: return minf(least, at.y), INF)
+	assert_lt(lowest.call({}), 1.5)
+	assert_gt(lowest.call({"high": 3.15}), 2.0)
+
+
+## What is written by the brook is what the plots say: where a crate went, what was bet, and the names of horses.
+func test_what_is_written_by_the_brook() -> void:
+	for one: Array in [["sent_crate", "says", ["YELM", "MUDGE"]], ["slip_row", "slips", ["BRIAR\n9 TO 1", "MAY BUG\nTO WIN", "NORA\n(SURE)"]], ["named_shoes", "names", ["NORA I", "OLD TOM", "THE OTHER"]]]:
+		var stuff := PlotEdges.new(7)
+		stuff.make(one[0], {one[1]: one[2]})
+		assert_eq(Array(stuff.problems), [], one[0])
+		assert_eq(stuff.words.map(func(word: Dictionary) -> String: return word.text), one[2], one[0])
 
 
 ## Over the water (#500): a deck is the floor for what stands on it, what floats lies on the water, and the piles and the steps go down into the lake.

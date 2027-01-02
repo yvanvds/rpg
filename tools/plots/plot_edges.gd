@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_track.gd"
+extends "res://tools/plots/plot_brook.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.
@@ -21,6 +21,8 @@ const KINDS := {
 	"trunks": {"high": 0.92, "thick": 0.26, "stops": true},
 	# Of a race track (#506).
 	"race_rail": {"high": 1.16, "thick": 0.1, "stops": true},
+	# Of the far house and of who whitens everything (#570).
+	"ribs": {"high": 1.2, "thick": 0.16, "stops": true}, "limed": {"high": 0.17, "thick": 0.24, "stops": false},
 }
 ## And of gates.
 const GATES := {"wattle": true, "pickets": true, "boards": true, "bars": true, "iron": true, "gap": false}
@@ -279,19 +281,22 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 func _edge_railings(track: Track, high: float, how: Dictionary) -> void:
 	var at := track.marks(1.5, 2.3, rng)
 	var low: float = how.get("wall", 0.0)
+	# Who paints them has them white (#570); else they are as the smith made them.
+	var is_painted := String(how.get("paint", "")) != ""
+	var of := PAINT if is_painted else IRON
 	if low > 0.0:
 		_edge_bricks(track, low, how)
 	var ups := PackedFloat32Array()
 	for i in at.size():
 		ups.append(high + 0.055 * _sway(at[i] * 1.7, 2.0) - (0.09 if _is_off(9.0) else 0.0))
 		var top := _lean(track, at[i], ups[i])
-		pole(IRON, PackedVector3Array([_on(track.at(at[i]), -0.4), top + UP * 0.08]), [0.032, 0.032], 6)
-		lathe(IRON, top + UP * 0.06, [Vector2(0.03, 0.0), Vector2(0.055, 0.05), Vector2(0.03, 0.1), Vector2(0.0, 0.17)], 8)
+		pole(of, PackedVector3Array([_on(track.at(at[i]), -0.4), top + UP * 0.08]), [0.032, 0.032], 6)
+		lathe(of, top + UP * 0.06, [Vector2(0.03, 0.0), Vector2(0.055, 0.05), Vector2(0.03, 0.1), Vector2(0.0, 0.17)], 8)
 	for i in at.size() - 1:
 		for y: float in [0.16 + low, -0.14]:
 			var a := _lean(track, at[i], y if y > 0.0 else ups[i] + y)
 			var b := _lean(track, at[i + 1], y if y > 0.0 else ups[i + 1] + y)
-			beam(a, b, 0.05, 0.02, UP, IRON)
+			beam(a, b, 0.05, 0.02, UP, of)
 		var count := maxi(2, roundi((at[i + 1] - at[i]) / 0.165))
 		for k in range(1, count):
 			if _is_off(60.0):
@@ -300,7 +305,7 @@ func _edge_railings(track: Track, high: float, how: Dictionary) -> void:
 			var foot := _lean(track, at[i], 0.08 + low).lerp(_lean(track, at[i + 1], 0.08 + low), t)
 			var top := _lean(track, at[i], ups[i] + 0.0).lerp(_lean(track, at[i + 1], ups[i + 1]), t)
 			var knocked := _flat3(track.aside(at[i])) * (off(0.13) if _is_off(16.0) else off(0.008))
-			pole("outside/iron_thin", PackedVector3Array([foot, foot.lerp(top, 0.55) + knocked * 0.4, top + knocked - UP * 0.03, top + knocked * 1.25 + UP * 0.07]), [0.011, 0.011, 0.011, 0.003], 4, false)
+			pole(PAINT if is_painted else "outside/iron_thin", PackedVector3Array([foot, foot.lerp(top, 0.55) + knocked * 0.4, top + knocked - UP * 0.03, top + knocked * 1.25 + UP * 0.07]), [0.011, 0.011, 0.011, 0.003], 4, false)
 
 
 ## Painted boards, each with a point; no two as wide or as high, and one is not from the same tree.
@@ -907,3 +912,50 @@ func _edge_leaning(track: Track, high: float, _how: Dictionary) -> void:
 			var prop := track.at(at) + track.aside(at) * signf(falls) * (absf(falls) + 0.28)
 			stick(_on(prop, -0.2), put.call(long * 0.55, tall * 0.8), 0.028, 0.022, BARK, 6, 0.5)
 		s += long * rng.randf_range(0.9, 1.0)
+
+
+## The ribs of something large, a pair to a place, in a row along a pole that they are tied to: pale, scrubbed, and nowhere quite as high. With "flowers" there are roses in it, and then one has to look twice (#570).
+func _edge_ribs(track: Track, high: float, how: Dictionary) -> void:
+	var s := rng.randf_range(0.05, 0.16)
+	var bound := PackedVector3Array()
+	while s < track.long - 0.04:
+		var side := _flat3(track.aside(s))
+		var along := _flat3(track.way(s))
+		var tall := high * (0.93 + 0.1 * _sway(s * 0.9, 4.0) + off(0.05))
+		var bulge := 0.17 + off(0.035)
+		var turn := off(0.07)
+		if not _is_off(26.0):
+			for way: float in [-1.0, 1.0]:
+				var path := PackedVector3Array()
+				for k in 6:
+					var t := k / 5.0
+					# From the ground outwards, and back to each other at the top, where they don't meet.
+					path.append(_on(track.at(s), -0.2 + (tall + 0.2) * t) + side * way * (0.035 + bulge * sin(PI * minf(t * 1.04, 1.0))) + along * turn * sin(PI * t))
+				tint(BONE.darkened(rng.randf() * 0.16), func() -> void: pole(MATTE, path, [0.03, 0.017], 6))
+		bound.append(_on(track.at(s), high * 0.27))
+		s += rng.randf_range(0.19, 0.31)
+	for i in bound.size() - 1:
+		beam(bound[i], bound[i + 1] + UP * off(0.006), 0.045, 0.045, UP)
+	if not how.get("flowers", false):
+		return
+	var stems: Array[PackedVector3Array] = []
+	s = 0.5
+	while s < track.long - 0.4:
+		for way: float in [-1.0, 1.0]:
+			var stem := PackedVector3Array([_on(track.at(s), -0.1)])
+			var long := rng.randf_range(0.8, 1.7)
+			for k in range(1, 5):
+				var at := clampf(s + way * long * k / 4.0, 0.05, track.long - 0.05)
+				stem.append(_on(track.at(at) + track.aside(at) * 0.13 * sin(k * 1.9 + s), high * (0.24 + 0.2 * k + off(0.05))))
+			stems.append(stem)
+		s += rng.randf_range(1.7, 3.1)
+	_roses(stems, 0.2, 34.0, 4.5, func(way: Vector3) -> Vector3: return (way + UP * 0.3).normalized())
+
+
+## Stones along a path that somebody has whitened, each as large as one could carry: they keep nothing in, and one sees them in the dark (#570).
+func _edge_limed(track: Track, high: float, _how: Dictionary) -> void:
+	var s := rng.randf_range(0.0, 0.2)
+	while s < track.long:
+		var size := Vector3(rng.randf_range(0.16, 0.3), high * rng.randf_range(0.9, 1.6), rng.randf_range(0.14, 0.24))
+		tint(WHITEWASH, func() -> void: lump(MATTE, _on(track.at(s) + track.aside(s) * off(0.07), size.y * 0.2), size, minf(size.y, size.z) * 0.36, 0.02, Basis(UP, rng.randf() * TAU)), 0.05)
+		s += rng.randf_range(0.42, 1.15)
