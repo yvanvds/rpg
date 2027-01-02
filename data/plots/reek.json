@@ -5,37 +5,37 @@
 	"tidy": 0.25,
 	"lake": {"level": -0.8, "bed": -1.9, "from": [0, -9], "to": [0, -18]},
 	"paths": [
-		{"of": "mud", "line": [[0.6, 14.4], [1.0, 10.6], [0.2, 7.6], [1.0, 5.0]], "wide": 1.9},
-		{"of": "worn", "line": [[1.0, 7.0], [5.4, 7.4], [7.8, 5.6]], "wide": 1.4},
-		{"of": "worn", "line": [[-0.4, 7.2], [-6.6, 6.6], [-10.0, 2.0], [-9.6, -4.0], [-4.0, -7.2], [3.4, -7.4]], "wide": 1.1}
+		{"of": "mud", "line": [[0.6, 14.4], [1.0, 10.6], [0.2, 7.6], [1.0, 5.0]], "wide": 1.9, "dice": [0, 0]},
+		{"of": "worn", "line": [[1.0, 7.0], [5.4, 7.4], [7.8, 5.6]], "wide": 1.4, "dice": [1, 0]},
+		{"of": "worn", "line": [[-0.4, 7.2], [-6.6, 6.6], [-10.0, 2.0], [-9.6, -4.0], [-4.0, -7.2], [3.4, -7.4]], "wide": 1.1, "dice": [2, 0]}
 	],
 	"ground": [
-		{"of": "mud", "at": [3.0, 7.2], "size": [6.0, 3.0], "turn": 6, "soft": 1.2}
+		{"of": "mud", "at": [3.0, 7.2], "size": [6.0, 3.0], "turn": 6, "soft": 1.2, "dice": [3, 0]}
 	],
 	"things": [
-		{"thing": "firewood", "at": [-10.4, 8.0], "faces": -34, "how": {"long": 2.6, "high": 1.7}},
-		{"thing": "firewood", "at": [-5.6, 9.6], "faces": -6, "how": {"long": 2.2, "high": 1.6}},
-		{"thing": "firewood", "at": [4.6, 11.8], "faces": -9, "how": {"long": 2.9, "high": 1.75}},
-		{"thing": "firewood", "at": [8.4, 10.2], "faces": 30, "how": {"long": 2.3, "high": 1.5}},
-		{"thing": "firewood", "at": [13.0, 8.0], "faces": 48, "how": {"long": 2.6, "high": 1.7}},
-		{"thing": "firewood", "at": [12.6, 2.6], "faces": 88, "how": {"long": 2.2, "high": 1.6}},
-		{"thing": "firewood", "at": [-11.0, 4.4], "faces": -80, "how": {"long": 2.2, "high": 1.6}},
-		{"thing": "fish_rack", "at": [-5.6, -8.4], "faces": 8, "how": {"long": 4.0, "rows": 2}},
-		{"thing": "fish_rack", "at": [0.4, -9.8], "faces": -14, "how": {"long": 3.2, "rows": 3}},
-		{"thing": "fish_rack", "at": [6.4, -8.8], "faces": 24, "how": {"long": 3.6, "rows": 2, "full": 0.4}},
-		{"thing": "fish_rack", "at": [12.0, -2.6], "faces": 76, "how": {"long": 3.0, "rows": 2, "smoked": true}},
-		{"thing": "table", "at": [-3.6, 4.8], "faces": 4, "how": {"long": 3.2, "wide": 0.7}},
-		{"thing": "tub", "at": [-5.8, 5.0], "faces": 0, "how": {"holds": "fish"}},
-		{"thing": "tub", "at": [-1.4, 5.4], "faces": 50, "how": {"holds": "fish", "size": 0.8}},
-		{"thing": "chopping_block", "at": [9.6, 7.4], "faces": 40, "how": {"split": 8}},
-		{"thing": "splitting_block", "at": [10.8, 6.0], "faces": 10},
-		{"thing": "barrel", "groups": [{"at": [4.9, 5.2], "count": 2, "faces": 20}, {"at": [-8.8, 3.4], "count": 2, "faces": 80}], "apart": 0.82, "how": {"open": true, "holds": "water"}},
-		{"thing": "bench", "at": [-7.2, 4.3], "faces": 4, "how": {"of": "log", "long": 1.6}},
-		{"thing": "boat", "at": [-1.4, -15.3], "faces": 193, "how": {"lies": "floats", "long": 4.6, "wide": 1.5}},
-		{"thing": "net_rack", "at": [8.6, -13.2], "faces": -20, "how": {"long": 4.4}}
+		{"thing": "firewood", "at": [-10.4, 8.0], "faces": -34, "how": {"long": 2.6, "high": 1.7}, "dice": [5, 523]},
+		{"thing": "firewood", "at": [-5.6, 9.6], "faces": -6, "how": {"long": 2.2, "high": 1.6}, "dice": [6, 530]},
+		{"thing": "firewood", "at": [4.6, 11.8], "faces": -9, "how": {"long": 2.9, "high": 1.75}, "dice": [7, 537]},
+		{"thing": "firewood", "at": [8.4, 10.2], "faces": 30, "how": {"long": 2.3, "high": 1.5}, "dice": [8, 544]},
+		{"thing": "firewood", "at": [13.0, 8.0], "faces": 48, "how": {"long": 2.6, "high": 1.7}, "dice": [9, 551]},
+		{"thing": "firewood", "at": [12.6, 2.6], "faces": 88, "how": {"long": 2.2, "high": 1.6}, "dice": [10, 558]},
+		{"thing": "firewood", "at": [-11.0, 4.4], "faces": -80, "how": {"long": 2.2, "high": 1.6}, "dice": [11, 565]},
+		{"thing": "fish_rack", "at": [-5.6, -8.4], "faces": 8, "how": {"long": 4.0, "rows": 2}, "dice": [12, 572]},
+		{"thing": "fish_rack", "at": [0.4, -9.8], "faces": -14, "how": {"long": 3.2, "rows": 3}, "dice": [13, 579]},
+		{"thing": "fish_rack", "at": [6.4, -8.8], "faces": 24, "how": {"long": 3.6, "rows": 2, "full": 0.4}, "dice": [14, 586]},
+		{"thing": "fish_rack", "at": [12.0, -2.6], "faces": 76, "how": {"long": 3.0, "rows": 2, "smoked": true}, "dice": [15, 593]},
+		{"thing": "table", "at": [-3.6, 4.8], "faces": 4, "how": {"long": 3.2, "wide": 0.7}, "dice": [16, 600]},
+		{"thing": "tub", "at": [-5.8, 5.0], "faces": 0, "how": {"holds": "fish"}, "dice": [17, 607]},
+		{"thing": "tub", "at": [-1.4, 5.4], "faces": 50, "how": {"holds": "fish", "size": 0.8}, "dice": [18, 614]},
+		{"thing": "chopping_block", "at": [9.6, 7.4], "faces": 40, "how": {"split": 8}, "dice": [19, 621]},
+		{"thing": "splitting_block", "at": [10.8, 6.0], "faces": 10, "dice": [20, 628]},
+		{"thing": "barrel", "groups": [{"at": [4.9, 5.2], "count": 2, "faces": 20, "dice": [24, 656, 669]}, {"at": [-8.8, 3.4], "count": 2, "faces": 80, "dice": [26, 687, 744]}], "apart": 0.82, "how": {"open": true, "holds": "water"}},
+		{"thing": "bench", "at": [-7.2, 4.3], "faces": 4, "how": {"of": "log", "long": 1.6}, "dice": [21, 635]},
+		{"thing": "boat", "at": [-1.4, -15.3], "faces": 193, "how": {"lies": "floats", "long": 4.6, "wide": 1.5}, "dice": [22, 642]},
+		{"thing": "net_rack", "at": [8.6, -13.2], "faces": -20, "how": {"long": 4.4}, "dice": [23, 649]}
 	],
 	"beds": [
-		{"line": [[-12.6, 0.6], [-13.4, -3.0], [-12.2, -6.0]], "wide": [1.2, 1.8, 1.2], "rim": "none", "rows": [{"plant": "leek", "gap": 0.28}, {"plant": "borage", "gap": 0.4}]}
+		{"line": [[-12.6, 0.6], [-13.4, -3.0], [-12.2, -6.0]], "wide": [1.2, 1.8, 1.2], "rim": "none", "rows": [{"plant": "leek", "gap": 0.28}, {"plant": "borage", "gap": 0.4}], "dice": [3, 0]}
 	],
 	"trees": [
 		{"tree": "juniper", "at": [-13.6, 8.6], "size": 0.7, "turn": 30},

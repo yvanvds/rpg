@@ -6,46 +6,46 @@
 	"tidy": 0.45,
 	"edge": [
 		{"kind": "hawthorn", "closed": true, "high": 1.75, "line": [[-0.7, 14.4], [11.4, 18.8], [20.0, 22.4], [24.6, 17.0], [23.5, 6.0], [20.8, -4.0], [21.5, -10.5], [15.5, -15.4], [5.0, -18.2], [-6.0, -17.6], [-15.6, -18.6], [-19.2, -13.0], [-15.6, -6.5], [-12.9, -0.5], [-14.6, 5.0], [-12.5, 10.2]], "gates": [
-			{"at": [-0.7, 14.4], "kind": "bars", "wide": 1.5, "high": 1.1},
-			{"at": [11.4, 18.8], "kind": "bars", "wide": 3.0, "high": 1.2, "open": true}
-		]}
+			{"at": [-0.7, 14.4], "kind": "bars", "wide": 1.5, "high": 1.1, "dice": [32, 7921]},
+			{"at": [11.4, 18.8], "kind": "bars", "wide": 3.0, "high": 1.2, "open": true, "dice": [34, 7921]}
+		], "dice": [6, 0]}
 	],
 	"paths": [
-		{"of": "worn", "line": [[-0.9, 16.2], [0.2, 12.4], [-0.8, 9.6], [-0.4, 6.8]], "wide": 1.2},
-		{"of": "worn", "line": [[11.0, 20.6], [11.2, 13.4], [11.4, 8], [10.6, 4.4]], "wide": 2.5},
-		{"of": "worn", "line": [[-0.7, 9.4], [4.4, 8.4], [9.6, 9.2]], "wide": 1.0},
-		{"of": "worn", "line": [[12, 8.4], [15.9, 4.6], [15.0, -1.4], [14.2, -5.2], [9.6, -6.2], [5.9, -5.0]], "wide": 1.1}
+		{"of": "worn", "line": [[-0.9, 16.2], [0.2, 12.4], [-0.8, 9.6], [-0.4, 6.8]], "wide": 1.2, "dice": [0, 0]},
+		{"of": "worn", "line": [[11.0, 20.6], [11.2, 13.4], [11.4, 8], [10.6, 4.4]], "wide": 2.5, "dice": [1, 0]},
+		{"of": "worn", "line": [[-0.7, 9.4], [4.4, 8.4], [9.6, 9.2]], "wide": 1.0, "dice": [2, 0]},
+		{"of": "worn", "line": [[12, 8.4], [15.9, 4.6], [15.0, -1.4], [14.2, -5.2], [9.6, -6.2], [5.9, -5.0]], "wide": 1.1, "dice": [3, 0]}
 	],
 	"ground": [
-		{"around": [[-13.0, 7.0], [-10, 9.8], [-2, 12.8], [-1.9, 7.4], [-6, 4.8], [-12.4, 4.6]], "grass": 0.3},
-		{"of": "mud", "at": [10.8, 7.0], "size": [6.0, 4.2], "turn": 22, "soft": 1.0},
-		{"of": "straw", "around": [[13.4, 12], [16.6, 9], [19.6, 8.6], [19.2, 13.4], [15, 14.6]], "much": 0.85, "soft": 0.9},
-		{"of": "worn", "at": [8.2, -8.2], "size": [8.6, 5], "turn": -12, "much": 0.7, "soft": 1.0}
+		{"around": [[-13.0, 7.0], [-10, 9.8], [-2, 12.8], [-1.9, 7.4], [-6, 4.8], [-12.4, 4.6]], "grass": 0.3, "dice": [4, 0]},
+		{"of": "mud", "at": [10.8, 7.0], "size": [6.0, 4.2], "turn": 22, "soft": 1.0, "dice": [5, 0]},
+		{"of": "straw", "around": [[13.4, 12], [16.6, 9], [19.6, 8.6], [19.2, 13.4], [15, 14.6]], "much": 0.85, "soft": 0.9, "dice": [5, 0]},
+		{"of": "worn", "at": [8.2, -8.2], "size": [8.6, 5], "turn": -12, "much": 0.7, "soft": 1.0, "dice": [6, 0]}
 	],
 	"things": [
-		{"thing": "haystack", "at": [17.2, 12.4], "faces": 214},
-		{"thing": "churn_wall", "at": [6.2, 6.1], "faces": 8, "how": {"long": 2.6, "count": 6}},
-		{"thing": "scarecrow_hat", "at": [-9.0, -12.0], "faces": 30},
-		{"thing": "dung_heap", "at": [18.2, -3.4], "faces": 76, "how": {"wide": 3.2}},
-		{"thing": "cheese_cage", "at": [7.4, -8.7], "faces": -7},
-		{"thing": "cheese_cage", "at": [9.4, -9.4], "faces": 14},
-		{"thing": "trough", "at": [17.6, 2.2], "faces": 97, "how": {"long": 2.2}},
-		{"thing": "bench", "at": [-4.6, 4.7], "faces": 3, "how": {"of": "stones", "long": 1.8}},
-		{"thing": "wheelbarrow", "at": [16.2, -6.4], "faces": 80, "how": {"holds": "dung"}},
-		{"thing": "fork", "at": [14.2, 10.2], "faces": 40},
-		{"thing": "rake", "at": [18.6, 7.2], "faces": 70},
-		{"thing": "firewood", "at": [-6.2, -5.4], "faces": 177, "how": {"long": 3.0, "high": 1.3}},
-		{"thing": "churn", "at": [3.8, 5.9], "how": {}},
-		{"thing": "bucket", "at": [8.3, 5.4]}
+		{"thing": "haystack", "at": [17.2, 12.4], "faces": 214, "dice": [13, 2613]},
+		{"thing": "churn_wall", "at": [6.2, 6.1], "faces": 8, "how": {"long": 2.6, "count": 6}, "dice": [14, 2620]},
+		{"thing": "scarecrow_hat", "at": [-9.0, -12.0], "faces": 30, "dice": [15, 2627]},
+		{"thing": "dung_heap", "at": [18.2, -3.4], "faces": 76, "how": {"wide": 3.2}, "dice": [16, 2634]},
+		{"thing": "cheese_cage", "at": [7.4, -8.7], "faces": -7, "dice": [17, 2641]},
+		{"thing": "cheese_cage", "at": [9.4, -9.4], "faces": 14, "dice": [18, 2648]},
+		{"thing": "trough", "at": [17.6, 2.2], "faces": 97, "how": {"long": 2.2}, "dice": [19, 2655]},
+		{"thing": "bench", "at": [-4.6, 4.7], "faces": 3, "how": {"of": "stones", "long": 1.8}, "dice": [20, 2662]},
+		{"thing": "wheelbarrow", "at": [16.2, -6.4], "faces": 80, "how": {"holds": "dung"}, "dice": [21, 2669]},
+		{"thing": "fork", "at": [14.2, 10.2], "faces": 40, "dice": [22, 2676]},
+		{"thing": "rake", "at": [18.6, 7.2], "faces": 70, "dice": [23, 2683]},
+		{"thing": "firewood", "at": [-6.2, -5.4], "faces": 177, "how": {"long": 3.0, "high": 1.3}, "dice": [24, 2690]},
+		{"thing": "churn", "at": [3.8, 5.9], "how": {}, "dice": [25, 2697]},
+		{"thing": "bucket", "at": [8.3, 5.4], "dice": [26, 2704]}
 	],
 	"beds": [
-		{"line": [[-14.2, -9.8], [-10.4, -12.6], [-6.8, -13.4]], "wide": [3.2, 5.0, 3.4], "rim": "none", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "cabbages", "gap": 0.62}]},
-		{"line": [[-3.6, -12.0], [0.4, -12.9], [4.4, -11.6]], "wide": [2.8, 4.2, 2.6], "rim": "none", "rows": [{"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}]}
+		{"line": [[-14.2, -9.8], [-10.4, -12.6], [-6.8, -13.4]], "wide": [3.2, 5.0, 3.4], "rim": "none", "rows": [{"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}, {"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "cabbages", "gap": 0.62}], "dice": [9, 0]},
+		{"line": [[-3.6, -12.0], [0.4, -12.9], [4.4, -11.6]], "wide": [2.8, 4.2, 2.6], "rim": "none", "rows": [{"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.2}, {"plant": "cabbages", "gap": 0.6}, {"plant": "cabbages", "gap": 0.6}], "dice": [11, 1378]}
 	],
 	"patches": [
-		{"plant": "fern", "line": [[-12.6, 3.2], [-11.4, -0.8], [-13.2, -5.4]], "wide": 1.8, "gap": 0.75},
-		{"plant": "fern", "at": [-9.8, 5.2], "size": [3.4, 1.8], "gap": 0.7},
-		{"plant": "fern", "line": [[1.6, -15.6], [6.6, -16.4], [12, -16.4]], "wide": 1.7, "gap": 0.75}
+		{"plant": "fern", "line": [[-12.6, 3.2], [-11.4, -0.8], [-13.2, -5.4]], "wide": 1.8, "gap": 0.75, "dice": [27, 2711]},
+		{"plant": "fern", "at": [-9.8, 5.2], "size": [3.4, 1.8], "gap": 0.7, "dice": [29, 4699]},
+		{"plant": "fern", "line": [[1.6, -15.6], [6.6, -16.4], [12, -16.4]], "wide": 1.7, "gap": 0.75, "dice": [30, 5949]}
 	],
 	"stands": {"gate": [-0.9, 16.6], "door": [-0.4, 7.4], "yard": [11.2, 7.8], "garden": [-5.2, -11.0], "back": [7.4, -6.3], "lawn": [-6.4, 8.6]}
 }

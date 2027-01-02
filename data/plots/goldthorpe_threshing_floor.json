@@ -5,38 +5,38 @@
 	"house": "none",
 	"age": 0.7,
 	"tidy": 0.25,
-	"land": {"around": [[-10.4, 5.0], [-5.2, 8.9], [1.6, 8.6], [7.4, 6.9], [10.0, 1.8], [8.9, -5.0], [3.6, -9.4], [-4.0, -10.0], [-9.6, -6.0], [-11.4, -0.4]], "grass": 0.45},
+	"land": {"around": [[-10.4, 5.0], [-5.2, 8.9], [1.6, 8.6], [7.4, 6.9], [10.0, 1.8], [8.9, -5.0], [3.6, -9.4], [-4.0, -10.0], [-9.6, -6.0], [-11.4, -0.4]], "grass": 0.45, "dice": [4, 0]},
 	"paths": [
-		{"of": "worn", "line": [[-17.2, -4.4], [-13.0, -2.9], [-8.8, -1.8], [-5.8, -0.9]], "wide": 2.2, "ruts": true},
-		{"of": "worn", "line": [[-2.5, -20.2], [-0.6, -15.6], [2.6, -11.9], [3.9, -8.2], [3.1, -5.0]], "wide": 1.0}
+		{"of": "worn", "line": [[-17.2, -4.4], [-13.0, -2.9], [-8.8, -1.8], [-5.8, -0.9]], "wide": 2.2, "ruts": true, "dice": [0, 0]},
+		{"of": "worn", "line": [[-2.5, -20.2], [-0.6, -15.6], [2.6, -11.9], [3.9, -8.2], [3.1, -5.0]], "wide": 1.0, "dice": [1, 0]}
 	],
 	"ground": [
-		{"_comment": "Clay, beaten, wetted and beaten again each July, by all of them, and it has never come out round.", "of": "worn", "around": [[-7.0, 2.6], [-4.4, 5.3], [0.3, 6.2], [4.6, 5.0], [6.8, 1.5], [6.2, -2.6], [3.4, -5.3], [-0.8, -5.0], [-4.5, -5.7], [-7.3, -2.6]], "wild": 0.5, "soft": 0.5, "much": 1.0},
-		{"of": "straw", "at": [0.8, -1.0], "size": [9.0, 6.6], "turn": 18, "round": true, "wild": 1.5, "soft": 1.6, "much": 0.45},
-		{"_comment": "This is where the wind puts it down first.", "of": "straw", "around": [[-8.0, -5.6], [-3.6, -5.9], [1.0, -5.3], [4.6, -5.6], [7.4, -7.4], [4.0, -11.4], [-2.6, -12.2], [-8.4, -9.9]], "wild": 1.6, "soft": 1.8, "much": 0.7}
+		{"_comment": "Clay, beaten, wetted and beaten again each July, by all of them, and it has never come out round.", "of": "worn", "around": [[-7.0, 2.6], [-4.4, 5.3], [0.3, 6.2], [4.6, 5.0], [6.8, 1.5], [6.2, -2.6], [3.4, -5.3], [-0.8, -5.0], [-4.5, -5.7], [-7.3, -2.6]], "wild": 0.5, "soft": 0.5, "much": 1.0, "dice": [2, 0]},
+		{"of": "straw", "at": [0.8, -1.0], "size": [9.0, 6.6], "turn": 18, "round": true, "wild": 1.5, "soft": 1.6, "much": 0.45, "dice": [3, 0]},
+		{"_comment": "This is where the wind puts it down first.", "of": "straw", "around": [[-8.0, -5.6], [-3.6, -5.9], [1.0, -5.3], [4.6, -5.6], [7.4, -7.4], [4.0, -11.4], [-2.6, -12.2], [-8.4, -9.9]], "wild": 1.6, "soft": 1.8, "much": 0.7, "dice": [3, 0]}
 	],
 	"edge": [
-		{"_comment": "The corn stays this side of it, and the chaff doesn't.", "kind": "boards", "high": 0.4, "line": [[-7.2, -3.5], [-4.7, -6.1], [-1.0, -5.4], [1.3, -5.5]]}
+		{"_comment": "The corn stays this side of it, and the chaff doesn't.", "kind": "boards", "high": 0.4, "line": [[-7.2, -3.5], [-4.7, -6.1], [-1.0, -5.4], [1.3, -5.5]], "dice": [5, 0]}
 	],
 	"things": [
-		{"_comment": "This morning it was neat.", "thing": "thresh_rows", "at": [-1.4, 1.5], "faces": 24, "how": {"long": 3.8, "tied": 8}},
-		{"_comment": "They throw it up before it, and wait for the wind.", "thing": "winnow_sheet", "at": [2.9, -3.0], "faces": -9, "how": {"wide": 3.2}},
-		{"thing": "flails", "at": [-6.5, 3.2], "faces": -52, "how": {"count": 6}},
-		{"thing": "chaff", "at": [-3.2, -7.5], "faces": 14, "how": {"long": 3.4, "high": 0.42}},
-		{"thing": "chaff", "at": [1.9, -8.0], "faces": -21, "how": {"long": 2.5, "high": 0.3}},
-		{"thing": "chaff", "at": [-7.3, -6.5], "faces": 46, "how": {"long": 1.9, "high": 0.24}},
-		{"_comment": "Nine for the Hall, and one.", "thing": "sacks", "at": [5.9, -0.9], "faces": -70, "how": {"count": 5}},
-		{"thing": "bench", "at": [5.0, 4.5], "faces": -36, "how": {"of": "log", "long": 2.2}},
-		{"thing": "bucket", "at": [4.0, 5.1], "faces": 0, "how": {"holds": "water"}},
-		{"thing": "rake", "at": [0.9, 4.5], "faces": 35, "how": {"leans": false}},
-		{"thing": "broom", "at": [-4.3, -3.5], "faces": 118, "how": {"leans": false}},
-		{"thing": "bales", "at": [-7.3, -0.9], "faces": -82, "how": {"long": 3, "high": 2}},
-		{"thing": "fork", "at": [-3.9, 4.6], "faces": 60}
+		{"_comment": "This morning it was neat.", "thing": "thresh_rows", "at": [-1.4, 1.5], "faces": 24, "how": {"long": 3.8, "tied": 8}, "dice": [7, 0]},
+		{"_comment": "They throw it up before it, and wait for the wind.", "thing": "winnow_sheet", "at": [2.9, -3.0], "faces": -9, "how": {"wide": 3.2}, "dice": [8, 7]},
+		{"thing": "flails", "at": [-6.5, 3.2], "faces": -52, "how": {"count": 6}, "dice": [9, 14]},
+		{"thing": "chaff", "at": [-3.2, -7.5], "faces": 14, "how": {"long": 3.4, "high": 0.42}, "dice": [10, 21]},
+		{"thing": "chaff", "at": [1.9, -8.0], "faces": -21, "how": {"long": 2.5, "high": 0.3}, "dice": [11, 28]},
+		{"thing": "chaff", "at": [-7.3, -6.5], "faces": 46, "how": {"long": 1.9, "high": 0.24}, "dice": [12, 35]},
+		{"_comment": "Nine for the Hall, and one.", "thing": "sacks", "at": [5.9, -0.9], "faces": -70, "how": {"count": 5}, "dice": [13, 42]},
+		{"thing": "bench", "at": [5.0, 4.5], "faces": -36, "how": {"of": "log", "long": 2.2}, "dice": [14, 49]},
+		{"thing": "bucket", "at": [4.0, 5.1], "faces": 0, "how": {"holds": "water"}, "dice": [15, 56]},
+		{"thing": "rake", "at": [0.9, 4.5], "faces": 35, "how": {"leans": false}, "dice": [16, 63]},
+		{"thing": "broom", "at": [-4.3, -3.5], "faces": 118, "how": {"leans": false}, "dice": [17, 70]},
+		{"thing": "bales", "at": [-7.3, -0.9], "faces": -82, "how": {"long": 3, "high": 2}, "dice": [18, 77]},
+		{"thing": "fork", "at": [-3.9, 4.6], "faces": 60, "dice": [19, 84]}
 	],
 	"patches": [
-		{"plant": "poppy", "at": [3.5, 8.0], "size": [6.0, 1.6], "gap": 0.42, "strays": 0.5},
-		{"plant": "cornflower", "at": [-7.4, 7.1], "size": [3.6, 1.9], "gap": 0.42, "strays": 0.5},
-		{"plant": "thistle", "at": [9.2, -3.0], "size": [1.6, 3.4], "gap": 0.55, "strays": 0.4}
+		{"plant": "poppy", "at": [3.5, 8.0], "size": [6.0, 1.6], "gap": 0.42, "strays": 0.5, "dice": [20, 91]},
+		{"plant": "cornflower", "at": [-7.4, 7.1], "size": [3.6, 1.9], "gap": 0.42, "strays": 0.5, "dice": [21, 3853]},
+		{"plant": "thistle", "at": [9.2, -3.0], "size": [1.6, 3.4], "gap": 0.55, "strays": 0.4, "dice": [22, 6291]}
 	],
 	"stands": {"gate": [-12.4, -2.8], "door": [-6.0, -0.6], "yard": [1.2, -0.8], "garden": [4.6, 2.6], "back": [3.4, -7.0], "wind": [-0.4, 7.6]}
 }

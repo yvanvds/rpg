@@ -6,48 +6,48 @@
 	"tidy": 0.8,
 	"paint": "#e9e6dc",
 	"gravel": "#cfc7b2",
-	"land": {"around": [[-2.0, 12.6], [2.7, 12.1], [6.1, 9.1], [6.9, 3.9], [6.6, -3.4], [3.5, -8.6], [-2.6, -9.7], [-8.6, -8.2], [-11.6, -3.9], [-11.3, 3.1], [-8.9, 8.3], [-5.6, 11.4]], "grass": 0.7},
+	"land": {"around": [[-2.0, 12.6], [2.7, 12.1], [6.1, 9.1], [6.9, 3.9], [6.6, -3.4], [3.5, -8.6], [-2.6, -9.7], [-8.6, -8.2], [-11.6, -3.9], [-11.3, 3.1], [-8.9, 8.3], [-5.6, 11.4]], "grass": 0.7, "dice": [3, 0]},
 	"paths": [
-		{"of": "gravel", "line": [[-0.7, 12.2], [0.3, 8.9], [-0.7, 6.0], [-0.3, 3.3]], "wide": 1.3},
-		{"of": "worn", "line": [[-0.4, 5.0], [-3.9, 4.4], [-7.0, 2.4], [-7.3, -2.6], [-4.4, -4.4], [-3.7, -2.7]], "wide": 1.0},
-		{"of": "worn", "line": [[0.8, 4.9], [4.2, 4.4], [4.6, 0.0], [4.1, -4.6]], "wide": 1.0}
+		{"of": "gravel", "line": [[-0.7, 12.2], [0.3, 8.9], [-0.7, 6.0], [-0.3, 3.3]], "wide": 1.3, "dice": [0, 0]},
+		{"of": "worn", "line": [[-0.4, 5.0], [-3.9, 4.4], [-7.0, 2.4], [-7.3, -2.6], [-4.4, -4.4], [-3.7, -2.7]], "wide": 1.0, "dice": [1, 0]},
+		{"of": "worn", "line": [[0.8, 4.9], [4.2, 4.4], [4.6, 0.0], [4.1, -4.6]], "wide": 1.0, "dice": [2, 0]}
 	],
 	"ground": [
-		{"_comment": "Lime: what it drips on is white too.", "of": "worn", "at": [-8.3, -3.4], "size": [4.4, 6.6], "turn": 8, "round": true, "wild": 1.0, "soft": 1.0, "much": 0.8},
-		{"of": "worn", "at": [4.4, -2.0], "size": [2.2, 5.4], "turn": 4, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.6}
+		{"_comment": "Lime: what it drips on is white too.", "of": "worn", "at": [-8.3, -3.4], "size": [4.4, 6.6], "turn": 8, "round": true, "wild": 1.0, "soft": 1.0, "much": 0.8, "dice": [3, 0]},
+		{"of": "worn", "at": [4.4, -2.0], "size": [2.2, 5.4], "turn": 4, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.6, "dice": [3, 0]}
 	],
 	"edge": [
-		{"_comment": "The rail. He had begun.", "kind": "race_rail", "high": 0.98, "line": [[2.9, 2.2], [5.3, 2.5], [6.1, 4.6], [4.6, 6.9], [4.3, 9.3], [2.4, 11.3], [-0.5, 11.5], [-3.0, 11.4], [-4.6, 9.9], [-5.2, 8.1], [-7.9, 6.9], [-9.9, 4.9], [-9.6, 2.5], [-10.6, 0.2]], "gates": [{"at": [-0.5, 11.5], "kind": "gap", "wide": 1.6}]},
-		{"_comment": "So that he finds the door in the dark, and because there was some left.", "kind": "limed", "line": [[0.15, 11.1], [1.2, 8.8], [0.25, 6.1], [0.75, 4.2]]},
-		{"kind": "limed", "line": [[-1.6, 11.2], [-0.6, 8.8], [-1.7, 6.1], [-1.2, 4.1]]}
+		{"_comment": "The rail. He had begun.", "kind": "race_rail", "high": 0.98, "line": [[2.9, 2.2], [5.3, 2.5], [6.1, 4.6], [4.6, 6.9], [4.3, 9.3], [2.4, 11.3], [-0.5, 11.5], [-3.0, 11.4], [-4.6, 9.9], [-5.2, 8.1], [-7.9, 6.9], [-9.9, 4.9], [-9.6, 2.5], [-10.6, 0.2]], "gates": [{"at": [-0.5, 11.5], "kind": "gap", "wide": 1.6, "dice": [34, 13736]}], "dice": [4, 0]},
+		{"_comment": "So that he finds the door in the dark, and because there was some left.", "kind": "limed", "line": [[0.15, 11.1], [1.2, 8.8], [0.25, 6.1], [0.75, 4.2]], "dice": [7, 0]},
+		{"kind": "limed", "line": [[-1.6, 11.2], [-0.6, 8.8], [-1.7, 6.1], [-1.2, 4.1]], "dice": [9, 0]}
 	],
 	"things": [
-		{"_comment": "On the side of the track. It is read at a gallop.", "thing": "wall_board", "at": [2.83, -1.0], "faces": 90, "up": 1.5, "how": {"title": "RULES", "lines": ["ROUND THE OUTSIDE", "NO BITING", "NOT MY RAIL", "A WIN IS A WIN", "ASK BEFORE"], "letters": 0.105, "wide": 1.75, "hand": "neat"}},
-		{"thing": "lime_tub", "at": [-7.5, -5.3], "faces": 10, "how": {"wide": 0.8}},
-		{"thing": "lime_tub", "at": [-9.0, -4.3], "faces": 60, "how": {"wide": 0.62}},
-		{"thing": "lime_tub", "at": [-6.6, -3.9], "faces": 0, "how": {"wide": 0.52}},
-		{"_comment": "Six kinds of wood. The first two have been done.", "thing": "six_rails", "at": [-8.9, -0.9], "faces": 82, "how": {"long": 3.0}},
-		{"_comment": "It needs two ponies, or one Duncan Coulter.", "thing": "course_roller", "at": [-5.4, -7.3], "faces": 64},
-		{"_comment": "For the last round. He takes it out on the day, so that nobody gets ideas.", "thing": "sacked_bell", "at": [3.9, 0.9], "faces": 14},
-		{"_comment": "One can have one's own back, if one can say which it is.", "thing": "lost_shoes", "at": [4.7, -3.7], "faces": 20, "how": {"wide": 1.15}},
-		{"_comment": "From here he can see who cuts the corner.", "thing": "bench", "at": [1.6, 3.95], "faces": 2, "how": {"of": "plank", "long": 1.3}},
-		{"thing": "rake", "at": [-6.1, 0.0], "faces": -90},
-		{"thing": "rake", "at": [-6.05, -1.1], "faces": -84},
-		{"thing": "wheelbarrow", "at": [-7.6, 1.9], "faces": 30},
-		{"thing": "bucket", "at": [-3.3, 3.75], "faces": 0, "how": {"holds": "lime"}},
-		{"thing": "firewood", "at": [2.3, -4.6], "faces": 90, "how": {"long": 1.3, "high": 0.7}},
-		{"thing": "ladder", "at": [-4.3, 1.0], "faces": 0}
+		{"_comment": "On the side of the track. It is read at a gallop.", "thing": "wall_board", "at": [2.83, -1.0], "faces": 90, "up": 1.5, "how": {"title": "RULES", "lines": ["ROUND THE OUTSIDE", "NO BITING", "NOT MY RAIL", "A WIN IS A WIN", "ASK BEFORE"], "letters": 0.105, "wide": 1.75, "hand": "neat"}, "dice": [13, 249]},
+		{"thing": "lime_tub", "at": [-7.5, -5.3], "faces": 10, "how": {"wide": 0.8}, "dice": [14, 252]},
+		{"thing": "lime_tub", "at": [-9.0, -4.3], "faces": 60, "how": {"wide": 0.62}, "dice": [15, 259]},
+		{"thing": "lime_tub", "at": [-6.6, -3.9], "faces": 0, "how": {"wide": 0.52}, "dice": [16, 266]},
+		{"_comment": "Six kinds of wood. The first two have been done.", "thing": "six_rails", "at": [-8.9, -0.9], "faces": 82, "how": {"long": 3.0}, "dice": [17, 273]},
+		{"_comment": "It needs two ponies, or one Duncan Coulter.", "thing": "course_roller", "at": [-5.4, -7.3], "faces": 64, "dice": [18, 280]},
+		{"_comment": "For the last round. He takes it out on the day, so that nobody gets ideas.", "thing": "sacked_bell", "at": [3.9, 0.9], "faces": 14, "dice": [19, 287]},
+		{"_comment": "One can have one's own back, if one can say which it is.", "thing": "lost_shoes", "at": [4.7, -3.7], "faces": 20, "how": {"wide": 1.15}, "dice": [20, 294]},
+		{"_comment": "From here he can see who cuts the corner.", "thing": "bench", "at": [1.6, 3.95], "faces": 2, "how": {"of": "plank", "long": 1.3}, "dice": [21, 301]},
+		{"thing": "rake", "at": [-6.1, 0.0], "faces": -90, "dice": [22, 308]},
+		{"thing": "rake", "at": [-6.05, -1.1], "faces": -84, "dice": [23, 315]},
+		{"thing": "wheelbarrow", "at": [-7.6, 1.9], "faces": 30, "dice": [24, 322]},
+		{"thing": "bucket", "at": [-3.3, 3.75], "faces": 0, "how": {"holds": "lime"}, "dice": [25, 329]},
+		{"thing": "firewood", "at": [2.3, -4.6], "faces": 90, "how": {"long": 1.3, "high": 0.7}, "dice": [26, 336]},
+		{"thing": "ladder", "at": [-4.3, 1.0], "faces": 0, "dice": [27, 343]}
 	],
 	"beds": [
-		{"line": [[-5.6, 5.6], [-4.6, 6.9], [-3.3, 7.6]], "wide": [0.9, 1.2], "rim": "none", "rows": [{"plant": "leek", "gap": 0.28}, {"plant": "onion", "gap": 0.2}], "weeds": 0.1}
+		{"line": [[-5.6, 5.6], [-4.6, 6.9], [-3.3, 7.6]], "wide": [0.9, 1.2], "rim": "none", "rows": [{"plant": "leek", "gap": 0.28}, {"plant": "onion", "gap": 0.2}], "weeds": 0.1, "dice": [11, 0]}
 	],
 	"patches": [
-		{"plant": "daisy", "at": [2.9, 6.9], "size": [2.8, 2.2], "gap": 0.34, "_comment": "Dug out of the turf of the course, one by one, as he couldn't throw them away. There are three thousand.", "strays": 0.5},
-		{"plant": "daisy", "at": [2.6, 9.3], "size": [3.0, 1.6], "gap": 0.33, "strays": 0.5},
-		{"plant": "daisy", "at": [-2.9, 9.1], "size": [2.4, 1.8], "gap": 0.34, "strays": 0.5},
-		{"plant": "daisy", "at": [-6.6, 6.0], "size": [1.6, 2.2], "gap": 0.36, "strays": 0.5},
-		{"plant": "daisy", "at": [-8.3, 3.2], "size": [1.5, 1.9], "gap": 0.4, "strays": 0.6},
-		{"plant": "daisy", "at": [-2.9, 5.9], "size": [1.4, 1.2], "gap": 0.35, "strays": 0.5}
+		{"plant": "daisy", "at": [2.9, 6.9], "size": [2.8, 2.2], "gap": 0.34, "_comment": "Dug out of the turf of the course, one by one, as he couldn't throw them away. There are three thousand.", "strays": 0.5, "dice": [28, 350]},
+		{"plant": "daisy", "at": [2.6, 9.3], "size": [3.0, 1.6], "gap": 0.33, "strays": 0.5, "dice": [29, 3372]},
+		{"plant": "daisy", "at": [-2.9, 9.1], "size": [2.4, 1.8], "gap": 0.34, "strays": 0.5, "dice": [30, 6282]},
+		{"plant": "daisy", "at": [-6.6, 6.0], "size": [1.6, 2.2], "gap": 0.36, "strays": 0.5, "dice": [31, 8758]},
+		{"plant": "daisy", "at": [-8.3, 3.2], "size": [1.5, 1.9], "gap": 0.4, "strays": 0.6, "dice": [32, 10748]},
+		{"plant": "daisy", "at": [-2.9, 5.9], "size": [1.4, 1.2], "gap": 0.35, "strays": 0.5, "dice": [33, 12284]}
 	],
 	"trees": [
 		{"tree": "berry_bush", "at": [-9.0, -6.4], "size": 0.8, "turn": 40}

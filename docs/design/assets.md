@@ -25,6 +25,14 @@ how the asset was made.
 - **Who approves the ground's textures: the owner** (#267), as they are the
   look of the whole continent. The first eight were not approved, and are gone (#305); see
   [The ground's textures](world-building.md#the-grounds-textures).
+- **What stands round a house is approved from the start** (the owner,
+  2027-01-02, #581): the things, edges, decks and beds of the plots, which
+  are in no manifest. Nobody asks for approval of each, and it stays as it is
+  until the owner comments on it, in the chat or with F2. Who changes
+  `tools/plots/` or a shared piece in `tools/houses/` runs
+  `tools/plots/compare_plots.py`; what that lists and the issue didn't ask for
+  is put back, or named in the PR with the reason. See
+  [Each thing keeps its look](plots.md#each-thing-keeps-its-look).
 - **What is frozen**: an approved asset's authored content, its shape and
   its paint. Derived steps may still rerun from the approved asset when what
   they depend on changes: fitting a gear piece to the base body (its shape

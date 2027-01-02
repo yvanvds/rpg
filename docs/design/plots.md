@@ -62,6 +62,9 @@ What faces a direction says so in degrees: 0 to the front, 90 to the right.
 | `things` | What stands there: see [the things](#the-things). |
 | `stands` | Places with a name, to begin at and to walk to: every plot has a `gate`, `door`, `yard`, `garden` and `back`. |
 
+All but the trees has `dice`, which decide how chance makes it: see [each thing keeps its look](#each-thing-keeps-its-look). Nobody makes those up: leave them out of what
+is new, and take them out of a line that you copy.
+
 What it doesn't know it refuses, and says which names it does.
 
 ## The edge
@@ -499,6 +502,39 @@ The first knows [decks](#over-the-water) (#560):
   opens outwards has to go over the planks.
 - **A plot with a `lake` is measured over that lake**, as in the scene in which one looks at it, and not on the slope.
 - **Two things are in each other** by what they really cover, not by the box round that: a barrel is round.
+
+## Each thing keeps its look
+
+**What stands round a house is approved from the start** (the owner, 2027-01-02, #581). Nobody asks for approval of each thing, and it stays as it is until the owner comments on it, in the chat or with
+[F2](playtest-notes.md). So work on one thing leaves all others as they are:
+
+- **Each has its own `dice`** in the plot's file: how it is warped, how large it is, how far it leans and what colour it has come from those, and not from what is built before it. So one can add, move or remove a thing, and
+  nothing else changes. One that is moved keeps its look too, but for what bends to where it lies: a path, an edge, a deck, a bed.
+- **What is new gets its `dice` when it is done**, and doesn't change by that:
+
+  ```sh
+  godot --headless -s tools/plots/check_plots.gd -- --number --only brindle
+  ```
+
+  Until then they follow from what it is and where, so it looks otherwise each time it is moved. The check says what has none, and what has those of another.
+- **Another look for one thing**: give it another number, from 1,000 to 999,999, or take its `dice` out and have it numbered where it stands now.
+- **What stood there before #581** has a list, such as `[12, 7921]`: how far chance had got when it was built in the old way. It can stay. In a patch or a row with a list, a thing that is put among the plants
+  changes where the rest of them grow; with a number it only takes the place of some.
+- **The common land of a town** has no `dice` yet (#607): one thing more there still changes what is built after it in the same piece.
+
+**Who changes `tools/plots/`, or a piece in `tools/houses/` that the plots use too, runs the check**, and so does who changes a file of a plot:
+
+```sh
+tools/plots/compare_plots.py                  # against where the branch left main; about 2 minutes
+tools/plots/compare_plots.py --base HEAD --only brindle
+```
+
+It builds all plots and the common land as they were in that commit and as they are now, and names by plot and by kind what has another shape, size, colour, material or stance, what is new and what is gone.
+Only moved is no change. **What it lists and the issue didn't ask for is put back, or named in the PR with the reason.** It ends with 1 when it lists something.
+
+- It builds the old plots in a copy of the repo in `~/.cache/rpg-plots/`, which it removes, so no list of looks is kept in the repo.
+- It compares on flat land. What the materials and textures themselves look like, the trees and the models of plants are not in it: those are [assets](assets.md), approved as such.
+- `plot_looks.gd` writes the looks down. Who changes how it does that raises its `FORMAT`.
 
 ## In the world
 

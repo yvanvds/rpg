@@ -4,36 +4,36 @@
 	"town": "goldthorpe",
 	"age": 0.35,
 	"tidy": 0.9,
-	"land": {"around": [[-14.9, 3.6], [-8.4, 4.6], [-1.0, 6.9], [5.0, 7.2], [5.5, 1.2], [5.3, -7.6], [2.4, -14.6], [-6.4, -16.9], [-14.6, -14.2], [-17.2, -6.4], [-16.4, -0.6]], "grass": 0.35},
+	"land": {"around": [[-14.9, 3.6], [-8.4, 4.6], [-1.0, 6.9], [5.0, 7.2], [5.5, 1.2], [5.3, -7.6], [2.4, -14.6], [-6.4, -16.9], [-14.6, -14.2], [-17.2, -6.4], [-16.4, -0.6]], "grass": 0.35, "dice": [6, 0]},
 	"edge": [
-		{"_comment": "To tie a horse to while its saddle is talked about.", "kind": "railings", "high": 1.1, "line": [[-9.9, 4.3], [-6.4, 5.2], [-3.4, 6.3], [0.6, 6.9], [4.6, 6.7]], "gates": [{"at": [-2.5, 6.5], "kind": "gap", "wide": 1.9}]}
+		{"_comment": "To tie a horse to while its saddle is talked about.", "kind": "railings", "high": 1.1, "line": [[-9.9, 4.3], [-6.4, 5.2], [-3.4, 6.3], [0.6, 6.9], [4.6, 6.7]], "gates": [{"at": [-2.5, 6.5], "kind": "gap", "wide": 1.9, "dice": [25, 643]}], "dice": [7, 0]}
 	],
 	"paths": [
-		{"of": "flags", "line": [[-2.7, 7.6], [-2.2, 5.6], [-2.0, 4.0]], "wide": 1.5},
-		{"of": "worn", "line": [[-4.0, 4.6], [-9.0, 3.9], [-11.6, 1.2], [-11.3, -3.4], [-7.4, -5.8], [-5.2, -4.4]], "wide": 1.2},
-		{"of": "worn", "line": [[-8.0, -6.0], [-6.6, -10.0], [-2.2, -10.2]], "wide": 0.9}
+		{"of": "flags", "line": [[-2.7, 7.6], [-2.2, 5.6], [-2.0, 4.0]], "wide": 1.5, "dice": [0, 0]},
+		{"of": "worn", "line": [[-4.0, 4.6], [-9.0, 3.9], [-11.6, 1.2], [-11.3, -3.4], [-7.4, -5.8], [-5.2, -4.4]], "wide": 1.2, "dice": [2, 0]},
+		{"of": "worn", "line": [[-8.0, -6.0], [-6.6, -10.0], [-2.2, -10.2]], "wide": 0.9, "dice": [3, 0]}
 	],
 	"ground": [
-		{"of": "cobbles", "around": [[-9.4, 4.1], [-4.0, 5.2], [2.0, 5.9], [4.3, 5.7], [4.3, 3.9], [-3.0, 3.9], [-9.2, 3.8]], "soft": 0.3},
-		{"of": "cobbles", "around": [[-16.0, 1.6], [-12.4, 2.6], [-10.6, 0.2], [-10.9, -4.9], [-14.6, -5.4], [-16.4, -2.4]], "soft": 0.5}
+		{"of": "cobbles", "around": [[-9.4, 4.1], [-4.0, 5.2], [2.0, 5.9], [4.3, 5.7], [4.3, 3.9], [-3.0, 3.9], [-9.2, 3.8]], "soft": 0.3, "dice": [4, 0]},
+		{"of": "cobbles", "around": [[-16.0, 1.6], [-12.4, 2.6], [-10.6, 0.2], [-10.9, -4.9], [-14.6, -5.4], [-16.4, -2.4]], "soft": 0.5, "dice": [5, 0]}
 	],
 	"things": [
-		{"_comment": "The second one. The first was stolen twice, and brought back once.", "thing": "wooden_horse", "at": [2.2, 4.95], "faces": 76},
-		{"thing": "standing", "at": [-13.5, -1.4], "faces": 12},
-		{"thing": "hides", "at": [-8.6, -5.2], "faces": 168, "how": {"count": 4}},
-		{"thing": "tub", "at": [-5.9, -7.4], "faces": 0, "how": {"size": 1.35, "holds": "water"}},
-		{"thing": "wax_frame", "at": [0.0, -11.9], "faces": 8, "how": {"wide": 1.7}},
-		{"thing": "wax_frame", "at": [-2.4, -12.9], "faces": 15, "how": {"wide": 1.45}},
-		{"thing": "wax_frame", "at": [2.1, -11.2], "faces": -4, "how": {"wide": 1.2}},
-		{"thing": "drying_board", "at": [-4.7, 4.5], "faces": 4},
-		{"thing": "drying_board", "at": [-7.0, 4.15], "faces": 11},
-		{"thing": "bench", "at": [-6.1, -12.5], "faces": 24, "how": {"of": "plank", "long": 1.4}},
-		{"thing": "barrel", "at": [1.7, -4.0], "how": {"open": true, "holds": "water"}},
-		{"thing": "mounting_block", "at": [-15.5, -6.6], "faces": 40},
-		{"thing": "bucket", "at": [-12.3, 1.6], "faces": 0, "how": {"holds": "water"}}
+		{"_comment": "The second one. The first was stolen twice, and brought back once.", "thing": "wooden_horse", "at": [2.2, 4.95], "faces": 76, "dice": [12, 552]},
+		{"thing": "standing", "at": [-13.5, -1.4], "faces": 12, "dice": [13, 559]},
+		{"thing": "hides", "at": [-8.6, -5.2], "faces": 168, "how": {"count": 4}, "dice": [14, 566]},
+		{"thing": "tub", "at": [-5.9, -7.4], "faces": 0, "how": {"size": 1.35, "holds": "water"}, "dice": [15, 573]},
+		{"thing": "wax_frame", "at": [0.0, -11.9], "faces": 8, "how": {"wide": 1.7}, "dice": [16, 580]},
+		{"thing": "wax_frame", "at": [-2.4, -12.9], "faces": 15, "how": {"wide": 1.45}, "dice": [17, 587]},
+		{"thing": "wax_frame", "at": [2.1, -11.2], "faces": -4, "how": {"wide": 1.2}, "dice": [18, 594]},
+		{"thing": "drying_board", "at": [-4.7, 4.5], "faces": 4, "dice": [19, 601]},
+		{"thing": "drying_board", "at": [-7.0, 4.15], "faces": 11, "dice": [20, 608]},
+		{"thing": "bench", "at": [-6.1, -12.5], "faces": 24, "how": {"of": "plank", "long": 1.4}, "dice": [21, 615]},
+		{"thing": "barrel", "at": [1.7, -4.0], "how": {"open": true, "holds": "water"}, "dice": [22, 622]},
+		{"thing": "mounting_block", "at": [-15.5, -6.6], "faces": 40, "dice": [23, 629]},
+		{"thing": "bucket", "at": [-12.3, 1.6], "faces": 0, "how": {"holds": "water"}, "dice": [24, 636]}
 	],
 	"beds": [
-		{"line": [[-12.6, -10.6], [-9.3, -12.3], [-7.9, -14.3]], "wide": [1.5, 2.2, 1.4], "rim": "boards", "rows": [{"plant": "cabbages", "gap": 0.55}, {"plant": "beans", "gap": 0.38}, {"plant": "leek", "gap": 0.24}]}
+		{"line": [[-12.6, -10.6], [-9.3, -12.3], [-7.9, -14.3]], "wide": [1.5, 2.2, 1.4], "rim": "boards", "rows": [{"plant": "cabbages", "gap": 0.55}, {"plant": "beans", "gap": 0.38}, {"plant": "leek", "gap": 0.24}], "dice": [10, 0]}
 	],
 	"stands": {"gate": [-2.9, 8.2], "door": [-2.0, 5.7], "yard": [-10.4, 1.2], "garden": [-2.4, -9.3], "back": [-5.2, -5.6]}
 }

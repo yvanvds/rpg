@@ -4,44 +4,44 @@
 	"town": "goldthorpe",
 	"age": 0.5,
 	"tidy": 0.6,
-	"land": {"around": [[-12.6, 12.6], [-4.4, 16.0], [3.6, 14.4], [11.2, 13.6], [15.6, 9.8], [17.0, 3.6], [13.6, -4.8], [14.2, -11.8], [6.6, -15.8], [-4.2, -14.4], [-11.4, -9.2], [-13.4, -0.6]], "grass": 0.5},
+	"land": {"around": [[-12.6, 12.6], [-4.4, 16.0], [3.6, 14.4], [11.2, 13.6], [15.6, 9.8], [17.0, 3.6], [13.6, -4.8], [14.2, -11.8], [6.6, -15.8], [-4.2, -14.4], [-11.4, -9.2], [-13.4, -0.6]], "grass": 0.5, "dice": [5, 0]},
 	"paths": [
-		{"of": "worn", "line": [[10.4, 16.2], [9.2, 11.2], [7.6, 7.0], [7.36, 4.2]], "wide": 2.3},
-		{"of": "gravel", "line": [[-2.6, 19.4], [-1.4, 13.6], [0.5, 8.4], [0.1, 4.2]], "wide": 1.1},
-		{"of": "worn", "line": [[8.4, 8.6], [11.8, 7.4], [13.0, 1.4], [11.9, -4.9]], "wide": 1.5},
-		{"_comment": "Where a horse is led round, until it forgets that it was lame. It is never in the middle, and never round.", "of": "worn", "line": [[11.9, -4.9], [12.7, -8.6], [10.9, -12.3], [6.4, -14.2], [1.4, -13.2], [-0.9, -10.2], [1.3, -8.0], [5.3, -6.2], [9.1, -5.1], [11.9, -5.2]], "wide": 1.15},
-		{"of": "worn", "line": [[-4.4, -4.7], [-6.4, -3.4], [-6.8, 2.4], [-4.8, 6.2], [0.1, 8.0]], "wide": 0.8}
+		{"of": "worn", "line": [[10.4, 16.2], [9.2, 11.2], [7.6, 7.0], [7.36, 4.2]], "wide": 2.3, "dice": [0, 0]},
+		{"of": "gravel", "line": [[-2.6, 19.4], [-1.4, 13.6], [0.5, 8.4], [0.1, 4.2]], "wide": 1.1, "dice": [1, 0]},
+		{"of": "worn", "line": [[8.4, 8.6], [11.8, 7.4], [13.0, 1.4], [11.9, -4.9]], "wide": 1.5, "dice": [2, 0]},
+		{"_comment": "Where a horse is led round, until it forgets that it was lame. It is never in the middle, and never round.", "of": "worn", "line": [[11.9, -4.9], [12.7, -8.6], [10.9, -12.3], [6.4, -14.2], [1.4, -13.2], [-0.9, -10.2], [1.3, -8.0], [5.3, -6.2], [9.1, -5.1], [11.9, -5.2]], "wide": 1.15, "dice": [3, 0]},
+		{"of": "worn", "line": [[-4.4, -4.7], [-6.4, -3.4], [-6.8, 2.4], [-4.8, 6.2], [0.1, 8.0]], "wide": 0.8, "dice": [4, 0]}
 	],
 	"ground": [
-		{"of": "straw", "at": [7.9, 5.6], "size": [3.6, 2.6], "turn": 8, "soft": 0.8, "much": 0.6}
+		{"of": "straw", "at": [7.9, 5.6], "size": [3.6, 2.6], "turn": 8, "soft": 0.8, "much": 0.6, "dice": [5, 0]}
 	],
 	"edge": [
-		{"_comment": "A horse that waits has an appetite for elm.", "kind": "rails", "chewed": true, "line": [[-1.0, 15.0], [-5.4, 15.3], [-9.4, 13.9], [-12.2, 11.2]]},
-		{"kind": "rails", "chewed": true, "line": [[1.4, 14.3], [4.4, 13.6], [7.3, 12.6]]},
-		{"kind": "rails", "chewed": true, "line": [[15.6, 8.8], [16.3, 3.6], [15.2, -1.4], [14.1, -4.6]]}
+		{"_comment": "A horse that waits has an appetite for elm.", "kind": "rails", "chewed": true, "line": [[-1.0, 15.0], [-5.4, 15.3], [-9.4, 13.9], [-12.2, 11.2]], "dice": [6, 0]},
+		{"kind": "rails", "chewed": true, "line": [[1.4, 14.3], [4.4, 13.6], [7.3, 12.6]], "dice": [8, 0]},
+		{"kind": "rails", "chewed": true, "line": [[15.6, 8.8], [16.3, 3.6], [15.2, -1.4], [14.1, -4.6]], "dice": [10, 0]}
 	],
 	"things": [
-		{"_comment": "To hang a horse in that may not stand yet.", "thing": "horse_sling", "at": [12.8, 5.0], "faces": 64, "how": {"wide": 2.7}},
-		{"_comment": "With a ramp, for legs.", "thing": "leg_tub", "at": [13.3, -1.6], "faces": -158},
-		{"_comment": "To roll in. Whoever gets up by himself goes home.", "thing": "sandbox", "at": [5.9, -10.1], "faces": 12, "how": {"long": 3.7, "wide": 3.0}},
-		{"_comment": "He taught three horse doctors, and bit two.", "thing": "pony_bones", "at": [4.1, 9.6], "faces": 38, "how": {"name": "GRANDFATHER"}},
-		{"_comment": "In the order of their smell. The last one is never opened indoors.", "thing": "bottle_sill", "at": [2.66, 4.04], "faces": 0, "up": 1.27, "how": {"count": 12, "long": 1.3}},
-		{"thing": "bench", "at": [-2.3, 4.5], "faces": 4, "how": {"of": "boards", "long": 1.7}},
-		{"thing": "trough", "at": [10.3, 4.7], "faces": 14, "how": {"of": "wood", "long": 1.7, "holds": "water"}},
-		{"thing": "bucket", "at": [5.0, 4.5], "faces": 0},
-		{"thing": "bucket", "at": [8.95, 4.4], "faces": 0, "how": {"holds": "water"}},
-		{"thing": "wheelbarrow", "at": [-6.2, -7.8], "faces": 40},
-		{"thing": "dung_heap", "at": [-8.9, -7.6], "faces": 0},
-		{"thing": "bales", "at": [4.6, -4.9], "faces": 178}
+		{"_comment": "To hang a horse in that may not stand yet.", "thing": "horse_sling", "at": [12.8, 5.0], "faces": 64, "how": {"wide": 2.7}, "dice": [18, 1334]},
+		{"_comment": "With a ramp, for legs.", "thing": "leg_tub", "at": [13.3, -1.6], "faces": -158, "dice": [19, 1341]},
+		{"_comment": "To roll in. Whoever gets up by himself goes home.", "thing": "sandbox", "at": [5.9, -10.1], "faces": 12, "how": {"long": 3.7, "wide": 3.0}, "dice": [20, 1348]},
+		{"_comment": "He taught three horse doctors, and bit two.", "thing": "pony_bones", "at": [4.1, 9.6], "faces": 38, "how": {"name": "GRANDFATHER"}, "dice": [21, 1355]},
+		{"_comment": "In the order of their smell. The last one is never opened indoors.", "thing": "bottle_sill", "at": [2.66, 4.04], "faces": 0, "up": 1.27, "how": {"count": 12, "long": 1.3}, "dice": [22, 1362]},
+		{"thing": "bench", "at": [-2.3, 4.5], "faces": 4, "how": {"of": "boards", "long": 1.7}, "dice": [23, 1365]},
+		{"thing": "trough", "at": [10.3, 4.7], "faces": 14, "how": {"of": "wood", "long": 1.7, "holds": "water"}, "dice": [24, 1372]},
+		{"thing": "bucket", "at": [5.0, 4.5], "faces": 0, "dice": [25, 1379]},
+		{"thing": "bucket", "at": [8.95, 4.4], "faces": 0, "how": {"holds": "water"}, "dice": [26, 1386]},
+		{"thing": "wheelbarrow", "at": [-6.2, -7.8], "faces": 40, "dice": [27, 1393]},
+		{"thing": "dung_heap", "at": [-8.9, -7.6], "faces": 0, "dice": [28, 1400]},
+		{"thing": "bales", "at": [4.6, -4.9], "faces": 178, "dice": [29, 1407]}
 	],
 	"beds": [
-		{"_comment": "His. What is in it does no harm, and he has never been forgiven for putting that on the label.", "line": [[-10.6, 8.4], [-9.0, 10.6], [-6.3, 11.6]], "wide": [1.4, 1.8, 1.2], "rim": "stones", "rows": [{"plant": "mint", "gap": 0.3, "label": "HIS"}, {"plant": "caraway", "gap": 0.3}, {"plant": "thyme", "gap": 0.24}]},
-		{"_comment": "Hers.", "line": [[-10.9, 4.4], [-11.3, 1.0], [-10.0, -2.6]], "wide": [1.1, 1.9, 1.5], "rim": "stones", "rows": [{"plant": "foxglove", "gap": 0.36, "label": "HERS"}, {"plant": "borage", "gap": 0.34}, {"plant": "sage", "gap": 0.3}]}
+		{"_comment": "His. What is in it does no harm, and he has never been forgiven for putting that on the label.", "line": [[-10.6, 8.4], [-9.0, 10.6], [-6.3, 11.6]], "wide": [1.4, 1.8, 1.2], "rim": "stones", "rows": [{"plant": "mint", "gap": 0.3, "label": "HIS"}, {"plant": "caraway", "gap": 0.3}, {"plant": "thyme", "gap": 0.24}], "dice": [12, 0]},
+		{"_comment": "Hers.", "line": [[-10.9, 4.4], [-11.3, 1.0], [-10.0, -2.6]], "wide": [1.1, 1.9, 1.5], "rim": "stones", "rows": [{"plant": "foxglove", "gap": 0.36, "label": "HERS"}, {"plant": "borage", "gap": 0.34}, {"plant": "sage", "gap": 0.3}], "dice": [15, 644]}
 	],
 	"patches": [
-		{"plant": "clover", "at": [-5.6, -11.0], "size": [6.6, 4.0], "gap": 0.3, "strays": 0.4},
-		{"plant": "lavender", "line": [[-3.9, 4.5], [-3.3, 4.6]], "wide": 0.5, "gap": 0.3},
-		{"plant": "daisy", "at": [2.0, 12.0], "size": [3.0, 2.4], "gap": 0.3, "strays": 0.4}
+		{"plant": "clover", "at": [-5.6, -11.0], "size": [6.6, 4.0], "gap": 0.3, "strays": 0.4, "dice": [30, 1414]},
+		{"plant": "lavender", "line": [[-3.9, 4.5], [-3.3, 4.6]], "wide": 0.5, "gap": 0.3, "dice": [31, 11408]},
+		{"plant": "daisy", "at": [2.0, 12.0], "size": [3.0, 2.4], "gap": 0.3, "strays": 0.4, "dice": [33, 14324]}
 	],
 	"trees": [
 		{"tree": "hazel", "at": [-8.9, -10.6], "size": 0.85, "turn": 120}

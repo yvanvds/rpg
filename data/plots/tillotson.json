@@ -4,35 +4,35 @@
 	"town": "goldthorpe",
 	"age": 0.62,
 	"tidy": 0.85,
-	"land": {"around": [[-8.8, 8.8], [-2.6, 12.0], [4.9, 10.9], [11.6, 8.4], [13.2, 1.2], [12.0, -5.9], [6.0, -10.2], [-1.0, -10.4], [-6.3, -7.5], [-9.7, -0.9]], "grass": 0.3},
+	"land": {"around": [[-8.8, 8.8], [-2.6, 12.0], [4.9, 10.9], [11.6, 8.4], [13.2, 1.2], [12.0, -5.9], [6.0, -10.2], [-1.0, -10.4], [-6.3, -7.5], [-9.7, -0.9]], "grass": 0.3, "dice": [3, 0]},
 	"paths": [
-		{"of": "worn", "line": [[14.6, -7.6], [10.4, -7.7], [6.0, -6.0], [4.6, -2.4], [4.5, 1.9], [2.9, 4.3], [1.0, 4.5]], "wide": 0.9},
-		{"of": "worn", "line": [[0.95, 4.3], [0.3, 6.0], [-1.6, 7.3]], "wide": 0.8},
-		{"of": "worn", "line": [[-1.8, 7.4], [-3.0, 10.4], [-2.4, 14.5]], "wide": 0.55}
+		{"of": "worn", "line": [[14.6, -7.6], [10.4, -7.7], [6.0, -6.0], [4.6, -2.4], [4.5, 1.9], [2.9, 4.3], [1.0, 4.5]], "wide": 0.9, "dice": [0, 0]},
+		{"of": "worn", "line": [[0.95, 4.3], [0.3, 6.0], [-1.6, 7.3]], "wide": 0.8, "dice": [1, 0]},
+		{"of": "worn", "line": [[-1.8, 7.4], [-3.0, 10.4], [-2.4, 14.5]], "wide": 0.55, "dice": [2, 0]}
 	],
 	"edge": [
-		{"_comment": "Reuben planted it, of cuttings from an older one: it stops the wind from the sea, and it is as long as he had cuttings.", "kind": "hawthorn", "high": 1.5, "thick": 1.0, "line": [[-8.9, -5.6], [-9.7, -2.4], [-9.5, 1.3], [-8.5, 4.4]]}
+		{"_comment": "Reuben planted it, of cuttings from an older one: it stops the wind from the sea, and it is as long as he had cuttings.", "kind": "hawthorn", "high": 1.5, "thick": 1.0, "line": [[-8.9, -5.6], [-9.7, -2.4], [-9.5, 1.3], [-8.5, 4.4]], "dice": [4, 0]}
 	],
 	"things": [
-		{"_comment": "Of good oak, from some other house. Everybody steps over it.", "thing": "oak_threshold", "at": [0.92, 3.0], "faces": 0, "how": {"wide": 2.15}},
-		{"_comment": "It is that of the gate in the wheat.", "thing": "wall_key", "at": [-0.35, 2.68], "faces": 0, "up": 1.5},
-		{"_comment": "Oiled.", "thing": "plough", "at": [-5.2, 4.6], "faces": -38},
-		{"_comment": "It took eight people to bring, and nobody has asked them what for.", "thing": "trough", "at": [4.55, -4.5], "faces": 82, "how": {"of": "stone", "holds": "water", "long": 1.9}},
-		{"_comment": "It looks at one certain bit of the wheat.", "thing": "bench", "at": [-2.0, 8.5], "faces": -4, "how": {"of": "plank", "long": 1.6}},
-		{"thing": "watering_can", "at": [3.3, 5.2], "faces": 40},
-		{"thing": "firewood", "at": [-3.2, -6.65], "faces": 180},
-		{"thing": "chopping_block", "at": [-5.1, -6.9], "faces": 0},
-		{"thing": "bucket", "at": [4.0, -2.3], "faces": 0}
+		{"_comment": "Of good oak, from some other house. Everybody steps over it.", "thing": "oak_threshold", "at": [0.92, 3.0], "faces": 0, "how": {"wide": 2.15}, "dice": [14, 2440]},
+		{"_comment": "It is that of the gate in the wheat.", "thing": "wall_key", "at": [-0.35, 2.68], "faces": 0, "up": 1.5, "dice": [15, 2447]},
+		{"_comment": "Oiled.", "thing": "plough", "at": [-5.2, 4.6], "faces": -38, "dice": [16, 2450]},
+		{"_comment": "It took eight people to bring, and nobody has asked them what for.", "thing": "trough", "at": [4.55, -4.5], "faces": 82, "how": {"of": "stone", "holds": "water", "long": 1.9}, "dice": [17, 2457]},
+		{"_comment": "It looks at one certain bit of the wheat.", "thing": "bench", "at": [-2.0, 8.5], "faces": -4, "how": {"of": "plank", "long": 1.6}, "dice": [18, 2464]},
+		{"thing": "watering_can", "at": [3.3, 5.2], "faces": 40, "dice": [19, 2471]},
+		{"thing": "firewood", "at": [-3.2, -6.65], "faces": 180, "dice": [20, 2478]},
+		{"thing": "chopping_block", "at": [-5.1, -6.9], "faces": 0, "dice": [21, 2485]},
+		{"thing": "bucket", "at": [4.0, -2.3], "faces": 0, "dice": [22, 2492]}
 	],
 	"beds": [
-		{"_comment": "Slantwise, as the furrows ran.", "line": [[5.6, 8.6], [7.4, 5.7], [9.7, 2.9]], "wide": [1.2, 1.4, 1.3], "rim": "none", "weeds": 0.2, "rows": [{"plant": "onion", "gap": 0.22}, {"plant": "onion", "gap": 0.22}, {"plant": "onion", "gap": 0.24}]},
-		{"line": [[7.5, 9.2], [9.4, 6.3], [11.6, 3.5]], "wide": [1.1, 1.4, 1.1], "rim": "none", "weeds": 0.2, "rows": [{"plant": "beans", "gap": 0.36}, {"plant": "beans", "gap": 0.4}]},
-		{"line": [[5.1, 5.1], [6.9, 2.2], [9.6, -0.9]], "wide": [0.9, 1.4, 1.2], "rim": "none", "weeds": 0.2, "rows": [{"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.22}, {"plant": "leek", "gap": 0.2}]},
-		{"line": [[6.0, -0.5], [7.8, -2.9], [9.3, -5.4]], "wide": [1.0, 1.5, 1.3], "rim": "none", "weeds": 0.2, "rows": [{"plant": "cabbages", "gap": 0.56}, {"plant": "cabbages", "gap": 0.6}]}
+		{"_comment": "Slantwise, as the furrows ran.", "line": [[5.6, 8.6], [7.4, 5.7], [9.7, 2.9]], "wide": [1.2, 1.4, 1.3], "rim": "none", "weeds": 0.2, "rows": [{"plant": "onion", "gap": 0.22}, {"plant": "onion", "gap": 0.22}, {"plant": "onion", "gap": 0.24}], "dice": [6, 0]},
+		{"line": [[7.5, 9.2], [9.4, 6.3], [11.6, 3.5]], "wide": [1.1, 1.4, 1.1], "rim": "none", "weeds": 0.2, "rows": [{"plant": "beans", "gap": 0.36}, {"plant": "beans", "gap": 0.4}], "dice": [8, 828]},
+		{"line": [[5.1, 5.1], [6.9, 2.2], [9.6, -0.9]], "wide": [0.9, 1.4, 1.2], "rim": "none", "weeds": 0.2, "rows": [{"plant": "leek", "gap": 0.2}, {"plant": "leek", "gap": 0.22}, {"plant": "leek", "gap": 0.2}], "dice": [10, 1201]},
+		{"line": [[6.0, -0.5], [7.8, -2.9], [9.3, -5.4]], "wide": [1.0, 1.5, 1.3], "rim": "none", "weeds": 0.2, "rows": [{"plant": "cabbages", "gap": 0.56}, {"plant": "cabbages", "gap": 0.6}], "dice": [12, 2200]}
 	],
 	"patches": [
-		{"plant": "thyme", "at": [-2.6, 3.35], "size": [2.2, 0.7], "gap": 0.26, "strays": 0.2},
-		{"plant": "daisy", "at": [-5.6, 8.2], "size": [3.4, 2.2], "gap": 0.34, "strays": 0.4}
+		{"plant": "thyme", "at": [-2.6, 3.35], "size": [2.2, 0.7], "gap": 0.26, "strays": 0.2, "dice": [23, 2499]},
+		{"plant": "daisy", "at": [-5.6, 8.2], "size": [3.4, 2.2], "gap": 0.34, "strays": 0.4, "dice": [24, 4937]}
 	],
 	"stands": {"gate": [11.4, -7.8], "door": [1.0, 4.9], "yard": [-2.4, 6.2], "garden": [4.6, 6.8], "back": [1.4, -8.0], "bench": [-0.8, 10.4]}
 }

@@ -442,6 +442,7 @@ status (`draft` or `approved`), in
   ```sh
   godot --headless -s tools/check_asset.gd -- --only hair_topknot --only boiler
   godot --headless -s tools/check_asset.gd -- --worn   # gear, hair and beards: about 2 minutes
+  tools/plots/compare_plots.py   # after a change to tools/plots/, data/plots/ or a shared piece in tools/houses/: what has another look (docs/design/plots.md, "Each thing keeps its look")
   ```
 
   Don't write a test for the asset. A change to the **tool** runs that tool's

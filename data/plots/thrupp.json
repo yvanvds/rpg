@@ -4,44 +4,44 @@
 	"town": "honeywell",
 	"age": 0.3,
 	"tidy": 0.85,
-	"land": {"around": [[-15.6, 12.8], [-8.4, 14.2], [-0.7, 13.9], [7.0, 14.9], [15.4, 13.6], [17.6, 8.2], [16.4, 2.4], [17.2, -3.6], [15.4, -9.5], [9.5, -14.6], [4.6, -14.4], [0.2, -12.4], [-8.0, -10.8], [-13.6, -5.6], [-12.6, 1.0], [-14.8, 6.6]], "grass": 0.5},
+	"land": {"around": [[-15.6, 12.8], [-8.4, 14.2], [-0.7, 13.9], [7.0, 14.9], [15.4, 13.6], [17.6, 8.2], [16.4, 2.4], [17.2, -3.6], [15.4, -9.5], [9.5, -14.6], [4.6, -14.4], [0.2, -12.4], [-8.0, -10.8], [-13.6, -5.6], [-12.6, 1.0], [-14.8, 6.6]], "grass": 0.5, "dice": [7, 0]},
 	"edge": [
-		{"kind": "railings", "line": [[-15.6, 12.8], [-8.4, 14.2], [-0.7, 13.9], [7.0, 14.9], [15.4, 13.6]], "gates": [{"at": [-0.7, 13.9], "kind": "iron", "wide": 1.4}]},
-		{"kind": "hedge", "line": [[15.4, 13.6], [17.6, 8.2], [16.5, 2.4], [17.0, -1.6]], "high": 1.35, "thick": 0.7},
-		{"kind": "hedge", "line": [[-13.0, 2.6], [-14.8, 6.8], [-15.6, 12.8]], "high": 1.35, "thick": 0.7}
+		{"kind": "railings", "line": [[-15.6, 12.8], [-8.4, 14.2], [-0.7, 13.9], [7.0, 14.9], [15.4, 13.6]], "gates": [{"at": [-0.7, 13.9], "kind": "iron", "wide": 1.4, "dice": [44, 10367]}], "dice": [8, 0]},
+		{"kind": "hedge", "line": [[15.4, 13.6], [17.6, 8.2], [16.5, 2.4], [17.0, -1.6]], "high": 1.35, "thick": 0.7, "dice": [11, 0]},
+		{"kind": "hedge", "line": [[-13.0, 2.6], [-14.8, 6.8], [-15.6, 12.8]], "high": 1.35, "thick": 0.7, "dice": [13, 0]}
 	],
 	"paths": [
-		{"of": "gravel", "line": [[-0.7, 15.2], [-0.3, 10.6], [-1.5, 6.6], [-1.8, 3.8]], "wide": 1.5},
-		{"of": "gravel", "line": [[-13.2, 7.0], [-7.2, 8.7], [-0.6, 8.0], [6.6, 9.0], [12.6, 7.5]], "wide": 1.2},
-		{"of": "gravel", "line": [[12.4, 8.0], [13.9, 3.0], [12.4, -4.2], [13.2, -10.4]], "wide": 1.2},
-		{"of": "gravel", "line": [[13.0, -10.4], [6.0, -11.2], [-3.4, -8.9], [-10.4, -5.4], [-11.2, -1.0]], "wide": 1.2},
-		{"of": "worn", "line": [[-9.6, -6.4], [-12.4, -9.4], [-13.4, -12.6], [-15.4, -14.8]], "wide": 0.9, "much": 0.85}
+		{"of": "gravel", "line": [[-0.7, 15.2], [-0.3, 10.6], [-1.5, 6.6], [-1.8, 3.8]], "wide": 1.5, "dice": [0, 0]},
+		{"of": "gravel", "line": [[-13.2, 7.0], [-7.2, 8.7], [-0.6, 8.0], [6.6, 9.0], [12.6, 7.5]], "wide": 1.2, "dice": [1, 0]},
+		{"of": "gravel", "line": [[12.4, 8.0], [13.9, 3.0], [12.4, -4.2], [13.2, -10.4]], "wide": 1.2, "dice": [2, 0]},
+		{"of": "gravel", "line": [[13.0, -10.4], [6.0, -11.2], [-3.4, -8.9], [-10.4, -5.4], [-11.2, -1.0]], "wide": 1.2, "dice": [3, 0]},
+		{"of": "worn", "line": [[-9.6, -6.4], [-12.4, -9.4], [-13.4, -12.6], [-15.4, -14.8]], "wide": 0.9, "much": 0.85, "dice": [4, 0]}
 	],
 	"ground": [
-		{"around": [[-15, 12.8], [0, 13.6], [15, 13], [16.4, 0], [14.4, -9.6], [9.4, -14], [1, -12.7], [-8, -10.3], [-13, -5.4], [-12.2, 1], [-14.4, 6.6]], "grass": 0.36},
-		{"of": "gravel", "around": [[5.6, 0.4], [11.8, 1.0], [12.6, -4.6], [11.4, -9.2], [6.2, -8.6]], "soft": 0.3}
+		{"around": [[-15, 12.8], [0, 13.6], [15, 13], [16.4, 0], [14.4, -9.6], [9.4, -14], [1, -12.7], [-8, -10.3], [-13, -5.4], [-12.2, 1], [-14.4, 6.6]], "grass": 0.36, "dice": [5, 0]},
+		{"of": "gravel", "around": [[5.6, 0.4], [11.8, 1.0], [12.6, -4.6], [11.4, -9.2], [6.2, -8.6]], "soft": 0.3, "dice": [6, 0]}
 	],
 	"things": [
-		{"thing": "museum_notice", "at": [-2.6, 12.5], "faces": 7, "paint": "#3f5a3c", "how": {"text": "THIS IS A HOUSE.\nTHE MUSEUM IS\nBEHIND IT."}},
-		{"thing": "shelter", "at": [8.8, -6.0], "faces": 5, "how": {"wide": 4.6, "deep": 3.0, "roof": "boards", "high": 2.55, "hewn": true, "walls": ["back"]}},
-		{"thing": "workbench", "at": [8.6, -6.7], "faces": 5, "how": {"drawing": true}},
-		{"thing": "hive_half_done", "at": [10.5, -5.4], "faces": -16},
-		{"thing": "wheel", "at": [6.9, -6.89], "faces": 8, "how": {"wide": 1.25}},
-		{"thing": "crate", "at": [7.0, -1.0], "faces": -7, "how": {"long": 1.2, "high": 0.8, "wide": 0.8, "text": "REFUSED"}},
-		{"thing": "crate", "at": [7.3, -2.3], "faces": 11, "how": {"long": 1.2, "high": 0.6, "wide": 0.8}},
-		{"thing": "stave_pile", "at": [10.6, -1.2], "faces": 98, "how": {"long": 1.6}},
-		{"thing": "barrel", "at": [5.2, -3.1], "how": {"open": true, "holds": "water", "iron": true}},
-		{"thing": "bench", "at": [2.6, 6.2], "faces": -5, "how": {"of": "backed", "long": 1.8}},
-		{"thing": "slate", "at": [1.3, 12.7], "faces": 6, "how": {"text": "OPEN\nplease mind\nthe Seventh", "letters": 0.074}}
+		{"thing": "museum_notice", "at": [-2.6, 12.5], "faces": 7, "paint": "#3f5a3c", "how": {"text": "THIS IS A HOUSE.\nTHE MUSEUM IS\nBEHIND IT."}, "dice": [31, 1392]},
+		{"thing": "shelter", "at": [8.8, -6.0], "faces": 5, "how": {"wide": 4.6, "deep": 3.0, "roof": "boards", "high": 2.55, "hewn": true, "walls": ["back"]}, "dice": [32, 1399]},
+		{"thing": "workbench", "at": [8.6, -6.7], "faces": 5, "how": {"drawing": true}, "dice": [33, 1406]},
+		{"thing": "hive_half_done", "at": [10.5, -5.4], "faces": -16, "dice": [34, 1413]},
+		{"thing": "wheel", "at": [6.9, -6.89], "faces": 8, "how": {"wide": 1.25}, "dice": [35, 1420]},
+		{"thing": "crate", "at": [7.0, -1.0], "faces": -7, "how": {"long": 1.2, "high": 0.8, "wide": 0.8, "text": "REFUSED"}, "dice": [36, 1427]},
+		{"thing": "crate", "at": [7.3, -2.3], "faces": 11, "how": {"long": 1.2, "high": 0.6, "wide": 0.8}, "dice": [37, 1434]},
+		{"thing": "stave_pile", "at": [10.6, -1.2], "faces": 98, "how": {"long": 1.6}, "dice": [38, 1441]},
+		{"thing": "barrel", "at": [5.2, -3.1], "how": {"open": true, "holds": "water", "iron": true}, "dice": [39, 1448]},
+		{"thing": "bench", "at": [2.6, 6.2], "faces": -5, "how": {"of": "backed", "long": 1.8}, "dice": [40, 1455]},
+		{"thing": "slate", "at": [1.3, 12.7], "faces": 6, "how": {"text": "OPEN\nplease mind\nthe Seventh", "letters": 0.074}, "dice": [41, 1462]}
 	],
 	"beds": [
-		{"at": [-11.8, 10.6], "size": [3.7, 2.4], "turn": -13, "rim": "boards", "labels": 1, "rows": [{"plant": "lavender", "gap": 0.6, "label": "LAVENDER"}, {"plant": "lavender", "gap": 0.6}, {"plant": "sage", "gap": 0.55, "label": "SAGE"}, {"plant": "sage", "gap": 0.55}]},
-		{"at": [-7.4, 11.4], "size": [2.6, 3.1], "turn": -3, "rim": "boards", "labels": 1, "rows": [{"plant": "borage", "gap": 0.5, "label": "BORAGE"}, {"plant": "borage", "gap": 0.5}, {"plant": "borage", "gap": 0.5}, {"plant": "nettle", "gap": 0.5, "scale": 1.15, "label": "WEED"}]},
-		{"at": [4.9, 12.0], "size": [3.0, 2.3], "turn": -6, "rim": "boards", "labels": 1, "rows": [{"plant": "cabbages", "gap": 0.7, "label": "CABBAGE"}, {"plant": "cabbages", "gap": 0.7}, {"plant": "chives", "gap": 0.35, "label": "CHIVES"}]},
-		{"at": [10.4, 11.3], "size": [4.6, 3.1], "turn": 8, "rim": "boards", "labels": 1, "rows": [{"plant": "flax", "gap": 0.35, "label": "FLAX"}, {"plant": "flax", "gap": 0.35}, {"plant": "scabious", "gap": 0.4, "label": "SCABIOUS"}, {"plant": "scabious", "gap": 0.4}]}
+		{"at": [-11.8, 10.6], "size": [3.7, 2.4], "turn": -13, "rim": "boards", "labels": 1, "rows": [{"plant": "lavender", "gap": 0.6, "label": "LAVENDER"}, {"plant": "lavender", "gap": 0.6}, {"plant": "sage", "gap": 0.55, "label": "SAGE"}, {"plant": "sage", "gap": 0.55}], "dice": [15, 0]},
+		{"at": [-7.4, 11.4], "size": [2.6, 3.1], "turn": -3, "rim": "boards", "labels": 1, "rows": [{"plant": "borage", "gap": 0.5, "label": "BORAGE"}, {"plant": "borage", "gap": 0.5}, {"plant": "borage", "gap": 0.5}, {"plant": "nettle", "gap": 0.5, "scale": 1.15, "label": "WEED"}], "dice": [19, 309]},
+		{"at": [4.9, 12.0], "size": [3.0, 2.3], "turn": -6, "rim": "boards", "labels": 1, "rows": [{"plant": "cabbages", "gap": 0.7, "label": "CABBAGE"}, {"plant": "cabbages", "gap": 0.7}, {"plant": "chives", "gap": 0.35, "label": "CHIVES"}], "dice": [23, 588]},
+		{"at": [10.4, 11.3], "size": [4.6, 3.1], "turn": 8, "rim": "boards", "labels": 1, "rows": [{"plant": "flax", "gap": 0.35, "label": "FLAX"}, {"plant": "flax", "gap": 0.35}, {"plant": "scabious", "gap": 0.4, "label": "SCABIOUS"}, {"plant": "scabious", "gap": 0.4}], "dice": [27, 817]}
 	],
 	"patches": [
-		{"plant": "foxglove", "line": [[15.6, -5.8], [14.4, -9.4], [9.2, -13.4], [2.0, -12.0], [-6.6, -10.6]], "wide": 1.3, "gap": 0.6}
+		{"plant": "foxglove", "line": [[15.6, -5.8], [14.4, -9.4], [9.2, -13.4], [2.0, -12.0], [-6.6, -10.6]], "wide": 1.3, "gap": 0.6, "dice": [42, 1469]}
 	],
 	"trees": [
 		{"tree": "hawthorn", "at": [15.9, -4.3], "size": 0.3, "turn": 80},

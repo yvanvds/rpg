@@ -4,49 +4,49 @@
 	"town": "goldthorpe",
 	"age": 0.9,
 	"tidy": 0.05,
-	"land": {"around": [[-12.0, 7.9], [-7.0, 9.9], [-1.2, 8.7], [3.6, 9.5], [7.4, 10.5], [6.5, 4.6], [5.9, -1.2], [6.6, -5.0], [7.6, -9.6], [4.2, -12.6], [-2.2, -12.6], [-5.9, -9.4], [-6.6, -4.0], [-7.2, 0.4], [-8.8, 3.6], [-12.0, 5.4]], "grass": 0.7},
+	"land": {"around": [[-12.0, 7.9], [-7.0, 9.9], [-1.2, 8.7], [3.6, 9.5], [7.4, 10.5], [6.5, 4.6], [5.9, -1.2], [6.6, -5.0], [7.6, -9.6], [4.2, -12.6], [-2.2, -12.6], [-5.9, -9.4], [-6.6, -4.0], [-7.2, 0.4], [-8.8, 3.6], [-12.0, 5.4]], "grass": 0.7, "dice": [4, 0]},
 	"paths": [
-		{"of": "worn", "line": [[-2.9, 10.4], [-3.7, 7.9], [-2.5, 5.4], [-0.7, 4.6], [-0.54, 2.8]], "wide": 1.3, "_comment": "Round it."},
-		{"of": "worn", "line": [[-3.0, 6.0], [-6.3, 4.5], [-6.9, 1.4], [-6.5, -2.9], [-3.6, -4.3], [-0.6, -5.4]], "wide": 1.0},
-		{"of": "worn", "line": [[0.2, 4.6], [3.7, 3.2], [3.9, -0.6], [3.6, -3.6]], "wide": 0.8}
+		{"of": "worn", "line": [[-2.9, 10.4], [-3.7, 7.9], [-2.5, 5.4], [-0.7, 4.6], [-0.54, 2.8]], "wide": 1.3, "_comment": "Round it.", "dice": [0, 0]},
+		{"of": "worn", "line": [[-3.0, 6.0], [-6.3, 4.5], [-6.9, 1.4], [-6.5, -2.9], [-3.6, -4.3], [-0.6, -5.4]], "wide": 1.0, "dice": [1, 0]},
+		{"of": "worn", "line": [[0.2, 4.6], [3.7, 3.2], [3.9, -0.6], [3.6, -3.6]], "wide": 0.8, "dice": [2, 0]}
 	],
 	"ground": [
-		{"of": "worn", "at": [-1.5, 4.9], "size": [8.4, 4.0], "turn": -7, "round": true, "wild": 1.3, "soft": 1.1, "much": 0.8},
-		{"_comment": "What the wind leaves of the threshing of all of them.", "of": "straw", "around": [[-11.8, 7.4], [-6.4, 9.5], [-1.0, 8.1], [3.2, 9.3], [6.9, 10.2], [6.0, 5.2], [1.2, 6.2], [-4.4, 6.8], [-9.2, 3.6]], "wild": 1.5, "soft": 1.4, "much": 0.5},
-		{"of": "mud", "at": [2.7, -6.6], "size": [7.9, 6.9], "turn": 14, "round": true, "wild": 1.0, "soft": 0.9, "much": 0.95}
+		{"of": "worn", "at": [-1.5, 4.9], "size": [8.4, 4.0], "turn": -7, "round": true, "wild": 1.3, "soft": 1.1, "much": 0.8, "dice": [3, 0]},
+		{"_comment": "What the wind leaves of the threshing of all of them.", "of": "straw", "around": [[-11.8, 7.4], [-6.4, 9.5], [-1.0, 8.1], [3.2, 9.3], [6.9, 10.2], [6.0, 5.2], [1.2, 6.2], [-4.4, 6.8], [-9.2, 3.6]], "wild": 1.5, "soft": 1.4, "much": 0.5, "dice": [3, 0]},
+		{"of": "mud", "at": [2.7, -6.6], "size": [7.9, 6.9], "turn": 14, "round": true, "wild": 1.0, "soft": 0.9, "much": 0.95, "dice": [4, 0]}
 	],
 	"edge": [],
 	"things": [
-		{"_comment": "The house, turned inside out. The walls came from here.", "thing": "pond", "at": [3.6, -7.7], "faces": 164, "how": {"wide": 5.0, "deep": 4.5}},
-		{"_comment": "Of the boards that were left.", "thing": "duck_house", "at": [0.2, -10.5], "faces": 40},
-		{"_comment": "It was given to them, and it is a good one.", "thing": "lone_gate", "at": [-1.7, 7.9], "faces": -9, "how": {"wide": 1.35}},
-		{"_comment": "He comes when he likes. He brings what he finds, and some of it belongs to the Hall.", "thing": "crow_perch", "at": [4.7, 5.7], "faces": -28, "how": {"name": "STEWARD", "gifts": 8, "letters": 0.074}},
-		{"_comment": "Dora was in it, and then Archie, and Elsie. Before that, it was for stones.", "thing": "cradle_cart", "at": [-5.4, 6.5], "faces": 31},
-		{"_comment": "One copper a cart. This one isn't paid yet.", "thing": "field_stones", "at": [-9.5, 5.7], "faces": 20, "how": {"wide": 2.9}},
-		{"_comment": "One pair of stockings for five.", "thing": "washing", "at": [5.2, -1.6], "faces": 84, "how": {"long": 3.6, "hangs": ["shirt", "shift", "stocking", "cloth", "shirt", "stocking", "stocking"]}},
-		{"thing": "bucket", "at": [1.3, 3.7], "faces": 0, "how": {"holds": "water"}},
-		{"thing": "tub", "at": [2.6, 4.4], "faces": 24},
-		{"thing": "hoops", "at": [0.3, 6.6], "faces": 60},
-		{"thing": "basket", "at": [-7.9, 3.4], "faces": 10, "how": {"wide": 0.5}},
-		{"thing": "stump", "at": [2.1, 6.1], "faces": 0},
-		{"thing": "stump", "at": [-4.1, 4.2], "faces": 0, "how": {"high": 0.36}},
-		{"_comment": "Not theirs, strictly speaking.", "thing": "turnips", "at": [-2.9, -5.9], "faces": 0, "how": {"wide": 0.8}},
-		{"thing": "spade", "at": [-6.6, -5.1], "faces": 70},
-		{"_comment": "Three days of it.", "thing": "firewood", "at": [-4.5, -2.5], "faces": 183, "how": {"long": 1.3, "high": 0.5}},
-		{"thing": "chopping_block", "at": [-7.5, -0.9], "faces": 70}
+		{"_comment": "The house, turned inside out. The walls came from here.", "thing": "pond", "at": [3.6, -7.7], "faces": 164, "how": {"wide": 5.0, "deep": 4.5}, "dice": [9, 689]},
+		{"_comment": "Of the boards that were left.", "thing": "duck_house", "at": [0.2, -10.5], "faces": 40, "dice": [10, 696]},
+		{"_comment": "It was given to them, and it is a good one.", "thing": "lone_gate", "at": [-1.7, 7.9], "faces": -9, "how": {"wide": 1.35}, "dice": [11, 703]},
+		{"_comment": "He comes when he likes. He brings what he finds, and some of it belongs to the Hall.", "thing": "crow_perch", "at": [4.7, 5.7], "faces": -28, "how": {"name": "STEWARD", "gifts": 8, "letters": 0.074}, "dice": [12, 710]},
+		{"_comment": "Dora was in it, and then Archie, and Elsie. Before that, it was for stones.", "thing": "cradle_cart", "at": [-5.4, 6.5], "faces": 31, "dice": [13, 717]},
+		{"_comment": "One copper a cart. This one isn't paid yet.", "thing": "field_stones", "at": [-9.5, 5.7], "faces": 20, "how": {"wide": 2.9}, "dice": [14, 724]},
+		{"_comment": "One pair of stockings for five.", "thing": "washing", "at": [5.2, -1.6], "faces": 84, "how": {"long": 3.6, "hangs": ["shirt", "shift", "stocking", "cloth", "shirt", "stocking", "stocking"]}, "dice": [15, 731]},
+		{"thing": "bucket", "at": [1.3, 3.7], "faces": 0, "how": {"holds": "water"}, "dice": [16, 738]},
+		{"thing": "tub", "at": [2.6, 4.4], "faces": 24, "dice": [17, 745]},
+		{"thing": "hoops", "at": [0.3, 6.6], "faces": 60, "dice": [18, 752]},
+		{"thing": "basket", "at": [-7.9, 3.4], "faces": 10, "how": {"wide": 0.5}, "dice": [19, 759]},
+		{"thing": "stump", "at": [2.1, 6.1], "faces": 0, "dice": [20, 766]},
+		{"thing": "stump", "at": [-4.1, 4.2], "faces": 0, "how": {"high": 0.36}, "dice": [21, 773]},
+		{"_comment": "Not theirs, strictly speaking.", "thing": "turnips", "at": [-2.9, -5.9], "faces": 0, "how": {"wide": 0.8}, "dice": [22, 780]},
+		{"thing": "spade", "at": [-6.6, -5.1], "faces": 70, "dice": [23, 787]},
+		{"_comment": "Three days of it.", "thing": "firewood", "at": [-4.5, -2.5], "faces": 183, "how": {"long": 1.3, "high": 0.5}, "dice": [24, 794]},
+		{"thing": "chopping_block", "at": [-7.5, -0.9], "faces": 70, "dice": [25, 801]}
 	],
 	"beds": [
-		{"line": [[-5.6, -6.0], [-4.5, -8.6], [-2.5, -11.0]], "wide": [1.5, 2.7, 1.9], "rim": "none", "rows": [{"plant": "cabbages", "gap": 0.55, "picked": [0.25, 0.75]}, {"plant": "cabbages", "gap": 0.6, "picked": [0.1, 0.4]}, {"plant": "onion", "gap": 0.24, "to": 0.5}, {"plant": "turnip", "gap": 0.4, "from": 0.3}], "weeds": 0.9},
-		{"line": [[-9.3, 8.3], [-6.9, 8.9]], "wide": [1.1, 1.3], "rim": "none", "rows": [{"plant": "beans", "gap": 0.42}, {"plant": "leek", "gap": 0.24, "to": 0.6}], "weeds": 0.9}
+		{"line": [[-5.6, -6.0], [-4.5, -8.6], [-2.5, -11.0]], "wide": [1.5, 2.7, 1.9], "rim": "none", "rows": [{"plant": "cabbages", "gap": 0.55, "picked": [0.25, 0.75]}, {"plant": "cabbages", "gap": 0.6, "picked": [0.1, 0.4]}, {"plant": "onion", "gap": 0.24, "to": 0.5}, {"plant": "turnip", "gap": 0.4, "from": 0.3}], "weeds": 0.9, "dice": [5, 0]},
+		{"line": [[-9.3, 8.3], [-6.9, 8.9]], "wide": [1.1, 1.3], "rim": "none", "rows": [{"plant": "beans", "gap": 0.42}, {"plant": "leek", "gap": 0.24, "to": 0.6}], "weeds": 0.9, "dice": [7, 558]}
 	],
 	"patches": [
-		{"plant": "nettle", "at": [-7.2, -2.2], "size": [0.8, 2.4], "gap": 0.45, "strays": 0.5},
-		{"plant": "thistle", "at": [6.0, 2.6], "size": [0.9, 1.8], "gap": 0.6, "strays": 0.6},
-		{"plant": "bulrush", "at": [5.9, -9.9], "size": [1.6, 1.2], "gap": 0.35, "strays": 0.3},
-		{"plant": "yellow_iris", "at": [6.9, -6.6], "size": [1.0, 1.8], "gap": 0.4, "strays": 0.3},
-		{"plant": "poppy", "at": [-10.6, 8.0], "size": [3, 1.4], "gap": 0.5, "strays": 0.7},
-		{"plant": "buttercup", "at": [-1.4, -7.4], "size": [2.2, 1.6], "gap": 0.4, "strays": 0.6},
-		{"plant": "thistle", "at": [-10.9, 6.6], "size": [1.6, 1.6], "gap": 0.6, "strays": 0.6}
+		{"plant": "nettle", "at": [-7.2, -2.2], "size": [0.8, 2.4], "gap": 0.45, "strays": 0.5, "dice": [26, 808]},
+		{"plant": "thistle", "at": [6.0, 2.6], "size": [0.9, 1.8], "gap": 0.6, "strays": 0.6, "dice": [27, 2002]},
+		{"plant": "bulrush", "at": [5.9, -9.9], "size": [1.6, 1.2], "gap": 0.35, "strays": 0.3, "dice": [28, 2586]},
+		{"plant": "yellow_iris", "at": [6.9, -6.6], "size": [1.0, 1.8], "gap": 0.4, "strays": 0.3, "dice": [29, 3886]},
+		{"plant": "poppy", "at": [-10.6, 8.0], "size": [3, 1.4], "gap": 0.5, "strays": 0.7, "dice": [30, 4912]},
+		{"plant": "buttercup", "at": [-1.4, -7.4], "size": [2.2, 1.6], "gap": 0.4, "strays": 0.6, "dice": [31, 6422]},
+		{"plant": "thistle", "at": [-10.9, 6.6], "size": [1.6, 1.6], "gap": 0.6, "strays": 0.6, "dice": [32, 8156]}
 	],
 	"trees": [
 		{"tree": "willow", "at": [7.3, -10.7], "size": 0.6, "turn": 70}

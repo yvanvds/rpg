@@ -358,7 +358,7 @@ class Plan:
             return np.round(np.asarray(places, float) - middle, 3).tolist()
 
         name = f"{self.id}_planks"
-        plot = {"household": name, "town": self.id, "tidy": 0.2, "decks": [{"up": 0.0, **one, "line": here(one["line"])} for one in decks],
+        plot = {"household": name, "town": self.id, "in_order": True, "tidy": 0.2, "decks": [{"up": 0.0, **one, "line": here(one["line"])} for one in decks],
                 "things": [{**one, "at": here(one["at"])} for one in self.about.get("things", []) if self.is_on_deck(one)]}
         return name, middle, plot
 
@@ -401,7 +401,7 @@ class Plan:
 
             name = f"{self.id}_common_{i}"
             moved = {key: [{**one, **{of: here(one[of]) for of in ("at", "line", "around") if of in one}} for one in some] for key, some in plot.items()}
-            found.append((name, middle, {"household": name, "town": self.id, "tidy": 0.2, "edge": moved.pop("edges", []), **moved}))
+            found.append((name, middle, {"household": name, "town": self.id, "in_order": True, "tidy": 0.2, "edge": moved.pop("edges", []), **moved}))
         return found
 
     def in_the_way(self, houses, trees, rocks, roads, water, fields):

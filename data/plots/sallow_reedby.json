@@ -6,25 +6,25 @@
 	"tidy": 0.3,
 	"lake": {"level": -0.55, "bed": -1.7},
 	"decks": [
-		{"line": [[-8.0, 5.4], [-3.2, 4.9], [1.0, 4.7], [4.4, 4.2], [8.2, 3.4]], "wide": [1.7, 2.3, 2.7, 2.5, 1.8], "up": 0.0},
-		{"line": [[0.4, 5.4], [-0.6, 9.6], [-0.5, 14.6]], "wide": [1.8, 1.4, 1.7], "up": 0.0},
-		{"line": [[1.0, -4.15], [2.7, -4.0], [4.9, -4.6], [7.0, -4.0]], "wide": [1.1, 1.4, 1.6, 1.2], "up": 0.0, "posts": 0.1}
+		{"line": [[-8.0, 5.4], [-3.2, 4.9], [1.0, 4.7], [4.4, 4.2], [8.2, 3.4]], "wide": [1.7, 2.3, 2.7, 2.5, 1.8], "up": 0.0, "dice": [0, 0]},
+		{"line": [[0.4, 5.4], [-0.6, 9.6], [-0.5, 14.6]], "wide": [1.8, 1.4, 1.7], "up": 0.0, "dice": [2, 0]},
+		{"line": [[1.0, -4.15], [2.7, -4.0], [4.9, -4.6], [7.0, -4.0]], "wide": [1.1, 1.4, 1.6, 1.2], "up": 0.0, "posts": 0.1, "dice": [4, 0]}
 	],
 	"things": [
-		{"thing": "boat", "at": [-5.6, 8.0], "faces": 80, "grows": {"plant": "onion", "count": 12, "high": 0.3, "wide": 0.8}, "how": {"lies": "floats", "long": 4.0, "wide": 1.4, "holds": "earth", "oars": false}},
-		{"thing": "boat", "at": [6.2, 7.2], "faces": 104, "how": {"lies": "floats", "long": 4.1, "wide": 1.35, "tar": false}},
-		{"thing": "boat", "at": [9.2, 0.6], "faces": 8, "how": {"lies": "floats", "long": 2.6, "wide": 1.0, "oars": false}},
-		{"thing": "mooring_post", "at": [-8.6, 7.6], "faces": 0},
-		{"thing": "mooring_post", "at": [8.8, 5.6], "faces": 40, "how": {"count": 2}},
-		{"thing": "mooring_post", "at": [8.6, -2.4], "faces": 0},
-		{"thing": "net_rack", "at": [-5.0, 4.33], "faces": 3, "how": {"long": 3.6, "high": 1.65}},
-		{"thing": "landing_steps", "at": [8.2, 3.4], "faces": 88, "how": {"wide": 1.1}},
-		{"thing": "net_heap", "at": [3.0, 4.9], "how": {"wide": 0.9}},
-		{"thing": "basket", "groups": [{"at": [-2.0, 4.2], "count": 2, "faces": 20}], "apart": 0.55, "how": {"wide": 0.45}},
-		{"thing": "table", "at": [5.4, 3.2], "faces": -6, "how": {"long": 1.3, "wide": 0.5, "high": 0.7}},
-		{"thing": "slate", "at": [3.4, 3.9], "faces": 10, "how": {"text": "FOUND THINGS\nA SPOON: 2\nA BELL (WET): 5\nJEM: NOT FOR SALE", "hand": "child", "list": true, "letters": 0.045, "wide": 0.74, "low": 0.5}},
-		{"thing": "bucket", "at": [-7.0, 5.6]},
-		{"thing": "fog_voice", "at": [-7.4, 4.6], "faces": -14, "how": {"of": "bell"}}
+		{"thing": "boat", "at": [-5.6, 8.0], "faces": 80, "grows": {"plant": "onion", "count": 12, "high": 0.3, "wide": 0.8}, "how": {"lies": "floats", "long": 4.0, "wide": 1.4, "holds": "earth", "oars": false}, "dice": [6, 0]},
+		{"thing": "boat", "at": [6.2, 7.2], "faces": 104, "how": {"lies": "floats", "long": 4.1, "wide": 1.35, "tar": false}, "dice": [7, 103]},
+		{"thing": "boat", "at": [9.2, 0.6], "faces": 8, "how": {"lies": "floats", "long": 2.6, "wide": 1.0, "oars": false}, "dice": [8, 110]},
+		{"thing": "mooring_post", "at": [-8.6, 7.6], "faces": 0, "dice": [9, 117]},
+		{"thing": "mooring_post", "at": [8.8, 5.6], "faces": 40, "how": {"count": 2}, "dice": [10, 124]},
+		{"thing": "mooring_post", "at": [8.6, -2.4], "faces": 0, "dice": [11, 131]},
+		{"thing": "net_rack", "at": [-5.0, 4.33], "faces": 3, "how": {"long": 3.6, "high": 1.65}, "dice": [12, 138]},
+		{"thing": "landing_steps", "at": [8.2, 3.4], "faces": 88, "how": {"wide": 1.1}, "dice": [13, 145]},
+		{"thing": "net_heap", "at": [3.0, 4.9], "how": {"wide": 0.9}, "dice": [14, 152]},
+		{"thing": "basket", "groups": [{"at": [-2.0, 4.2], "count": 2, "faces": 20, "dice": [19, 187, 200]}], "apart": 0.55, "how": {"wide": 0.45}},
+		{"thing": "table", "at": [5.4, 3.2], "faces": -6, "how": {"long": 1.3, "wide": 0.5, "high": 0.7}, "dice": [15, 159]},
+		{"thing": "slate", "at": [3.4, 3.9], "faces": 10, "how": {"text": "FOUND THINGS\nA SPOON: 2\nA BELL (WET): 5\nJEM: NOT FOR SALE", "hand": "child", "list": true, "letters": 0.045, "wide": 0.74, "low": 0.5}, "dice": [16, 166]},
+		{"thing": "bucket", "at": [-7.0, 5.6], "dice": [17, 173]},
+		{"thing": "fog_voice", "at": [-7.4, 4.6], "faces": -14, "how": {"of": "bell"}, "dice": [18, 180]}
 	],
 	"stands": {"gate": [-0.6, 12.1], "door": [1.7, 4.9], "yard": [-3.4, 5.3], "garden": [-6.4, 5.5], "back": [4.8, -4.6]}
 }

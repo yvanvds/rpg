@@ -583,7 +583,7 @@ func test_a_deck_on_piles_is_the_floor_and_what_floats_lies_on_the_water() -> vo
 ## The check by hand measures what stands on a deck against that, and lets a deck lie before a door, but not its rail (#560). What stands beside the planks hangs over the water.
 func test_the_check_knows_decks() -> void:
 	var check := func(things: Array, more := {}) -> String:
-		var deck := {"line": [[-7, 5.4], [0, 5.2], [6.9, 5.6]], "wide": [3.4, 3.8, 3.5], "up": 0.0}
+		var deck := {"line": [[-7, 5.4], [0, 5.2], [6.9, 5.6]], "wide": [3.4, 3.8, 3.5], "up": 0.0, "dice": [0, 0]}
 		return "; ".join(CheckPlots.measure({"household": "madder", "house": "sallow", "lake": {"level": -0.55, "bed": -1.7}, "decks": [deck.merged(more, true)], "things": things, "stands": {"gate": [0, 6]}}, 6.0)[1])
 	assert_eq(check.call([{"thing": "barrel", "at": [-4, 5.6]}, {"thing": "bench", "at": [3, 6.3]}, {"thing": "boat", "at": [4, 10]}, {"thing": "landing_steps", "at": [6.9, 5.6], "faces": 88}]), "")
 	assert_string_contains(check.call([{"thing": "barrel", "at": [-4, 7.6]}]), "barrel at (-4.0, 7.6) is", "its middle is beside the planks")
