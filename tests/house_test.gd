@@ -3,6 +3,7 @@ extends GutTest
 ## rooms, by its doors and its stairs, round the outside of it to a stair there (#494), and out on its galleries.
 
 const WayRound := preload("res://tools/houses/way_round.gd")
+const OnLadder := preload("res://tools/houses/on_ladder.gd")
 const LOOK := "res://scenes/debug/house_look.tscn"
 const TIMEOUT := 30.0
 ## Metres on the way at which one turns to the next point.
@@ -165,6 +166,8 @@ func _go_to(from: String, to: String, seen: Dictionary) -> String:
 				if problem.is_empty():
 					# On the stair itself, straight.
 					problem = await _walk_to(_house.to_global(ends[j]), AT_STAIR if _is_ladder(stair) else REACH, j == 0)
+				if problem.is_empty() and j == 0 and stair.get("climbs", false):
+					problem = await OnLadder.go(_player, _house, stair, stair.to == rooms[i], _is_eye_free)
 		if not problem.is_empty():
 			return problem
 		if rooms[i] == "":
@@ -278,6 +281,17 @@ func _touches() -> String:
 ## [param at], as high as the floor is there: those of a house are level.
 func _on_floor(at: Vector3) -> Vector3:
 	return at
+
+
+## What the camera is in, of who climbs.
+func _is_eye_free() -> String:
+	var near := PhysicsShapeQueryParameters3D.new()
+	near.shape = SphereShape3D.new()
+	(near.shape as SphereShape3D).radius = _eye
+	near.exclude = [_player.get_rid()]
+	near.collision_mask = 1
+	near.transform.origin = _player.get_viewport().get_camera_3d().get_camera_transform().origin
+	return "" if _player.get_world_3d().direct_space_state.intersect_shape(near, 1).is_empty() else "the camera of who climbs at %s is in a wall, at %s" % [_player.global_position, near.transform.origin]
 
 
 ## Walks to [param point] with the key, straight there or, when it [param goes_round], round what stands between.

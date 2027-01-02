@@ -20,15 +20,36 @@ const PIECE := 0.3
 static func build(ladder: Ladder) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_all(tool, ladder, func() -> void: pass)
+	tool.index()
+	tool.generate_tangents()
+	return tool.commit()
+
+
+## The same piece by piece, as the arrays of a mesh each: the two poles and then the rungs, from the lowest up. For who gives every piece of wood a colour of its own.
+static func pieces(ladder: Ladder) -> Array[Array]:
+	var all: Array[Array] = []
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_all(tool, ladder, func() -> void:
+		tool.index()
+		tool.generate_tangents()
+		all.append(tool.commit_to_arrays())
+		tool.clear()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES))
+	return all
+
+
+## Calls [param ends] after each piece.
+static func _add_all(tool: SurfaceTool, ladder: Ladder, ends: Callable) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(ladder.variant)
 	for side in [-1.0, 1.0]:
 		_add_pole(tool, ladder, side, random)
+		ends.call()
 	for number in range(1, ladder.count()):
 		_add_rung(tool, ladder, number, random)
-	tool.index()
-	tool.generate_tangents()
-	return tool.commit()
+		ends.call()
 
 
 static func _add_pole(tool: SurfaceTool, ladder: Ladder, side: float, random: RandomNumberGenerator) -> void:

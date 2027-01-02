@@ -29,6 +29,8 @@ const PAINTS := {
 const UNPAINTED := Color(0.42, 0.31, 0.21)
 ## How large the flames of a candle are against those of a hearth, and how strong its light.
 const CANDLE := Vector2(0.24, 0.3)
+## So far before its foot, and beyond its top, one stands at a ladder that one climbs.
+const LADDER_ENDS := 0.6
 ## What grows on a roof of turf, how many of each, and how large; and the young tree on it, how large against its own size, and how far along the ridge.
 const ON_TURF := {"daisy": [40, 0.8], "buttercup": [26, 0.8], "yarrow": [20, 0.8], "ling": [16, 0.9]}
 ## And on the bank that a house was dug into (#579).
@@ -149,6 +151,10 @@ static func _shrink(root: House, by: float) -> void:
 			node.get_parent().set_meta(HouseBend.LEAF_BOWS, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * by), Vector3.ZERO) * (node.get_parent().get_meta(HouseBend.LEAF_BOWS) as PackedVector3Array))
 		elif node is HouseDoor:
 			node.size *= by
+		elif node is Ladder:
+			for what: String in HousePlan.LADDER:
+				node.set(what, node.get(what) * by)
+			node.height *= by
 		elif node is Label3D:
 			node.pixel_size *= by
 		elif node is HandWords:
@@ -167,6 +173,8 @@ static func _shrink(root: House, by: float) -> void:
 	for stair in root.stairs + root.outside_stairs:
 		stair.foot *= by
 		stair.top *= by
+		if stair.get("climbs", false):
+			continue
 		# One stands as far before the first step as in any house: whoever walks is as wide.
 		var back := Vector3(stair.foot.x - stair.top.x, 0.0, stair.foot.z - stair.top.z).normalized() * 0.25
 		stair.foot += back
@@ -285,12 +293,35 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 			var sits := porch.rect.get_center()
 			root.views.append({"of": porch.view, "from": Vector3(sits.x, HousePlan.PLINTH + 1.2, sits.y), "way": Vector3.BACK})
 	for stair in plan.stairs:
+		if stair.is_ladder():
+			_add_ladder(root, shape, stair)
+			continue
 		var ends := _ends_of(shape, stair.rect, stair.way, stair.from.y, stair.to.y)
 		root.stairs.append({"from": stair.from.id, "to": stair.to.id, "foot": ends[0], "top": ends[1]})
 	for stair in plan.outside_stairs:
 		var ends := _ends_of(shape, stair.rect, stair.way, 0.0, stair.room.y)
 		root.outside_stairs.append({"to": stair.room.id, "foot": ends[0], "top": ends[1]})
 	return root
+
+
+## A ladder that one climbs (#585). What one sees of it is in the mesh of the rooms, with their light.
+static func _add_ladder(root: House, shape: HouseShape, stair: HousePlan.Stair) -> void:
+	var ladder := HouseShape.HouseStairs.new(shape).ladder_of(stair)
+	var all := root.get_node_or_null(^"Ladders")
+	if all == null:
+		all = _add(root, root, "Ladders", Node3D.new())
+	_add(root, all, "Ladder", ladder)
+	var rail := _add(root, all, "Rail", StaticBody3D.new()) as StaticBody3D
+	rail.collision_layer = Ladder.LAYER
+	rail.collision_mask = 0
+	var stops := ConcavePolygonShape3D.new()
+	stops.set_faces(shape.ladder_rails[stair])
+	(_add(root, rail, "Shape", CollisionShape3D.new()) as CollisionShape3D).shape = stops
+	# Where one stands before it, and where one comes off it.
+	var off := shape.plan.ladder(LADDER_ENDS, LADDER_ENDS)
+	var foot := ladder.transform * Vector3(0.0, 0.0, off)
+	var top := ladder.transform * Vector3(0.0, ladder.height, -ladder.lean - off)
+	root.stairs.append({"from": stair.from.id, "to": stair.to.id, "foot": foot, "top": top, "climbs": true})
 
 
 ## Where one stands before the first step of the flight [param rect] that rises along [param way], and beyond its last.

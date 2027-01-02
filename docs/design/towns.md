@@ -296,7 +296,7 @@ A list of steps, the oldest first. The first is the first room, with its hearth.
   who stands before the front door. Only one addition with rooms goes at each side of a room,
   and two at the back of a long one, side by side, as the kitchen and the stables behind the inn of Goldthorpe.
 - `for`: the people it was made for, who were alive and there, or on their way.
-- `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`. It goes to every floor of the step.
+- `stair`: `{kind, from}`, where one goes up or down: `inside`, `outside` or `ladder`, a steep stair that one walks up, or that the house's own file can have one [climb](houses.md#a-ladder-that-one-climbs). It goes to every floor of the step.
   `stair_to`: or only to this room of it, for a wing with stables below and rooms over them.
   `through`: or else the older room on the same floor by which one comes in.
 - `built_of`: when it is made of something else than the rest of the town. A house over the water has its `footing` here: piles.

@@ -52,7 +52,7 @@ const ASIDE := 0.3
 const UPSTAIRS := 1.2
 ## The leaves that a door can have, and what of a house is in its rooms. Whatever else it has is outside, and always there.
 const LEAVES: Array[String] = ["Leaf", "Other"]
-const INDOORS: Array[String] = ["Inside", "BarsInside", "Doors", "Fires", "Body"]
+const INDOORS: Array[String] = ["Inside", "BarsInside", "Doors", "Fires", "Ladders", "Body"]
 const OUTDOORS: Array[String] = ["Outside", "BarsOutside", "Panes", "Smoke"]
 ## What is solid is in blocks of so many metres, for all of it at once would take a frame too long.
 const BLOCK := 4.0
@@ -118,7 +118,11 @@ static func measure(house: House) -> Dictionary:
 	return {"outline": outline, "exits": exits, "lines": _lines(house),
 			"rooms": house.rooms.map(func(room: Dictionary) -> Dictionary: return {"id": room.id, "name": room.name, "floor": snappedf(room.stands.y, 0.001), "high": snappedf(room.box.size.y, 0.001),
 					"outline": _numbers(Array(room.outline)), "stands": _three(room.stands)}),
-			"stairs": house.stairs.map(func(stair: Dictionary) -> Dictionary: return {"from": stair.from, "to": stair.to, "foot": _three(stair.foot), "top": _three(stair.top)}),
+			"stairs": house.stairs.map(func(stair: Dictionary) -> Dictionary:
+				var fact := {"from": stair.from, "to": stair.to, "foot": _three(stair.foot), "top": _three(stair.top)}
+				if stair.get("climbs", false):
+					fact.climbs = true
+				return fact),
 			"cellars": house.cellars().map(func(room: AABB) -> Array:
 				var box := room.grow(House.INTO_CELLAR_WALLS)
 				return _two(Vector2(box.position.x, box.position.z)) + _two(Vector2(box.end.x, box.end.z))),

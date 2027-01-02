@@ -74,7 +74,7 @@ Each step of a history has a `kind`. Most stand `against` a room, at a `side` of
 | `change` | No new room: something of the old part was built anew after a fire or a storm, or of something else (`built_of`), or got a door or a window. |
 
 - **`unfinished`** on a step leaves its posts, beams and rafters standing in the open. Nobody lives there yet, so it is no room to go into.
-- **A stair of the kind `ladder`** has steps that one walks up, steep as it is: nobody needs their hands, and nobody jumps.
+- **A stair of the kind `ladder`** has steps that one walks up, steep as it is. Only where the house's own file says so it is [a ladder that one climbs](#a-ladder-that-one-climbs) (#585).
 - **A house on a cellar needs a hole in the ground.** `House.cellars()` says where: whoever puts it down leaves the ground out there. In the world [that happens by itself](world-building.md#the-towns).
 - **The floor over a cellar** ends at the beams round the well of the stair: its stones are cut off there.
 - **Where a stair on the outside goes** is in `House.outside_stairs`, for who lays out the yard.
@@ -105,6 +105,7 @@ The history says what was added, and `built` what the history leaves open. All o
 | | `ends` | For each end of the roof: `hip`, `half_hip` or `round`, with the walls under it round too. `{"all": "round"}` is a round house. |
 | | `hearth_at`, `chimney` | Where its hearth is, and its chimney: `fat`, `wide`, `tall`, `narrow`, `leaning`, `round`, `clay`, `teacup`, `stork`, with a cartwheel on four irons over it for a nest (#569), `cowl`, with a brass hood that turns with the wind, or for who had no stone `barrel` (barrels, one on the other, over a bit of wall) and `turf` (sods, with a pot of clay on top) (#571), or `pot`, which is a pot without a bottom (#579). And `short`, `very_tall` or `white`, limed as far as somebody could reach; `shared`, of a hearth that draws into the one on its back; and `pipe`, that of a stove, which goes out through the wall (#570). |
 | | `stair_at`, `stair_up`, `stair_was`, `door_at`, `second_door`, `out` | Along which wall the stair is that goes up to this room (or down to it), and to which side it rises: `left`, `right`, `back` or `front`, for a flight outside too; `stair_at` can also be [`middle`](#where-a-stair-goes); where it was before it was moved, as for `stair_at`; where the front door is; a second front door, and its colour; at which other sides there is a door to the outside. |
+| | `climbs` | `true` for a [ladder that one climbs](#a-ladder-that-one-climbs) to this room (or down to it), instead of a stair (#585). |
 | | `hinge` | On which side the door to this room turns, as who goes in sees it: where its leaf would shut off the foot of a stair (#505). |
 | | `door`, `porch`, `porch_name` | `wide` for a door of two leaves, as a stable, a barn and a workshop have; `closed` for a porch with a door at both ends, which is a room then. |
 | | `windows`, `windows_at`, `window`, `sill`, `dormers` | How many windows, at which sides, how large against the usual and how high; and how many in the slope of the roof. |
@@ -285,12 +286,36 @@ The owner, after playing Reedby (#532): "A lot of staircases are in the middle o
 - **A narrow house** (#505), with its gable on the street and one room on each floor, has the stair to the upper floor along the wall at its `left` or `right` too, when `stair_at` says so.
 - **Every step is as high as the next**, also where the floor that it goes to has sunk or was lifted: what the house does along a flight is shared out over its steps (`HouseSkin.shared()`, #505).
 - **Beside it at least 1.20 m** of the room is free, and it isn't in the first 1.6 m behind the front door. The generator prints for each stair how far it is from the nearest wall and how wide the way beside it is.
-- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. Two houses of Honeywell have it, which were approved like that: the ladders to
-  Nib's loft at the Quillworts' and to the lookout on Euphemia Thrupp's roof (0.8 and 0.95 m), which stand under a turret in the middle of the roof.
+- **`"stair_at": "middle"`** is for who wants it there all the same, with nothing checked. One house of Honeywell has it, which was approved like that: the steep stair to
+  the lookout on Euphemia Thrupp's roof (0.95 m), which stands under a turret in the middle of the roof.
 - **A stair of an approved house that is moved** (#549): `"stair_was"` says where it was (the Pellows' stood in the `middle` of their kitchen). Then every stone, timber and tuft of thatch that has nothing to do with it
   stays the same, because chance falls for each part of the house as it fell with the stair in its old place (`HouseSkin.begin()`). The Pellows' goes along the wall to the two bedrooms now, between their doors, which moved
   apart for it; its foot is at the back. Along the other end it would have covered a window.
 - **When there is no place along a wall**, a roof that is a little steeper (`pitch`) makes one, or a gable instead of a `hip` at that end: under a hip the floor of the roof room ends before the wall.
+
+#### A ladder that one climbs
+
+A stair is the usual way up in a house, also the steep one that the records call a `ladder`: one walks up it, and nobody needs their hands. In a small house one floor over the other, such as the
+Tally House of the Quillworts, that stair took a large part of each room. There `"climbs": true`, in the house's own file at the room one goes up to, makes it a real [ladder](player-character.md#ladders), which
+one climbs (#585). **So it is for a small room that one goes up from or into, where somebody would rather have the floor.** It is a choice for each house; in the town's records `ladder` stays what it was.
+
+| | Metres |
+|---|---|
+| The hole in the floor above | 0.90 wide, 1.00 long; 1.15 long in a round house, where the wall comes nearer |
+| The floor it stands over, from its foot to under the far edge of the hole | 0.90 x 0.56 |
+| Free before its foot; where one gets off | 0.80; 0.90 |
+| How high it has to be there | 2.00; 2.20 |
+| Its rungs; between its poles | about 0.26 apart; 0.50 |
+
+- **In a house for [gnomes](#for-gnomes)** the hole and the free floor are as large, for whoever visits is as wide as anybody, and the ladder has the sizes of a small one.
+- **Where it goes** is found by the rules for a stair, with the same `stair_at`, `stair_up` and `stair_was`: along a wall of the room below or of the one above, out of the way of doors, windows and hearth. Where there is room, the plan
+  leaves 1.0 m more behind who climbs, and 1.6 m in a round room, because the camera needs it. Without a place, the generator refuses the house: "there is no place along a wall for a ladder between ...".
+- **Two poles that aren't quite straight and rungs that aren't equal**, pale and smooth where hands and feet go, and tied with rope to the beam at the edge of the floor.
+- **A rail goes round the hole**, but where one gets off. It stops who walks there and no camera, as the ladder itself (physics layer 2): with a rail that held it, the camera was in the climber's eyes for two seconds. Where the rail is
+  between, the camera looks from right behind them, and not past the post at its corner.
+- **In the scene** it is a `Ladder` under the node `Ladders`, that shows nothing itself: what one sees is in the mesh of the rooms, in their light. Its entry in `House.stairs` has `climbs`.
+
+In the Tally House the one to the fairies' floor stands along the wall at the left, and the one to Nib's loft along that at the right, clear of the hearth and the windows.
 
 In the six low houses of Reedby it goes by the hearth and the doors (seen from before the front door, Reek's, Stoop's and Pannell's is at the right and the others at the left):
 
@@ -330,6 +355,7 @@ and needs 0.3 m on each side.
 | The smallest house of Honeywell: the Sallows' only room | 5.8 x 4.9 |
 | Its lowest walls, outside: Enoch Dunnock's; the door is lifted out of the thatch there | 1.85 |
 | Stair to a room under the roof; ladder | 13 steps of 0.225 deep, 1.20 wide; 10 of 0.20, 1.12 wide |
+| [A ladder that one climbs](#a-ladder-that-one-climbs): its hole | 0.90 x 1.00 |
 | Under the slope of a roof: at the low walls; where a stair comes up | 1.00; 2.62 |
 | A door of two leaves | 2.30 wide, 2.60 high |
 | A stair on the outside; gallery | 1.30 wide; 1.50 deep |
@@ -542,6 +568,9 @@ Levels of detail that Godot makes itself (`ImporterMesh.generate_lods`) gained n
 - **The game** ([`test_house.gd`](../../tests/test_house.gd), [`test_house_gnome.gd`](../../tests/test_house_gnome.gd)): the real player, as the tallest elf and as a gnome, goes in at the front door,
   through every room, up and down the stair and out again. They open every door with the key, and the camera stays out of the walls. They also go up the
   stair looking 15 and 45 degrees aside, along its walls (#554).
+- **A ladder in a house** ([`test_house_ladder.gd`](../../tests/test_house_ladder.gd)): the tallest elf goes through all of the Tally House and up both its ladders with the keys, the camera stays out of the walls and the
+  rail doesn't hold it, and who walks up to the hole from any side doesn't fall in (#585). The [generator's tests](../../tests/assets/test_generate_houses.gd) have a small house with a ladder, for humans and for gnomes: it takes less
+  of both floors than the steep stair, and it is refused where there is no place.
 - **The family** ([`test_house_walk.gd`](../../tests/test_house_walk.gd)): the same walk through the Tunstalls', with a stair outside, a gallery and a door of two leaves. **After a change to the
   houses, walk through all of them by hand**, which takes some minutes: `RPG_WALK_HOUSES=all godot --headless -s addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/test_house_walk.gd -gexit`. A house on a leg (#552) is walked to over its plot, up its ladder and down again.
 - **The generator** ([`test_generate_houses.gd`](../../tests/assets/test_generate_houses.gd)), on small histories of its own: the same house

@@ -219,7 +219,7 @@ TOOLS = {
     },
     "generate_houses": {
         "tests": ["test_generate_houses.gd", "test_houses_drawn.gd"],
-        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", *MANIFEST_GD],
+        "paths": ["tools/generate_houses.gd", "tools/houses/*.gd", "scripts/world/house.gd", "scripts/interaction/ladder.gd", "scripts/interaction/ladder_shape.gd", "scripts/world/house_door.gd", "scripts/world/house_vane.gd", "scripts/world/hearth_fire.gd", "scripts/world/town_records.gd", "scripts/world/sign_tree.gd", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", *MANIFEST_GD],
     },
     "house_look": {
         "tests": ["test_house_look.gd"],
@@ -395,6 +395,7 @@ SECONDS = {
     "tests/test_hearing_village.gd": 37,
     "tests/test_house.gd": 20,
     "tests/test_house_gnome.gd": 32,
+    "tests/test_house_ladder.gd": 19,
     "tests/test_house_walk.gd": 17,
     "tests/test_lake_plot_walk.gd": 16,
     "tests/test_museum.gd": 1,

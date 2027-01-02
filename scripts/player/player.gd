@@ -898,11 +898,13 @@ func _free_aside(from: Vector3, turned: Basis) -> float:
 
 ## How far to the side the camera's eye should be, up to [member _shoulder], to see the player's head at [param head]. The edge of a wall it keeps [constant CAMERA_EYE] clear of, always, so it comes in evenly
 ## as they walk past a corner (#514); something narrow only counts when it has hidden them for a while.
+## Of who climbs, the rail round the hole counts too (#585): it does not stop the camera, and right behind them it shows more of them than past the post at its corner.
 func _seen_aside(head: Vector3, delta: float) -> float:
 	var space := get_world_3d().direct_space_state
+	var mask := _spring_arm.collision_mask | (Ladder.LAYER if climbing else 0)
 	var sees := func(aside: float) -> bool:
 		var eye := _camera.global_position + _camera.global_basis.x * aside
-		return space.intersect_ray(PhysicsRayQueryParameters3D.create(head, eye, _spring_arm.collision_mask, [get_rid()])).is_empty()
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(head, eye, mask, [get_rid()])).is_empty()
 	var is_hidden: bool = not sees.call(_shoulder)
 	var clear := _shoulder + CAMERA_EYE
 	var is_wall: bool = not sees.call(clear) and not CAMERA_WALL.any(sees)

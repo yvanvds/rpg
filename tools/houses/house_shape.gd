@@ -87,6 +87,8 @@ var smokes := PackedVector3Array()
 ## Of each chimney from where its breast ends: [{"hearth", "rings": where its middle is, from low to high, "sizes": how wide it is at each of those, "is_round",
 ## "from", "to": how much there was before and after it was built ([method _made])}], as it is on the plan.
 var flues: Array[Dictionary] = []
+## The corners of the triangles that are solid of the rail round the hole of each ladder that one climbs: it has a body of its own (HouseStairs.build).
+var ladder_rails: Dictionary[HousePlan.Stair, PackedVector3Array] = {}
 ## The triangles that are solid but don't keep the light out: the windows.
 var panes := PackedVector3Array()
 
