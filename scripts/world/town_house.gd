@@ -16,6 +16,8 @@ const STAYS := 1.2
 const LIGHTS := 14.0
 ## Metres over which its fires stop lighting anything, up to [constant INSIDE].
 const FIRES_FADE := 8.0
+## Milliseconds of a frame in which the shapes of its walls are built, before the rooms are there. The first time that one is solid takes up to 1 ms, and the largest house has 260.
+const BUILDS := 1.5
 ## Whoever is so little under a floor is on it.
 const SUNK := 0.25
 ## Metres to both sides of the middle of a stair that are on it.
@@ -97,6 +99,8 @@ var _outside: Node3D
 ## The rooms, before they are in the tree, and the task that makes them.
 var _made: House
 var _making := -1
+## The shapes of its walls that are not built yet.
+var _unbuilt: Array[Shape3D] = []
 var _glow := -1.0
 
 
@@ -239,7 +243,7 @@ func solidify() -> void:
 	if _making >= 0:
 		WorkerThreadPool.wait_for_task_completion(_making)
 		_making = -1
-	else:
+	elif _made == null:
 		kind.take(ROOMS)
 		_make(kind.scene(ROOMS, true))
 	_add_rooms()
@@ -306,7 +310,10 @@ func _go_by_rooms(away_: float) -> bool:
 		WorkerThreadPool.wait_for_task_completion(_making)
 		_making = -1
 	if _made != null:
-		_add_rooms()
+		if _unbuilt.is_empty():
+			_add_rooms()
+		else:
+			_build_shapes()
 		return true
 	if house != null and away_ > INSIDE_THERE * STAYS:
 		house.queue_free()
@@ -321,11 +328,28 @@ func _go_by_rooms(away_: float) -> bool:
 ## On another thread: nothing of it is in the tree yet. There may be no Label3D in it ([Plot]).
 func _make(scene: PackedScene) -> void:
 	_made = scene.instantiate()
+	for solid: CollisionShape3D in _made.find_children("*", "CollisionShape3D", true, false):
+		if not solid.shape in _unbuilt:
+			_unbuilt.append(solid.shape)
+
+
+## The physics builds a shape when it is in the world for the first time, and keeps it. So each is there for a moment, in a body that touches nothing, for [constant BUILDS] at a time.
+func _build_shapes() -> void:
+	var since := Time.get_ticks_usec()
+	while not _unbuilt.is_empty() and Time.get_ticks_usec() - since < BUILDS * 1000.0:
+		var body := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_set_collision_layer(body, 0)
+		PhysicsServer3D.body_set_collision_mask(body, 0)
+		PhysicsServer3D.body_add_shape(body, _unbuilt.pop_back().get_rid())
+		PhysicsServer3D.body_set_space(body, get_world_3d().space)
+		PhysicsServer3D.free_rid(body)
 
 
 func _add_rooms() -> void:
 	house = _made
 	_made = null
+	_unbuilt.clear()
 	towns.light(house)
 	for node in house.get_node(^"Fires").get_children() if house.has_node(^"Fires") else []:
 		var fire := node as HearthFire

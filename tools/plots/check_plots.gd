@@ -23,6 +23,8 @@ const HEAD_ROOM := 2.5
 ## A deck may lie before a door, and be this much higher than its sill: one steps up. A door that opens outwards has to go over it.
 const STEPS_UP := 0.3
 const SWINGS_OVER := 0.05
+## Nothing of a plot is higher than this, or lower, in metres from its middle.
+const FAR_UP := 100.0
 ## Metres of an edge that may be as straight as a ruler. A string goes straight from stick to stick.
 const STRAIGHT := 6.0
 ## A place that a plot names is this far from the rooms of the house: a wall is between them, and who is sent there is so wide.
@@ -111,7 +113,7 @@ static func measure(plot: Dictionary, slope: float) -> Array:
 				problems.append("%s at %s and %s at %s are in each other" % [things[i].thing, _where(things[i]), things[k].thing, _where(things[k])])
 	for one in things:
 		for edge in builder.placed:
-			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, _box(one, solid))):
+			if edge.thing == "edge" and not one.borne and one.solids.any(func(solid: Dictionary) -> bool: return _is_on(edge.line, one, solid)):
 				problems.append("%s at %s stands in the %s" % [one.thing, _where(one), edge.kind])
 				break
 	problems.append_array(_leans_on_nothing(builder.placed, house))
@@ -250,17 +252,19 @@ static func _point(of: Array) -> Vector2:
 	return Vector2(of[0], of[1])
 
 
-static func _is_on(line: PackedVector2Array, box: AABB) -> bool:
-	var flat := _flat(box)
-	for one in line:
-		if flat.has_point(one):
+## By how it is turned, since of something as long as a stand the box round it is far larger than it is (#506); also of what was made standing and lies on its side.
+static func _is_on(line: PackedVector2Array, one: Dictionary, solid: Dictionary) -> bool:
+	var box := AABB(-solid.size / 2.0, solid.size)
+	var from_world := ((one.at as Transform3D) * (solid.at as Transform3D)).affine_inverse()
+	for place in line:
+		if box.intersects_segment(from_world * Vector3(place.x, -FAR_UP, place.y), from_world * Vector3(place.x, FAR_UP, place.y)):
 			return true
 	return false
 
 
 ## Whether [param solid] is planks of a deck that are not above [param high]: its rail is no floor.
 static func _is_floor(one: Dictionary, solid: Dictionary, high: float) -> bool:
-	return one.thing == "deck" and _box(one, solid).end.y < high
+	return one.thing in ["deck", "oak_threshold"] and _box(one, solid).end.y < high
 
 
 ## [param ground] is what the corners of its foot stand on. Those may stick out over the edge of a deck, but its middle may not: that stands on [param planks], which say how high it is without any room beside a deck.

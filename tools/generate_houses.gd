@@ -22,13 +22,17 @@ const MATERIAL := "res://assets/houses/%s.tres"
 ## The colours that a front door and the shutters are painted in, by the word that the town's file has for it.
 const PAINTS := {
 	"yellow": Color(0.86, 0.62, 0.16), "blue": Color(0.24, 0.4, 0.58), "green": Color(0.27, 0.42, 0.26), "red": Color(0.6, 0.2, 0.14), "white": Color(0.85, 0.82, 0.74),
-	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2),
+	"black": Color(0.12, 0.12, 0.13), "brown": Color(0.36, 0.23, 0.14), "grey": Color(0.48, 0.49, 0.48), "orange": Color(0.8, 0.42, 0.14), "purple": Color(0.4, 0.27, 0.4), "bare": UNPAINTED, "tarred": Color(0.075, 0.072, 0.07), "brass": Color(0.66, 0.5, 0.2), "gold": Color(0.72, 0.55, 0.22), "plum": Color(0.36, 0.16, 0.26),
+	# A door of slate, and not one that is slate blue.
+	"slate,": Color(0.24, 0.26, 0.28),
 }
 const UNPAINTED := Color(0.42, 0.31, 0.21)
 ## How large the flames of a candle are against those of a hearth, and how strong its light.
 const CANDLE := Vector2(0.24, 0.3)
 ## What grows on a roof of turf, how many of each, and how large; and the young tree on it, how large against its own size, and how far along the ridge.
 const ON_TURF := {"daisy": [40, 0.8], "buttercup": [26, 0.8], "yarrow": [20, 0.8], "ling": [16, 0.9]}
+## And on the bank that a house was dug into (#579).
+const ON_BANK := {"daisy": [70, 0.9], "buttercup": [60, 0.9], "clover": [60, 0.9], "yarrow": [40, 0.9], "nettle": [36, 0.8], "foxglove": [9, 0.8], "fern_young": [14, 0.8]}
 const ON_TURF_TREE := ["res://assets/trees/birch_sapling.scn", 0.7, 0.25]
 
 
@@ -216,6 +220,10 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 	var solid := ConcavePolygonShape3D.new()
 	solid.set_faces(shape.solid())
 	(_add(root, body, "Shape", CollisionShape3D.new()) as CollisionShape3D).shape = solid
+	if not shape.bank.is_empty():
+		var bank := ConcavePolygonShape3D.new()
+		bank.set_faces(shape.bank.solid)
+		(_add(root, body, "Bank", CollisionShape3D.new()) as CollisionShape3D).shape = bank
 	var doors := _add(root, root, "Doors", Node3D.new())
 	for door in shape.doors:
 		_add_door(root, doors, shape, door, paint)
@@ -269,7 +277,7 @@ static func _scene_of(shape: HouseShape, light: HouseLight, house: Dictionary, d
 			var size: Vector2 = thing.rect.size
 			var there := shape.skin.bend(Vector3(thing.rect.get_center().x, room.y, thing.rect.get_center().y))
 			furniture.append({"for": thing.for, "box": AABB(there - Vector3(size.x, 0.0, size.y) / 2.0, Vector3(size.x, 0.9, size.y))})
-		var stands := _free_place(room)
+		var stands := _free_place(room, 0.8 if shape.plan.how("house", "doors", 1.0) > 1.0 else 0.4)
 		root.rooms.append({"id": room.id, "name": room.called, "use": room.use, "box": box, "outline": _outline(shape, room.rect.grow(House.SILL), room.y), "daylight": snappedf(lit.x, 0.001), "firelight": snappedf(lit.y, 0.001), "furniture": furniture,
 				"stands": shape.skin.bend(Vector3(stands.x, room.y, stands.y))})
 	for porch in plan.porches:
@@ -330,25 +338,41 @@ static func _plant_roof(root: Node, shape: HouseShape) -> void:
 	var all := SurfaceTool.new()
 	all.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var material: Material
+	var places: Array = []
 	for id: String in ON_TURF:
-		var plant: Mesh = load("res://assets/plants/%s.res" % id)
-		material = plant.surface_get_material(0)
 		for i: int in ON_TURF[id][0]:
-			var at: Vector3 = on_roof.call(ground.position + ground.size * Vector2(rng.randf(), rng.randf()))
-			var arrays := plant.surface_get_arrays(0)
-			# As scenes/world/plant.gdshader has it, without any stalks left out.
-			var moves: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-			for k in moves.size():
-				moves[k].y = 0.0
-			arrays[Mesh.ARRAY_TEX_UV2] = moves
-			var one := ArrayMesh.new()
-			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			all.append_from(one, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * ON_TURF[id][1] * rng.randf_range(0.8, 1.2)), at))
+			places.append([id, ON_TURF[id][1], on_roof.call(ground.position + ground.size * Vector2(rng.randf(), rng.randf()))])
+	if not shape.bank.is_empty():
+		var around: Rect2 = shape.bank.around
+		for id: String in ON_BANK:
+			# Each kind in its own places, as it seeds itself.
+			var nests: Array[Vector2] = []
+			for i in 5:
+				nests.append(around.position + around.size * Vector2(rng.randf(), rng.randf()))
+			for i: int in ON_BANK[id][0]:
+				var there := nests[i % nests.size()] + Vector2(rng.randfn(0.0, 1.1), rng.randfn(0.0, 1.1))
+				if around.has_point(there) and not shape.bank.leaves_out.call(there):
+					places.append([id, ON_BANK[id][1], shape.skin.bend(Vector3(there.x, shape.bank.high.call(there) - 0.05, there.y))])
+	for place: Array in places:
+		var plant: Mesh = load("res://assets/plants/%s.res" % place[0])
+		material = plant.surface_get_material(0)
+		var at: Vector3 = place[2]
+		var arrays := plant.surface_get_arrays(0)
+		# As scenes/world/plant.gdshader has it, without any stalks left out.
+		var moves: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		for k in moves.size():
+			moves[k].y = 0.0
+		arrays[Mesh.ARRAY_TEX_UV2] = moves
+		var one := ArrayMesh.new()
+		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		all.append_from(one, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * place[1] * rng.randf_range(0.8, 1.2)), at))
 	var plants := _add(root, root, "Flowers", MeshInstance3D.new()) as MeshInstance3D
 	plants.mesh = all.commit()
 	plants.mesh.surface_set_material(0, material)
 	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plants.visibility_range_end = 60.0
+	if shape.plan.how("house", "roof_tree", true) == false:
+		return
 	var tree := _add(root, root, "Tree", (load(ON_TURF_TREE[0]) as PackedScene).instantiate()) as Node3D
 	var part := roof.parts[0]
 	tree.position = on_roof.call(Vector2(lerpf(part.ends.x, part.ends.y, ON_TURF_TREE[2]), part.middle + part.half * 0.3))
@@ -367,8 +391,9 @@ static func _outline(shape: HouseShape, rect: Rect2, y: float) -> PackedVector2A
 	return line
 
 
-## A place on the floor of [param room] that is in nobody's way, as near to its middle as there is.
-static func _free_place(room: HousePlan.Room) -> Vector2:
+## A place on the floor of [param room] that is in nobody's way, as near to its middle as there is: [param clear] from what stands there, where that can be. In a house that is made smaller (see [method _shrink])
+## whoever walks is as wide as anywhere, so they need twice as much of it.
+static func _free_place(room: HousePlan.Room, clear := 0.4) -> Vector2:
 	if room.middle.is_finite():
 		return room.middle
 	var best := room.rect.get_center()
@@ -376,12 +401,12 @@ static func _free_place(room: HousePlan.Room) -> Vector2:
 	for i in range(1, 12):
 		for j in range(1, 12):
 			var at := room.rect.position + room.rect.size * Vector2(i, j) / 12.0
-			if room.taken.any(func(taken: Rect2) -> bool: return taken.grow(0.4).has_point(at)) or not room.rect.grow(-0.4).has_point(at):
+			if room.taken.any(func(taken: Rect2) -> bool: return taken.grow(clear).has_point(at)) or not room.rect.grow(-clear).has_point(at):
 				continue
 			if at.distance_to(room.rect.get_center()) < far:
 				far = at.distance_to(room.rect.get_center())
 				best = at
-	return best
+	return best if far < INF or clear <= 0.4 else _free_place(room)
 
 
 static func _add(root: Node, parent: Node, called: String, node: Node) -> Node:

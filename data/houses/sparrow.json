@@ -1,0 +1,13 @@
+{
+	"_comment": "The Short Stirrup: a cottage like its neighbours, with a porch in the grey and gold of the Hall. (#571; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/sparrow.scn from it.",
+	"town": "goldthorpe",
+	"household": "sparrow",
+	"seed": 6053,
+	"hearths": "evening",
+	"built": {
+		"house": {"porch_paint": "hall", "kept": 0.1, "ochre": 0.28, "hearth": "hood", "stair_side": "boards", "stair_rail": "sticks", "stair_steps": "boards", "hearth_side": "right", "shoes": 3},
+		"kitchen": {"deep": 5.3, "long": 6.2, "pitch": 1.68, "walls": 2.35, "eaves": 0.5, "patched": true, "chimney": "narrow", "ends": {"left": "half_hip"}},
+		"chamber": {"long": 3.6},
+		"boys_loft": {"stair_at": "right"}
+	}
+}

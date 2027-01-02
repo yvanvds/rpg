@@ -8,6 +8,7 @@ const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
 const HouseRoof := preload("res://tools/houses/house_roof.gd")
 const HouseShore := preload("res://tools/houses/house_shore.gd")
+const HouseBrook := preload("res://tools/houses/house_brook.gd")
 const UP := Vector3.UP
 const DORMER_PITCH := 0.95
 ## A step of the stair on the outside: so many up to a floor, and how thick its treads are.
@@ -63,6 +64,18 @@ func build() -> void:
 	if plan.how("house", "small_door", "") != "":
 		_cut_small_door(plan.how("house", "small_door", ""))
 	_nail_shoes(int(plan.how("house", "shoes", 0)), plan.how("house", "shoes_hang", "up"))
+	if plan.how("house", "door_patch", "") != "":
+		_patch_door(plan.how("house", "door_patch", ""))
+	if plan.how("house", "porch_paint", "") == "hall":
+		for porch in plan.porches:
+			_gild_porch(porch)
+	if plan.how("house", "halves", false):
+		_halve_door()
+	for room in plan.rooms:
+		if int(plan.how(room.id, "hutches", 0)) > 0:
+			_build_hutches(room, int(plan.how(room.id, "hutches", 0)))
+	if not plan.banked().is_empty():
+		_build_bank()
 
 
 func _astray(most: float) -> float:
@@ -417,6 +430,25 @@ func _build_sign(room: HousePlan.Room, text: String) -> void:
 		var out := along.cross(skin.bend(at + UP * 0.2) - skin.bend(at)).normalized()
 		shape.signs.append({"text": text, "at": Transform3D(Basis(along, out.cross(along), out), skin.bend(at) + out * 0.045), "high": 0.135, "room": Vector2(2.2, 0.445), "hand": "brush"})
 		skin.bender.goes_out = true
+		return
+	# A room without a door of its own has it on the front wall, beside its window (#579): one board, on two nails.
+	for opening in plan.openings:
+		if opening.kind != "window" or room not in opening.rooms or opening.along != "x" or opening.at < room.rect.get_center().y:
+			continue
+		skin.hand = room.hand
+		var before := opening.middle - opening.wide / 2.0 - room.rect.position.x
+		var after := room.rect.end.x - opening.middle - opening.wide / 2.0
+		var wide := minf(maxf(before, after) - 0.3, 1.35)
+		var x := room.rect.position.x + before / 2.0 if before > after else room.rect.end.x - after / 2.0
+		var at := skin.bend(Vector3(x, opening.y + opening.high * 0.72, room.block.outer().end.y + 0.045))
+		var turned := Basis(Vector3.BACK, -0.06)
+		skin.bender.goes_out = false
+		skin.box("outside/boards", at, turned, Vector3(wide, 0.3, 0.036), HouseSkin.SEEN, 0.0, 0)
+		for side: float in [-1.0, 1.0]:
+			skin.box("outside/iron", at + turned * Vector3(side * (wide / 2.0 - 0.06), 0.03 * side, 0.02), turned, Vector3(0.022, 0.022, 0.012), HouseSkin.SEEN, 0.0, 0)
+		skin.bender.goes_out = true
+		shape.signs.append({"text": text, "at": Transform3D(turned, at + turned * Vector3(0.0, 0.0, 0.022)), "high": 0.14, "room": Vector2(wide - 0.2, 0.26), "hand": "brush"})
+		return
 
 
 ## Skeps under the eaves of the part with [param room], to dry.
@@ -470,6 +502,26 @@ func add_cowl(head: Vector3) -> void:
 	turns.box("outside/brass", Vector3(-0.42, 0.34, 0.0), Basis.IDENTITY, Vector3(0.42, 0.06, 0.02), HouseSkin.SEEN)
 	turns.box("outside/brass", Vector3(-0.62, 0.4, 0.0), Basis(Vector3.BACK, 0.12), Vector3(0.3, 0.34, 0.014), HouseSkin.SEEN)
 	shape.vanes.append({"at": skin.bend(head + UP * 0.49), "skin": turns})
+
+
+## A cartwheel that lies on four irons over a chimney of [param size], for a stork to build on (#569).
+func add_stork_wheel(head: Vector3, size: Vector2) -> void:
+	var tips := Basis(Vector3(0.6, 0.0, 0.8).normalized(), 0.055)
+	var hub := head + Vector3(0.03, 0.74, -0.02)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			skin.timber("outside/iron", PackedVector3Array([head + Vector3(x * size.x * 0.4, 0.0, z * size.y * 0.4), hub + tips * Vector3(x * 0.37, -0.03, z * 0.37)]), 0.03, 0.03, Vector3(0.0, 0.0, 1.0), 0.3, HouseSkin.SEEN, 0.0)
+	skin.lathe("outside/timber", hub - UP * 0.11, [Vector2(0.07, 0.0), Vector2(0.11, 0.05), Vector2(0.12, 0.12), Vector2(0.09, 0.2), Vector2(0.0, 0.21)], 10)
+	const PARTS := 18
+	for i in PARTS:
+		var way := Vector3.RIGHT.rotated(UP, TAU * i / PARTS)
+		var on := Vector3.RIGHT.rotated(UP, TAU * (i + 1) / PARTS)
+		var along := (on - way).normalized()
+		var middle := (way + on) / 2.0
+		skin.box("outside/timber", hub + tips * middle * 0.66, tips * Basis(along, UP, along.cross(UP)), Vector3(0.245, 0.075, 0.085), HouseSkin.SEEN, 0.0, 0)
+		skin.box("outside/iron", hub + tips * middle * 0.71, tips * Basis(along, UP, along.cross(UP)), Vector3(0.255, 0.08, 0.014), HouseSkin.SEEN, 0.0, 0)
+		if i % 3 != 2 or i == 8:
+			skin.timber("outside/timber", PackedVector3Array([hub + tips * way * 0.1, hub + tips * way * 0.63]), 0.042, 0.042, UP, 0.0, HouseSkin.SEEN, 0.2)
 
 
 ## The holes of a dovecote between the timbers of [param frame], with the ends of hazel sticks in them.
@@ -541,6 +593,8 @@ func _put_on_door(what: String) -> void:
 			"flame":
 				leaf.lathe("inside/brass", at - UP * 0.12 + out * 0.03, [Vector2(0.0, 0.0), Vector2(0.05, 0.03), Vector2(0.062, 0.09), Vector2(0.045, 0.16), Vector2(0.02, 0.23), Vector2(0.0, 0.29)], 10)
 				leaf.box("inside/brass", at + UP * 0.13 + out * 0.012, basis, Vector3(0.09, 0.09, 0.024), HouseSkin.SEEN)
+			"crest":
+				HouseBrook.new(shape).paint_crest(leaf, at - UP * 1.62, how[1], out, opening.wide, opening.high)
 			"skep":
 				for i in 7:
 					var wide := 0.3 * sqrt(maxf(1.0 - pow(i / 7.2, 2.4), 0.05))
@@ -591,6 +645,239 @@ func _cut_small_door(paint: String) -> void:
 			leaf.box("inside/iron", foot + how[1] * -wide * 0.24 + UP * high * (0.5 + 0.3 * side) + out * 0.036, basis, Vector3(wide * 0.5, 0.03, 0.012), HouseSkin.SEEN)
 		leaf.box("inside/timber", foot + UP * (high + 0.035) + out * 0.025, basis, Vector3(wide + 0.13, 0.055, 0.065), HouseSkin.SEEN, 0.0, 0)
 		leaf.lathe("inside/brass", foot + how[1] * wide * 0.36 + UP * high * 0.52 + out * 0.034, [Vector2(0.012, 0.0), Vector2(0.012, 0.02), Vector2(0.03, 0.035), Vector2(0.026, 0.055), Vector2(0.0, 0.062)], 10, out)
+
+
+## A piece of another door, [param paint] (HouseSkin.TILES), over the hole in this one: three boards of what was left, each as long as it was (#571).
+func _patch_door(paint: String) -> void:
+	for door: Dictionary in shape.doors:
+		if door.opening != plan.front_door:
+			continue
+		var opening: HousePlan.Opening = door.opening
+		var how := _way_of(opening)
+		var leaf: HouseSkin = door.skin
+		var into := how[2] * (-1.0 if (opening.into == 0) == (how[2].x + how[2].z > 0.0) else 1.0)
+		var out := -into
+		var middle := how[0] + how[1] * (opening.middle + opening.wide * 0.1) + into * (opening.thick / 2.0 - 0.06 - 0.012) + UP * (opening.y + opening.high * 0.36)
+		var basis := Basis(how[1], UP, how[1].cross(UP)) * Basis(Vector3.BACK, 0.09)
+		for i in 3:
+			var high: float = [0.52, 0.6, 0.44][i]
+			var at := middle + basis * Vector3((i - 1) * 0.168, [0.02, -0.03, 0.05][i], 0.0) + out * 0.014
+			leaf.box("inside/" + paint, at, basis, Vector3(0.163, high, 0.026), HouseSkin.SEEN, 0.0, 1)
+			for side: float in [-1.0, 1.0]:
+				leaf.box("inside/iron", at + basis * Vector3(0.02 * side, side * (high / 2.0 - 0.07), 0.0) + out * 0.014, basis, Vector3(0.02, 0.02, 0.008), HouseSkin.SEEN)
+
+
+## Cuts the front door across, so that one can lean on the lower half of it (#579): the rails that the cut is between, and a bolt. Both halves open as one.
+func _halve_door() -> void:
+	for door: Dictionary in shape.doors:
+		if door.opening != plan.front_door:
+			continue
+		var opening: HousePlan.Opening = door.opening
+		var how := _way_of(opening)
+		var leaf: HouseSkin = door.skin
+		var out := how[2] * (1.0 if (opening.into == 0) == (how[2].x + how[2].z > 0.0) else -1.0)
+		var middle := how[0] + how[1] * opening.middle - out * (opening.thick / 2.0 - 0.06 - 0.012) + UP * (opening.y + opening.high * 0.52)
+		var basis := Basis(how[1], UP, how[1].cross(UP))
+		var wide := opening.wide - 0.05
+		leaf.box("inside/iron", middle + out * 0.004, basis, Vector3(wide, 0.026, 0.02), HouseSkin.SEEN, 1.0, 1)
+		# The upper one hangs a little askew, and the lower one has a shelf where three generations had their elbows.
+		leaf.box("inside/paint", middle + UP * 0.085 + out * 0.016, basis * Basis(Vector3.BACK, 0.014), Vector3(wide, 0.125, 0.03), HouseSkin.SEEN, 0.0, 1)
+		leaf.box("inside/paint", middle - UP * 0.085 + out * 0.016, basis, Vector3(wide, 0.12, 0.03), HouseSkin.SEEN, 0.0, 1)
+		leaf.box("inside/timber", middle - UP * 0.026 + out * 0.045, basis * Basis(Vector3.BACK, -0.008), Vector3(wide - 0.02, 0.034, 0.09), HouseSkin.SEEN, 0.0, 1)
+		leaf.box("inside/iron", middle + UP * 0.07 - how[1] * wide * 0.2 + out * 0.037, basis, Vector3(0.2, 0.026, 0.022), HouseSkin.SEEN, 0.0, 0)
+
+
+## A hurdle of sticks stuffed with straw, [param wide] and [param high], in the place of a door, by who leaned it there on the first cold night and has called it a door since (#579).
+func weave_hurdle(leaf: HouseSkin, middle: Vector3, along: Vector3, into: Vector3, wide: float, high: float) -> void:
+	var out := into.abs()
+	const POSTS := 6
+	var post := func(i: int) -> float: return (i / (POSTS - 1.0) - 0.5) * (wide - 0.07)
+	# The straw, in bundles that somebody pushed in between.
+	for i in 5:
+		for k in 7:
+			var s := (i - 2.0) * wide / 5.0
+			var y := (k + 0.5) * (high - 0.1) / 7.0 + 0.03
+			leaf.lump("inside/reed", middle + along * s + UP * y, Basis(along, UP, along.cross(UP)) * Basis(Vector3.BACK, leaf.rng.randf_range(-0.16, 0.16)), Vector3(wide / 5.0 * 1.12, high / 7.0 * 1.1, 0.055), 0.03, 0.02, HouseSkin.SEEN)
+	for i in POSTS:
+		var tall := high - 0.02 - 0.09 * leaf.rng.randf()
+		var s: float = post.call(i)
+		leaf.timber("inside/timber", PackedVector3Array([middle + along * s, middle + along * (s + leaf.rng.randf_range(-0.012, 0.012)) + UP * tall * 0.5, middle + along * s + UP * tall]), 0.042, 0.042, out)
+	# The withies go before the one post and behind the next, and the row above them the other way round.
+	var rows := 15
+	for row in rows:
+		var y := 0.1 + (high - 0.24) * (row + leaf.rng.randf_range(-0.2, 0.2)) / (rows - 1.0)
+		if row == 9:
+			# One came out, and there the straw does too.
+			continue
+		var before := Vector3.INF
+		for i in POSTS * 2 - 1:
+			var s := lerpf(post.call(0), post.call(POSTS - 1), i / (POSTS * 2.0 - 2.0))
+			var side := 0.0 if i % 2 == 1 else (1.0 if (i / 2 + row) % 2 == 0 else -1.0)
+			var at := middle + along * s + UP * (y + leaf.rng.randf_range(-0.012, 0.012)) + out * side * 0.046
+			if before != Vector3.INF:
+				var way := (at - before).normalized()
+				leaf.box("inside/boards", (at + before) / 2.0, Basis(way, out.cross(way).normalized(), out), Vector3(before.distance_to(at) + 0.012, 0.026, 0.022), HouseSkin.SEEN, 0.0, 0)
+			before = at
+
+
+## [param count] small doors along the outside of [param room], for those who go in and out there without asking (#579): each of what was left, none as large as the next, with a hook, a step and a name that is only known inside.
+func _build_hutches(room: HousePlan.Room, count: int) -> void:
+	const PAINTS: Array[String] = ["paint", "boards", "blue", "boards", "paint", "green", "boards"]
+	skin.hand = room.hand
+	var block := room.block
+	var side := block.side if not block.side.is_empty() else "front"
+	var how: Array = shape._wall_of(block.outer(), side)
+	var origin: Vector3 = how[0]
+	var along: Vector3 = how[1]
+	var out: Vector3 = -how[2]
+	var span: Vector2 = how[3]
+	var basis := Basis(along, UP, along.cross(UP))
+	var taken: Array[Vector2] = []
+	for opening in plan.openings_of(room):
+		if opening.is_outside() and opening.along == ("z" if absf(out.x) > 0.5 else "x") and absf(opening.at - origin.dot(out.abs())) < 0.4:
+			taken.append(Vector2(opening.middle - opening.wide / 2.0 - 0.12, opening.middle + opening.wide / 2.0 + 0.12))
+	var most := ceili(count / 2.0)
+	var stood := 0
+	# Beside the door, if there is one: as many places, each as wide, as there is wall left.
+	var runs: Array[Vector2] = [Vector2(span.x + 0.15, span.y - 0.15)]
+	for one in taken:
+		var left: Array[Vector2] = []
+		for run in runs:
+			for rest: Vector2 in [Vector2(run.x, minf(run.y, one.x)), Vector2(maxf(run.x, one.y), run.y)]:
+				if rest.y - rest.x > 0.35:
+					left.append(rest)
+		runs = left
+	var all := 0.0
+	for run in runs:
+		all += run.y - run.x
+	for row in 2:
+		var many := most if row == 0 else count - most
+		var each := all / many
+		for i in many:
+			var wide := clampf(each * skin.rng.randf_range(0.6, 0.8), 0.24, 0.46)
+			var high := skin.rng.randf_range(0.3, 0.44)
+			var s := each * (i + 0.5)
+			for run in runs:
+				if s <= run.y - run.x:
+					# Within its own run, also where that ends.
+					s = clampf(run.x + s + each * _astray(0.1), run.x + wide / 2.0, run.y - wide / 2.0)
+					break
+				s -= run.y - run.x
+			var at := origin + along * s + UP * (HousePlan.PLINTH + 0.5 + row * 0.62 + _astray(0.06)) + out * 0.05
+			var turned := basis * Basis(Vector3.BACK, _astray(0.05))
+			var paint := PAINTS[(i * 3 + row * 2) % PAINTS.size()]
+			stood += 1
+			skin.box("outside/timber", at + turned * Vector3(0.0, high / 2.0, 0.0), turned, Vector3(wide + 0.1, high + 0.1, 0.05), HouseSkin.SEEN, 0.25, 0)
+			for k in 2:
+				skin.box("inside/" + paint if paint != "boards" else "outside/boards", at + turned * Vector3((k - 0.5) * wide * 0.5, high / 2.0, 0.0) + out * 0.034, turned, Vector3(wide * 0.5 - 0.006, high, 0.022), HouseSkin.SEEN, 0.0, 1)
+			for y: float in [0.24, 0.76]:
+				skin.box("outside/iron", at + turned * Vector3(-wide * 0.22, high * y, 0.0) + out * 0.048, turned, Vector3(wide * 0.5, 0.022, 0.008), HouseSkin.SEEN, 0.0, 0)
+			# The hole that one looks through before one goes out, and the hook.
+			skin.lathe("outside/tar", at + turned * Vector3(wide * 0.12, high * 0.6, 0.0) + out * 0.046, [Vector2(0.038, 0.0), Vector2(0.03, 0.004), Vector2(0.0, 0.004)], 10, out, 1.0)
+			skin.box("outside/iron", at + turned * Vector3(wide * 0.4, high * 0.48, 0.0) + out * 0.052, turned * Basis(Vector3.BACK, 0.5), Vector3(0.014, 0.075, 0.014), HouseSkin.SEEN, 0.0, 0)
+			skin.box("outside/boards", at - UP * 0.04 + out * 0.1, turned, Vector3(wide + 0.04, 0.024, 0.16), HouseSkin.SEEN, 0.0, 0)
+	shape.hutches = stood
+
+
+## How high the bank stands against the house at [param at] (x, z), over its ground (#579): from the edge of the roof on the sides that the house is "banked" on it goes down to the ground as the hill beside it does.
+## At a side where the wall is free it ends, and comes down steeply there.
+func bank(at: Vector2) -> float:
+	var block := plan.blocks[0]
+	var roof: HouseRoof = shape._roof_of[block]
+	var ground := roof.parts[0].ground.grow(-0.3)
+	var walls := block.outer()
+	var on := at.clamp(ground.position, ground.end)
+	var far := at.distance_to(on)
+	# Under the eaves it goes on to the wall, below the turf of the roof.
+	var under := at.x - ground.position.x
+	for rest: float in [ground.end.x - at.x, at.y - ground.position.y, ground.end.y - at.y]:
+		under = minf(under, rest)
+	var high := roof.top(on) - lerpf(0.03, 0.5, clampf(under / 0.35, 0.0, 1.0))
+	var banked := plan.banked()
+	var inside := 0.0
+	for side in banked:
+		inside = maxf(inside, _beyond(walls, side, at))
+	for side: String in HousePlan.WAYS:
+		if side in banked:
+			continue
+		var over := _beyond(walls, side, at)
+		if over <= 0.0:
+			continue
+		high -= over * 1.5
+		if over > 0.02 and not plan.blocks.any(func(other: HousePlan.Block) -> bool: return other != block and other.side == side and other.parent == block):
+			high -= 2.6 * maxf(1.35 - inside, 0.0)
+	var swells := sin(at.x * 0.95 + 1.0) * sin(at.y * 0.8 + 2.0) * 0.2 + sin(at.x * 2.3 - at.y * 1.7) * 0.06 + sin(at.y * 3.1 + at.x * 1.3) * 0.035
+	return high - far * (0.86 + 0.1 * sin(at.x * 0.6 - at.y * 0.5)) + swells * smoothstep(0.0, 1.1, far)
+
+
+static func _beyond(walls: Rect2, side: String, at: Vector2) -> float:
+	var way: Vector2 = HousePlan.WAYS[side]
+	return (at - walls.get_center()).dot(way) - absf(walls.size.dot(way)) / 2.0
+
+
+## The earth of the bank that the house was dug into, with grass on it, down to where it is in the ground also on a slope.
+func _build_bank() -> void:
+	const UNDER := -0.8
+	const WIDE := 7.5
+	skin.hand = plan.hands[0]
+	var block := plan.blocks[0]
+	var walls := block.outer()
+	var roof: HouseRoof = shape._roof_of[block]
+	var ground := roof.parts[0].ground.grow(-0.3)
+	var around := walls.grow(WIDE)
+	var xs := HouseSkin.lines(around.position.x, around.end.x, 0.42, [walls.position.x, walls.position.x - 0.3, walls.position.x + 0.3, walls.end.x, walls.end.x - 0.3, walls.end.x + 0.3, ground.position.x, ground.end.x])
+	var zs := HouseSkin.lines(around.position.y, around.end.y, 0.42, [walls.position.y, walls.end.y, walls.end.y + 0.24, ground.position.y, ground.end.y])
+	var banked := plan.banked()
+	var leaves_out := func(at: Vector2) -> bool:
+		if walls.grow(-0.1).has_point(at) or bank(at) < UNDER or plan.blocks.any(func(other: HousePlan.Block) -> bool: return other.outer().has_point(at)):
+			return true
+		# Nothing of it stands before a wall that is free, but for what closes its end.
+		return HousePlan.WAYS.keys().any(func(side: String) -> bool:
+			return side not in banked and _beyond(walls, side, at) > -0.1 and banked.all(func(other: String) -> bool: return _beyond(walls, other, at) < -0.32))
+	var before := skin.solid.size()
+	skin.sheet("outside/turf", xs, zs, bank, true, leaves_out)
+	# It is solid by itself: the house doesn't stand on it.
+	shape.bank = {"around": around, "leaves_out": leaves_out, "high": bank, "solid": skin.solid.slice(before)}
+	skin.solid.resize(before)
+
+
+## What is gold on a porch that is grey (#571): a ball on each post and on its peak, and a band along its beam.
+func _gild_porch(porch: HousePlan.Porch) -> void:
+	skin.bender.goes_out = false
+	skin.hand = porch.hand
+	var ground := porch.rect
+	var plate: float = HousePlan.PLINTH + shape.PORCH_PLATE
+	var front := ground.end.y - 0.14
+	for x: float in [ground.position.x + 0.14, ground.end.x - 0.14]:
+		for band: float in [0.62, 2.2]:
+			skin.box("outside/gold", Vector3(x, HousePlan.PLINTH + band, front), Basis.IDENTITY, Vector3(0.25, 0.06, 0.25), HouseSkin.SEEN)
+		skin.lathe("outside/gold", Vector3(x, plate + 0.02, ground.end.y + 0.13), [Vector2(0.0, 0.0), Vector2(0.035, 0.01), Vector2(0.03, 0.03), Vector2(0.055, 0.06), Vector2(0.062, 0.095), Vector2(0.045, 0.135), Vector2(0.0, 0.155)], 12, Vector3.BACK)
+	skin.box("outside/gold", Vector3(ground.get_center().x, plate + 0.03, front + 0.1), Basis.IDENTITY, Vector3(ground.size.x + 0.02, 0.045, 0.02), HouseSkin.SEEN)
+	skin.bender.goes_out = true
+
+
+## What the chimney ends in of those who had no stone for one: "barrel" without its bottoms, or a "turf" one with a pot on it (#571). [param head] is where it ends; returns where the smoke comes out.
+func cap_chimney(what: String, head: Vector3, radius: float) -> Vector3:
+	var leans := Basis(Vector3.BACK, 0.07) * Basis(Vector3.RIGHT, -0.05)
+	if what == "pot":
+		# A pot that lost its bottom, over a hole with some clay round it (#579).
+		skin.lathe("outside/mortar", head - UP * 0.3, [Vector2(radius * 1.9, 0.0), Vector2(radius * 1.5, 0.14), Vector2(radius * 1.02, 0.24), Vector2(0.0, 0.25)], 12, UP, 0.3)
+		skin.lathe("outside/clay", head - UP * 0.1, [Vector2(0.2, 0.0), Vector2(0.26, 0.09), Vector2(0.31, 0.25), Vector2(0.3, 0.38), Vector2(0.22, 0.49), Vector2(0.27, 0.54), Vector2(0.27, 0.575), Vector2(0.19, 0.575), Vector2(0.17, 0.44), Vector2(0.0, 0.4)], 16, leans * leans * UP, 0.45)
+		return head + leans * UP * 0.52
+	if what == "turf":
+		skin.lathe("outside/mortar", head - UP * 0.12, [Vector2(radius * 0.9, 0.0), Vector2(radius * 0.72, 0.11), Vector2(0.2, 0.16), Vector2(0.0, 0.16)], 12)
+		skin.lathe("outside/clay", head - UP * 0.02, [Vector2(0.17, 0.0), Vector2(0.2, 0.05), Vector2(0.235, 0.2), Vector2(0.215, 0.34), Vector2(0.17, 0.42), Vector2(0.21, 0.47), Vector2(0.21, 0.5), Vector2(0.15, 0.5), Vector2(0.14, 0.38), Vector2(0.0, 0.36)], 14, leans * UP, 0.3)
+		return head + leans * UP * 0.55
+	var foot := head - UP * 0.32
+	var size := (radius + 0.09) / 0.27
+	var staves: Array[Vector2] = []
+	for one: Vector2 in [Vector2(0.27, 0.0), Vector2(0.33, 0.22), Vector2(0.35, 0.45), Vector2(0.33, 0.68), Vector2(0.27, 0.9), Vector2(0.235, 0.9), Vector2(0.235, 0.7), Vector2(0.0, 0.68)]:
+		staves.append(one * Vector2(size, 1.0))
+	skin.lathe("outside/boards", foot, staves, 14, leans * UP, 0.25)
+	for y: float in [0.08, 0.29, 0.62, 0.81]:
+		var round := (0.27 + 0.08 * sin(PI * y / 0.9)) * size
+		skin.lathe("outside/iron", foot + leans * UP * y, [Vector2(round + 0.002, -0.028), Vector2(round + 0.013, -0.024), Vector2(round + 0.013, 0.024), Vector2(round + 0.002, 0.028)], 14, leans * UP)
+	return foot + leans * UP * 0.95
 
 
 ## Barrels, under the stair on the outside.

@@ -1,0 +1,53 @@
+{
+	"_comment": "Swept. Nothing stands in a row, and everything stands as if it does: it is where it is right, and he would say so.",
+	"household": "deepmortar",
+	"town": "goldthorpe",
+	"age": 0.4,
+	"tidy": 0.95,
+	"land": {"around": [[-14.0, 3.6], [-9.6, 8.6], [-3.4, 13.6], [3.2, 15.8], [10.0, 12.6], [14.4, 5.0], [14.2, -5.4], [11.0, -12.0], [-3.6, -11.6], [-12.0, -8.2], [-15.6, -2.2]], "grass": 0.3},
+	"paths": [
+		{"_comment": "Flags that were meant for somebody else. They lie better here.", "of": "flags", "line": [[-5.2, 17.2], [-3.5, 11.8], [-0.4, 8.0], [0.84, 4.0]], "wide": 1.15},
+		{"of": "worn", "line": [[0.9, 6.2], [5.0, 5.6], [9.6, 4.4], [9.3, 0.2], [8.5, 0.0]], "wide": 1.1},
+		{"of": "worn", "line": [[9.4, 2.0], [9.7, -2.6], [8.9, -5.4], [4.6, -6.6], [-1.6, -5.8]], "wide": 0.9},
+		{"of": "worn", "line": [[9.4, 4.6], [8.0, 9.4], [4.2, 17.0]], "wide": 1.9, "ruts": true}
+	],
+	"ground": [
+		{"of": "gravel", "around": [[-10.6, 2.6], [-9.6, 5.6], [-6.9, 8.6], [-3.9, 9.7], [-2.0, 7.5], [-3.1, 5.0], [-5.9, 3.2], [-7.1, -0.6], [-9.6, -1.4]], "soft": 0.35, "much": 0.95},
+		{"of": "gravel", "around": [[8.5, 4.4], [12.9, 3.2], [13.1, -4.2], [11.9, -7.4], [9.2, -6.4], [9.0, -2.0]], "soft": 0.8, "much": 0.6}
+	],
+	"edge": [
+		{"_comment": "Without mortar, and without a stone that moves. Children have been trying for fifty years.", "kind": "dry_wall", "line": [[-14.4, -0.2], [-13.4, 3.5], [-9.9, 7.9], [-5.2, 12.2]]},
+		{"kind": "dry_wall", "line": [[-2.4, 13.6], [0.4, 15.0], [2.5, 15.1]]},
+		{"kind": "dry_wall", "high": 0.8, "line": [[6.2, 14.2], [10.1, 11.9], [13.5, 6.6]]}
+	],
+	"things": [
+		{"_comment": "Downwind: from here it goes over the wheat, which nobody has complained of.", "thing": "lime_kiln", "at": [8.4, -9.3], "faces": 8},
+		{"_comment": "What is in it is as old as some of his customers.", "thing": "lime_pit", "at": [12.0, -0.6], "faces": 84, "how": {"tag": "7 YEARS", "long": 1.9}},
+		{"thing": "lime_pit", "at": [12.3, -4.0], "faces": 104, "how": {"tag": "LAST YEAR", "long": 1.5, "wide": 1.0}},
+		{"_comment": "Every yellow there is. The Hall wanted another one.", "thing": "bucket", "groups": [{"at": [5.6, 3.3], "count": 4, "faces": 0}, {"at": [9.0, 2.9], "count": 3, "faces": 80}], "apart": 0.46, "with": [{"holds": "paint", "color": "#e0b02a", "size": 1.0}, {"holds": "paint", "color": "#c98f1e", "size": 0.85}, {"holds": "paint", "color": "#ecc85a", "size": 1.1}, {"holds": "paint", "color": "#b9741c", "size": 0.9}, {"holds": "paint", "color": "#d8a43c", "size": 1.0}, {"holds": "paint", "color": "#e6bb70", "size": 0.8}, {"holds": "paint", "color": "#a8862c", "size": 1.05}], "how": {}},
+		{"_comment": "Left over from the Hall. They were a thumb too short, by the drawing.", "thing": "sill_stack", "at": [11.6, 6.6], "faces": 66, "how": {"count": 6}},
+		{"_comment": "It has been waiting for a door since he was young. One may sit on it meanwhile.", "thing": "doorstep", "at": [4.3, 10.2], "faces": -162},
+		{"_comment": "From here one looks at the stones, when it rains.", "thing": "bench", "at": [-5.1, 0.3], "faces": -90, "how": {"of": "stone", "long": 1.4}},
+		{"thing": "garden_stone", "at": [-8.2, 5.2], "faces": 30, "how": {"size": [1.1, 1.25, 0.8], "leans": 0.14, "top": 0.3}},
+		{"thing": "garden_stone", "at": [-7.1, 5.9], "faces": 80, "how": {"size": [0.75, 0.42, 0.6], "of": "dark", "top": 0.8}},
+		{"thing": "garden_stone", "at": [-9.0, 4.5], "faces": 10, "how": {"size": [0.5, 0.3, 0.42], "leans": 0.05, "top": 0.7}},
+		{"thing": "garden_stone", "at": [-4.1, 8.3], "faces": 140, "how": {"size": [0.95, 0.5, 0.7], "of": "white", "top": 0.9, "leans": 0.05}},
+		{"thing": "garden_stone", "at": [-3.3, 7.2], "faces": 0, "how": {"size": [0.42, 0.5, 0.34], "of": "red", "top": 0.6}},
+		{"thing": "garden_stone", "at": [-8.7, 0.5], "faces": 60, "how": {"size": [1.5, 0.38, 0.9], "top": 0.9, "leans": 0.04}},
+		{"thing": "garden_stone", "at": [-9.4, 1.5], "faces": 0, "how": {"size": [0.5, 0.74, 0.36], "of": "dark", "top": 0.55, "leans": 0.2}},
+		{"thing": "barrel", "at": [3.4, 4.3], "faces": 0, "how": {"open": true, "holds": "water"}},
+		{"thing": "wheelbarrow", "at": [6.3, -4.3], "faces": 170},
+		{"thing": "firewood", "at": [-1.6, -4.6], "faces": 180, "how": {"long": 2.2, "high": 1.0}}
+	],
+	"patches": [
+		{"plant": "thyme", "at": [-6.3, 6.9], "size": [1.3, 0.8], "gap": 0.2, "strays": 0.1},
+		{"plant": "thyme", "at": [-9.6, 2.7], "size": [0.9, 1.2], "gap": 0.2, "strays": 0.1},
+		{"plant": "scabious", "at": [-9.6, -6.0], "size": [5.0, 2.6], "gap": 0.5, "strays": 0.5},
+		{"plant": "yarrow", "at": [3.0, -9.6], "size": [4.4, 2.0], "gap": 0.5, "strays": 0.5}
+	],
+	"trees": [
+		{"tree": "juniper_low", "at": [-10.2, -0.9], "size": 0.8, "turn": 200},
+		{"tree": "pine_windbent", "at": [-10.6, -5.4], "size": 0.55, "turn": 60}
+	],
+	"stands": {"gate": [-4.9, 16.4], "door": [0.84, 6.0], "yard": [9.6, 3.4], "garden": [-5.4, 4.6], "back": [1.6, -6.4], "kiln": [6.6, -6.7], "step": [3.4, 12.6]}
+}

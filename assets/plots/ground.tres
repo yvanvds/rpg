@@ -11,6 +11,8 @@
 [ext_resource type="Texture2D" path="res://assets/ground/gravel_normal.webp" id="9"]
 [ext_resource type="Texture2D" path="res://assets/ground/straw_albedo.webp" id="10"]
 [ext_resource type="Texture2D" path="res://assets/ground/variation.webp" id="11"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_firm_albedo.webp" id="12"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_firm_normal.webp" id="13"]
 
 [resource]
 shader = ExtResource("1")
@@ -24,3 +26,5 @@ shader_parameter/gravel_albedo = ExtResource("8")
 shader_parameter/gravel_normal = ExtResource("9")
 shader_parameter/straw_albedo = ExtResource("10")
 shader_parameter/noise_texture = ExtResource("11")
+shader_parameter/sand_albedo = ExtResource("12")
+shader_parameter/sand_normal = ExtResource("13")

@@ -1,0 +1,59 @@
+{
+	"_comment": "The Stable Side (#579): most of it is for six horses that are not theirs, and the best of it too. What the people have for themselves is on the other side, and a good deal smaller.",
+	"household": "coulter",
+	"town": "goldthorpe",
+	"age": 0.55,
+	"tidy": 0.6,
+	"land": {"around": [[-23.5, -5], [-23.9, 2.2], [-22.2, 7.4], [-15.9, 9.9], [-10.6, 10.9], [-4, 10.6], [3, 11.6], [12.6, 10.2], [15.2, 6], [14.6, -3], [10.6, -10.5], [1, -11.6], [-9, -8.5], [-17, -7]], "grass": 0.5},
+	"paths": [
+		{"of": "worn", "line": [[0.6, 13.2], [1.5, 9.2], [0.5, 6.2], [0.86, 3.2]], "wide": 1.5},
+		{"of": "mud", "line": [[-13.6, 12.4], [-15.3, 9.0], [-14.4, 6.0], [-12.0, 4.4]], "wide": 3.2},
+		{"of": "worn", "line": [[0.4, 5.4], [-2.6, 5.0], [-5.4, 4.4], [-7.3, 4.9]], "wide": 1.2},
+		{"of": "worn", "line": [[1.4, 4.9], [4.9, 3.4], [5.6, 0.4], [5.0, -4.2], [3.4, -7.6]], "wide": 0.9}
+	],
+	"ground": [
+		{"_comment": "Twenty-four hooves, twice a day.", "of": "mud", "around": [[-21.6, 2.9], [-20.4, 6.0], [-15.2, 8.6], [-10.6, 9.8], [-8.6, 8.6], [-8.5, 3.4], [-12.6, 2.4], [-17.6, 2.0]], "wild": 1.1, "soft": 1.1, "much": 0.9},
+		{"of": "straw", "at": [-15.0, 3.2], "size": [11.6, 3.0], "turn": -5, "round": true, "wild": 1.2, "soft": 1.2, "much": 0.6},
+		{"_comment": "Where they drink, and stamp.", "of": "mud", "at": [-3.5, 8.4], "size": [5.4, 3.6], "turn": 20, "round": true, "wild": 0.9, "soft": 0.9, "much": 0.7}
+	],
+	"edge": [
+		{"_comment": "What came down in a storm, and no horse has ever wanted to know whether it holds.", "kind": "trunks", "line": [[-22.9, -1.2], [-23.1, 3.3], [-21.2, 6.9], [-16.6, 9.3], [-11.4, 10.7], [-8.9, 9.9], [-8.1, 6.4], [-7.7, 3.3]], "gates": [{"at": [-14.9, 9.8], "kind": "bars", "wide": 2.9, "high": 1.15, "open": true}]}
+	],
+	"things": [
+		{"_comment": "Their names were painted by somebody who can. For the Hall it is a number.", "thing": "team_stable", "at": [-15.3, -0.5], "faces": 5, "up": 0.12, "how": {"names": ["DUMPLING", "PUDDING", "BARGE", "NORA", "THE OTHER", "BISHOP"]}},
+		{"_comment": "Six of them, just in.", "thing": "steam", "at": [-14.6, 4.6], "faces": 0, "how": {"wide": 9.0, "deep": 3.4, "high": 0.3, "much": 0.8, "wisps": 16}},
+		{"thing": "dung_heap", "at": [-21.2, 4.4], "faces": 70, "how": {"wide": 2.1}},
+		{"thing": "steam", "at": [-21.2, 4.4], "faces": 0, "how": {"wide": 1.7, "deep": 1.4, "high": 0.6, "always": 0.25, "wisps": 12}},
+		{"_comment": "One of them stood here once, for an afternoon, in wet clay. It has held water ever since.", "thing": "hoof_pond", "at": [-4.4, 8.7], "faces": -24, "how": {"wide": 3.5}},
+		{"_comment": "On its side, as it was let go of, and bright from the earth.", "thing": "plough", "at": [6.9, 5.3], "faces": 24, "how": {"lies": true}},
+		{"thing": "plough", "at": [9.3, 2.6], "faces": -37, "how": {"lies": true}},
+		{"_comment": "Two are drying. Either would fit round Duncan.", "thing": "wall_collars", "at": [-7.1, 2.55], "faces": 0, "up": 1.5, "how": {"count": 2}},
+		{"thing": "trough", "at": [-11.4, 3.6], "faces": 12, "how": {"of": "wood", "long": 2.3}},
+		{"_comment": "Washed, each of them, every evening. Nobody indoors gets that.", "thing": "turnips", "at": [-9.5, 4.9], "faces": 40, "how": {"washed": true, "wide": 1.2}},
+		{"thing": "tub", "at": [-9.7, 6.5], "faces": 10, "how": {"holds": "water"}},
+		{"thing": "bucket", "at": [-10.6, 7.3], "faces": 0, "how": {"holds": "water"}},
+		{"_comment": "For the people. As they came out.", "thing": "turnips", "at": [4.1, -9.4], "faces": 120, "how": {"wide": 0.9}},
+		{"thing": "wheelbarrow", "at": [-17.8, 6.4], "faces": 130, "how": {"holds": "dung"}},
+		{"thing": "broom", "at": [-3.3, 3.28], "faces": 0},
+		{"thing": "chopping_block", "at": [6.0, -6.4], "faces": 15},
+		{"thing": "firewood", "at": [2.5, -6.9], "faces": 172, "how": {"long": 1.9, "high": 0.9}},
+		{"thing": "washing", "at": [9.0, -5.6], "faces": 68, "how": {"long": 4.0, "hangs": ["shirt", "shirt", "cloth", "stocking", "stocking", "sheet"]}}
+	],
+	"beds": [
+		{"line": [[6.9, 8.9], [9.6, 8.0], [12.5, 8.3]], "wide": [1.5, 2.3, 1.6], "rim": "none", "rows": [{"plant": "onion", "gap": 0.22}, {"plant": "leek", "gap": 0.2}, {"plant": "cabbages", "gap": 0.55}], "weeds": 0.3},
+		{"line": [[9.6, -1.0], [11.0, -4.8], [9.4, -9.0]], "wide": [2.4, 3.8, 2.6], "rim": "none", "rows": [{"plant": "turnip", "gap": 0.34}, {"plant": "turnip", "gap": 0.36}, {"plant": "turnip", "gap": 0.34}, {"plant": "turnip", "gap": 0.38}], "weeds": 0.25, "_comment": "More than half of all that grows here is for the other side of the house."},
+		{"line": [[1.0, -9.6], [-3.0, -9.3], [-6.4, -7.6]], "wide": [1.4, 2.2, 1.5], "rim": "none", "rows": [{"plant": "turnip", "gap": 0.34}, {"plant": "turnip", "gap": 0.36}, {"plant": "beans", "gap": 0.4}], "weeds": 0.3}
+	],
+	"patches": [
+		{"plant": "nettle", "at": [-17.6, -5.3], "size": [7, 1.6], "gap": 0.5, "strays": 0.5},
+		{"plant": "thistle", "at": [-22.4, -3.6], "size": [1.8, 3], "gap": 0.6, "strays": 0.5},
+		{"plant": "daisy", "at": [11.6, 5.2], "size": [3.4, 2.6], "gap": 0.5, "strays": 0.7},
+		{"plant": "yarrow", "at": [5.4, 10.6], "size": [3.0, 1.6], "gap": 0.5, "strays": 0.6},
+		{"plant": "thyme", "at": [3.8, 3.6], "size": [1.4, 0.8], "gap": 0.3, "strays": 0.2}
+	],
+	"trees": [
+		{"tree": "elder", "at": [-9.2, -4.9], "size": 0.8, "turn": 40},
+		{"tree": "wild_rose_low", "at": [13.9, -0.6], "size": 0.9, "turn": 120}
+	],
+	"stands": {"gate": [1.0, 11.8], "door": [0.7, 5.3], "yard": [-12.9, 6.9], "garden": [6.9, -7.7], "back": [4.9, -4.0], "stable": [-16.3, 3.6], "hoof": [-1.6, 8.0]}
+}

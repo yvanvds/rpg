@@ -28,6 +28,9 @@ const MEETS_ON_PLANKS := 1.7
 const ROUND_OUTSIDE := 16.0
 const AT_GATE := 1.3
 const BEFORE_STEP := 2.2  # Metres from the step of a door to where one is clear of it.
+## Farther when one goes over a large place such as the race track (#506), where the next opening in a rail can be a long way off: from so many metres on, and then by coarser steps.
+const LARGE := 40.0
+const ROUND_LARGE := 48.0
 const DROP := 0.35  # The most that one goes down in a step of the physics.
 
 var _walk: Node3D
@@ -452,7 +455,8 @@ func _turns(point: Vector3, looks_round: float, cell: float, steps_over: float, 
 
 ## Walks to [param point] out of doors, round what stands between.
 func _walk_out(point: Vector3) -> String:
-	for at: Vector3 in _turns(_stands_on(point), ROUND_OUTSIDE, 0.22, 0.25, _stands_on):
+	var is_large := _round != null and _player.global_position.distance_to(point) > LARGE
+	for at: Vector3 in _turns(_stands_on(point), ROUND_LARGE if is_large else ROUND_OUTSIDE, 0.4 if is_large else 0.22, 0.25, _stands_on):
 		var wrong := await _walk_to(at, AT_TURN)
 		if not wrong.is_empty():
 			return wrong

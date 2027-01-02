@@ -104,7 +104,7 @@ the Moss Fens to Snow Cup, high in the Frostspine.
 ### The people of the towns
 
 A town starts from who lives there, so its people are made up first. They are nowhere in the
-game yet; of their towns Honeywell, Reedby and the middle of Goldthorpe are built, and stand empty. Each town has a page of its own:
+game yet; of their towns Honeywell, Reedby and Goldthorpe are built, and stand empty. Each town has a page of its own:
 
 - [Honeywell](towns/honeywell.md) (#491): two makers of mead, brother and sister, who speak only to
   their bees; the best beekeeper, who is the poorest; a cooper with two doors; a house that is not
@@ -125,8 +125,12 @@ game yet; of their towns Honeywell, Reedby and the middle of Goldthorpe are buil
   river, on the road from Reedby, the hedges stop, and it goes on to the sea. Here and there stands a bit of old hedge
   in it, and a gate that is shut with nothing on either side. **Of the town the middle is built** (#505): the north road comes
   in past the windmill and the good yellow houses, and opens on the Pound, where the horse fair is held, with the inn, the smithy, the
-  bakery, the saddler and the grain dealer round it. Over the brook lies the Headland, still bare, where the races will be (#506), and the
-  Hall looks down on it. The Hall and 13 houses can be entered. The Row has its lane and no houses yet.
+  bakery, the saddler and the grain dealer round it. Along the east road and the lane behind it are the trades (#569): a wheelwright with more wheels than walls, a horse doctor whose yard is a path that goes
+  round, a mason in the only straight house of the town, the school, and gnomes with three clocks that don't agree. Over the brook lies the Headland with its race track, where anybody can run a lap against the clock (#506), and the
+  Hall looks down on it. The Hall and 28 houses can be entered. In the west, downwind of a threshing floor, begins the Row (#571), where the reapers live: low houses of what there was, with a chimney of barrels on the alehouse, a porch in the
+  colours of the Hall, a roof of four layers of straw, and a key by a door that it doesn't fit. At its far end (#579) is the
+  stable of the plough horses, each stall with a name over it; then a house of clay by the hole that it was dug from, and a very small one that leans on an elder. By the brook the rat-catcher lives in the bank, and over it, in the only
+  hedge for a kilometre, is the last farm.
 
 ### The Complete Museum of the Beehive
 

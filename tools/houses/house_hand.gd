@@ -99,7 +99,7 @@ static func all_of(history: Array, seed_number: int, builds_with := {}) -> Array
 			part.walls = HouseStuff.walls(of.walls)
 		if of.has("roof"):
 			part.roof = HouseStuff.roof(of.roof)
-		if part.walls == "boards" and part.fashion != "boards":
+		if part.walls in ["boards", "coach"] and part.fashion != "boards":
 			part.fashion = "boards"
 			part.posts = 9.0
 			part.braces = Vector2.ZERO
@@ -168,6 +168,15 @@ func keep(outside: float, inside: float) -> void:
 	wash_age = Vector2(_washed(age, outside), _washed(age * AGE_INSIDE, inside))
 	# Who can pay for lime has it in the rooms at least.
 	inner = "clay" if walls in HouseStuff.COVERS and inside < LIMED else "limewash"
+
+
+## The same hand on a side for which too little of the ochre was left (#579).
+func paled() -> RefCounted:
+	var hand := clad_in("")
+	for what: String in ["fashion", "walls", "tar", "posts", "braces", "rail", "rails"]:
+		hand.set(what, get(what))
+	hand.wash *= 0.12
+	return hand
 
 
 ## So much ochre is in the wash of the part, where the town has it: [param much] of the whole house, and a little more or less than in the wall beside it.

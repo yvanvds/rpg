@@ -1,0 +1,47 @@
+{
+	"_comment": "Hawtrey's: house, cowshed and barn under one roof. (#579; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/hawtrey.scn from it.",
+	"town": "goldthorpe",
+	"household": "hawtrey",
+	"seed": 6064,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.45,
+			"ochre": 0.9,
+			"hearth": "beam",
+			"hearth_side": "right",
+			"halves": true,
+			"pale": [
+				"back",
+				"left"
+			]
+		},
+		"kitchen": {
+			"deep": 6.2,
+			"long": 6.8,
+			"pitch": 1.4,
+			"walls": 2.5,
+			"hills": 0.4
+		},
+		"cowshed": {
+			"long": 5.6
+		},
+		"parlour": {
+			"long": 4.6
+		},
+		"bevis_room": {
+			"long": 3.6
+		},
+		"dairy": {
+			"deep": 3.0,
+			"long": 4.6
+		},
+		"barn": {
+			"long": 8.0,
+			"deep": 6.0
+		},
+		"ursulas_loft": {
+			"stair_at": "front"
+		}
+	}
+}

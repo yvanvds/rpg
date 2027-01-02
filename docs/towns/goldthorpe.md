@@ -3,10 +3,14 @@
 For the owner, to get to know them (#502). The source is
 [`data/towns/goldthorpe.json`](../../data/towns/goldthorpe.json), which has more detail: every room,
 who sleeps where, what stands in the yards. A test checks that names and ages here agree with it.
-How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **The
-middle of the town is built** (#505): all its streets, [the Pound](../design/towns.md#a-town-with-a-square), the Hall and 13 more
-houses round it, and nobody lives in them yet. The other 21 still have to come: the
-trades along the east road (#569), who lives by the brook and at the track (#570), and the whole Row (#571). [The
+How such a file works is in [Towns and houses](../design/towns.md#how-a-town-is-written-down). **All
+of the town is built**: its middle (#505), with all its streets, [the Pound](../design/towns.md#a-town-with-a-square), the Hall and 13 more
+houses round it, and so are the five trades of the east road (#569): the Felloes, the Drenches, the Deepmortars, the Quennells and
+the Fidgewheels. And so is the Row: its near half (#571), the Maltbys, the Swathes, the Sparrows, the Yelms and the Tillotsons, with the threshing floor,
+and its far end (#579), the Coulters, the Mudges, Philomena Gleed, the Fitchews at the brook and the Hawtreys over it.
+[The race track](../design/plots.md#the-race-track) is there as well (#506).
+The last six came with #570: the Pickersgills, the Whipples and the Suddabys by the brook, the Palings and Lysander Threlfall at the track, and the
+Hindmarshes at the end of a path of their own. Nobody lives in any of the 35 yet. [The
 wheat](../design/world-building.md#open-wheat) is there too (#503). These people are Claude's proposal, and
 the owner hasn't judged them yet.
 
@@ -58,19 +62,38 @@ edge of a field where the plough turns. In the evening the ploughmen raced their
 it, for a jug. Then the Hall put up a cup instead, and after that one needed another sort of horse.
 Ploughmen haven't won since. People say that it is for the horses.
 
-The course goes round a field whose corners were never square. The near bend is wide. The far one is
-tight, and has **a kink** in it, where once there was a corner of land that somebody wouldn't sell.
+The course goes round a field whose corners were never square. The near bend is wide. Then it goes
+down into the middle of the field and comes out of it again, because that was the way the plough
+teams went to drink. The far bend is tight, and before it there is **a kink**, where once there was a corner of land that somebody wouldn't sell.
 It has been sold for a long time. The kink has stayed, since by then everybody had learned to ride
 it.
+
+### What lies in the way
+
+Nobody ever planned a jump. Things were in the way, and Ezekiel Paling, who is the clerk, gave each
+of them a number, so that nobody could say afterwards that it hadn't been there. Since then none may
+be taken away.
+
+| | What | Why it is there |
+|---|---|---|
+| 1 | **The hedge** | It was there before the course. Jocasta Farthingale has it cut, and it is lower where Sovereign goes over it. |
+| 2 | **The shafts** | Three cart shafts that came out bent. Imogen Felloe painted them, and now they are bent on purpose. |
+| 3 | **The oak** | Fell on a Thursday, two days before a race. There was no time to saw it up, and afterwards somebody had won by it. |
+| 4 | **The wash** | The horses were washed here long before anybody raced. A horse that likes water loses a length. |
+| 5 | **Yelm's load** | Esmond Yelm took the hairpin too fast with a cart of hay. He says that he will fetch it. |
+| 6 | **The wall** | Of the one who wouldn't sell. Its gate has stood open ever since, and still most of them jump. |
+| 7 | **Patience** | A mare with three owners and one opinion, who stopped at this place every time. So they thought that she would like it here. |
+| 8 | **The empties** | Barrels of the Nosebag, from fair week. The first horse that ran into them found out that they weren't empty. |
 
 The stand is of wood. In the middle is **the Hall's box**, with a roof, a carpet and seven chairs,
 and the pillar that holds up the roof stands right before the seats of everybody else. One sees the
 best from under the lowest bench, and that is where the children of the Row are.
 
-**The clock** starts when the gate at the start falls, and stops when the first horse breaks a wire
-at the finish. One window shows the last time, and the other the best one ever. It can't be talked
-to, and so everybody has a grudge against it. In its second year somebody stopped it with bread. The
-wire runs through a brass tube now.
+**The clock** starts when somebody comes over the line, and stops when they are round. It hears that
+with ears of brass on sticks, all along the course, so who cuts a corner has run nothing. One row of
+plates shows the last time, and the other the best one. It times anybody, with a horse or without. It
+can't be talked to, and so everybody has a grudge against it. In its second year somebody put bread in
+one of the ears. Before a race Pindle looks into each of them now.
 
 ### Who runs
 
@@ -517,6 +540,14 @@ stand. He sleeps in seats 14 to 19.
 The lane where the reapers live, at the low end, where the wind brings the chaff down. It was
 straight once. Each house has come forward a little when nobody looked.
 
+Nobody here had much to build with, so they built of what there was: barrels, sods, bales, straw.
+The yellow has nearly washed out of the walls. No two have run out of the same thing.
+
+**The threshing floor** is of all of them, and at the end of the lane where the wind comes in from
+the sea. It is of clay that forty people have beaten hard with their feet. On an evening with wind
+they throw up what they have threshed. The wheat comes down where it was, and the chaff comes down
+in the Row.
+
 ### The Maltbys
 
 *Getting by. The Stubble, the alehouse of the Row. Long and low, under straw that has gone grey.*
@@ -530,7 +561,13 @@ second glass, and they have never asked themselves whether he would have liked t
 
 *The house* was a window through which beer was sold. One wet harvest the reapers all came in, and
 they have never quite left. In the brewhouse, which was made from the first stand, one bench still
-says FAMILY ONLY.
+says FAMILY ONLY. Its chimney is made of barrels, one on the other, and the top one has lost its
+bottom. One board of the front door is red, and is of another door.
+
+*Round it* stand two barn doors on barrels, which are the tables. One plays skittles with nine
+things that aren't skittles. On the wall it says how long ago THE LAST HARVEST was that they were
+paid for in full, and the number has been painted over a few times. The sign hangs on a post by the
+lane, and nothing is on it. Everybody knows where it is, and the steward never asked.
 
 ### The Swathes
 
@@ -544,6 +581,10 @@ point out where the door was. **Rollo** (20) is for asking twice as much. He is 
 and always at the wrong moment. **Fern** (16) sings in front of the line, for the pace.
 
 *The house* had to hold forty people on one evening a year, standing. Then they wanted to sit.
+
+*Round it* hang forty sickles along the wall, under the eaves: eleven in front, and the rest at the
+back, where there was more wall. The benches are piled up until August. Lavinia has a sty of her
+own behind the house, with a view of the lane, and somebody who listens.
 
 ### The Coulters
 
@@ -561,6 +602,12 @@ horse.
 *The house* is at the end of the great plough stable. Duncan and Lorna sleep in what was a horse
 box. The name on the door is Blossom, and they have left it.
 
+*Round it* most of the yard is for the six. Their stable is of stone, with slates, and over each
+stall is a name, painted by somebody who can: DUMPLING, PUDDING, BARGE, NORA, THE OTHER, BISHOP. For
+the Hall it is a number. Their turnips are washed every evening, and those for the people are not.
+One of them stood in the wet clay for an afternoon once, and that is the pond now. It has the shape
+of a hoof. The dung heap is the only thing of theirs that smokes in summer.
+
 ### The Sparrows
 
 *Getting by. Reapers, and Kit, who rides for the Hall. A cottage like its neighbours, with a very
@@ -575,7 +622,11 @@ first of the Row to read a whole book. It is about drains, and she has reached t
 (9) is keeping himself small for the races, and sleeps with a brick on his head.
 
 *The house* stands on a place that they were given for as long as they worked. They took it to mean
-for ever.
+for ever. The porch is grey and gold, as all is at the Hall. The paint was left over from the stand, and
+makes the rest of the house look older.
+
+*Round it* each of them practises something. There is a barrel on ropes with a saddle on it, and a
+course with jumps as high as a hen. The hens don't see what it is for.
 
 ### The Yelms
 
@@ -590,7 +641,11 @@ asleep both times.
 
 *The house* has a roof that is thicker than the walls are high. The rope walk bends, since there was
 a tree. The walls of the bedroom are bales. They have been meaning to put in real ones, but it's so
-warm.
+warm. Each time the roof leaked, they laid a new one over it. That makes four. On the ridge stands a
+horse of straw, which looks like Esmond.
+
+*Round it* stand hats, on stacks that are higher than whoever will wear them, and buckets of water,
+since everything here burns.
 
 ### The Tillotsons
 
@@ -606,7 +661,11 @@ by three people who had been there. **Bess** (22) wants a field. She has said it
 Stubble, and it became so quiet that one heard the beer.
 
 *The house* was put up in a week, in October, 37 years ago. Reuben hadn't wanted a hearth in it, as
-they weren't going to stay. Somebody built it in the night.
+they weren't going to stay. Somebody built it in the night, and its chimney is still of sods.
+
+*Round it* everything was brought along: a threshold of oak from a wider door, a plough that has
+nothing to plough, and the key on its nail. The house stands with its back to the lane. One sees from
+the bench what one sees from the door, and that is the wheat.
 
 ### The Mudges
 
@@ -624,6 +683,12 @@ which field. **Elsie** (2) is passed on. Nan, the eldest, is at the Hall.
 *The house* is made of the earth from the hole that is now the duck pond. So house and pond are the
 same size.
 
+*Round it* is a gate that somebody gave them, and it is a good one. There is no fence. Everybody
+goes round it, and it is shut, as one shuts a gate. STEWARD, which is the crow, has a branch of his
+own with his name on it, and pays for it with what he finds: a tin lid, a copper, a spoon. The spoon
+is the Hall's. The cart for the stones was a cradle before, and is both now. One heap of stones
+is one copper, and this one isn't paid yet.
+
 ### Philomena Gleed
 
 *Poor. Gleaning. The smallest house of the town, leaning on an elder.*
@@ -637,6 +702,10 @@ again, has rung a good deal later than it used to. Nobody has thanked Mortimer, 
 *The house* was built by her husband **Jonas** for one winter. He said: next year a real one. He
 said it for thirty years, and she misses it. He died 22 years ago.
 
+*Round it* all is little, and in its place. Her ears hang in bundles on a pole between two forks, a
+bundle for each field; two of them are thicker than one can glean. She has a mill for one hand, with which two turns are a spoon. The stool is the cat's. Along the path hangs a
+string with rags, against the Steward, and he has been through it. It isn't clear which of the two.
+
 ### The Fitchews
 
 *Poor. Rats, and now and then a ferret, lent out. A burrow in the bank of the brook.*
@@ -648,6 +717,11 @@ have another smell.
 
 *The house* was dug by a badger. He asked it, he says. One can walk over the roof without noticing,
 and a voice below says good evening.
+
+*Round it* hang the tails, in tens, as that is how they are paid, and the Hall counts them too. All of
+his traps are mended, and none is set. Two ends of a pipe come out of the ground, for the ferrets to
+practise, and who puts an ear to it hears somebody coming. Along the side of the house are fourteen
+small doors. Before the big one grows mint, against the smell, and it has done well.
 
 ## Outside
 
@@ -667,6 +741,11 @@ or what he had answered. Nobody of the other farms visited after that. He died 2
 *The house* is the fifth of the nine farms. The beam over its hearth came from the same oak as the
 one in the middle of the Hall. At the back is a barn for the corn of six fields, built 39 years ago.
 It is a large barn for one.
+
+*Round it* is everything that the others had: four cows' worth of short grass, apples,
+a press, hay that is stacked before a barn with room for six times as much, and skirret, which nobody
+else grows. The cart still has its number on it, which is 5. Before the house stand the cans of who
+can't pay, with MUDGE, YELM, GLEED and DUNNOCK on them, and it isn't talked about.
 
 ### The Hindmarshes
 

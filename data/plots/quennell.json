@@ -1,0 +1,62 @@
+{
+	"_comment": "Trodden bare by nineteen children, with one path round it that somebody still keeps to. The path from the Row is the wider one.",
+	"household": "quennell",
+	"town": "goldthorpe",
+	"age": 0.5,
+	"tidy": 0.3,
+	"land": {"around": [[-12.4, 16.6], [-4.4, 18.6], [5.0, 18.4], [11.6, 16.6], [12.6, 12.2], [9.2, 4.6], [8.7, -4.9], [5.0, -11.2], [-4.8, -11.6], [-11.4, -7.4], [-13.6, 2.4], [-13.2, 10.4]], "grass": 0.5},
+	"paths": [
+		{"_comment": "From the Row.", "of": "worn", "line": [[15.9, 20.3], [12.0, 14.9], [7.4, 9.4], [4.0, 5.6], [3.1, 4.0]], "wide": 1.9},
+		{"_comment": "From the good houses.", "of": "gravel", "line": [[-5.4, 20.6], [-4.2, 16.9], [0.4, 15.2], [3.0, 12.2], [3.4, 7.6], [3.1, 4.2]], "wide": 0.7},
+		{"of": "worn", "line": [[-4.6, 16.2], [-8.0, 13.4], [-9.4, 8.8], [-7.5, 3.4], [-8.3, -2.6], [-5.8, -6.4], [1.6, -6.8], [6.4, -3.8], [6.2, 2.6], [3.8, 5.2]], "wide": 0.75}
+	],
+	"ground": [
+		{"of": "worn", "around": [[2.7, 5.2], [4.9, 3.8], [9.4, 2.9], [9.6, 6.2], [12.4, 11.4], [10.6, 15.6], [5.0, 17.2], [2.6, 15.4], [2.8, 10.4]], "much": 0.85, "soft": 1.3}
+	],
+	"edge": [
+		{"_comment": "So that nobody runs under a cart. One board turns aside, for who is late; the Quennells have never found out which.", "kind": "pickets", "aside": 3.4, "line": [[-3.1, 18.3], [1.4, 18.7], [5.6, 18.0], [10.3, 16.6]]},
+		{"kind": "pickets", "line": [[-5.9, 18.1], [-9.6, 17.2], [-12.6, 14.6]]}
+	],
+	"things": [
+		{"_comment": "The notches without a name are of who has children here now.", "thing": "height_pole", "at": [6.4, 5.0], "faces": 12, "how": {"marks": [["ROBIN", 1.55], ["VIXIE", 1.5], ["WILF", 1.41], ["PIP", 1.34], ["MAISIE", 1.27], ["SID", 1.2], ["DORA", 1.13], ["ARCHIE", 0.96], ["IB & AB", 0.72]]}},
+		{"_comment": "Drench lent it. It is the one lesson for which nobody is late.", "thing": "skull_board", "at": [10.7, 7.6], "faces": -68, "how": {"parts": ["HEARS", "SEES", "CHEWS", "SMELLS"]}},
+		{"_comment": "From the pole of a wagon that isn't missed yet.", "thing": "seesaw", "at": [9.6, 13.2], "faces": 64},
+		{"_comment": "For who was sent out to think.", "thing": "tree_bench", "at": [5.9, 12.6], "faces": 20},
+		{"thing": "slate", "at": [4.9, 4.5], "faces": 18, "how": {"text": "A TREE HAS 9 APPLES\nAND 3 CHILDREN.\nWHERE IS THE THIRD\nCHILD?", "letters": 0.055, "wide": 0.95, "high": 0.6, "hand": "neat", "list": true}},
+		{"thing": "bench", "at": [2.75, 9.0], "faces": 90, "how": {"of": "boards", "long": 1.8}},
+		{"thing": "bucket", "at": [4.1, 10.9], "faces": 0},
+		{"thing": "barrel", "at": [5.2, 1.9], "faces": 0, "how": {"open": true, "holds": "water"}},
+		{"thing": "firewood", "at": [-2.6, -4.6], "faces": 180, "how": {"long": 2.6, "high": 1.2}},
+		{"thing": "bench", "at": [-5.0, 8.9], "faces": -90, "how": {"of": "log", "long": 1.3}}
+	],
+	"beds": [
+		{"at": [-6.8, 10.9], "size": [0.89, 0.75], "turn": -22, "rim": "boards", "rows": [{"plant": "onion", "gap": 0.24, "label": "OCTAVIA"}]},
+		{"at": [-10.6, -2.4], "size": [1.17, 0.73], "turn": 2, "rim": "stones", "rows": [{"plant": "cabbages", "gap": 0.45, "label": "JASPER"}]},
+		{"at": [-12.5, 6.0], "size": [1.17, 0.7], "turn": -18, "rim": "boards", "rows": [{"plant": "strawberry", "gap": 0.24, "label": "ROBIN"}]},
+		{"_comment": "He is at the harvest, and the others water it.", "at": [-5.6, 2.7], "size": [1.21, 0.68], "turn": 13, "rim": "stones", "rows": [{"plant": "poppy", "gap": 0.24, "label": "WILF"}]},
+		{"at": [-12.0, 11.5], "size": [0.94, 0.69], "turn": 20, "rim": "stones", "rows": [{"plant": "leek", "gap": 0.24, "label": "VERITY"}]},
+		{"at": [-6.3, -3.1], "size": [1.11, 0.77], "turn": -41, "rim": "stones", "rows": [{"plant": "beans", "gap": 0.24, "label": "PIP"}]},
+		{"at": [-10.0, 1.8], "size": [0.93, 0.76], "turn": -37, "rim": "stones", "rows": [{"plant": "daisy", "gap": 0.24, "label": "IB"}]},
+		{"at": [-9.2, 14.6], "size": [1.24, 0.6], "turn": -48, "rim": "wattle", "rows": [{"plant": "chives", "gap": 0.24, "label": "AB"}]},
+		{"at": [-5.8, 6.6], "size": [1.11, 0.62], "turn": 20, "rim": "stones", "rows": [{"plant": "cornflower", "gap": 0.24, "label": "MAISIE"}]},
+		{"at": [-10.1, 7.8], "size": [1.07, 0.77], "turn": 27, "rim": "stones", "rows": [{"plant": "marrow", "gap": 0.45, "label": "COSMO"}]},
+		{"at": [-7.1, 0.3], "size": [1.29, 0.88], "turn": 3, "rim": "none", "rows": [{"plant": "sweet_pea", "gap": 0.24, "label": "TODDY"}]},
+		{"at": [-9.3, 4.9], "size": [0.96, 0.65], "turn": 46, "rim": "stones", "rows": [{"plant": "clover", "gap": 0.24, "label": "BOBBIN"}]},
+		{"at": [-5.7, 13.7], "size": [0.98, 0.74], "turn": 4, "rim": "boards", "rows": [{"plant": "wheat", "gap": 0.24, "label": "BERTIE"}]},
+		{"at": [-11.5, 13.9], "size": [1.07, 0.62], "turn": 23, "rim": "none", "rows": [{"plant": "aster", "gap": 0.24, "label": "CRESSIDA"}]},
+		{"at": [-8.8, 10.2], "size": [0.97, 0.71], "turn": -22, "rim": "boards", "rows": [{"plant": "flax", "gap": 0.24, "label": "MEG"}]},
+		{"_comment": "He says that it is a wood.", "at": [-11.4, 3.9], "size": [0.97, 0.68], "turn": 13, "rim": "boards", "rows": [{"plant": "lavender", "gap": 0.24, "label": "SID"}], "weeds": 3},
+		{"at": [-12.0, 1.1], "size": [0.96, 0.8], "turn": -46, "rim": "stones", "rows": [{"plant": "thistle", "gap": 0.24, "label": "DORA"}]},
+		{"at": [-7.8, 7.5], "size": [1.07, 0.65], "turn": 37, "rim": "none", "rows": [{"plant": "borage", "gap": 0.24, "label": "ARCHIE"}]},
+		{"at": [-8.4, -4.5], "size": [1.23, 0.71], "turn": -37, "rim": "wattle", "rows": [{"plant": "mint", "gap": 0.24, "label": "VIXIE"}]}
+	],
+	"patches": [
+		{"plant": "buttercup", "at": [1.0, -9.2], "size": [7.0, 2.6], "gap": 0.35, "strays": 0.5},
+		{"plant": "daisy", "at": [11.0, 13.0], "size": [1.6, 3.0], "gap": 0.3, "strays": 0.4}
+	],
+	"trees": [
+		{"tree": "pear_old", "at": [5.9, 12.6], "size": 0.3, "turn": 70},
+		{"tree": "apple", "at": [7.2, -7.4], "size": 0.8, "turn": 10}
+	],
+	"stands": {"gate": [-5.0, 19.6], "door": [3.3, 6.1], "yard": [7.2, 8.2], "garden": [-8.4, 7.0], "back": [4.2, -6.4], "row": [14.6, 18.6], "skull": [8.6, 8.4], "pear": [7.9, 11.0]}
+}

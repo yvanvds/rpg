@@ -1,0 +1,37 @@
+{
+	"_comment": "The Crooked Candle, built for one winter. (#579; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/gleed.scn from it.",
+	"town": "goldthorpe",
+	"household": "gleed",
+	"seed": 6062,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.05,
+			"ochre": 0.0,
+			"hearth": "clay",
+			"hearth_side": "left",
+			"leans": 0.45,
+			"sits": 0.4
+		},
+		"room": {
+			"deep": 4.1,
+			"long": 4.4,
+			"pitch": 1.62,
+			"walls": 2.85,
+			"eaves": 1.15,
+			"chimney": "clay",
+			"hearth_at": "end",
+			"candle": true,
+			"ends": {
+				"left": "hip"
+			}
+		},
+		"goat_room": {
+			"deep": 2.0,
+			"long": 3.0,
+			"from": 0.3,
+			"out": ["back"],
+			"door": "narrow"
+		}
+	}
+}

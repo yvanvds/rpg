@@ -11,7 +11,7 @@ const RAYS_OUTSIDE := 24
 const BOUNCES := 4
 ## What of the light a surface throws back.
 const THROWS_BACK := {"limewash": 0.72, "ochre": 0.55, "ashlar": 0.72, "cut": 0.35, "timber": 0.16, "boards": 0.28, "mortar": 0.35, "brick": 0.25, "rope": 0.3, "flags": 0.3, "thatch": 0.25, "slate": 0.2, "turf": 0.2, "brass": 0.3, "paint": 0.3, "iron": 0.1, "clay": 0.45, "tar": 0.06, "reed": 0.28,
-		"enamel": 0.72, "blue": 0.45, "green": 0.42, "rose": 0.48, "marble": 0.55}
+		"enamel": 0.72, "blue": 0.45, "green": 0.42, "rose": 0.48, "marble": 0.55, "red": 0.25, "grey": 0.3, "gold": 0.5}
 ## What comes in from the land before a window, and from another wall of the house, where the sky is 1.
 const FROM_LAND := 0.4
 const FROM_WALLS := 0.35

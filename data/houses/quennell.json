@@ -1,0 +1,12 @@
+{
+	"_comment": "The Apple Sums: a school of one room with more windows than were drawn, and behind it the house of who teaches there. (#569; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/quennell.scn from it.",
+	"town": "goldthorpe",
+	"household": "quennell",
+	"seed": 6034,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.35, "hearth": "hood", "stair_side": "plaster", "stair_rail": "sawn", "stair_steps": "boards", "hearth_side": "left", "shoes": 1},
+		"kitchen": {"deep": 6.6, "long": 8.5, "door_at": "right", "walls": 2.4, "pitch": 1.3, "eaves": 0.85, "ends": {"right": "hip"}},
+		"schoolroom": {"deep": 9.6, "long": 5.7, "from": 0.35, "walls": 2.75, "hearth": "clay", "chimney": "narrow", "windows": 6, "window": 1.45, "sill": 1.0}
+	}
+}

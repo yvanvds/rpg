@@ -1,0 +1,14 @@
+{
+	"_comment": "The Stubble: the alehouse of the Row, long and low, with its eaves where people lean. (#571; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/maltby.scn from it.",
+	"town": "goldthorpe",
+	"household": "maltby",
+	"seed": 6041,
+	"hearths": "evening",
+	"built": {
+		"house": {"door_patch": "red", "kept": 0.05, "ochre": 0.2, "hearth": "plastered", "stair_side": "boards", "stair_rail": "rope", "stair_steps": "boards", "hearth_side": "right", "sits": 0.5},
+		"taproom": {"deep": 5.3, "long": 8.2, "pitch": 1.35, "walls": 2.4, "eaves": 0.95, "ends": {"right": "half_hip"}, "chimney": "leaning"},
+		"brewhouse": {"chimney": "barrel", "hearth": "clay", "hearth_at": "back"},
+		"chamber": {"long": 3.3},
+		"hobs_loft": {"stair_at": "back", "stair_up": "left"}
+	}
+}

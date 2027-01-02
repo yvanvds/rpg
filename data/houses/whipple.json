@@ -1,0 +1,34 @@
+{
+	"_comment": "Halfway: one room with two doors, and a shelter larger than that (#570; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/whipple.scn from it.",
+	"town": "goldthorpe",
+	"household": "whipple",
+	"seed": 6073,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.1,
+			"ochre": 0.35,
+			"hearth": "blocks",
+			"hearth_side": "left",
+			"shoes": 1
+		},
+		"kitchen": {
+			"deep": 5.0,
+			"long": 6.0,
+			"pitch": 1.15,
+			"walls": 2.85,
+			"chimney": "short",
+			"hearth_at": "left",
+			"second_door": "back",
+			"window": 0.7
+		},
+		"cart_shed": {
+			"deep": 7.6,
+			"long": 6.8
+		},
+		"chamber": {
+			"deep": 2.8,
+			"long": 3.4
+		}
+	}
+}

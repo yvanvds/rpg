@@ -1,0 +1,51 @@
+{
+	"_comment": "One sees a door in a bank, and a good many things beside it that are for rats (#579). The brook is near enough to hear.",
+	"household": "fitchew",
+	"town": "goldthorpe",
+	"age": 0.7,
+	"tidy": 0.15,
+	"land": {"around": [[-6.9, 9.0], [-2.6, 10.9], [2.2, 12.0], [5.9, 11.5], [8.6, 7.4], [9.8, 2], [9.4, -5.4], [3.6, -8.4], [-4.2, -8.2], [-8.6, -3], [-8.4, 4]], "grass": 0.9},
+	"paths": [
+		{"of": "worn", "line": [[-0.9, 12.2], [0.3, 8.6], [-0.9, 5.8], [-0.56, 3.2]], "wide": 1.3},
+		{"of": "worn", "line": [[-0.6, 5.6], [2.3, 5.0], [4.3, 4.6], [4.4, 2.7]], "wide": 1.1},
+		{"of": "worn", "line": [[4.6, 4.8], [7.4, 3.8], [7.9, -0.4]], "wide": 1.0}
+	],
+	"ground": [
+		{"of": "worn", "at": [1.9, 5.4], "size": [7.6, 3.2], "turn": 6, "round": true, "wild": 1.1, "soft": 1.0, "much": 0.85},
+		{"of": "mud", "at": [7.3, 0.4], "size": [1.9, 4.4], "turn": 0, "round": true, "wild": 0.8, "soft": 0.8, "much": 0.5}
+	],
+	"edge": [],
+	"things": [
+		{"_comment": "Three coppers for ten. The Hall counts them, and so does he.", "thing": "tail_line", "at": [6.0, 8.0], "faces": -22},
+		{"_comment": "All of them mended, none of them set.", "thing": "traps", "at": [8.9, 4.4], "faces": -74, "how": {"count": 6}},
+		{"_comment": "Under the path, for practice. Whoever goes in here", "thing": "drainpipe", "at": [-5.9, 8.9], "faces": 172, "how": {"wide": 0.32}},
+		{"_comment": "comes out there, and the other way round.", "thing": "drainpipe", "at": [-7.0, 13.2], "faces": -6, "how": {"wide": 0.3}},
+		{"thing": "chopping_block", "at": [3.0, 7.3], "faces": 40},
+		{"thing": "bucket", "at": [-1.8, 4.5], "faces": 0, "how": {"holds": "water"}},
+		{"thing": "basket", "at": [5.9, 4.7], "faces": 20, "how": {"wide": 0.46}},
+		{"thing": "crate", "at": [7.9, 6.0], "faces": 62, "how": {"high": 0.4, "long": 0.8}},
+		{"thing": "spade", "at": [-3.1, 5.3], "faces": 40},
+		{"thing": "firewood", "at": [-2.6, 3.55], "faces": 2, "how": {"long": 1.2, "high": 0.7}},
+		{"thing": "stump", "at": [2.6, 4.3], "faces": 0},
+		{"thing": "sacks", "at": [6.9, -2.4], "faces": 90, "how": {"count": 3}}
+	],
+	"beds": [
+		{"line": [[-3.4, 7.4], [-1.9, 8.6]], "wide": [1.0, 1.3], "rim": "none", "rows": [{"plant": "cabbages", "gap": 0.6, "picked": [0.3, 0.6]}, {"plant": "onion", "gap": 0.24}], "weeds": 0.8}
+	],
+	"patches": [
+		{"_comment": "Against the smell. It has grown well.", "plant": "mint", "at": [-3.3, 6.3], "size": [3.4, 1.5], "gap": 0.24, "strays": 0.4},
+		{"plant": "mint", "at": [2.5, 9.3], "size": [4.6, 2.0], "gap": 0.26, "strays": 0.5},
+		{"plant": "mint", "at": [8.8, -1.6], "size": [1.4, 3.6], "gap": 0.26, "strays": 0.4},
+		{"plant": "nettle", "at": [-7.4, 1.6], "size": [2.0, 5], "gap": 0.45, "strays": 0.5},
+		{"plant": "fern", "at": [-6.4, -4.4], "size": [3, 3], "gap": 0.7, "strays": 0.5},
+		{"plant": "foxglove", "at": [-4.6, -6.4], "size": [4, 1.6], "gap": 0.7, "strays": 0.6},
+		{"plant": "bulrush", "at": [9.2, 8.2], "size": [1.0, 1.8], "gap": 0.35, "strays": 0.4},
+		{"plant": "yellow_iris", "at": [9.6, 7.0], "size": [1.0, 2.0], "gap": 0.4, "strays": 0.3}
+	],
+	"trees": [
+		{"tree": "elder", "at": [7.9, -5.9], "size": 0.85, "turn": 60},
+		{"tree": "osier", "at": [9.9, 5.9], "size": 0.8, "turn": 10},
+		{"tree": "bramble", "at": [-7.9, -5.6], "size": 0.8, "turn": 70}
+	],
+	"stands": {"gate": [-0.6, 11.2], "door": [-0.6, 5.3], "yard": [3.8, 6.2], "garden": [-0.5, 8.4], "back": [8.1, -0.6], "line": [4.3, 10.4]}
+}

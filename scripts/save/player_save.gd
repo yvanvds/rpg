@@ -4,7 +4,7 @@ extends RefCounted
 ## and the player's own save, on F5. A map calls [method register] once its [Player] is in the
 ## tree, and [method unregister] as it leaves it.
 
-const SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes"]
+const SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "laps"]
 
 
 ## Registers [constant SECTIONS] with the SaveSystem, which hands over what a loaded save or a new
@@ -22,6 +22,7 @@ static func register(player: Player, save_player := player.save_state, load_play
 	save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
 	save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
 	save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
+	save_system.register_section("laps", player.lap_times.to_dict, player.lap_times.load_dict)
 	# After all of it is loaded: now, or later when the game loads another save.
 	player.receive_kit()
 	save_system.loaded.connect(player.receive_kit.unbind(1))

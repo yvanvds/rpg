@@ -1,0 +1,49 @@
+{
+	"_comment": "The Carriage, and what he nailed together from the old stand (#570; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/threlfall.scn from it.",
+	"town": "goldthorpe",
+	"household": "threlfall",
+	"seed": 6074,
+	"hearths": "evening",
+	"built": {
+		"house": {
+			"kept": 0.0,
+			"ochre": 0.0,
+			"hearth": "stove",
+			"shoes": 0,
+			"bulge": 0.06
+		},
+		"carriage": {
+			"deep": 3.0,
+			"long": 4.2,
+			"pitch": 0.5,
+			"walls": 2.7,
+			"eaves": 0.1,
+			"inner": "red",
+			"on_door": "crest"
+		},
+		"seats": {
+			"inner": "boards",
+			"deep": 2.5,
+			"long": 4.0,
+			"windows": 0,
+			"chimney": "pipe",
+			"numbers": [
+				[
+					"left",
+					1,
+					7
+				],
+				[
+					"back",
+					20,
+					31
+				],
+				[
+					"in back",
+					14,
+					19
+				]
+			]
+		}
+	}
+}

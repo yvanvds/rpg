@@ -37,11 +37,31 @@ const THINGS := {
 	"windmill": "up", "millstone": "lies", "sacks": "up", "weighing": "up", "horseshoe_tree": "up", "anvil": "lies", "grindstone": "up", "wheel_rims": "up", "ploughshares": "up", "iron_daisies": "up", "wooden_horse": "up", "hides": "up",
 	"wax_frame": "up", "standing": "up", "bread_rack": "up", "dummy": "up", "left_boot": "lies", "lasts": "up", "booth": "up", "fair_bell": "wall", "bell_post": "up", "nosebag": "wall", "wall_rings": "wall", "boot_sign": "wall", "soles": "lies", "knot_ropes": "wall", "tree_table": "up",
 	"stakes": "up", "notice": "up", "sickles": "up", "carriage": "lies", "hare_pier": "up", "sundial": "up", "water_cart": "lies", "horse_boots": "lies", "named_buckets": "up",
+	# What the trades along a road have in their yards (plot_trades.gd).
+	"wall_wheel": "wall", "tyre_pit": "lies", "bench_wagon": "up", "seasoning": "up", "sheeted": "lies", "bean_spokes": "up", "horse_sling": "up", "sandbox": "lies", "pony_bones": "up", "leg_tub": "up", "bottle_sill": "wall",
+	"lime_kiln": "up", "lime_pit": "lies", "sill_stack": "up", "doorstep": "lies", "garden_stone": "lies", "height_pole": "up", "skull_board": "up", "seesaw": "up", "tree_bench": "up",
+	"wall_clock": "wall", "hour_bed": "lies", "striking_pump": "up", "tall_table": "up",
+	# What those have who reap the wheat (plot_row.gd).
+	"barn_table": "up", "skittles": "lies", "wall_board": "wall", "blank_sign": "up", "last_sheaf": "wall", "hop_wall": "wall", "bench_stack": "up", "wall_sickles": "wall", "straw_seam": "wall", "pigsty": "up", "riding_barrel": "up", "flails": "up",
+	"hen_course": "lies", "hat_stack": "lies", "rope_wheel": "up", "wall_collars": "wall", "drying_hats": "up", "bared_bales": "wall", "plough": "up", "oak_threshold": "lies", "wall_key": "wall",
+	"chaff": "lies", "thresh_rows": "lies", "winnow_sheet": "up",
+	# What those have who live at the far end of that, and at its brook (plot_bank.gd).
+	"team_stable": "up", "hoof_pond": "lies", "steam": "up", "turnips": "lies", "field_stones": "lies", "cradle_cart": "lies", "crow_perch": "up", "lone_gate": "up", "duck_house": "up",
+	"ear_bundles": "up", "hand_mill": "lies", "cat_stool": "up", "tail_line": "up", "traps": "lies", "drainpipe": "lies", "named_cans": "up", "numbered_cart": "lies", "pomace": "lies",
 	# The museum of Honeywell (plot_museum.gd).
 	"museum_log": "up", "museum_skep": "up", "museum_wall": "up", "museum_pipes": "up", "museum_boot": "lies", "museum_stairs": "up", "museum_chimney": "up", "museum_export": "up", "museum_mayor": "up", "museum_doors": "up", "museum_flying": "lies",
 	"museum_clockwork": "up", "museum_invisible": "up", "museum_giant": "up", "museum_fortress": "lies", "museum_machine": "up", "museum_label": "up", "museum_sign": "up", "museum_opinions": "up", "museum_notice": "up", "museum_place": "up",
 	# The walking boat of Reedby (plot_punctual.gd).
 	"punctual": "spans", "punctual_crane": "spans", "punctual_shin": "up", "punctual_parts": "up", "punctual_drawing": "up", "punctual_boots": "lies",
+	# At a race track (plot_clock.gd).
+	"lap_clock": "up", "lap_post": "up", "lap_line": "lies",
+	"race_stand": "spans", "race_stalls": "spans", "finish_bell": "up", "finish_post": "up", "odds_board": "up", "ferret_pipe": "lies",
+	# What stands in the way on it, and says so (plot_jumps.gd).
+	"jump_brush": "lies", "jump_shafts": "spans", "jump_oak": "lies", "jump_wash": "lies", "jump_mound": "spans", "jump_barrels": "lies", "course_board": "up",
+	# What those have who live at the brook and at that track, and the far house (plot_brook.gd).
+	"bay_tub": "up", "dye_trough": "up", "ramp": "up", "tooth_board": "up", "walnut_shells": "lies", "nosebag_hooks": "wall", "sent_crate": "lies", "sunflower": "up", "wash_stones": "lies",
+	"lime_tub": "lies", "course_roller": "lies", "six_rails": "lies", "sacked_bell": "lies", "lost_shoes": "lies", "folding_step": "lies", "mended_boots": "lies", "polished_bucket": "lies", "slip_row": "lies",
+	"wall_rose": "wall", "bath_pot": "up", "hide_frame": "up", "named_shoes": "wall", "cloth_cart": "lies", "hollyhocks": "up", "stood_slates": "lies",
 }
 ## The pieces of a wash: how wide and long each is, in what colours, and whether it is so large that it is thrown "over" the line.
 const WASH := {
@@ -51,15 +71,18 @@ const WASH := {
 	"apron": {"wide": 0.58, "down": 0.68, "colors": ["#cfc7b2", "#7a8794", "#b59a6a"]}, "cloth": {"wide": 0.42, "down": 0.42, "colors": ["#d9d2be", "#b8563f", "#c9b98a", "#8fa0a8"]},
 	"towel": {"wide": 0.44, "down": 0.86, "colors": ["#d6ceb8", "#c2b490"]}, "pillow": {"wide": 0.5, "down": 0.68, "colors": ["#e2ddcd", "#d6cfba"]}, "veil": {"wide": 0.56, "down": 0.74, "colors": ["#c7c9bd", "#bfc2b4"]},
 	"coat": {"wide": 0.5, "down": 1.28, "colors": ["#453b31", "#4e3d2c", "#45443a", "#5e4636", "#47413c"]},
+	"collar": {"wide": 0.3, "down": 0.11, "colors": ["#e6e2d8", "#dedac9"]}, "tablecloth": {"wide": 1.15, "down": 1.05, "over": true, "colors": ["#ddd6c2", "#d9cfae", "#e0dccf"]},
 }
 const WAX := Color(0.86, 0.63, 0.24)
 const WAX_PALE := Color(0.93, 0.86, 0.66)
 const LINEN := Color(0.88, 0.86, 0.79)
 const CLAY := Color(0.62, 0.34, 0.2)
+const WALNUT := Color(0.13, 0.07, 0.035)
 const SAND := Color(0.72, 0.6, 0.41)
 const CHALK := Color(0.88, 0.88, 0.84)
 const PAPER := Color(0.85, 0.79, 0.62)
 const COPPER := Color(0.68, 0.36, 0.2)
+const WHITEWASH := Color(0.84, 0.83, 0.77)
 const GLASS := Color(0.17, 0.27, 0.1)
 const EGG := Color(0.86, 0.74, 0.58)
 const APPLE := Color(0.62, 0.2, 0.1)
@@ -433,7 +456,20 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			bed.call(ONION.darkened(0.45))
 		"cobs":
 			bed.call(PAPER.darkened(0.45))
+		"walnut":
+			tint(WALNUT, func() -> void: _disc(SHINY, below, radius, UP))
+		"stockings":
+			bed.call(Color(0.2, 0.18, 0.16))
 	match what:
+		"lime":
+			tint(WHITEWASH, func() -> void: _disc(SHINY, middle, radius, UP), 0.0)
+		"stockings":
+			# One of each, and no two that belong together (#570).
+			for i in ceili(radius * 62.0):
+				var at := middle + Vector3(off(radius * 0.68), rng.randf_range(-0.02, 0.05), off(radius * 0.68))
+				var turn := rng.randf() * TAU
+				var way := Vector3(cos(turn), 0, sin(turn)) * 0.11
+				tint([Color(0.66, 0.62, 0.52), Color(0.25, 0.27, 0.33), Color(0.42, 0.2, 0.17), Color(0.5, 0.45, 0.37), Color(0.3, 0.33, 0.24)][i % 5], func() -> void: pole(MATTE, PackedVector3Array([at - way, at + UP * 0.025, at + way * 0.8, at + way * 0.8 + Vector3(-way.z, -0.01, way.x) * 0.7]), [0.026, 0.034], 6))
 		"water":
 			_disc(WATER, middle, radius, UP)
 		"sand", "daub", "honey", "wax":
@@ -452,6 +488,11 @@ func _fill(what: String, middle: Vector3, radius: float) -> void:
 			_balls(middle, radius * 0.75, 16, Vector3.ONE * 0.075, APPLE)
 		"onions":
 			_balls(middle, radius * 0.75, 15, Vector3(0.075, 0.065, 0.075), ONION)
+		"walnut":
+			# Shells, in what one gets when they have lain in water for a week: it makes a chestnut black (#506).
+			tint(WALNUT.lightened(0.12), func() -> void:
+				for i in 26:
+					lump(MATTE, middle + Vector3(off(radius * 0.66), -0.03 + off(0.008), off(radius * 0.66)), Vector3(0.04, 0.022, 0.033), 0.011, 0.004, Basis.from_euler(off3(0.5))), 0.3)
 		"fish":
 			heap(STRAW, middle - UP * 0.05, [Vector2(radius * 0.97, 0.0), Vector2(radius * 0.55, 0.035), Vector2(0.0, 0.03)] as Array[Vector2], 0.2, 10)
 			call("_fish_heap", middle, radius * 0.93)
@@ -943,7 +984,7 @@ func _hut(how: Dictionary) -> void:
 	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025, UP, true)
 	solid(Vector3(0, 0.95, 0), Vector3(half.x * 2.0 + 0.1, 2.3, half.y * 2.0 + 0.1))
 	# The book for the opinions, the pen, and the basket for the eggs.
-	box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12))
+	tint(Color(0.36, 0.16, 0.1), func() -> void: box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12)))
 	tint(PAPER, func() -> void: box(MATTE, Vector3(0.28, 1.06, half.y + 0.06), Vector3(0.34, 0.035, 0.24), Basis(UP, -0.12)))
 	_woven(Vector3(-0.42, 1.02, half.y + 0.05), 0.3, 0.13)
 	_fill("eggs", Vector3(-0.42, 1.14, half.y + 0.05), 0.13)
@@ -1471,7 +1512,7 @@ func _firewood(how: Dictionary) -> void:
 
 
 ## A wheel round [param middle], its axle along z of [param turned].
-func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spokes := 10, tyre := IRON, broken := -1) -> void:
+func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spokes := 10, tyre := IRON, broken := -1, wood := TIMBER) -> void:
 	var axle := turned * Vector3.BACK
 	var place := func(turn: float, away: float) -> Vector3: return middle + turned * Vector3(cos(turn) * away, sin(turn) * away, 0)
 	var felloes := 5
@@ -1480,13 +1521,13 @@ func _wheel_at(middle: Vector3, radius: float, thick: float, turned: Basis, spok
 		for k in 6:
 			path.append(place.call(TAU * (i + k / 5.0 * 0.985) / felloes, radius - thick * 0.6))
 		for k in 5:
-			board(TIMBER, path[k], path[k + 1] + (path[k + 1] - path[k]) * 0.04, thick * 1.15, thick, (path[k] - middle).normalized())
+			board(wood, path[k], path[k + 1] + (path[k + 1] - path[k]) * 0.04, thick * 1.15, thick, (path[k] - middle).normalized())
 	lathe(tyre, middle - axle * thick * 0.5, [Vector2(radius - 0.004, 0.0), Vector2(radius + 0.01, 0.0), Vector2(radius + 0.01, thick), Vector2(radius - 0.004, thick)], 28, axle)
-	pole(TIMBER, PackedVector3Array([middle - axle * thick * 1.7, middle - axle * thick, middle + axle * thick, middle + axle * thick * 1.7]), [radius * 0.13, radius * 0.18, radius * 0.18, radius * 0.12], 10)
+	pole(wood, PackedVector3Array([middle - axle * thick * 1.7, middle - axle * thick, middle + axle * thick, middle + axle * thick * 1.7]), [radius * 0.13, radius * 0.18, radius * 0.18, radius * 0.12], 10)
 	for i in spokes:
 		var turn := TAU * (i + 0.5) / spokes
 		var end := 0.45 if i == broken else 0.95
-		pole(TIMBER, PackedVector3Array([place.call(turn, radius * 0.12), place.call(turn, radius * end)]), [radius * 0.045, radius * 0.036], 6)
+		pole(wood, PackedVector3Array([place.call(turn, radius * 0.12), place.call(turn, radius * end)]), [radius * 0.045, radius * 0.036], 6)
 
 
 ## A wheel that "leans" against what is behind it; with "broken" one of its spokes is.
@@ -2048,11 +2089,11 @@ func _scarecrow_hat(_how: Dictionary) -> void:
 # -- On a line, and on a wall -----------------------------------------------------------------
 
 ## A line between two posts, "long" metres, with what "hangs" on it: a list of pieces, each one of [constant WASH], or with its size after it, as "shirt:0.6" for that of a child. It is what the people of that house wear and
-## sleep in, hung up by whoever did it with the pegs that there were. "size": of all of it; that of fairies is 0.3.
+## sleep in, hung up by whoever did it with the pegs that there were. "high" when one goes under it with a cart. "size": of all of it; that of fairies is 0.3.
 func _washing(how: Dictionary) -> void:
 	var size: float = how.get("size", 1.0)
 	var long: float = how.get("long", 4.2)
-	var high := 1.95 * size
+	var high: float = how.get("high", 1.95) * size
 	for x: float in [-1.0, 1.0]:
 		stick(Vector3(x * long / 2.0, -0.45, 0), Vector3(x * (long / 2.0 - rng.randf_range(0.0, 0.16) * size), high + rng.randf_range(0.03, 0.2) * size, off(0.07) * size), maxf(0.045 * size, 0.011), maxf(0.036 * size, 0.009), BARK, 6, 2.2)
 		if size > 0.6:

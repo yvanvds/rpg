@@ -2,14 +2,14 @@
 data/plots/ round it. The farmland leaves that land to the town, the regions paint its streets, build_towns.py puts its houses there, and walk_towns.gd walks it.
 
     {"streets": [{"id": "the_road", "line": [[x, z], ...], "width": 4.4, "surface": "earth"}],     # the line is bent through those places, and wavers
-     "houses": [{"house": "hobday", "at": [x, z], "faces": 61}],                                     # with the plot of that name round it, or of its "plot", if there is one
-     "plots": [{"id": "museum", "plot": "beehive_museum", "at": [x, z], "faces": 180}],              # one of data/plots/ that has no house; "at" is its middle, and x east and z south when it faces 180
+     "houses": [{"house": "hobday", "at": [x, z], "faces": 61}],                                     # with the plot of that name round it, or of its "plot", if there is one; "on" as below
+     "plots": [{"id": "museum", "plot": "beehive_museum", "at": [x, z], "faces": 180}],              # one of data/plots/ that has no house; "at" is its middle, and x east and z south when it faces 180. With "on": the id of a piece of "free" land, it lies on that
      "greens": [{"id": "green", "around": [[x, z], ...]}],                                           # common land, which geese keep short
      "free": [{"id": "museum", "around": [[x, z], ...]}],                                            # land that is kept for what comes later
      "ditches": [{"id": "the_drain", "line": [[x, z], ...], "wide": 4.6, "deep": 0.7}],               # dug into the ground; so is a place where beasts drink, which is short and wide
      "bridges": [{"from": [x, z], "to": [x, z]}],                                                    # for who walks
      "decks": [{"line": [[x, z], ...], "wide": 1.8}],                                                 # over a lake, as high over it as DECK: each as in a plot, with what stands on them (planks())
-     "things": [], "edges": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
+     "things": [], "edges": [], "paths": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
      "places": [{"id": "honeywell_green", "name": "...", "at": [x, z], "looks": 40}]}                # where one can start, for the walk; "looks" is in degrees from north over east
 """
 
@@ -24,18 +24,20 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 PLOTS = os.path.join(REPO, "data", "plots")
 # What a street can be made of: a ground of data/world/ground_causes.json, "roads", and how much of it one sees (paint.py).
 SURFACES = ("earth", "trail", "track")
-COMMON = ("things", "edges", "ground", "patches", "trees")  # as in a plot
+COMMON = ("things", "edges", "paths", "ground", "patches", "trees")  # as in a plot
 DECK = 0.55  # metres that the planks of a town are over its lake
 ON_DECK = 3.6  # and how near the middle of one a thing is that belongs to them: it stands there, or is moored
 KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "ditches", "bridges", "places", "decks", *COMMON}
 NEEDS = {"streets": {"id", "line", "width", "surface"}, "greens": {"id", "around"}, "free": {"id", "around"}, "plots": {"id", "plot", "at", "faces"}, "ditches": {"id", "line", "wide", "deep"}, "bridges": {"from", "to"}, "places": {"id", "name", "at", "looks"}}
+MAY = {"plots": {"on"}}  # and what it can have beside that
 STEP = 1.0  # metres between two places of a street's line
 WAVERS = 0.35  # metres that it is off a smooth line, at most
 FADES = 9.0  # over how many metres the ground beyond the town becomes that of the land
 CELL = 0.5  # metres, of the map of a plot
 ROUND_THING = 0.9  # metres round what stands on a plot that go with it
+OVER_A_CART = 2.6  # from so high on a line of washing takes no land, only its two posts do: it can hang over a lane
 BESIDE = 1.4  # metres beside a street that go with it
-LOW = {"hoops", "string", "rope", "parts"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
+LOW = {"hoops", "string", "rope", "parts", "limed"}  # edges of a plot that one steps over: those that don't stop anybody in KINDS (tools/plots/plot_edges.gd)
 YARD = 250.0  # square metres that are more than a kitchen garden
 JOINS = 0.8  # metres between the ends of two pieces of such an edge that are one
 GAP = 7.0  # what is closed in between plots and streets by less than twice this is the town's too
@@ -61,7 +63,7 @@ def check(name, about):
         for one in about.get(key, []):
             one = {name_: value for name_, value in one.items() if name_ != "_comment"} if isinstance(one, dict) else {}
             what = f"{name}: \"{key}\": {one.get('id', one)}"
-            if set(one) != needs:
+            if set(one) - MAY.get(key, set()) != needs:
                 raise SettingsError(f"{what} needs {', '.join(sorted(needs))}, and nothing else")
             for at in ("at", "from", "to"):
                 if at in one and not _is_place(one[at]):
@@ -73,6 +75,8 @@ def check(name, about):
                 raise SettingsError(f"{what}: a street is 0.5 to 12 metres wide, of {', '.join(SURFACES)}")
             if key == "ditches" and not (2.5 <= one["wide"] <= 16.0 and 0.1 <= one["deep"] <= 1.2):
                 raise SettingsError(f"{what}: a ditch is 2.5 to 16 metres wide and 0.1 to 1.2 deep")
+            if "on" in one and one["on"] not in [free.get("id") for free in about.get("free", [])]:
+                raise SettingsError(f"{what}: \"on\" is the id of a piece of \"free\" land")
             if "id" in one:
                 if one["id"] in known:
                     raise SettingsError(f"{what} is there twice")
@@ -172,11 +176,20 @@ def _shapes(of, one):
             yield np.array([group["at"][:2]], float), one.get("apart", 1.0) * np.sqrt(group["count"]) / 2 + ROUND_THING, False
     elif "at" in one:
         at, how = np.array(one["at"][:2], float), one.get("how", {})
+        faces = np.radians(one.get("faces", 0.0))
         if isinstance(one.get("size"), list):
             turn, half = np.radians(one.get("turn", 0.0)), np.array(one["size"]) / 2
             round_ = np.linspace(0.0, 2 * np.pi, 20, endpoint=False)
             x, z = half[0] * np.cos(round_), half[1] * np.sin(round_)
             yield at + np.column_stack([x * np.cos(turn) - z * np.sin(turn), x * np.sin(turn) + z * np.cos(turn)]), 0.3, True
+        elif one.get("thing") == "washing" and how.get("high", 0.0) >= OVER_A_CART:
+            for side in (-0.5, 0.5):
+                yield (at + np.array([np.cos(faces), -np.sin(faces)]) * side * how.get("long", 4.2))[None], 0.3, False
+        elif one.get("thing") == "pond" and how.get("brook", False):
+            # A bay of a brook that runs behind it: only the half on this side is land of the plot.
+            turns = np.linspace(0.0, np.pi, 12)
+            x, z = np.cos(turns) * how["wide"] / 2, np.sin(turns) * how["deep"] / 2
+            yield at + np.column_stack([x * np.cos(faces) + z * np.sin(faces), z * np.cos(faces) - x * np.sin(faces)]), 0.3, True
         else:
             yield at[None], 1.5 if of == "trees" else max(how.get("long", 0.0), how.get("wide", 0.0), 4.4 if one.get("thing") == "cart" else 0.0) / 2 + ROUND_THING, False
 
@@ -224,6 +237,7 @@ class Plan:
             if os.path.exists(os.path.join(plots, f"{name}.json")):
                 self.plots[one.get("id", one["house"])] = Plot(name, plots)
         # Of each plot, with a house or without one: its id and where it lies.
+        self.on = {(one.get("id", one.get("house")), one["on"]) for kind in ("plots", "houses") for one in about.get(kind, []) if "on" in one}  # which plot lies on which free land
         self.lots = [(one.get("id", one["house"]), place) for one, place in self.places if one.get("id", one["house"]) in self.plots]
         for one in about.get("plots", []):
             if one["id"] in {house.get("id", house["house"]) for house, _ in self.places}:
@@ -408,6 +422,8 @@ class Plan:
 
         for i, id in enumerate(ids):
             for other in ids[:i]:
+                if (id, other) in self.on or (other, id) in self.on:
+                    continue
                 say(id if id == "streets" else f"the land of {id}", other if other == "streets" else f"that of {other}", taken[id] & taken[other], IN_OTHER)
         wet = np.zeros(x.shape, bool)
         for line in water:

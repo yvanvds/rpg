@@ -17,6 +17,8 @@ const UP := Vector3.UP
 ## Metres on a side of the squares in which its outline is found, and up to how high above its ground what is solid counts for that.
 const CELL := 0.25
 const LOW := 0.75
+## The shape of what was heaped against a house (#579): solid, and no part of where it stands.
+const BANK := "Bank"
 ## From afar a surface has its coarsest level of detail that is at most so many metres off, by the measure of [method ImporterMesh.generate_lods], which also counts what happens to its colours.
 const FAR_OFF := 0.46
 ## What faces nearly the same way at one place is one vertex: from afar, and on the thatch, which has no use for the rest.
@@ -142,7 +144,7 @@ static func _numbers(line: Array) -> Array:
 
 ## [the squares over which something solid of the house is near its ground, where their first corner is].
 static func _stands_on(house: House) -> Array:
-	var faces := _solid(house)
+	var faces := _solid(house, false)
 	var low := Vector2.INF
 	var high := -Vector2.INF
 	for at in faces:
@@ -173,9 +175,11 @@ static func _stands_on(house: House) -> Array:
 	return [bits, low]
 
 
-static func _solid(house: House) -> PackedVector3Array:
+static func _solid(house: House, with_bank := true) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for shape: CollisionShape3D in house.get_node(^"Body").get_children():
+		if shape.name == BANK and not with_bank:
+			continue
 		faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
 	return faces
 

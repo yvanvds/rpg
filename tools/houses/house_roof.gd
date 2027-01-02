@@ -4,8 +4,10 @@ extends RefCounted
 
 const HousePlan := preload("res://tools/houses/house_plan.gd")
 const HouseSkin := preload("res://tools/houses/house_skin.gd")
+const HouseStuff := preload("res://tools/houses/house_stuff.gd")
+const HouseBrook := preload("res://tools/houses/house_brook.gd")
 ## Slates are thinner than reed, and turf is thicker; both straight up.
-const THICKS := {"thatch": 0.44, "reed": 0.62, "slate": 0.17, "turf": 0.5, "hull": 0.12}
+const THICKS := {"thatch": 0.44, "reed": 0.62, "slate": 0.17, "turf": 0.5, "hull": 0.12, "leather": 0.1}
 ## How thick it is, straight up, and so far its underside is over the slope that the rooms' ceilings have.
 const THICK := 0.44
 const CLEAR := 0.2
@@ -40,6 +42,8 @@ class Part:
 	var ends := Vector2.ZERO  # Of its ridge.
 	var pitch := 1.0
 	var sags := 0.0
+	## How deep the dips are in a roof that goes up and down along its ridge like a hill (#579).
+	var hills := 0.0
 	var gives_way := 0  # -1 or 1: at the start or the end of its ridge.
 	var gives_side := 1.0  # And on which side of it.
 	var age := 0.5  # How old its reed looks (HouseHand).
@@ -47,6 +51,7 @@ class Part:
 	var sharp := 0.09  # How round it is over the ridge.
 	var crowns := Vector2.ZERO  # How much shorter its ridge is at each end, where the roof slopes back over that.
 	var is_patched := false  # With reed of four harvests.
+	var layers := 1  # How often it got a new one over the old (#571): each is as thick as a roof is.
 	var stuff := ""  # A key of THICKS, or "" for that of the whole roof.
 	var brows := PackedFloat32Array()  # Where along it, and on which side (-1 or 1): two numbers each.
 
@@ -109,8 +114,9 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.ground = one.outer().grow_individual(verges.x, eaves, verges.y, eaves) if part.ridge == "x" else one.outer().grow_individual(eaves, verges.x, eaves, verges.y)
 		part.crowns = Vector2(verges.x + HousePlan.WALL + part.half if one.hips.x == 1.0 else 0.0, verges.y + HousePlan.WALL + part.half if one.hips.y == 1.0 else 0.0)
 		part.is_patched = plan.how(one.id, "patched", false)
+		part.layers = int(plan.how(one.id, "layers", 1))
 		part.stuff = plan.builder(one).roof
-		if part.stuff in ["slate", "hull"]:
+		if part.stuff == "slate" or part.stuff in HouseStuff.BENT:
 			part.sharp = 0.004
 		if one.parent != null and not one.joins:
 			var whole := part.ground
@@ -125,9 +131,10 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		if one.is_lean():
 			part.sags = 0.0
 		else:
+			part.hills = plan.how(one.id, "hills", 0.0)
 			# A new roof is still straight.
 			part.sags = SAGS * clampf(plan.builder(one).age / 0.9, 0.12, 1.0) if one.parent == null else SAGS_NEW
-			if one.host != null or one.is_round or part.stuff in ["slate", "hull"]:
+			if one.host != null or one.is_round or part.stuff == "slate" or part.stuff in HouseStuff.BENT:
 				part.sags = 0.02
 			elif one.parent == null:
 				var joins := plan.blocks.filter(func(other: HousePlan.Block) -> bool: return HousePlan.joined(other, one))
@@ -145,8 +152,10 @@ static func over(plan: HousePlan, block: HousePlan.Block, seed_number: int) -> R
 		part.age = plan.builder(one).age if is_nan(one.roof_age) else one.roof_age
 		part.points = plan.builder(one).points
 		part.ends = Vector2(reach.position.x, reach.end.x) if part.ridge == "x" else Vector2(reach.position.y, reach.end.y)
+		# The eaves of a house built with a level stay straight over its windows too (#569).
+		var is_level: bool = one.parent == null and plan.how("house", "crooked", 1.0) == 0.0
 		for opening in plan.openings:
-			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean() and plan.builder(one).walls != "limed_brick":
+			if opening.kind == "window" and opening.look != "dormer" and opening.is_outside() and opening.along == part.ridge and not one.is_lean() and not is_level and plan.builder(one).walls != "limed_brick":
 				var inside: HousePlan.Room = opening.rooms[0] if opening.rooms[0] != null else opening.rooms[1]
 				if inside.block == one and inside.floor_number == one.floors - 1:
 					part.brows.append_array([opening.middle, signf(opening.at - part.middle)])
@@ -314,7 +323,25 @@ func _own_top(at: Vector2) -> float:
 
 
 func under(at: Vector2) -> float:
-	return top(at) - thick
+	return top(at) - thick - more(at)
+
+
+## How much thicker it is at [param at] than roofs are, where it has more layers than one.
+func more(at: Vector2) -> float:
+	return (layers_at(at) - 1) * thick
+
+
+func layers_at(at: Vector2) -> int:
+	var highest := -INF
+	var count := 1
+	for part in parts:
+		if parts.all(func(other: Part) -> bool: return other.layers == 1):
+			break
+		var here := _top_of(part, at.clamp(part.reach.position, part.reach.end) if parts.size() == 1 else at)
+		if here > highest:
+			highest = here
+			count = part.layers
+	return count
 
 
 ## Ends it where a roof of [member beside] is higher.
@@ -337,11 +364,16 @@ func _far_from_end(part: Part, at: Vector2) -> float:
 func _top_of(part: Part, at: Vector2) -> float:
 	if not part.reach.grow(0.002).has_point(at):
 		return -INF
-	var high: float = part.slope.call(at) + CLEAR + thick
+	var high: float = part.slope.call(at) + CLEAR + thick * part.layers
 	if part.ends == Vector2.ZERO:
 		return high
 	var a := absf(part.across(at))
 	var is_lean := part.sags == 0.0
+	if part.hills > 0.0:
+		# Of two crests, and never of the same height: as land is that somebody has walked over for long.
+		# At the walls there is nothing of it, for the plate that the rafters lie on is straight.
+		var along := part.along(at)
+		high -= part.hills * (0.5 - 0.5 * cos(TAU * along / 6.4 + 0.9) + 0.35 * sin(along * 0.55)) * (1.0 - minf(a / part.half, 1.0))
 	if not is_lean:
 		high -= part.pitch * (sqrt(a * a + part.sharp) - a)
 		var t := clampf(inverse_lerp(part.ends.x, part.ends.y, part.along(at)), 0.0, 1.0)
@@ -406,8 +438,8 @@ func build(skin: HouseSkin) -> void:
 	var is_open := is_out if outs.is_empty() and not hides.is_valid() else func(at: Vector2) -> bool: return is_out.call(at) or outs.any(func(out: Rect2) -> bool: return out.has_point(at)) or hides.is_valid() and hides.call(at)
 	for one in _stuffs():
 		var is_other := func(at: Vector2) -> bool: return is_open.call(at) or _stuff_at(at) != one
-		var made_of := one if one != "hull" else "tar"
-		skin.sheet("outside/" + made_of, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT if one != "hull" or parts[0].ridge == "x" else Vector3.BACK, _lay if one == "slate" else Callable())
+		var made_of := one if not one in HouseStuff.BENT else "tar"
+		skin.sheet("outside/" + made_of, across, deep, top, true, is_other, HouseSkin.ALL, Vector3.RIGHT if not one in HouseStuff.BENT or parts[0].ridge == "x" else Vector3.BACK, _lay if one == "slate" else Callable())
 		skin.sheet("outside/" + made_of, across, deep, under, false, func(at: Vector2) -> bool:
 			return is_other.call(at) or walls.any(func(wall: Rect2) -> bool: return wall.has_point(at)))
 	_close_edges(skin, across, deep, is_out)
@@ -421,6 +453,8 @@ func build(skin: HouseSkin) -> void:
 				_ridge_stones(skin, part)
 			elif one == "hull":
 				_plank(skin, part)
+			elif one == "leather":
+				HouseBrook.batten(skin, part, top)
 	skin.ages = Callable()
 
 
@@ -539,7 +573,12 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 	var rows := [[0.0, 0.0, 1.5], [0.075, 0.035, 0.9], [0.13, 0.13, 0.3], [0.13, 0.5 * thick, -0.05], [0.07, 0.86 * thick, -0.45], [-0.06, thick, -0.9]]
 	if stuff == "slate":
 		rows = [[0.0, 0.0, 1.0], [0.03, 0.01, 0.3], [0.03, thick * 0.4, -0.1], [-0.02, thick, -0.9]]
+	var usual := rows
 	for edge in edges:
+		rows = usual
+		var layers := 1 if parts.size() == 1 and parts[0].layers == 1 else layers_at((Vector2(xs[edge[1].x] + xs[edge[2].x], zs[edge[1].y] + zs[edge[2].y]) / 2.0) - Vector2(edge[0]) * 0.03)
+		if layers > 1:
+			rows = _edge_of_layers(layers)
 		for row in rows.size() - 1:
 			var points := PackedVector3Array()
 			var normals := PackedVector3Array()
@@ -558,7 +597,7 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 				looks = straight
 			var inside := (Vector2(xs[edge[1].x] + xs[edge[2].x], zs[edge[1].y] + zs[edge[2].y]) / 2.0) - Vector2(edge[0]) * 0.03
 			var made_of := _stuff_at(inside)
-			if made_of == "hull":
+			if made_of in HouseStuff.BENT:
 				made_of = "tar"
 			var laid := PackedVector2Array()
 			if made_of == "slate":
@@ -566,6 +605,18 @@ func _close_edges(skin: HouseSkin, xs: PackedFloat32Array, zs: PackedFloat32Arra
 				for i in 4:
 					laid.append(Vector2(points[i].dot(along), 0.035 + rows[row + int(i > 1)][1]))
 			skin.face("outside/" + made_of, points, looks, along, Vector3.ZERO, HouseSkin.ALL, 0.35 if row > 0 else 0.15, normals, HouseSkin.PLAIN, laid)
+
+
+## The rows of an edge with [param layers], one over the other: each was cut off where whoever laid it thought that the last one had been.
+func _edge_of_layers(layers: int) -> Array:
+	const OUT: Array[float] = [0.0, 0.13, 0.02, 0.1, -0.04, 0.07]
+	var rows := [[0.0, 0.0, 1.5]]
+	for i in layers:
+		var out: float = OUT[i % OUT.size()]
+		for one: Array in [[0.07, 0.07, 0.9], [0.13, 0.28, 0.25], [0.12, 0.66, -0.1], [0.05, 0.9, -0.6]]:
+			rows.append([out + one[0], (i + one[1]) * thick, one[2]])
+		rows.append([minf(out, OUT[(i + 1) % OUT.size()]) - 0.05, (i + 1.0) * thick, 0.0] if i < layers - 1 else [-0.06, layers * thick, -0.9])
+	return rows
 
 
 ## The bundle in which the reed ends on a pointed roof.

@@ -52,6 +52,8 @@ var crooked := 1.0
 var jetty := 0.0
 ## Between these heights it goes out: from the ceiling downstairs to the floor on it.
 var levels := Vector2.ZERO
+## How crooked the first part is, from 0 to 1 (#569): a mason who works with a level builds a straight one, and what somebody else added to it is as crooked as anywhere.
+var steady := 1.0
 ## Off while something is built that stands before the front, such as the porch.
 var goes_out := true
 
@@ -63,6 +65,9 @@ var _bows: Array[Array] = []
 ## from which height to which.
 var _turned := 0.0
 var _aside := 0.0
+## How far it comes out at its free ends too, as somebody sits on a box that is too small (#569); not where a flight of stairs goes up, which would hit one's head.
+var _sits := 0.0
+var _goes_up_at := [1.0, 1.0]
 var _free := [true, true]
 var _wing_at := [-INF, INF]
 ## The same of a low wing under slates, which that floor doesn't take along; and how high what is over such a wing begins: (Vector2) -> height.
@@ -94,6 +99,11 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		# To the right, or the left: more than any other, for as long as anybody remembers.
 		_lean = Vector2(float(plan.how("house", "leans", 0.0)), 0.03)
 	_bulge = plan.how("house", "bulge", 0.0)
+	_sits = plan.how("house", "sits", 0.0)
+	for stair in plan.outside_stairs:
+		if stair.side in ["left", "right"]:
+			_goes_up_at[int(stair.side == "right")] = 0.0
+	steady = plan.how("house", "crooked", 1.0)
 	_first = plan.blocks[0].rect.grow(HousePlan.WALL)
 	var middle := Vector3.ZERO
 	var lowest := rng.randi() % 4
@@ -120,7 +130,8 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 		var rises: Vector2 = RISES.get(block.kind, Vector2.ZERO)
 		_hinges.append({"is_x": is_x, "way": way, "at": edge + way * HousePlan.WALL / 2.0, "middle": block.rect.get_center().y if is_x else block.rect.get_center().x,
 				"deep": block.rect.size.x if is_x else block.rect.size.y, "turns": _turn(rng), "far": _turn(rng), "sinks": rng.randf_range(-0.2, 1.0) * SINKS_ADDED,
-				"rises": rng.randf_range(rises.x, rises.y), "plate": block.plate})
+				"rises": rng.randf_range(rises.x, rises.y), "plate": block.plate,
+				"leans": float(plan.how(block.id, "leans", 0.0))})
 		if is_x and block.floors > 1:
 			_free[1 if way > 0.0 else 0] = false
 			_wing_at[1 if way > 0.0 else 0] = edge
@@ -128,7 +139,7 @@ func _init(plan: HousePlan, seed_number := 0, how_crooked := 1.0) -> void:
 			_slates_at[1 if way > 0.0 else 0] = edge
 			_over = func(place: Vector2) -> float: return plan.blocks[0].slope(place) - 0.25
 	for one in plan.turns:
-		_hinges.append({"is_x": one.is_x, "way": one.way, "at": one.at, "middle": 0.0, "deep": 10.0, "turns": one.turns, "far": 0.0, "sinks": 0.0, "rises": 0.0, "plate": 99.0})
+		_hinges.append({"is_x": one.is_x, "way": one.way, "at": one.at, "middle": 0.0, "deep": 10.0, "turns": one.turns, "far": 0.0, "sinks": 0.0, "rises": 0.0, "plate": 99.0, "leans": 0.0})
 	if not plan.blocks[0].raised or _round > 0.0:
 		return
 	levels = Vector2(HousePlan.floor_y(1) - HousePlan.BOARDS, HousePlan.floor_y(1) - 0.01)
@@ -215,6 +226,10 @@ func _off(place: Vector3) -> Vector3:
 	var v := clampf((place.z - _first.position.y) / _first.size.y, -0.1, 1.1)
 	var off := _corners[0].lerp(_corners[1], u).lerp(_corners[3].lerp(_corners[2], u), v)
 	var rises := 0.0
+	# How much here is as crooked as people build, and how far what was added leans away from the old house.
+	var share := steady
+	var tips := Vector2.ZERO
+	off *= steady
 	for hinge in _hinges:
 		var far: float = ((place.x if hinge.is_x else place.z) - hinge.at) * hinge.way
 		# A slope in the doorway; and in the roof a gentler one.
@@ -222,6 +237,9 @@ func _off(place: Vector3) -> Vector3:
 		rises += hinge.rises * clampf(far / over + 0.5, 0.0, 1.0)
 		if far <= 0.0:
 			continue
+		var into := clampf(far / 1.2, 0.0, 1.0)
+		share = lerpf(share, 1.0, into)
+		tips += (Vector2.RIGHT if hinge.is_x else Vector2.DOWN) * hinge.way * hinge.leans * into
 		var aside: float = hinge.turns * minf(far, 9.0)
 		var ahead: float = hinge.far * clampf((place.z if hinge.is_x else place.x) - hinge.middle, -5.0, 5.0) * minf(far / hinge.deep, 1.2)
 		off += Vector3(ahead, 0.0, aside) if hinge.is_x else Vector3(aside, 0.0, ahead)
@@ -231,17 +249,17 @@ func _off(place: Vector3) -> Vector3:
 	off.y *= smoothstep(-0.05, HousePlan.PLINTH, place.y)
 	var up := maxf(place.y, 0.0)
 	var high := minf(up / 6.0, 1.5)
-	off.x += high * (_lean.x + WAVES * sin(0.5 * place.z + _phases[0]) + WAVES * 0.8 * sin(0.36 * place.x + _phases[1]))
-	off.z += high * (_lean.y + WAVES * sin(0.45 * place.x + _phases[4]) + WAVES * 0.6 * sin(0.6 * place.z + _phases[5]))
-	off.y += smoothstep(0.0, 0.5, up) * (0.014 + 0.04 * high) * sin(0.55 * place.x + _phases[2]) * cos(0.62 * place.z + _phases[3])
+	off.x += high * (tips.x + share * (_lean.x + WAVES * sin(0.5 * place.z + _phases[0]) + WAVES * 0.8 * sin(0.36 * place.x + _phases[1])))
+	off.z += high * (tips.y + share * (_lean.y + WAVES * sin(0.45 * place.x + _phases[4]) + WAVES * 0.6 * sin(0.6 * place.z + _phases[5])))
+	off.y += share * smoothstep(0.0, 0.5, up) * (0.014 + 0.04 * high) * sin(0.55 * place.x + _phases[2]) * cos(0.62 * place.z + _phases[3])
 	if _bulge > 0.0:
 		# The sides of a boat: narrow over the keel, widest where one's shoulders are, and in again to the rail.
 		var out := _bulge * (sin(PI * clampf(place.y / HULL_HIGH, 0.0, 1.0)) - 0.55)
 		off.z += out * clampf((place.z - _first.get_center().y) / _first.size.y * 2.0, -1.15, 1.15)
 		off.x += out * clampf((place.x - _first.get_center().x) / _first.size.x * 2.0, -1.15, 1.15)
-	off.x += ROUGH * _noise.get_noise_3d(place.x, place.y, place.z)
-	off.z += ROUGH * _noise.get_noise_3d(place.x + 71.0, place.y, place.z)
-	off.y += ROUGH * 0.4 * smoothstep(0.0, 0.3, up) * _noise.get_noise_3d(place.x, place.y + 71.0, place.z)
+	off.x += share * ROUGH * _noise.get_noise_3d(place.x, place.y, place.z)
+	off.z += share * ROUGH * _noise.get_noise_3d(place.x + 71.0, place.y, place.z)
+	off.y += share * ROUGH * 0.4 * smoothstep(0.0, 0.3, up) * _noise.get_noise_3d(place.x, place.y + 71.0, place.z)
 	if levels.y > 0.0 and goes_out and place.y > levels.x:
 		off += _put_on(place, u, v)
 	return off
@@ -266,6 +284,8 @@ func _put_on(place: Vector3, u: float, v: float) -> Vector3:
 	here *= 1.0 - _under_slates(place)
 	off.z = here * up * comes_out(place.x) * clampf((place.z - _first.position.y - JETTY_FROM) / (_first.size.y - JETTY_FROM), 0.0, 1.0)
 	off.x = here * up * _aside * (1.0 if _free[0] else u) * (1.0 if _free[1] else 1.0 - u)
+	if _sits > 0.0:
+		off.x += here * up * _sits * (smoothstep(0.55, 1.0, u) * float(_free[1]) * _goes_up_at[1] - smoothstep(0.45, 0.0, u) * float(_free[0]) * _goes_up_at[0])
 	var far := Vector2(place.x, place.z).distance_to(_corner) / GIVES_WAY_WIDE
 	off.y = -here * _gives * exp(-far * far) * clampf(inverse_lerp(_gives_from.x, _gives_from.y, place.y), 0.0, 1.0)
 	return off

@@ -1,0 +1,14 @@
+{
+	"_comment": "The Long Table: the largest house of the Row, lengthened at one end when the table was. (#571; docs/design/houses.md, \"How a house is described\"). tools/generate_houses.gd builds assets/houses/swathe.scn from it.",
+	"town": "goldthorpe",
+	"household": "swathe",
+	"seed": 6047,
+	"hearths": "evening",
+	"built": {
+		"house": {"kept": 0.25, "ochre": 0.4, "hearth": "inglenook", "stair_side": "boards", "stair_rail": "sticks", "stair_steps": "boards", "hearth_side": "left"},
+		"kitchen": {"deep": 6.1, "long": 7.4, "pitch": 1.35, "walls": 2.6, "eaves": 0.7, "hearth_at": "end", "chimney": "fat"},
+		"table_end": {"long": 5.4, "ends": {"right": "half_hip"}},
+		"chamber": {},
+		"loft": {"stair_at": "back", "stair_up": "left"}
+	}
+}

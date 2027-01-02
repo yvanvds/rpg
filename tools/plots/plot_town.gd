@@ -1016,7 +1016,7 @@ func _hare_pier(how: Dictionary) -> void:
 
 
 ## A sundial on a pillar, that is right when there is sun.
-func _sundial(_how: Dictionary) -> void:
+func _sundial(how: Dictionary) -> void:
 	lump(CUT_STONE, UP * -0.02, Vector3(0.6, 0.26, 0.6), 0.04, 0.01)
 	lathe(CUT_STONE, UP * 0.1, [Vector2(0.2, 0.0), Vector2(0.16, 0.08), Vector2(0.11, 0.18), Vector2(0.13, 0.42), Vector2(0.1, 0.68), Vector2(0.15, 0.78), Vector2(0.26, 0.82), Vector2(0.27, 0.9), Vector2(0.0, 0.9)], 16)
 	lathe(BRASS, UP * 1.0, [Vector2(0.0, 0.0), Vector2(0.21, 0.0), Vector2(0.215, 0.015), Vector2(0.0, 0.018)], 20)
@@ -1026,6 +1026,11 @@ func _sundial(_how: Dictionary) -> void:
 		for i in 9:
 			var turn := lerpf(-1.9, 1.9, i / 8.0)
 			pole(MATTE, PackedVector3Array([Vector3(sin(turn) * 0.13, 1.019, cos(turn) * 0.13 - 0.02), Vector3(sin(turn) * 0.19, 1.019, cos(turn) * 0.19 - 0.02)]), [0.004, 0.004], 4, false))
+	if how.get("door", false):
+		# For whoever goes in when it rains.
+		box(BRASS, Vector3(0, 0.36, 0.135), Vector3(0.115, 0.2, 0.05), Basis.IDENTITY)
+		box(PAINT, Vector3(0, 0.355, 0.158), Vector3(0.09, 0.165, 0.012), Basis.IDENTITY)
+		lump(BRASS, Vector3(0.03, 0.35, 0.168), Vector3.ONE * 0.014, 0.006, 0.0)
 	solid_round(UP * -0.1, 0.42, 1.1)
 
 

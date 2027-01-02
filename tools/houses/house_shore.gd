@@ -50,6 +50,8 @@ func build() -> void:
 			_build_hood(plan.front_door)
 		if plan.how(room.id, "straw_birds", 0) > 0:
 			_perch(room, int(plan.how(room.id, "straw_birds", 0)))
+		if plan.how(room.id, "straw_horse", 0) > 0:
+			_stand_horse(room, float(plan.how(room.id, "straw_horse", 0)))
 
 
 func _astray(most: float) -> float:
@@ -335,6 +337,34 @@ func _perch(room: HousePlan.Room, count: int) -> void:
 		skin.lathe("outside/reed", body + ahead * 0.13 * size + UP * 0.02, _sized([Vector2(0.05, 0.0), Vector2(0.035, 0.12), Vector2(0.055, 0.2), Vector2(0.03, 0.27), Vector2(0.0, 0.29)], size), 7, (ahead * 0.35 + UP).normalized())
 		skin.timber("outside/timber", PackedVector3Array([body + (ahead * 0.22 + UP * 0.25) * size, body + (ahead * 0.38 + UP * 0.22) * size]), 0.03, 0.02, UP, 0.0, HouseSkin.SEEN)
 		skin.timber("outside/reed", PackedVector3Array([body - ahead * 0.12 * size, body - (ahead * 0.42 - UP * skin.rng.randf_range(0.02, 0.2)) * size]), 0.12 * size, 0.03, UP, 0.0, HouseSkin.SEEN)
+
+
+## A horse of bound straw on the ridge over [param room], [param size] times as large as a small one: with a long face, as whoever made it has (#571).
+func _stand_horse(room: HousePlan.Room, size: float) -> void:
+	var roof: HouseRoof = shape._roof_of[room.block]
+	var block := room.block
+	var middle := block.rect.get_center() + (Vector2.RIGHT if block.ridge == "x" else Vector2.DOWN) * -0.9
+	var foot := Vector3(middle.x, roof.top(middle) + 0.05, middle.y)
+	var ahead := (Vector3.LEFT if block.ridge == "x" else Vector3.FORWARD).rotated(UP, 0.22)
+	var aside := ahead.cross(UP)
+	var place := func(on: float, up: float, off := 0.0) -> Vector3: return foot + (ahead * on + UP * up + aside * off) * size
+	var bundle := func(a: Vector3, b: Vector3, thick: float, thin: float) -> void:
+		var long := a.distance_to(b)
+		skin.lathe("outside/reed", a, [Vector2(0.0, 0.0), Vector2(thick * 0.8, 0.01), Vector2(thick, long * 0.22), Vector2(lerpf(thick, thin, 0.5) * 0.9, long * 0.55), Vector2(thin, long * 0.9), Vector2(thin * 0.7, long), Vector2(0.0, long + 0.01)] as Array[Vector2], 9, (b - a).normalized())
+		for t: float in [0.24, 0.72]:
+			var here := lerpf(thick, thin, t) + 0.012
+			skin.lathe("outside/timber", a.lerp(b, t), [Vector2(here * 0.9, -0.018), Vector2(here, 0.0), Vector2(here * 0.9, 0.018)] as Array[Vector2], 9, (b - a).normalized())
+	# One of its legs is up, since there was straw for three and a half.
+	for leg: Array in [[0.32, 0.1, 0.0], [0.36, -0.1, 0.24], [-0.34, 0.1, 0.0], [-0.3, -0.1, 0.0]]:
+		bundle.call(place.call(leg[0], 0.62, leg[1]), place.call(leg[0] + leg[2] * 0.6 + _astray(0.04), -0.1 + leg[2], leg[1] * 1.2), 0.085 * size, 0.05 * size)
+	bundle.call(place.call(-0.5, 0.68), place.call(0.5, 0.74), 0.19 * size, 0.16 * size)
+	bundle.call(place.call(0.38, 0.72), place.call(0.66, 1.26), 0.14 * size, 0.085 * size)
+	bundle.call(place.call(0.56, 1.3), place.call(0.98, 1.0), 0.1 * size, 0.06 * size)
+	for side: float in [-0.05, 0.05]:
+		bundle.call(place.call(0.6, 1.3, side), place.call(0.57, 1.47, side * 1.9), 0.03 * size, 0.012 * size)
+	for i in 5:
+		bundle.call(place.call(0.3 + 0.07 * i, 0.9 + 0.1 * i), place.call(0.16 + 0.07 * i + _astray(0.03), 0.84 + 0.11 * i, _astray(0.07)), 0.035 * size, 0.02 * size)
+	bundle.call(place.call(-0.48, 0.74), place.call(-0.74, 0.26, 0.06), 0.07 * size, 0.035 * size)
 
 
 static func _sized(profile: Array[Vector2], size: float) -> Array[Vector2]:

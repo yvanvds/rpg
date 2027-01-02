@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses and the Hall (#505). What is not written here is not
+(#495). [Reedby](../towns/reedby.md) is built too (#500), and so is [Goldthorpe](../towns/goldthorpe.md), all of it (#505). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -86,15 +86,15 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 
 | In the file | What it is |
 |---|---|
-| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). |
-| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. |
+| `houses` | Which `house` stands where (`at`) and `faces` which way. Its plot, `data/plots/<id>.json`, comes along. One that is `over` the lake stands so many metres over it, on its own piles ([below](#a-town-on-a-lake)). One that is `sunk` stands so many metres deeper than its land, in a level place that `build_towns.py` digs for it, as the Fitchews' in the bank of the brook (#579); the earth round its walls is part of [the house](houses.md#what-makes-a-house-its-own) (`banked`). One that is `on` a piece of `free` land, by its `id`, stands on land that was kept for it, as the two at the track do (#570). |
+| `plots` | Those that have no house, such as the museum: an `id`, which `plot` of `data/plots/` it is, `at` where its middle is, and `faces`. When it faces 180, x of the plot goes east and z south. `on`: the `id` of the `free` land that was kept for it; on any other it is refused. |
 | `decks` | The walkways over a lake, each with a `line`, how `wide` it is and the rest as [on a plot](plots.md#over-the-water). |
 | `streets` | Each with an `id`, the `line` that it goes through, how `wide` it is in metres, and its `surface`: `earth`, `trail` or `track`, as the roads have. Between its points it bends and wavers by itself. The first one begins where the road comes in. |
 | `bridges` | `from` and `to`: where a footbridge crosses water. A street that crosses without one goes through a ford. |
 | `greens` | Land of everybody, `around` which its outline goes: a green or a square. Its grass is kept short, and what was trodden or cobbled on it is in `ground`. The walk to the front doors goes straight over it. |
 | `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field, no bush and no tree of the open land comes there (#505), and the trees that the town plants itself are refused there. |
-| `things`, `edges`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
+| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
 
 - **A path from each gate to the nearest street** comes by itself.
@@ -146,13 +146,37 @@ New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell 
 - **The Hall is seen from afar**: from the roads in the north and the east, from the Row and from the track. Its steward's house stands on the other side of the lane, and what trees stood between it and the track were cut down (`free`, `halls_view`), so that who
   watches the races sees the Hall, and the Hall sees the races.
 
+- **A large floor shows who goes over it** (#505). The Pound is one field of clay, so wheels have drawn their tracks over it, from each road to the next and round what stands in the way, and the grass comes in from its edges where no cart turns.
+- **The commons between the lanes** aren't mown lawn: trees that the sheep left or that an orchard left over, a few together and then none for a while, with flowers and nettles where they are. Whoever knows the way has trodden a path through. What stands there keeps off the line from the Hall to the track.
+
 **A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
 
-**Built so far** are the plan with all its streets, the Pound, and the houses of 14 of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
-the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. The streets of the others are there, and where
-they end the wheat still comes up to them. Those come with #569 (the trades along the east road), #570 (by the brook and at the track) and #571 (the Row), where it says for each where it can stand.
+**Built so far** is all of it: the plan with its streets, the Pound, and the houses of the 35 households: round the square the Bellwethers' inn, Thimblerigg, the Cobbs, the Selvedges, the Surcingles, the Tollivers, the Peglers,
+the Pennyfeathers and the Coalbraids' smithy; Lady Vavasour on the north road, the Larkins with the mill on the east road; the Hall, its steward Grieve, and the Farthingales, who keep its horses. And the trades of the east road (#569): the Felloes, who make wheels, beside the smithy, as they share the pit where the iron goes on;
+the Drenches, who doctor horses, and the Deepmortars, who build, farther out on it; and behind the square the Quennells with the school and the Fidgewheels with their clocks. And the near half of the Row (#571): the Maltbys' alehouse, the Swathes, the Sparrows, the Yelms and the Tillotsons. And its far end (#579): the Coulters with the plough stable, the Mudges and Philomena Gleed; on the low path along the brook the Fitchews' hole, and over the brook Hawtrey's farm.
+And the last six (#570), who live by the brook and at the track.
 
-**The Headland** is the land for the race track (#506): `free`, about 205 by 100 m round `-4905,2990`, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Nothing is on it but grass.
+**By the brook** (#570) live who need its water or its distance:
+
+- **The Pickersgills** have the corner where the lane to the brook begins, so that who comes by sees the front and not the rest.
+- **The Whipples** are across from them, a little lower, with the open side of the shelter to the lane.
+- **The Suddabys** have the last house before the water, and two of their lines hang over the lane, higher than a cart.
+- **The Hindmarshes** have a path of their own towards the sea, nearly 200 m from the next house. It is wider than it needs to be, and the wheat stands all round them.
+
+**The Row** (#571, #579) is poor by how it is built and kept, and by nothing that says so:
+
+- **Low and close together**, on both sides of a lane that bends. Each house stands at another angle to it, one with its back, and no two fronts are in a line.
+- **Of what there was**: sods, barrels, bales, a board of another door. Each house has run out of something else. What is better than the rest was left over at the Hall, or came along from a better house.
+- **Hardly any ochre** is left on the walls (`ochre` and `kept` of the [house](houses.md#how-well-the-walls-are-kept)), on one less than on the next.
+- **A yard is of the lane** where nobody had a reason for a fence: the alehouse is open to it at two sides, and the Swathes' forty guests stand in it.
+- **The threshing floor** ([`goldthorpe_threshing_floor.json`](../../data/plots/goldthorpe_threshing_floor.json)) belongs to all of them, so it is a plot without a house, as [the June](#grazing-land) is. It lies where the wind comes in from the sea, and its chaff lies along the Row, less and less of it.
+- **What is large belongs to somebody else**: at the end of the lane the stable is twice as long as the house of who works in it, built of stone and better kept. It is of the Hall (#579).
+- **Farther down there is less of it all**: the two houses at the low end are the smallest of the town, one of clay with a roof of sods, one that leans on an elder. The Fitchews have only a front, and the rest is the bank. Each has one thing that is done with care.
+- **The low path to the brook has no other houses on it.** Who comes down it sees a green hill with a chimney, and a dormer in it; the door is on the other side.
+
+**Hawtrey's** (#579) shows what was there before the wheat: a house, a cowshed and a barn under one roof, with a hedge all round, the last of it. Nothing of it was made for the Hall, and it has the yellow of the good houses on the side that one sees from the road, and not on the other two.
+
+**The Headland** has [the race track](plots.md#the-race-track) (#506), on the land that was kept `free` for it, over the brook below the Hall. Two bridges go there, one for the town and one for the Hall. Two households live at it (#570): the Palings inside the wide bend, in a small white house, which is turned so that it hides as little as it can of the course from the Hall's box; and Threlfall behind the stand, where one can't see the finish. Each has the land that was kept for it, and the rest of the Headland is free.
 
 ### Grazing land
 

@@ -8,7 +8,7 @@ const AssetManifest := preload("res://tools/asset_manifest.gd")
 const Plants := preload("res://tools/generate_plants.gd")
 const OUT := "res://assets/plants/%s.res"
 const MATERIAL := "res://assets/plants/plants.tres"
-const PLANTS: Array[String] = ["onion", "leek", "borage", "marrow", "thyme", "marjoram", "mint", "sage", "strawberry", "chives", "sweet_pea", "caraway", "garden_rose"]
+const PLANTS: Array[String] = ["onion", "leek", "borage", "marrow", "thyme", "marjoram", "mint", "sage", "strawberry", "chives", "sweet_pea", "caraway", "garden_rose", "turnip"]
 const GREEN := Color(1, 1, 1, 0)
 const TURN := 2.39996
 
@@ -59,6 +59,7 @@ static func make(id: String, far: bool) -> ArrayMesh:
 		"sweet_pea": _sweet_pea(plant)
 		"caraway": _caraway(plant)
 		"garden_rose": _rose(plant)
+		"turnip": _turnip(plant)
 	return plant.mesh()
 
 
@@ -314,3 +315,17 @@ static func _rose(plant: Plants.Plant) -> void:
 			var size := rng.randf_range(0.042, 0.058)
 			for ring in 2 if plant.far else 4:
 				plant.flower(top + up * (0.012 + 0.006 * ring), up, size * (1.0 - 0.2 * ring), 5, color * Color(0.5, 0.5, 0.5, 1), color.lerp(Color(0.85, 0.3, 0.32, 1), 0.22 * ring), ring * 0.7 + i, 0.35 + 0.4 * ring)
+
+
+## Rough leaves in a tuft, and under them half of the turnip, which is white below and purple where the sun came.
+static func _turnip(plant: Plants.Plant) -> void:
+	var rng := plant.rng
+	plant.bell(Vector3(0, -0.05, 0), Vector3.UP, 0.13, [0.22, 0.46, 0.43, 0.12], Color(0.86, 0.8, 0.68, 0), Color(0.5, 0.13, 0.3, 0), 6 if plant.far else 9, 0.0)
+	for i in 6 if plant.far else 11:
+		plant.part = (i + 0.5) / 11
+		var out_ := _way(i * TURN + rng.randf_range(-0.3, 0.3))
+		var long := rng.randf_range(0.24, 0.4)
+		var root := out_ * 0.012 + Vector3.UP * 0.07
+		var neck := root + (out_ * 0.45 + Vector3.UP).normalized() * long * 0.34
+		plant.tube(PackedVector3Array([root, root.lerp(neck, 0.5) - out_ * 0.006, neck]), Vector2(0.005, 0.0035), Color(1.15, 1.2, 0.8, 0))
+		plant.leaf(neck, (out_ * rng.randf_range(0.5, 1.0) + Vector3.UP).normalized(), long * 0.78, long * 0.36, "foxglove_a" if i % 2 else "foxglove_b", 0.2, 1.1, 0.35, Color(0.72, 1.0, 0.6, 0))

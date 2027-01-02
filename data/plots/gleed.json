@@ -1,0 +1,52 @@
+{
+	"_comment": "Little, and all of it in its place (#579). What she has, was left lying by others, and each ear of it was picked up.",
+	"household": "gleed",
+	"town": "goldthorpe",
+	"age": 0.85,
+	"tidy": 0.9,
+	"land": {"around": [[-8.6, 9.4], [-6.4, 10.9], [-2.8, 9.8], [0.6, 8.9], [3.2, 8.7], [6.6, 5.2], [8.1, -0.6], [7.4, -6.6], [2.4, -8.4], [-3.9, -8.2], [-8.0, -4.6], [-7.9, 1.6], [-7.6, 7.4]], "grass": 0.35},
+	"paths": [
+		{"of": "worn", "line": [[-10.2, 16.9], [-6.9, 13.4], [-3.5, 10.2], [-0.9, 6.2], [-0.1, 2.5]], "wide": 0.9},
+		{"of": "worn", "line": [[-1.2, 6.4], [0.8, 8.4], [1.0, 10.6], [2.2, 14.6], [3.4, 17.0]], "wide": 0.8, "_comment": "To her daughter's, and back before dark."},
+		{"of": "worn", "line": [[-0.3, 4.5], [-3.0, 3.9], [-4.9, -0.9], [-4.6, -3.9], [-3.3, -6.0], [-0.9, -6.3]], "wide": 0.75},
+		{"of": "worn", "line": [[0.4, 4.2], [3.2, 3.8], [4.0, -0.6], [3.2, -5.0]], "wide": 0.75}
+	],
+	"ground": [
+		{"of": "worn", "at": [0.5, 4.4], "size": [4.6, 2.6], "turn": 8, "round": true, "wild": 0.8, "soft": 0.8, "much": 0.8},
+		{"of": "straw", "at": [4.4, 2.2], "size": [2.6, 4.6], "turn": 12, "round": true, "wild": 0.8, "soft": 0.9, "much": 0.35}
+	],
+	"edge": [
+		{"_comment": "It keeps nothing out but the Steward, and he has been through it.", "kind": "string", "rags": true, "line": [[-5.0, 4.6], [-4.3, 7.0], [-2.9, 8.3]]},
+		{"kind": "string", "rags": true, "line": [[2.2, 9.0], [4.9, 7.4], [6.9, 3.9], [7.4, -0.2], [6.7, -2.8]]}
+	],
+	"things": [
+		{"_comment": "The harvest of one. There is a name for each field it comes from.", "thing": "ear_bundles", "at": [5.2, 3.2], "faces": -58, "how": {"long": 2.2, "count": 7}},
+		{"thing": "ear_bundles", "at": [5.6, -1.3], "faces": -82, "how": {"long": 1.9, "count": 5}},
+		{"_comment": "Two turns is a spoon. Flour that one has ground oneself is not to be had at the miller's.", "thing": "hand_mill", "at": [2.0, 4.7], "faces": -16},
+		{"_comment": "One eye is enough for two.", "thing": "cat_stool", "at": [1.15, 2.95], "faces": -12},
+		{"thing": "bucket", "at": [-1.5, 3.0], "faces": 0, "how": {"holds": "water"}},
+		{"thing": "basket", "at": [3.3, 5.7], "faces": 40, "how": {"wide": 0.38}},
+		{"thing": "stump", "at": [3.1, 3.1], "faces": 0, "how": {"high": 0.4}},
+		{"thing": "broom", "at": [-0.95, 2.62], "faces": 0},
+		{"_comment": "Twigs. It is a small hearth.", "thing": "firewood", "at": [2.95, -1.3], "faces": 90, "how": {"long": 1.2, "high": 0.7}},
+		{"thing": "rake", "at": [5.4, -4.4], "faces": 140}
+	],
+	"beds": [
+		{"line": [[3.9, -4.7], [5.4, -5.8], [6.7, -5.5]], "wide": [0.5, 0.6, 0.5], "rim": "none", "rows": [{"plant": "beans", "gap": 0.3}], "weeds": 0.05, "_comment": "One row."},
+		{"line": [[-5.9, -1.6], [-6.8, 1.0], [-6.3, 3.3]], "wide": [0.9, 1.3, 0.9], "rim": "none", "rows": [{"plant": "onion", "gap": 0.17}, {"plant": "leek", "gap": 0.2}], "weeds": 0.08},
+		{"line": [[1.4, -6.8], [2.7, -7.2], [4.1, -6.7]], "wide": [0.9, 1.4, 1.0], "rim": "stones", "rows": [{"plant": "cabbages", "gap": 0.55}, {"plant": "onion", "gap": 0.2}], "weeds": 0.1}
+	],
+	"patches": [
+		{"plant": "poppy", "at": [-5.6, 8.9], "size": [2.6, 1.7], "gap": 0.34, "strays": 0.5},
+		{"plant": "poppy", "at": [5.6, 6.4], "size": [2.6, 1.0], "gap": 0.34, "strays": 0.5},
+		{"plant": "poppy", "at": [7.4, -4.0], "size": [1.2, 2.4], "gap": 0.4, "strays": 0.4},
+		{"plant": "wheat", "at": [7.4, 2.6], "size": [1.0, 2.2], "gap": 0.24, "strays": 0.5},
+		{"plant": "thyme", "at": [-2.1, 2.9], "size": [0.8, 0.6], "gap": 0.24},
+		{"plant": "cornflower", "at": [-6.9, 6.3], "size": [1.4, 2.0], "gap": 0.4, "strays": 0.5}
+	],
+	"trees": [
+		{"tree": "elder", "at": [-4.5, 0.7], "size": 0.78, "turn": 20},
+		{"tree": "wild_rose_low", "at": [-6.8, -3.6], "size": 0.7, "turn": 20}
+	],
+	"stands": {"gate": [-5.2, 12.0], "door": [-0.3, 4.6], "yard": [0.9, 6.4], "garden": [2.6, -5.0], "back": [-3.9, -5.9], "goat": [-2.3, -6.6]}
+}

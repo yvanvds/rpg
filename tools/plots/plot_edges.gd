@@ -1,4 +1,4 @@
-extends "res://tools/plots/plot_town.gd"
+extends "res://tools/plots/plot_jumps.gd"
 ## What stands round a plot (#495; docs/design/plots.md, "The edge"), along a line and over the ground as that goes up and down there: walls, fences, hedges, and what people have who have none of those. And the gates in it.
 ##
 ## A line is a PackedVector2Array of (x, z) seen from the house, and [member ground] says how high the ground is at one of them.
@@ -13,6 +13,16 @@ const KINDS := {
 	# Of a town on a lake (#500).
 	"net": {"high": 1.35, "thick": 0.1, "stops": true}, "reed": {"high": 1.55, "thick": 0.14, "stops": true}, "thatched": {"high": 1.25, "thick": 0.24, "stops": true}, "bricks": {"high": 0.6, "thick": 0.24, "stops": true},
 	"parts": {"high": 0.2, "thick": 0.3, "stops": false},
+	# Of a trade (#569).
+	"wheels": {"high": 0.95, "thick": 0.12, "stops": true}, "dry_wall": {"high": 0.9, "thick": 0.44, "stops": true}, "hands": {"high": 0.55, "thick": 0.05, "stops": true},
+	# Of the Row (#571).
+	"bales": {"high": 0.8, "thick": 0.56, "stops": true}, "leaning": {"high": 1.0, "thick": 0.3, "stops": true},
+	# Of the far end of the Row (#579).
+	"trunks": {"high": 0.92, "thick": 0.26, "stops": true},
+	# Of a race track (#506).
+	"race_rail": {"high": 1.16, "thick": 0.1, "stops": true},
+	# Of the far house and of who whitens everything (#570).
+	"ribs": {"high": 1.2, "thick": 0.16, "stops": true}, "limed": {"high": 0.17, "thick": 0.24, "stops": false},
 }
 ## And of gates.
 const GATES := {"wattle": true, "pickets": true, "boards": true, "bars": true, "iron": true, "gap": false}
@@ -238,7 +248,10 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 	var count := maxi(1, ceili(track.long / 0.6))
 	var long := track.long / count
 	for i in count:
-		var s := (i + 0.5) * long
+		# It stays within the leaves at its ends, where a gate is.
+		var from := i * long + (0.12 if i == 0 else -0.1)
+		var to := (i + 1) * long - (0.12 if i == count - 1 else -0.1)
+		var s := (from + to) / 2.0
 		var at := track.at(s)
 		var flat := _flat3(track.way(s))
 		var now := _hedge_is(at, high, thick, uneven)
@@ -248,7 +261,7 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 				foot = float(hole[2])
 		var top := now.y - 0.07 - 0.12 * float(uneven > 0.12)
 		if top > foot:
-			dark(_on(at, (top + foot) / 2.0), Vector3(long + 0.2, top - foot, maxf(now.x * 2.0 - 0.2, 0.2)), Basis(flat, UP, flat.cross(UP)))
+			dark(_on(at, (top + foot) / 2.0), Vector3(maxf(to - from, 0.1), top - foot, maxf(now.x * 2.0 - 0.2, 0.2)), Basis(flat, UP, flat.cross(UP)))
 	leaves(ceili(track.long * (2.0 * high + thick) * many), func() -> Array:
 		var there := _on_hedge(track, high, thick, uneven)
 		for i in 6:
@@ -268,19 +281,22 @@ func _leafy(track: Track, high: float, thick: float, uneven: float, many: float,
 func _edge_railings(track: Track, high: float, how: Dictionary) -> void:
 	var at := track.marks(1.5, 2.3, rng)
 	var low: float = how.get("wall", 0.0)
+	# Who paints them has them white (#570); else they are as the smith made them.
+	var is_painted := String(how.get("paint", "")) != ""
+	var of := PAINT if is_painted else IRON
 	if low > 0.0:
 		_edge_bricks(track, low, how)
 	var ups := PackedFloat32Array()
 	for i in at.size():
 		ups.append(high + 0.055 * _sway(at[i] * 1.7, 2.0) - (0.09 if _is_off(9.0) else 0.0))
 		var top := _lean(track, at[i], ups[i])
-		pole(IRON, PackedVector3Array([_on(track.at(at[i]), -0.4), top + UP * 0.08]), [0.032, 0.032], 6)
-		lathe(IRON, top + UP * 0.06, [Vector2(0.03, 0.0), Vector2(0.055, 0.05), Vector2(0.03, 0.1), Vector2(0.0, 0.17)], 8)
+		pole(of, PackedVector3Array([_on(track.at(at[i]), -0.4), top + UP * 0.08]), [0.032, 0.032], 6)
+		lathe(of, top + UP * 0.06, [Vector2(0.03, 0.0), Vector2(0.055, 0.05), Vector2(0.03, 0.1), Vector2(0.0, 0.17)], 8)
 	for i in at.size() - 1:
 		for y: float in [0.16 + low, -0.14]:
 			var a := _lean(track, at[i], y if y > 0.0 else ups[i] + y)
 			var b := _lean(track, at[i + 1], y if y > 0.0 else ups[i + 1] + y)
-			beam(a, b, 0.05, 0.02, UP, IRON)
+			beam(a, b, 0.05, 0.02, UP, of)
 		var count := maxi(2, roundi((at[i + 1] - at[i]) / 0.165))
 		for k in range(1, count):
 			if _is_off(60.0):
@@ -289,12 +305,20 @@ func _edge_railings(track: Track, high: float, how: Dictionary) -> void:
 			var foot := _lean(track, at[i], 0.08 + low).lerp(_lean(track, at[i + 1], 0.08 + low), t)
 			var top := _lean(track, at[i], ups[i] + 0.0).lerp(_lean(track, at[i + 1], ups[i + 1]), t)
 			var knocked := _flat3(track.aside(at[i])) * (off(0.13) if _is_off(16.0) else off(0.008))
-			pole("outside/iron_thin", PackedVector3Array([foot, foot.lerp(top, 0.55) + knocked * 0.4, top + knocked - UP * 0.03, top + knocked * 1.25 + UP * 0.07]), [0.011, 0.011, 0.011, 0.003], 4, false)
+			pole(PAINT if is_painted else "outside/iron_thin", PackedVector3Array([foot, foot.lerp(top, 0.55) + knocked * 0.4, top + knocked - UP * 0.03, top + knocked * 1.25 + UP * 0.07]), [0.011, 0.011, 0.011, 0.003], 4, false)
 
 
 ## Painted boards, each with a point; no two as wide or as high, and one is not from the same tree.
-func _edge_pickets(track: Track, high: float, _how: Dictionary) -> void:
+## Pickets on two rails. "aside": so many metres along it there is one broad board on a single nail, which a child turns aside (#569).
+func _edge_pickets(track: Track, high: float, how: Dictionary) -> void:
 	var at := track.marks(1.4, 2.2, rng)
+	var turns: float = how.get("aside", -9.0)
+	if turns > 0.0:
+		var along := _flat3(track.way(turns))
+		var nail := _on(track.at(turns), high - 0.16) + _flat3(track.aside(turns)) * 0.05
+		var hangs := (Vector3.DOWN + along * 0.62).normalized()
+		board(PAINT, nail - hangs * 0.1, nail + hangs * (high - 0.2), 0.2, 0.024, along)
+		lump(IRON, nail + _flat3(track.aside(turns)) * 0.016, Vector3.ONE * 0.022, 0.006, 0.0)
 	for i in at.size():
 		var side := _flat3(track.aside(at[i]))
 		beam(_on(track.at(at[i]), -0.4) - side * 0.05, _lean(track, at[i], high - 0.02 + off(0.04), -0.05), 0.09, 0.09, side)
@@ -312,7 +336,7 @@ func _edge_pickets(track: Track, high: float, _how: Dictionary) -> void:
 			var foot := _on(track.at(at[i])).lerp(_on(track.at(at[i + 1])), t) + UP * (0.06 + off(0.025) - sags * sin(PI * t))
 			var out := side * 0.018 + _flat3(track.aside(s)) * 0.13 * high * 0.5 * _sway(s)
 			var up := high - 0.06 + 0.035 * _sway(s * 1.4, 5.0) + off(0.024)
-			if _is_off(45.0):
+			if absf(s - turns) < 0.17 or _is_off(45.0):
 				pass
 			elif _is_off(22.0):
 				board(BOARDS, foot + out, foot + out + UP * (up - rng.randf() * 0.12) + _flat3(track.way(s)) * off(0.05), 0.1, 0.02, _flat3(track.way(s)))
@@ -344,7 +368,7 @@ func _picket(foot: Vector3, high: float, along: Vector3, out: Vector3) -> void:
 				on.add(place.call(a, -1.0), normal, UP, starts + Vector2(0, 0.01), 0.0, own)], normal)
 
 
-## Poles between posts, for horses: as they grew, and one has come down at an end.
+## Poles between posts, for horses: as they grew, and one has come down at an end. "chewed": the topmost is, where horses have stood and waited.
 func _edge_rails(track: Track, high: float, how: Dictionary) -> void:
 	var at := track.marks(1.9, 3.1, rng)
 	for s in at:
@@ -357,10 +381,77 @@ func _edge_rails(track: Track, high: float, how: Dictionary) -> void:
 			var other := y + off(0.1)
 			if _is_off(11.0):
 				other = 0.09
+			if k == 0 and how.get("chewed", false):
+				_chewed(_lean(track, at[i] - 0.2, y + off(0.08), side), _lean(track, at[i + 1] + 0.2, y + off(0.08), side))
+				continue
 			stick(_lean(track, at[i] - rng.randf_range(0.1, 0.35), y + off(0.1), side), _lean(track, at[i + 1] + rng.randf_range(0.1, 0.35), other, side), rng.randf_range(0.046, 0.066), rng.randf_range(0.034, 0.048), TIMBER if rng.randf() < 0.7 else BARK, 7, 3.2)
 		if _is_off(9.0):
 			# Mended, with what lay about.
 			stick(_lean(track, at[i] - 0.2, 0.3, -0.1), _lean(track, at[i + 1] + 0.15, high * 0.95, -0.1), 0.04, 0.026, BARK, 6, 3.0)
+
+
+## Round a course for horses: white, as high as their chest, of whatever wood there was. Something of it is new each week, and not all of that is painted yet. "moved": [least, most] metres to its other side, where it stood
+## before, the holes of that are filled. "goes_on": what comes before it is there, and has the post.
+func _edge_race_rail(track: Track, high: float, how: Dictionary) -> void:
+	var at := track.marks(1.75, 2.75, rng)
+	var moved: Array = how.get("moved", [])
+	for i in at.size():
+		var s := at[i]
+		if i == 0 and how.get("goes_on", false):
+			continue
+		var is_new := _is_off(9.0)
+		if rng.randf() < 0.3:
+			stick(_on(track.at(s), -0.5), _lean(track, s, high + rng.randf_range(0.02, 0.12)), rng.randf_range(0.055, 0.075), 0.055, BARK if is_new else PAINT, 8)
+		else:
+			beam(_on(track.at(s), -0.5), _lean(track, s, high + rng.randf_range(0.01, 0.07)), rng.randf_range(0.085, 0.12), 0.09, _flat3(track.aside(s)), TIMBER if is_new else PAINT)
+		if _is_off(7.0):
+			# One that gives way has a second beside it.
+			stick(_on(track.at(s) - track.aside(s) * rng.randf_range(0.45, 0.6), -0.3), _lean(track, s, high * 0.8), 0.045, 0.04, BARK, 7)
+		for aside: float in moved:
+			if rng.randf() < 0.9:
+				heap(SOIL, _on(track.at(s + off(0.3)) + track.aside(s) * (aside + off(0.12)), -0.025), [Vector2(rng.randf_range(0.17, 0.25), 0.0), Vector2(0.13, 0.035), Vector2(0.0, rng.randf_range(0.03, 0.055))] as Array[Vector2], 0.16, 11)
+	for i in at.size() - 1:
+		var from := at[i] - rng.randf_range(0.04, 0.14)
+		var to := at[i + 1] + rng.randf_range(0.04, 0.14)
+		var side := 0.075 + off(0.008)
+		var name := PAINT if not _is_off(7.0) else BOARDS
+		var rises := off(0.03)
+		if rng.randf() < 0.24:
+			stick(_lean(track, from, high - 0.07 + rises, side), _lean(track, to, high - 0.07 - rises, side), 0.05, 0.042, name if name == PAINT else BARK, 7, 1.5)
+		else:
+			board(name, _lean(track, from, high - 0.09 + rises, side), _lean(track, to, high - 0.09 - rises, side), rng.randf_range(0.11, 0.17), rng.randf_range(0.028, 0.045))
+		if _is_off(8.0):
+			# Broken once: a piece was nailed over it.
+			var middle := rng.randf_range(from + 0.5, to - 0.5)
+			board(BOARDS, _lean(track, middle - 0.42, high - 0.1 + off(0.03), side + 0.036), _lean(track, middle + 0.42, high - 0.08 + off(0.03), side + 0.036), 0.12, 0.026)
+
+
+## A pole from which horses had a bite, and then another: thin there, and pale.
+func _chewed(from: Vector3, to: Vector3) -> void:
+	var on := skin.surface(TIMBER)
+	var first := on.vertices.size()
+	var path := PackedVector3Array()
+	var radii := []
+	var bites: Array[Vector2] = []
+	for i in 3:
+		bites.append(Vector2(rng.randf_range(0.12, 0.88), rng.randf_range(0.35, 0.62)))
+	var count := 26
+	for i in count + 1:
+		var t := float(i) / count
+		var gone := 0.0
+		for bite in bites:
+			gone = maxf(gone, bite.y * exp(-pow((t - bite.x) * from.distance_to(to) / 0.16, 2.0)))
+		var thick := lerpf(0.062, 0.05, t) * (1.0 - gone)
+		radii.append(thick)
+		# They bite from above.
+		path.append(from.lerp(to, t) + UP * (0.045 * sin(PI * t) - 0.055 * gone))
+	pole(TIMBER, path, radii, 8)
+	stain(TIMBER, first, Color(1.0, 0.9, 0.68), func(there: Vector3) -> float:
+		var t := (there - from).dot(to - from) / (to - from).length_squared()
+		var bare := 0.0
+		for bite in bites:
+			bare = maxf(bare, bite.y * 1.3 * exp(-pow((t - bite.x) * from.distance_to(to) / 0.17, 2.0)))
+		return bare)
 
 
 ## Boards that lie on their side between posts; no two as wide.
@@ -394,7 +485,7 @@ func _edge_hoops(track: Track, high: float, _how: Dictionary) -> void:
 
 
 ## Sticks and a string, that was a bit too long.
-func _edge_string(track: Track, high: float, _how: Dictionary) -> void:
+func _edge_string(track: Track, high: float, how: Dictionary) -> void:
 	var line := track.points
 	var tops := PackedVector3Array()
 	for at in line:
@@ -403,12 +494,54 @@ func _edge_string(track: Track, high: float, _how: Dictionary) -> void:
 		solid_round(_on(at), 0.06, high)
 		ring("plot/rope_thin", tops[-1], 0.022, 0.006)
 	for i in line.size() - 1:
-		rope(tops[i], tops[i + 1], 0.0065, rng.randf_range(0.1, 0.34), "plot/rope_thin")
+		var sags := rng.randf_range(0.1, 0.34)
+		rope(tops[i], tops[i + 1], 0.0065, sags, "plot/rope_thin")
+		if how.get("rags", false):
+			_rags(tops[i], tops[i + 1], sags)
 	# What was over of it.
 	var tail := PackedVector3Array([tops[-1]])
 	for i in 7:
 		tail.append(_on(line[-1] + Vector2(0.07 * i + off(0.05), 0.12 * sin(i * 1.7)), maxf(high * (0.75 - 0.3 * i), 0.01)))
 	pole("plot/rope_thin", tail, [0.0065, 0.0065], 4, false)
+
+
+## Rags on a string that goes from [param from] to [param to] and [param sags]: of everything that was worn in a house for fifty years, each as long as it still was.
+func _rags(from: Vector3, to: Vector3, sags: float) -> void:
+	var along := (to - from).normalized()
+	var s := rng.randf_range(0.12, 0.3)
+	var long := from.distance_to(to)
+	while s < long - 0.1:
+		var t := s / long
+		var top := from.lerp(to, t) + Vector3.DOWN * sags * 4.0 * t * (1.0 - t)
+		var down := rng.randf_range(0.13, 0.36)
+		var wide := rng.randf_range(0.035, 0.09)
+		var folds := rng.randf() * 9.0
+		var color: Color = [Color(0.5, 0.2, 0.15), Color(0.72, 0.67, 0.55), Color(0.27, 0.33, 0.4), Color(0.6, 0.45, 0.22), Color(0.36, 0.4, 0.29), Color(0.55, 0.38, 0.36)][rng.randi() % 6]
+		cloth(func(u: float, v: float) -> Vector4:
+			var at := top + along * ((u - 0.5) * wide * (0.35 + 0.9 * v)) + Vector3.DOWN * v * down * (1.0 - 0.16 * absf(sin(u * 5.0 + folds))) + along.cross(UP) * 0.014 * sin(v * 6.0 + u * 7.0 + folds)
+			return Vector4(at.x, at.y, at.z, 0.11 * v), 3, 5, color)
+		ring("plot/rope_thin", top, 0.012, 0.006, along)
+		s += rng.randf_range(0.14, 0.52)
+
+
+## One trunk after another, as thick as a leg and peeled by who rubbed against it, on forks that are as thick: who leans on it weighs as much as a house.
+func _edge_trunks(track: Track, high: float, _how: Dictionary) -> void:
+	var at := track.marks(2.6, 4.4, rng)
+	for i in at.size():
+		var top := _lean(track, at[i], high - 0.12)
+		stick(_on(track.at(at[i]), -0.6), top, 0.115, 0.1, BARK, 10)
+		for side: float in [-1.0, 1.0]:
+			stick(top - UP * 0.1, top + _flat3(track.aside(at[i])) * side * 0.17 + UP * rng.randf_range(0.22, 0.34), 0.055, 0.04, BARK, 7)
+	for i in at.size() - 1:
+		# The thin end of one lies on the thick one of the next.
+		var a := _lean(track, at[i] - rng.randf_range(0.15, 0.5), high + off(0.03))
+		var b := _lean(track, at[i + 1] + rng.randf_range(0.1, 0.4), high + 0.06 + off(0.05))
+		var middle := a.lerp(b, 0.5) + Vector3.DOWN * rng.randf_range(0.02, 0.09) + _flat3(track.aside(at[i])) * off(0.07)
+		pole(TIMBER, PackedVector3Array([a, a.lerp(middle, 0.5) + off3(0.018), middle, middle.lerp(b, 0.5) + off3(0.018), b]), [0.105, 0.1, 0.092, 0.084, 0.072], 11)
+		for k in 2:
+			var t := rng.randf_range(0.15, 0.85)
+			var aside := (_flat3(track.aside(at[i])) * (1.0 if k else -1.0) + UP * off(0.6)).normalized()
+			pole(TIMBER, PackedVector3Array([a.lerp(b, t) + aside * 0.07, a.lerp(b, t) + aside * rng.randf_range(0.11, 0.15)]), [0.034, 0.026], 7)
 
 
 ## For a man who doesn't see much, with knots that say how far he is.
@@ -647,3 +780,182 @@ func gate_leaf(kind: String, wide: float, high: float) -> void:
 					board(PAINT, Vector3(long * t, foot, 0.01), Vector3(long * t, top, 0.01), long / count - 0.006, 0.024, Vector3.RIGHT)
 			for y: float in [foot + 0.18, high - 0.2]:
 				box(IRON, Vector3(0.16, y, 0.03), Vector3(0.34, 0.035, 0.006))
+
+
+# -- Of a trade (#569) ---------------------------------------------------------------------
+
+## Wheels on end, half in the ground, each tied to the next: what a wheelwright doesn't sell any more. No two are as large, and one in so many has lost its spokes or its rim.
+func _edge_wheels(track: Track, high: float, _how: Dictionary) -> void:
+	var s := 0.0
+	var last := Vector3.ZERO
+	while s < track.long - 0.25:
+		var radius := high * rng.randf_range(0.42, 0.72)
+		var sunk := radius * 2.0 - high * rng.randf_range(0.8, 1.14)
+		var middle := minf(s + radius * 0.96, track.long - 0.1)
+		var way := _flat3(track.way(middle))
+		var side := _flat3(track.aside(middle))
+		var lean := off(0.1)
+		var turned := Basis(way, UP, side) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, rng.randf() * TAU)
+		var at := _on(track.at(middle), radius - maxf(sunk, 0.07)) + side * off(0.06)
+		var kind := rng.randf()
+		if kind < 0.14:
+			pole(IRON, _round(at, radius, turned), [0.022, 0.022], 5, false)
+		else:
+			_wheel_at(at, radius, rng.randf_range(0.05, 0.075), turned, [7, 8, 9, 10][rng.randi() % 4], IRON, rng.randi() % 9 if kind < 0.5 else -1)
+		if last != Vector3.ZERO:
+			var tied := at - way * radius * 0.9 + UP * radius * 0.2
+			rope(last, tied, 0.012, 0.03)
+			ring(ROPE, tied, 0.05, 0.011, way)
+		last = at + way * radius * 0.9 + UP * radius * 0.2
+		s = middle + radius * 0.98
+
+
+func _round(middle: Vector3, radius: float, turned: Basis) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	for k in 23:
+		var turn := TAU * k / 22.0
+		path.append(middle + turned * Vector3(cos(turn) * radius, sin(turn) * radius, 0.0))
+	return path
+
+
+## Without mortar and without a stone that moves: each was looked at for as long as it took. Under stones on edge its top is level, for as far as the ground is.
+func _edge_dry_wall(track: Track, high: float, _how: Dictionary) -> void:
+	_layers(track, high - 0.16, maxi(3, roundi(high / 0.15)), 0.42, Vector2(0.16, 0.52), 0.0, 1.0, 0.028, 0.006)
+	var s := 0.0
+	while s < track.long - 0.05:
+		var thick := minf(rng.randf_range(0.09, 0.2), track.long - s)
+		var middle := s + thick / 2.0
+		var way := _flat3(track.way(middle))
+		var side := _flat3(track.aside(middle))
+		lump(STONE, _on(track.at(middle), high - 0.055), Vector3(thick - 0.006, 0.2 + off(0.018), 0.4 + off(0.025)), 0.03, 0.006, Basis(way, UP, side) * Basis(Vector3.BACK, 0.07))
+		s += thick
+
+
+## The hands of clocks, on a rail of brass: of church clocks and of kitchen clocks, as they came, and each points where it stopped.
+func _edge_hands(track: Track, high: float, _how: Dictionary) -> void:
+	var at := track.marks(0.9, 1.5, rng)
+	for s in at:
+		pole(IRON, PackedVector3Array([_on(track.at(s), -0.3), _lean(track, s, high * 0.95)]), [0.016, 0.012], 6)
+		lump(BRASS, _lean(track, s, high * 0.97), Vector3.ONE * 0.042, 0.02, 0.0)
+	for i in at.size() - 1:
+		for y: float in [0.16, 0.66]:
+			pole(BRASS, PackedVector3Array([_lean(track, at[i], high * y), _lean(track, (at[i] + at[i + 1]) / 2.0, high * y - 0.012), _lean(track, at[i + 1], high * y)]), [0.009, 0.009], 5)
+		var s := at[i] + 0.1
+		while s < at[i + 1] - 0.05:
+			var foot := _lean(track, s, high * 0.12)
+			var side := _flat3(track.aside(s))
+			var along := _flat3(track.way(s))
+			_hand(foot, (UP + along * off(0.34)).normalized(), high * rng.randf_range(0.62, 1.04), side, rng.randi() % 4, BRASS if rng.randf() < 0.45 else IRON)
+			s += rng.randf_range(0.11, 0.2)
+
+
+# -- Of the Row (#571) ---------------------------------------------------------------------
+
+## Bales of straw, one or two high as they were put down last, and some were taken again.
+func _edge_bales(track: Track, high: float, _how: Dictionary) -> void:
+	const TALL := 0.38
+	for row in maxi(1, roundi(high / TALL)):
+		var s := rng.randf() * 0.4 * row
+		while s < track.long - 0.45:
+			var long := rng.randf_range(0.76, 0.98)
+			var middle := s + long / 2.0
+			s += long + (rng.randf_range(0.03, 0.3) if rng.randf() < 0.4 else 0.02)
+			if row > 0 and _sway(middle * 0.7, 2.0) > 0.12:
+				continue
+			var way := _flat3(track.way(middle))
+			var side := _flat3(track.aside(middle))
+			var turned := Basis(way, UP, side) * Basis.from_euler(Vector3(off(0.06), off(0.15), off(0.05)))
+			var at := _on(track.at(middle) + track.aside(middle) * off(0.07), TALL * (0.5 + 0.95 * row) - 0.05)
+			var size := Vector3(long, TALL * rng.randf_range(0.9, 1.1), rng.randf_range(0.46, 0.56))
+			lump(STRAW, at, size, 0.16, 0.07, turned)
+			for x: float in [-0.22, 0.2]:
+				var path := PackedVector3Array()
+				for k in 13:
+					var turn := TAU * k / 12.0
+					var out := Vector2(cos(turn), sin(turn))
+					var far := 1.0 / pow(pow(absf(out.x), 3.2) + pow(absf(out.y), 3.2), 1.0 / 3.2)
+					path.append(at + turned * Vector3(x * long + 0.02 * sin(turn), out.y * far * size.y * 0.5, out.x * far * size.z * 0.5))
+				pole(ROPE, path, [0.011, 0.011], 4, false)
+			for end: float in [-1.0, 1.0]:
+				tuft(STRAW, at + turned * Vector3(end * long * 0.47, 0, 0), turned * Vector3(end, -0.1, 0), 0.15, 10, 0.12)
+			tuft(STRAW, at + side * off(0.4) + UP * (0.02 - TALL * 0.4), side + off3(0.5), 0.26, 8, 0.15)
+
+
+## Hurdles of hazel that lean on each other and on a stake here and there, as each was put where the last one had begun to fall.
+func _edge_leaning(track: Track, high: float, _how: Dictionary) -> void:
+	var s := 0.0
+	var falls := 0.24
+	while s < track.long - 0.3:
+		var long := minf(rng.randf_range(1.15, 1.65), track.long - s)
+		var tall := high * rng.randf_range(0.82, 1.1)
+		falls = clampf(-falls + off(0.12), -0.42, 0.42) if rng.randf() < 0.6 else falls * 0.8
+		var tip := off(0.07)
+		var from := s
+		var put := func(along: float, up: float, out := 0.0) -> Vector3:
+			var at := minf(from + along, track.long)
+			return _on(track.at(at) + track.aside(at) * (falls * up + out), up * (1.0 - 0.3 * falls * falls) + tip * (along / long - 0.5) * 2.0)
+		var stakes := 5
+		for k in stakes:
+			var along := 0.06 + (long - 0.12) * k / (stakes - 1.0)
+			stick(put.call(along, -0.12), put.call(along + off(0.02), tall + 0.06), 0.019, 0.015, BARK, 5, 0.4)
+		var rows := ceili((tall - 0.12) / 0.075)
+		for row in rows:
+			if rng.randf() < 0.07:
+				continue
+			var path := PackedVector3Array()
+			for k in stakes:
+				path.append(put.call(0.02 + (long - 0.04) * k / (stakes - 1.0), 0.12 + row * 0.075 + off(0.012), 0.02 if (k + row) % 2 else -0.02))
+			pole(WICKER, path, [0.017, 0.012], 4, false)
+		if absf(falls) > 0.2:
+			# What keeps it up.
+			var at := minf(s + long * 0.55, track.long)
+			var prop := track.at(at) + track.aside(at) * signf(falls) * (absf(falls) + 0.28)
+			stick(_on(prop, -0.2), put.call(long * 0.55, tall * 0.8), 0.028, 0.022, BARK, 6, 0.5)
+		s += long * rng.randf_range(0.9, 1.0)
+
+
+## The ribs of something large, a pair to a place, in a row along a pole that they are tied to: pale, scrubbed, and nowhere quite as high. With "flowers" there are roses in it, and then one has to look twice (#570).
+func _edge_ribs(track: Track, high: float, how: Dictionary) -> void:
+	var s := rng.randf_range(0.05, 0.16)
+	var bound := PackedVector3Array()
+	while s < track.long - 0.04:
+		var side := _flat3(track.aside(s))
+		var along := _flat3(track.way(s))
+		var tall := high * (0.93 + 0.1 * _sway(s * 0.9, 4.0) + off(0.05))
+		var bulge := 0.17 + off(0.035)
+		var turn := off(0.07)
+		if not _is_off(26.0):
+			for way: float in [-1.0, 1.0]:
+				var path := PackedVector3Array()
+				for k in 6:
+					var t := k / 5.0
+					# From the ground outwards, and back to each other at the top, where they don't meet.
+					path.append(_on(track.at(s), -0.2 + (tall + 0.2) * t) + side * way * (0.035 + bulge * sin(PI * minf(t * 1.04, 1.0))) + along * turn * sin(PI * t))
+				tint(BONE.darkened(rng.randf() * 0.16), func() -> void: pole(MATTE, path, [0.03, 0.017], 6))
+		bound.append(_on(track.at(s), high * 0.27))
+		s += rng.randf_range(0.19, 0.31)
+	for i in bound.size() - 1:
+		beam(bound[i], bound[i + 1] + UP * off(0.006), 0.045, 0.045, UP)
+	if not how.get("flowers", false):
+		return
+	var stems: Array[PackedVector3Array] = []
+	s = 0.5
+	while s < track.long - 0.4:
+		for way: float in [-1.0, 1.0]:
+			var stem := PackedVector3Array([_on(track.at(s), -0.1)])
+			var long := rng.randf_range(0.8, 1.7)
+			for k in range(1, 5):
+				var at := clampf(s + way * long * k / 4.0, 0.05, track.long - 0.05)
+				stem.append(_on(track.at(at) + track.aside(at) * 0.13 * sin(k * 1.9 + s), high * (0.24 + 0.2 * k + off(0.05))))
+			stems.append(stem)
+		s += rng.randf_range(1.7, 3.1)
+	_roses(stems, 0.2, 34.0, 4.5, func(way: Vector3) -> Vector3: return (way + UP * 0.3).normalized())
+
+
+## Stones along a path that somebody has whitened, each as large as one could carry: they keep nothing in, and one sees them in the dark (#570).
+func _edge_limed(track: Track, high: float, _how: Dictionary) -> void:
+	var s := rng.randf_range(0.0, 0.2)
+	while s < track.long:
+		var size := Vector3(rng.randf_range(0.16, 0.3), high * rng.randf_range(0.9, 1.6), rng.randf_range(0.14, 0.24))
+		tint(WHITEWASH, func() -> void: lump(MATTE, _on(track.at(s) + track.aside(s) * off(0.07), size.y * 0.2), size, minf(size.y, size.z) * 0.36, 0.02, Basis(UP, rng.randf() * TAU)), 0.05)
+		s += rng.randf_range(0.42, 1.15)
