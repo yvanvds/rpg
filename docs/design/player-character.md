@@ -503,7 +503,7 @@ not built yet**: what is, is named below.
   ([Idle behaviour needs no LLM](npcs.md#idle-behaviour-needs-no-llm)).
 - **Hands and feet meet what they touch**: a hand lies on the wall or the tool, and a
   foot stands on the step or the slope. The feet do
-  ([Feet on the ground](#feet-on-the-ground)); the hands don't yet.
+  ([Feet on the ground](#feet-on-the-ground)), and on a [ladder](#climbing) the hands do too; elsewhere they don't yet.
 - **Sources of clips**: besides the CC0 clip library, others may be used when their
   licence allows redistribution, such as MIT (Microsoft Rocketbox, for example) or
   CC-BY with a credit. Check each one's licence on its own page first, and follow
@@ -635,7 +635,7 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, C to
-  dive (see [Swimming](#swimming)), T to light the [lantern](gear.md#the-lantern) or put it out, E to interact, I for the [inventory](items.md), B for the
+  dive (see [Swimming](#swimming)), forward and back to go up and down a [ladder](#climbing), T to light the [lantern](gear.md#the-lantern) or put it out, E to interact, I for the [inventory](items.md), B for the
   [recipe book](crafting.md), J for the [quest log](quests.md), Esc for the [settings](settings.md),
   F5 to save. Where there is no settings window (the test scenes), Esc
   releases the cursor and a click captures it again. Every
@@ -649,7 +649,8 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   the interact action uses it. What it did is told in a toast
   (`Player.show_message(eyebrow, title, body, kind)`).
 - The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
-  is a test ground with a ramp, steps, a wall and a test workbench.
+  is a test ground with a ramp, steps, a wall, a test workbench and two [ladders](#ladders). It starts at any place
+  and in any body with `-- --at X,Y,Z --look DEGREES --body RACE,HEIGHT`.
 
 ### Gnomes and goblins
 
@@ -736,5 +737,71 @@ To judge it again, with the frames as films:
 xvfb-run -a godot --path . --fixed-fps 30 --resolution 960x540 \
     -s tools/render_swim_look_test.gd -- --out DIR              # and --effects for SDFGI and the others
 ```
+
+### Climbing
+
+The player climbs a ladder (#584): any [`Ladder`](#ladders) in any scene.
+
+- **Getting on**: at the foot and at the top there is the usual prompt ("E  Climb", "Ladder"). They step to it by themselves and take
+  hold; at the top they turn round first, for they go down backwards. What is offered is the end on their own floor, in a gnome's low
+  house too. Nobody gets on by walking past, or into it.
+- **On it**, forward is up and back is down, whichever way the camera looks. Without a key they hang still, and sprint climbs faster.
+  The mouse turns the camera as always.
+- **Getting off**: go on in that direction. At the top they come to stand on the floor, clear of the hole, and at the foot they step
+  off. **E or Space** lets go half way, and they drop; a fall does no harm.
+- **What is in the hand is put away**, as in the water. Nobody talks or uses anything else meanwhile.
+- **When something else takes the controls** (a window, a talk), they hang still, and go on after it. A game that is saved on a ladder
+  loads with the player standing at its nearer end. Being moved, by a load or by a tool, ends the climb.
+- **The body** has no clip of its own, for the rungs are not at the same place for a gnome as for an elf: over the idle clip, code puts the feet and the hands from
+  rung to rung, and there they hold ([`PlayerClimbing`](../../scripts/player/player_climbing.gd) says where,
+  [`LadderHold`](../../scripts/characters/ladder_hold.gd) bends the body to it). A leg takes as many rungs at once as it does easily: a gnome one, an elf two. The
+  clip library that is used has none for a ladder. Mesh2Motion has one (CC0), for one size of body and one distance between the rungs.
+- **Everything follows from how far they have climbed**, so going down is going up the other way round, and they can change
+  their mind anywhere without a jump.
+- **The camera** comes round behind them as they get on, unless the mouse turns it. In a hole of a metre there is no room behind them, so it waits under the floor, comes near,
+  passes through quickly where their eyes are, and waits for them above. For about half a second the body is not seen. It never looks from inside the floor.
+- **Not there yet**: NPCs don't climb.
+
+To judge it, play it, here with the tallest elf before the high ladder; the low one is at `-14,0,-4`, and `--body gnome,0.0` is the smallest gnome:
+
+```sh
+godot scenes/debug/player_test.tscn -- --at 14,0,-4 --look 0 --body elf,1.0
+```
+
+Or as films, from their own camera, from the side and from behind:
+
+```sh
+xvfb-run -a godot --path . --fixed-fps 30 --resolution 960x540 \
+    -s tools/render_climb_look_test.gd -- --out DIR             # and --ladder, --only, --view, --sprint
+```
+
+### Ladders
+
+A [`Ladder`](../../scripts/interaction/ladder.gd) is a `Node3D` that any scene can have, for any height and any size of body. It makes what one sees, what one walks into, and the two places to
+get on.
+
+- **Where it goes**: its origin is on the lower floor, midway between the poles. They climb on its side of **+Z** and look to **-Z**. It leans to -Z, and at the top they go on
+  that way, between the poles, onto the upper floor. Turn it as you like, but don't scale it.
+- **Set before it is in the tree**:
+
+  | | Everybody | Gnomes | What it is |
+  |---|---|---|---|
+  | `height` | 3.3 | 1.65 | from floor to floor, in metres |
+  | `lean` | 0.5 | 0.25 | how far the top is behind the foot |
+  | `width` | 0.5 | 0.42 | between the poles |
+  | `gap` | 0.26 | 0.17 | between the rungs, about: they are spread evenly over the height |
+  | `above` | 0.9 | 0.5 | how far the poles go on over the upper floor, to hold on to |
+  | `thick` | 0.034 | 0.027 | half of a pole |
+  | `variant` | | | another number is another ladder: no two are equally crooked |
+
+- **Everybody fits both**: the smallest gnome climbs the high one and the tallest elf the low one (`tests/test_player_climbing.gd`).
+- **The hole** is before the ladder. On the test ground it is 0.9 m wide and 1.0 m long, and the tallest elf and the camera go through. Its far edge, where they step off,
+  is about 6 cm behind the ladder at that height: in the ladder's own space it goes from `z = -lean - 0.06` to `z = -lean + 0.94`. Nearer, and the poles stand in the floor.
+- **Keep free**: 0.9 m of floor behind the top and 0.8 m before the foot. A rail round the hole stays open at the far edge.
+- **With its own look**: with `material` it gets another wood. A scene with a light of its own, such as a house, sets `shows = false` and builds the mesh itself with
+  `LadderShape.build(ladder)`. It has UVs (0.9 m to the whole texture), normals and tangents, and no colours.
+- **It stops who walks into it**, on physics layer 2 ("ladders"), which bodies collide with and the camera does not.
+- **Cost** (RTX 5070 Laptop, 2027-01-02, one ladder on the test ground): 0.01 ms of the graphics card on Medium at 1920 x 1080, 0.04 to 0.1 ms with the owner's effects at
+  2560 x 1440. Whoever climbs costs 0.05 ms of processor time a frame; nobody else pays for it.
 
 ![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](../images/player_test.jpg)

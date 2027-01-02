@@ -47,6 +47,11 @@ func get_prompt_name() -> String:
 	return prompt_name
 
 
+## Whether somebody who stands at [param origin] can use it from there: for what has a side, or a floor.
+func is_offered_to(_origin: Vector3) -> bool:
+	return true
+
+
 ## Uses this interactable. The player calls it when interact is pressed.
 func interact(player: Node) -> void:
 	interacted.emit(player)
@@ -75,6 +80,8 @@ static func pick(origin: Vector3, facing: Vector3, candidates: Array, max_range:
 		# Something right at the player's feet counts as in front of them.
 		if distance > 0.01 and flat_facing != Vector3.ZERO \
 				and flat_facing.angle_to(offset / distance) > max_angle:
+			continue
+		if not interactable.is_offered_to(origin):
 			continue
 		best = interactable
 		best_distance = distance

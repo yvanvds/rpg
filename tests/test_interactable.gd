@@ -70,3 +70,18 @@ func test_ignores_other_nodes() -> void:
 	var node := Node3D.new()
 	add_child_autofree(node)
 	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [node], RANGE, ANGLE))
+
+
+class Picky:
+	extends Interactable
+	func is_offered_to(origin: Vector3) -> bool:
+		return origin.y > 1.0
+
+
+func test_one_that_is_not_offered_there_is_not_picked() -> void:
+	var picky := Picky.new()
+	add_child_autofree(picky)
+	picky.global_position = Vector3(0, 0, -0.5)
+	var other := _make(Vector3(0, 0, -1.0))
+	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [picky, other], RANGE, ANGLE), other)
+	assert_eq(Interactable.pick(Vector3(0, 1.1, 0), Vector3.FORWARD, [picky, other], RANGE, ANGLE), picky)

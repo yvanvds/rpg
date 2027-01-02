@@ -285,7 +285,7 @@ func _process(_delta: float) -> void:
 
 
 func _how_one_goes() -> String:
-	return "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
+	return "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "Climbing" if player.climbing else "On foot"
 
 
 func _physics_process(delta: float) -> void:

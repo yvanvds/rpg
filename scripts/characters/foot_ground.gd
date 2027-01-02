@@ -11,7 +11,7 @@ extends SkeletonModifier3D
 ## It moves only what is seen, in the renderer's time: whoever reads the bones otherwise ([Footfalls], [Gaze]) gets the clip's.
 ## The feet keep the clip's place seen from above, so prints and strides are where they were.
 ##
-## [method put_on] puts it on a model that a [CharacterBody3D] walks with. In the air and in the water it does nothing.
+## [method put_on] puts it on a model that a [CharacterBody3D] walks with. In the air, in the water and on a ladder it does nothing.
 
 const NODE := "FootGround"
 ## The bones of the hips, and of the thigh, the shin, the foot and the toes of each leg, on the rigs there are
@@ -131,7 +131,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or not is_instance_valid(character) or not character.is_inside_tree():
 		return
-	var stands: bool = character.is_on_floor() and not character.get(&"swimming") == true
+	var stands: bool = character.is_on_floor() and character.get(&"swimming") != true and character.get(&"climbing") != true
 	_amount = move_toward(_amount, 1.0 if stands else 0.0, delta / EASES)
 	if _amount == 0.0:
 		_middle.height = NAN

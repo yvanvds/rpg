@@ -413,7 +413,7 @@ func note_is_ground(at: Vector3) -> bool:
 func note_facts() -> Dictionary:
 	var clock := get_node(^"/root/GameClock")
 	return {
-		"goes": "Diving" if _player.diving else "Swimming" if _player.swimming else "On foot",
+		"goes": "Diving" if _player.diving else "Swimming" if _player.swimming else "Climbing" if _player.climbing else "On foot",
 		"clock": {"hour": clock.hour, "time": clock.format_time()},
 		"weather": {"wind": snappedf(_wind.strength, 0.01), "wind_is": Wind.level_of(_wind.strength)},
 		"body": _body,
