@@ -32,7 +32,7 @@
 	],
 	"plots": [
 		{"_comment": "The threshing floor of the Row (#571), to the west of it, as that is where the wind comes from. The Hall gets the corn and the Row gets the chaff.", "id": "threshing_floor", "plot": "goldthorpe_threshing_floor", "at": [-5132, 2740], "faces": 270},
-		{"_comment": "The race track (#506): runs to the east from the stand, round the wide bend below the Hall, and back along the brook to the tight one with the kink.", "id": "headland_track", "plot": "goldthorpe_headland", "at": [-4915, 2995], "faces": 180, "on": "headland"}
+		{"_comment": "The race track (#506): runs to the east from the stand, round the wide bend below the Hall, back along the brook, down into the middle of the field and round Yelm's bales, up again past the kink, and home round the tight bend. Eight things lie on it that one jumps over.", "id": "headland_track", "plot": "goldthorpe_headland", "at": [-4915, 2995], "faces": 180, "on": "headland"}
 	],
 	"houses": [
 		{"house": "bellwether", "at": [-4991, 2694.5], "faces": 170},
@@ -140,6 +140,7 @@
 		{"id": "goldthorpe_hall", "name": "Goldthorpe, before the gate of the Hall", "at": [-4903, 2826], "looks": 42},
 		{"id": "goldthorpe_headland", "name": "Goldthorpe, at the start of the race track, to run a lap", "at": [-4928, 3008], "looks": 70},
 		{"id": "goldthorpe_stand", "name": "Goldthorpe, behind the stand of the race track, at its stairs", "at": [-4923, 3035], "looks": 340},
+		{"id": "goldthorpe_dip", "name": "Goldthorpe, in the middle of the race track, before the hairpin with the bales", "at": [-4896, 2967], "looks": 200},
 		{"id": "goldthorpe_ring", "name": "Goldthorpe, at the ring where the horses are shown, before the stalls", "at": [-4884, 3034], "looks": 165},
 		{"id": "goldthorpe_far_bend", "name": "Goldthorpe, at the far bend of the race track, with the kink", "at": [-5002, 2977], "looks": 250},
 		{"id": "goldthorpe_brook", "name": "Goldthorpe, at the bridge of the brook lane", "at": [-4982, 2925], "looks": 352},

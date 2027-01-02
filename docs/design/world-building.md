@@ -3360,7 +3360,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at reedby_strand              #
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_road            # where the north road comes in, with the mill and the Hall over the wheat
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_pound --hour 19.3  # on the Pound, at dusk, before the inn
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_headland        # before the line of the race track, to run a lap
-godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_stand           # behind its stand; or --at goldthorpe_ring, goldthorpe_far_bend
+godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_stand           # behind its stand; or --at goldthorpe_dip, goldthorpe_ring, goldthorpe_far_bend
 godot --path . scenes/debug/world_walk.tscn -- --at hobday --hour 18.5         # before the gate, in the evening
 godot --path . scenes/debug/world_walk.tscn -- --at hobday.landing             # upstairs
 godot --path . scenes/debug/world_walk.tscn -- --at -3080,1400 --look 261      # from the fields, to walk to it

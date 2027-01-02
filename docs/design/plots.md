@@ -419,18 +419,32 @@ godot scenes/debug/house_look.tscn -- --house lap_trial --at gate      # or --at
 
 ## The race track
 
-The Headland of Goldthorpe (#506), `data/plots/goldthorpe_headland.json`: a plot without a house, 201 by 126 m, on a day without a race. What stands there is in `tools/plots/plot_track.gd`.
+The Headland of Goldthorpe (#506), `data/plots/goldthorpe_headland.json`: a plot without a house, 203 by 126 m, on a day without a race. What stands there is in `tools/plots/plot_track.gd`, and what one jumps over in `tools/plots/plot_jumps.gd`.
 
-- **Nothing is dug for it.** The course lies on the land as it is, which goes up and down by a few metres, and its shape is that of a field whose corners were never square: a wide bend below the Hall, a tight one, and the kink where somebody wouldn't sell.
-- **One can run it.** The gnome's clock has its line across the course before the stand, and seven ears along it. A lap is about 430 m, more than a minute for who runs.
-- **The course** is a strip of `sand` in the grass, which is ragged where they cut the bends, with a white rail on the inside and, where people stand, on the outside. In the far bend the rail has been `moved` twice.
+- **Nothing is dug for it.** The course lies on the land as it is, which goes up and down by a few metres, and its shape is that of a field whose corners were never square. After the wide bend round the Palings comes the back stretch, then the dip to the left, down into the middle of the field, a hairpin to the right round Yelm's bales, and up and to the left again. Then follow the kink where somebody wouldn't sell, the tight far bend, and two soft bends home. No two bends are alike, and no stretch is straight.
+- **One can run it.** The gnome's clock has its line across the course before the stand, and nine ears along it, so that a way straight on over the field, past the dip, is no lap. A lap is about 515 m, some 80 seconds for who runs.
+- **The course** is a strip of `sand` in the grass, which is ragged where they cut the bends, with a white rail on the inside and, where people stand, on the outside. In the far bend the rail has been `moved` twice. Where one can't see what comes, a board with a hand says it (`course_board`): LEFT, NOW RIGHT, LEFT, and NEARLY.
+- **Eight things lie in the way**, each with its number on a board. Nobody planned them: each was there, or fell there, and the clerk counted it. They are at no even distance from each other, and no two are alike:
+
+  | | What | `tools/plots/plot_jumps.gd` |
+  |---|---|---|
+  | 1 | The hedge, which is cut lower where Sovereign goes over it | `jump_brush` |
+  | 2 | Three painted shafts that came out bent | `jump_shafts` |
+  | 3 | An oak that fell on a Thursday | `jump_oak` |
+  | 4 | The wash, with a rail before it: behind that one wades | `jump_wash` |
+  | 5 | Three of Yelm's bales in the hairpin, to run between | the bales of a field |
+  | 6 | The wall, with its gate open | a stone wall and its gate |
+  | 7 | Patience, a mound of turf with sand on its top | `jump_mound` |
+  | 8 | The empties of fair week | `jump_barrels` |
+
+- **A runner gets over or round each of them without stopping.** Over the shafts one only lifts one's feet, Patience one runs up and down, and the others are lower than a jump. The oak, the bales, the wall and the empties leave room to go by on the course. What is as long as the course is wide stands on the slope in pieces, each on its own ground (`"spans"`), so none of it floats or sinks. Who goes round one outside the rail misses an ear, and has run nothing.
 - **The stand** (`race_stand`) is three pieces that don't stand in one line: six benches, the box of the Hall with its own stair, carpet and seven chairs, and five benches that somebody else built. One can go up into all of it. Under the lowest bench is the place of the children of the Row.
-  The pillar of the box's roof stands before the seats of everybody else. From the box one sees all of the course, but for what the clock hides, and for that one takes another chair, and some 14 m of the far side behind the Palings' house (#570), where a horse is gone for about a second.
+  The pillar of the box's roof stands before the seats of everybody else. From the box one sees all of the course, but for what the clock hides, and for that one takes another chair, and some 15 m of the far side behind the Palings' house (#570), where a horse is gone for about a second.
 - **The rest of a race day**: a bell with a wire (`finish_bell`), a post (`finish_post`), the board with the odds (`odds_board`, which has the last race in the wet on its front and the dry one on its back), ten stalls (`race_stalls`), the ring, and the crate where the bookmaker's booth stands on the day.
 - **What one can find**: brown hands on the wall of a stall, walnut shells, a pipe to the inside of the last bend, the greener grass on the inside, and the holes of the rail.
 - **A plot as large as this is drawn in squares** of 48 m, and its rails in lengths of at most 24, so what is behind one or far away isn't drawn. Its skin of ground has coarser cells than that of a garden. The plot tool does both by itself.
 
-[`tests/test_race_track.gd`](../../tests/test_race_track.gd) sends the real player a lap round it, and [`tests/test_race_stand.gd`](../../tests/test_race_stand.gd) up into the box and the seats, where it checks that one sees all of the course.
+[`tests/test_race_track.gd`](../../tests/test_race_track.gd) sends the real player a lap round it, with all its jumps. [`tests/test_race_jumps.gd`](../../tests/test_race_jumps.gd) sends the player over each thing in three places, round it, and on again after running into it, and checks that no short cut round it counts. [`tests/test_race_stand.gd`](../../tests/test_race_stand.gd) goes up into the box and the seats, where it checks that one sees all of the course.
 
 ## What it costs
 
@@ -458,7 +472,7 @@ by night (the same laptop, 2027-01-01, from the line, the clock and the far side
 
 The six plots by the brook and at the track (#570) have 8,000 to 202,000 triangles, and aren't measured yet either.
 
-The race track has 234,000 triangles, most of them in the rail, the stand and the ground with its sand. What it costs isn't measured yet: that is for when the town is whole (#505).
+The race track has about 320,000 triangles, most of them in the rail, the stand and the ground with its sand (234,000 before its jumps). What it costs isn't measured yet: that is for when the town is whole (#505).
 
 ## To check one
 

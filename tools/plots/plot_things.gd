@@ -56,6 +56,8 @@ const THINGS := {
 	# At a race track (plot_clock.gd).
 	"lap_clock": "up", "lap_post": "up", "lap_line": "lies",
 	"race_stand": "spans", "race_stalls": "spans", "finish_bell": "up", "finish_post": "up", "odds_board": "up", "ferret_pipe": "lies",
+	# What stands in the way on it, and says so (plot_jumps.gd).
+	"jump_brush": "lies", "jump_shafts": "spans", "jump_oak": "lies", "jump_wash": "lies", "jump_mound": "spans", "jump_barrels": "lies", "course_board": "up",
 	# What those have who live at the brook and at that track, and the far house (plot_brook.gd).
 	"bay_tub": "up", "dye_trough": "up", "ramp": "up", "tooth_board": "up", "walnut_shells": "lies", "nosebag_hooks": "wall", "sent_crate": "lies", "sunflower": "up", "wash_stones": "lies",
 	"lime_tub": "lies", "course_roller": "lies", "six_rails": "lies", "sacked_bell": "lies", "lost_shoes": "lies", "folding_step": "lies", "mended_boots": "lies", "polished_bucket": "lies", "slip_row": "lies",

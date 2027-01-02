@@ -73,7 +73,7 @@ func _what_hides(at: Vector2) -> String:
 	var there := _plot.to_global(Vector3(at.x, 0, at.y))
 	there.y = float(_look.ground_at(Vector2(there.x, there.z))) + 1.7
 	var behind := ""
-	for aside: float in [0.0, -0.5, 0.5, -1.4, 1.4]:
+	for aside: float in [0.0, -0.5, 0.5, -1.4, 1.4, -2.4]:
 		var ray := PhysicsRayQueryParameters3D.create(_player.global_position + Vector3.UP * 1.62 + _stand.basis.x * aside, there)
 		ray.exclude = [_player.get_rid()]
 		var hit := _player.get_world_3d().direct_space_state.intersect_ray(ray)

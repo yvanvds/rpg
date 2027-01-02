@@ -250,7 +250,7 @@ func _pillar(at: Vector3) -> void:
 	tint(GILT, func() -> void: box(MATTE, at + UP * (high - 0.44), Vector3(0.36, 0.06, 0.36)))
 	solid(at + UP * high / 2.0, Vector3(0.32, high, 0.32))
 	box(BOARDS, at + Vector3(0, LOWEST + 1.28, -0.162), Vector3(0.44, 0.34, 0.024), Basis(Vector3.BACK, 0.03), 1, 0.0, true)
-	say("THIS POST\nHAS WON\nEVERY RACE\nI HAVE SEEN", Transform3D(Basis(UP, PI) * Basis(Vector3.BACK, -0.03), at + Vector3(0, LOWEST + 1.28, -0.1755)), Vector2(0.42, 0.32), 0.04, "quick", "chalk", CHALK)
+	say("THIS POST\nHAS WON\nEVERY RACE\nI HAVE SEEN", Transform3D(Basis(UP, PI) * Basis(Vector3.BACK, -0.03), at + Vector3(0, LOWEST + 1.28, -0.1755)), Vector2(0.42, 0.32), 0.039, "quick", "chalk", CHALK)
 
 
 func _box_walls(front: float) -> void:

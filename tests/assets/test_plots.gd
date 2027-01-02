@@ -384,9 +384,9 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 			# What has its colour in its corners got one: without, it is a red that nobody could make (#579).
 			if name in [PlotEdges.MATTE, PlotEdges.SHINY, PlotEdges.CLOTH]:
 				assert_false(Array(stuff.skin.surfaces[name].colors).any(func(color: Color) -> bool: return color.r == 1.0 and color.g == 0.0), "%s of %s has no colour" % [name, id])
-		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505), and a lime kiln is a small building of stones (#569). The stand at the races is for two hundred (#506).
+		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505), and a lime kiln is a small building of stones (#569). The stand at the races is for two hundred, and across its course lies a whole row of barrels (#506).
 		# What only rises from the ground is no mesh of its own (#579).
-		assert_between(count, int(stuff.moves.is_empty()), {"punctual": 60000, "stable": 50000, "team_stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000, "race_stand": 70000}.get(id, 12000), id)
+		assert_between(count, int(stuff.moves.is_empty()), {"punctual": 60000, "stable": 50000, "team_stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000, "race_stand": 70000, "jump_barrels": 20000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope

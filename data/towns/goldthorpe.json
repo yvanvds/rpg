@@ -86,7 +86,20 @@
 		"keeper": "ezekiel_paling",
 		"what": "A race track: a long ring of turf and sand, twice round and home, with a white rail, a wooden stand, a bell, a board, a bookmaker's booth and a clock. It lies over the brook below the Hall.",
 		"story": "The headland is the strip along the edge of a field where the plough turns. In the evening the ploughmen raced their teams home along it, all round the largest field, for a jug. Jabin Gildersleeve put up the jug, and his son-in-law Bartholomew put up a cup instead, and after that one needed another sort of horse. Ploughmen haven't won since. The race is on the last day of fair week, and people come from as far as Barleymoot. They say that it is for the horses.",
-		"course": "Long, and not quite even: it goes round a field whose corners were never square. The near bend, below the Hall, is wide. The far one is tight, and has a kink in it, where once there was a corner of land that somebody wouldn't sell. It has been sold for a long time. The kink has stayed, since by then everybody had learned to ride it. The inside is worn to sand, and the outside is good turf which nobody uses, as it is longer.",
+		"course": "Long, and not quite even: it goes round a field whose corners were never square. The near bend, below the Hall, is wide. Then it dips down into the middle of the field, turns sharply round a load of hay and comes up again, for that is the way the plough teams went to drink. The far bend is tight, and before it is a kink, where once there was a corner of land that somebody wouldn't sell. It has been sold for a long time. The kink has stayed, since by then everybody had learned to ride it. The inside is worn to sand, and the outside is good turf which nobody uses, as it is longer.",
+		"jumps": {
+			"why": "Nobody ever planned a jump. Things were in the way, and Ezekiel Paling gave each of them a number, so that nobody could say afterwards that it had not been there. Since then none may be taken away.",
+			"what": [
+				{"number": 1, "name": "The hedge", "about": "It was there before the course. Jocasta Farthingale has it cut, and it is lower where Sovereign goes over it."},
+				{"number": 2, "name": "The shafts", "about": "Three cart shafts that came out bent. Imogen Felloe painted them, and now they are bent on purpose."},
+				{"number": 3, "name": "The oak", "about": "It fell on a Thursday, two days before a race. There was no time to saw it up, and afterwards somebody had won by it."},
+				{"number": 4, "name": "The wash", "about": "The horses were washed here long before anybody raced. A horse that likes water loses a length."},
+				{"number": 5, "name": "Yelm's load", "about": "Esmond Yelm took the hairpin too fast with a cart of hay. He says that he will fetch it."},
+				{"number": 6, "name": "The wall", "about": "Of the one who wouldn't sell. Its gate has stood open ever since, and still most of them jump."},
+				{"number": 7, "name": "Patience", "about": "A mare with three owners and one opinion, who stopped at this place every time. So they thought that she would like it here."},
+				{"number": 8, "name": "The empties", "about": "Barrels of the Nosebag, from fair week. The first horse that ran into them found out that they weren't empty."}
+			]
+		},
 		"rail": "White, as high as a horse's chest, of whatever wood there was. It is mended somewhere each week, and at the far bend it stands a stride further in than the row of filled holes beside it.",
 		"stand": "Of wood, open at the back, for two hundred. In the middle is the Hall's box, with a roof, a carpet and seven chairs. The pillar that holds up its roof stands right before the seats of everybody else. Under the lowest bench one sees the best, and that is where the children of the Row are.",
 		"stalls": "Ten, of boards, behind the stand, with the door to a ring where the horses are led round before the race. The first is twice as wide and has a window. Nobody has ever drawn lots for it.",

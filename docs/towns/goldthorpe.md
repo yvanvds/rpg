@@ -62,10 +62,28 @@ edge of a field where the plough turns. In the evening the ploughmen raced their
 it, for a jug. Then the Hall put up a cup instead, and after that one needed another sort of horse.
 Ploughmen haven't won since. People say that it is for the horses.
 
-The course goes round a field whose corners were never square. The near bend is wide. The far one is
-tight, and has **a kink** in it, where once there was a corner of land that somebody wouldn't sell.
+The course goes round a field whose corners were never square. The near bend is wide. Then it goes
+down into the middle of the field and comes out of it again, because that was the way the plough
+teams went to drink. The far bend is tight, and before it there is **a kink**, where once there was a corner of land that somebody wouldn't sell.
 It has been sold for a long time. The kink has stayed, since by then everybody had learned to ride
 it.
+
+### What lies in the way
+
+Nobody ever planned a jump. Things were in the way, and Ezekiel Paling, who is the clerk, gave each
+of them a number, so that nobody could say afterwards that it hadn't been there. Since then none may
+be taken away.
+
+| | What | Why it is there |
+|---|---|---|
+| 1 | **The hedge** | It was there before the course. Jocasta Farthingale has it cut, and it is lower where Sovereign goes over it. |
+| 2 | **The shafts** | Three cart shafts that came out bent. Imogen Felloe painted them, and now they are bent on purpose. |
+| 3 | **The oak** | Fell on a Thursday, two days before a race. There was no time to saw it up, and afterwards somebody had won by it. |
+| 4 | **The wash** | The horses were washed here long before anybody raced. A horse that likes water loses a length. |
+| 5 | **Yelm's load** | Esmond Yelm took the hairpin too fast with a cart of hay. He says that he will fetch it. |
+| 6 | **The wall** | Of the one who wouldn't sell. Its gate has stood open ever since, and still most of them jump. |
+| 7 | **Patience** | A mare with three owners and one opinion, who stopped at this place every time. So they thought that she would like it here. |
+| 8 | **The empties** | Barrels of the Nosebag, from fair week. The first horse that ran into them found out that they weren't empty. |
 
 The stand is of wood. In the middle is **the Hall's box**, with a roof, a carpet and seven chairs,
 and the pillar that holds up the roof stands right before the seats of everybody else. One sees the
