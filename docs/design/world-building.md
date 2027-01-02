@@ -888,8 +888,8 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --hour 23   # and
 | `build_groves.py` | 43 s | 33 s | 38 s | the same. It plans all of the open land each time, and grows only what is in the tiles. The lone magical trees there come last, by what stands in the other tiles now |
 | `build_rocks.py` | 97 s | 8 s | 13 s | the same |
 | `build_wonders.py` | 63 s | 13 s | 21 s | the same. When the trees of other tiles are new since, it says which to add |
-| `build_fields.py` (#496) | 28 s, with Honeywell alone; 75 to 95 s with Reedby and Goldthorpe (2027-01-01) | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
-| `build_towns.py` (#493) | 4 to 9 s; with Honeywell laid out 60 to 85 s (#497) | | | the same: a town is laid out whole, when something of it is in the tile |
+| `build_fields.py` (#496) | 28 s, with Honeywell alone; 75 to 95 s with Reedby and Goldthorpe (2027-01-01), 135 s beside other work with all of Goldthorpe's houses | | | the same: a town is laid out whole, when a field or a footpath of it is in the tile |
+| `build_towns.py` (#493) | 4 to 9 s; with Honeywell laid out 60 to 85 s (#497); 41 to 102 s with all three towns whole, by what else runs (#505) | | | the same: a town is laid out whole, when something of it is in the tile |
 | `build_regions.py` | 39 s | 5 s | 10 s | the same |
 | `build_meadows.py` | 21 s | 18 s | 23 s | the same bushes. The map of the parts is laid out for all of the land each time, so flowers and grass are everywhere as in a build of all |
 
@@ -3357,7 +3357,8 @@ godot --path . scenes/debug/world_walk.tscn -- --at reedby_landing             #
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_planks --hour 20.5  # on the Planks, by the alehouse
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_june                # the grazing land in the middle of it, by its board
 godot --path . scenes/debug/world_walk.tscn -- --at reedby_strand              # before the walking boat; or --at punctual, at its stairs
-godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_road            # where the north road comes in, with the mill and the Hall over the wheat
+godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_road            # where the north road comes in, past the wheat and into the town
+godot --path . scenes/debug/world_walk.tscn -- --at -5300,2905 --look 76       # from the wheat by the sea, with the white Hall over it
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_pound --hour 19.3  # on the Pound, at dusk, before the inn
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_headland        # before the line of the race track, to run a lap
 godot --path . scenes/debug/world_walk.tscn -- --at goldthorpe_stand           # behind its stand; or --at goldthorpe_dip, goldthorpe_ring, goldthorpe_far_bend
@@ -3392,15 +3393,16 @@ low and those numbers are a rough guide.
 | Where the road comes in, `-3077,1487` (`336`): without; with | 7.7; 9.3 | 25.2; 25.1 |
 | On the landing of Reedby, `-4085,1852` (`170`), over the lake (#500, 2026-12-31): with it | 6.9 | 21.6 |
 | On the Planks, `-4083.6,1895` (`20`), with the whole town in view: with it | 7.5 | 20.9 |
-| On the Pound of Goldthorpe, `goldthorpe_pound` (`334`) (#505, 2027-01-01), with 14 of its 35 houses built: with it | 8.0 | 20.9 |
-| Where the north road comes in there, `goldthorpe_road` (`188`): with it | 6.8 | 19.2 |
+| On the Pound of Goldthorpe, `goldthorpe_pound` (`334`) (#505): with 14 of its 35 houses built (2027-01-01); with all of it (2027-01-02) | 8.0; 8.4 | 20.9; 21.5 |
+| Where the north road comes in there, `goldthorpe_road` (`188`), the same | 6.8; 7.2 | 19.2; 23.8 |
+| Before the line of its race track, `goldthorpe_headland` (`70`), with all of it | 7.3 | 21.1 |
 
 - **A town of 35 houses costs nothing that one can measure outside**: they hide as much as they are. Indoors the others take about 1 ms. So 34 m for the rooms is no problem, and needs no shorter distance.
 - **A whole town, with its plots, takes about 1.7 ms more on Medium** and 0 to 2 ms with the owner's effects, and 1700 more draw calls (6900 without it, 8600 with it), measured on 2026-12-31 (#497). A frame on Medium went from 8.5 to 9.2 ms to 11.1 to 12.0 ms, with the processor's part, with other work on the machine (a load of 7 to 19). So the plots cost more than the houses: their hedges, fences and beds hide little.
 - **Reedby is about as dear as Honeywell**: 2050 draw calls in that view from the Planks. The shadows of the lamps in the trial cave, 3.6 km away, came on top of that until they went out from afar (#522): with that the draw calls there went from 23,900 to 7,200, and a frame, with the processor's part, from about 20 to 10 ms (single runs on Medium at 1920 × 1080, with the GPU partly idle).
 - **A walk through it has no jerks**: from the road along the streets to two houses, in and out, on Medium, the middle one of 7288 frames took 16.4 ms and the longest 40.5 ms (`walk_towns.gd --time`, with little else running). Under a load of 13 there were jerks of 40 to 100 ms.
-- **Goldthorpe's square is no dearer than the other two towns** (#505): 2600 draw calls on the Pound, with the 14 houses that stand round it and at the Hall. Most of the other 21 (#569, #570, #571) come at 40 to 130 m from the Pound, so within the 150 m in which what lies round a house is there (`TownPlot.THERE`), and will add to it. Honeywell as a whole took 1.7 ms on Medium, so that is no problem by these numbers, but measure it once more when the Row stands; if it is too much, shorten `THERE` for the small things first.
-- **Running through Goldthorpe has no jerks either**: from the north road over the Pound to the Hall and back, on Medium, the middle one of 9504 frames took 8.5 ms and two took 46 and 63 ms; on the way into the inn and into a house on the square the longest took 31 ms (`walk_towns.gd --time`, with nothing else running). What that tool itself needs to find its way round something, 180 to 370 ms, is not in its times.
+- **Goldthorpe as a whole is no dearer than the other two towns** (#505): 3600 draw calls on the Pound (2600 with the first 14 houses), 3200 from the north road and 2100 at the track. The 21 houses that came after those take 0.4 ms on Medium on the Pound and 0.6 ms with the owner's effects. So the 150 m in which what lies round a house is there (`TownPlot.THERE`) can stay. Dearest is the view from the north road, over the whole length of the town, with the owner's effects.
+- **Running through Goldthorpe has no jerks either**, with all its houses: from the north road over the Pound to the Hall, in and out, on Medium, the middle one of 28254 frames took 8.0 ms, 99 of 100 less than 13.4 ms and the longest 49 ms; on the way into its other rooms the longest took 23 ms (`walk_towns.gd --time`, with nothing else running, 2027-01-02). There was one, of 0.1 s, where the rooms of the Hall came: [what is solid is built a little in each frame](houses.md#in-the-world) since. What that tool itself needs to find its way round something, 180 to 370 ms, is not in its times.
 - **35 of one house share their meshes.** Of different ones each has about 6 MB of files, of which the 5 MB of the outside and the rooms are only there within 120 and 64 m. What that takes of the memory was not measured.
 - **Godot has room for 64 reflection probes, and crashes past that**: it did so with 13 houses side by side (#494). A probe that was drawn once keeps its place for as long as it is in the world, also when it is hidden. A house lights its rooms by them, so `House` has them only while it is shown, and
   frees them after. The rooms are shown of the 20 nearest houses at most (`Towns.MOST_SHOWN`), each with one probe, and only the nearest house has one more for each of its rooms: at most 27 for the Hobdays' seven, 30 for a house of ten, and 36 for a larger one, of which only the 16 rooms nearest to the player have theirs (`House.MOST_LIT`, #504). The caves and the water have 16 in the whole world. A walk through 36 houses wall to wall, with all their doors open and with drawing on, had at most 43 of all of them. On the run through Goldthorpe there were at most 35 (#505).

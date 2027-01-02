@@ -609,6 +609,15 @@ func test_what_spans_the_ground_has_each_foot_on_it() -> void:
 	assert_eq((made[0] as Plot).find_children("*", "WalkingLeg", true, false).size(), 1, "and its leg can move")
 
 
+## What stands in a fence is found by how it is turned (#506), also when it lies on its side (#505): the boot of the museum was said to stand in a fence that it lies beside.
+func test_the_check_finds_what_stands_in_a_fence() -> void:
+	for case: Array in [["museum_boot", [0.2, 16.0], 128, false], ["museum_boot", [1.2, 16.4], 128, true], ["bench", [0.2, 16.0], 20, false], ["bench", [1.2, 16.4], 20, true]]:
+		var plot := {"household": "madder", "house": "none", "edge": [{"kind": "rails", "line": [[-5.8, 15.5], [-2.9, 14.5], [0.7, 15.0], [1.7, 17.8], [-0.7, 19.9], [-4.5, 18.7]], "closed": true}],
+				"things": [{"thing": case[0], "at": case[1], "faces": case[2], "how": {"lies": true} if case[0] == "museum_boot" else {}}]}
+		var found := "; ".join(CheckPlots.measure(plot, 6.0)[1])
+		assert_eq("stands in the rails" in found, case[3], "%s at %s: %s" % [case[0], case[1], found])
+
+
 ## Nobody can be sent to a place in the house or in its wall (#562): in a room, and 0.3 m outside one. Before the wall they can stand.
 func test_the_check_finds_a_place_in_the_house() -> void:
 	var house: House = (load("res://assets/houses/sallow.scn") as PackedScene).instantiate()

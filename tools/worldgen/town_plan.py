@@ -9,7 +9,7 @@ data/plots/ round it. The farmland leaves that land to the town, the regions pai
      "ditches": [{"id": "the_drain", "line": [[x, z], ...], "wide": 4.6, "deep": 0.7}],               # dug into the ground; so is a place where beasts drink, which is short and wide
      "bridges": [{"from": [x, z], "to": [x, z]}],                                                    # for who walks
      "decks": [{"line": [[x, z], ...], "wide": 1.8}],                                                 # over a lake, as high over it as DECK: each as in a plot, with what stands on them (planks())
-     "things": [], "edges": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
+     "things": [], "edges": [], "paths": [], "ground": [], "patches": [], "trees": [],                            # what belongs to nobody, each as in a plot (tools/plots/), but where it is in the world
      "places": [{"id": "honeywell_green", "name": "...", "at": [x, z], "looks": 40}]}                # where one can start, for the walk; "looks" is in degrees from north over east
 """
 
@@ -24,7 +24,7 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 PLOTS = os.path.join(REPO, "data", "plots")
 # What a street can be made of: a ground of data/world/ground_causes.json, "roads", and how much of it one sees (paint.py).
 SURFACES = ("earth", "trail", "track")
-COMMON = ("things", "edges", "ground", "patches", "trees")  # as in a plot
+COMMON = ("things", "edges", "paths", "ground", "patches", "trees")  # as in a plot
 DECK = 0.55  # metres that the planks of a town are over its lake
 ON_DECK = 3.6  # and how near the middle of one a thing is that belongs to them: it stands there, or is moored
 KEYS = {"_comment", "houses", "plots", "streets", "greens", "free", "ditches", "bridges", "places", "decks", *COMMON}

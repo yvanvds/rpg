@@ -470,9 +470,9 @@ The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the str
 The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms
 by night (the same laptop, 2027-01-01, from the line, the clock and the far side, with and without the plot, on its own field). That is with 210 to 230 more draws, as each of its moving parts is one or more by itself; what lies close before it, such as the plates, casts no shadow for that reason.
 
-The six plots by the brook and at the track (#570) have 8,000 to 202,000 triangles, and aren't measured yet either.
+The six plots by the brook and at the track (#570) have 8,000 to 202,000 triangles. They were measured with [the whole of Goldthorpe](world-building.md#what-the-towns-cost), not one by one.
 
-The race track has about 320,000 triangles, most of them in the rail, the stand and the ground with its sand (234,000 before its jumps). What it costs isn't measured yet: that is for when the town is whole (#505).
+The race track has about 320,000 triangles, most of them in the rail, the stand and the ground with its sand (234,000 before its jumps). With it and the town behind it, a frame from before its line takes 7.3 ms on Medium at 1920 x 1080 and 21.1 ms with the owner's effects at 2560 x 1440 (the same laptop, 2027-01-02, #505): less than on the Pound.
 
 ## To check one
 

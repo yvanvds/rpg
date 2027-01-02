@@ -83,6 +83,7 @@ func _hamlet() -> Dictionary:
 		"places": [{"id": "hamlet_green", "name": "The green", "at": to.call(27, -10), "looks": 300}],
 		"houses": [{"house": "hobday", "at": to.call(-8, 0), "faces": 187}],
 		"things": [{"thing": "stump", "at": to.call(30, -12)}],
+		"paths": [{"of": "mud", "line": [to.call(34.5, -7), to.call(33, -14), to.call(35.5, -20)], "wide": 2.0, "much": 0.9, "ruts": 1.36}],
 		"trees": [{"tree": "apple", "at": to.call(24, -18), "size": 0.8, "turn": 40}],
 	}
 
@@ -153,6 +154,7 @@ func test_a_town_is_laid_on_the_ground_that_is_there() -> void:
 	assert_eq(found.kept[0], 1.0, "the green is the town's")
 	assert_between(float(found.grass[0]), 100.0, 230.0, "and kept short")
 	assert_lt(float(found.grass[1]), 120.0, "in the lane it is trodden")
+	assert_lt(float(_ask(ASK, [JSON.stringify([[HAMLET.x + 33.7, HAMLET.y - 14.2]])]).grass[0]), float(found.grass[0]) * 0.6, "and where a wheel goes over the green")
 	assert_eq(_ask(ASK, [JSON.stringify([[green.x, green.y], [lane.x, lane.y]])]).kept.size(), 2)
 
 	var middle := Vector2(HAMLET.x + 87.5, HAMLET.y - 8)

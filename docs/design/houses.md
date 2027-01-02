@@ -469,7 +469,7 @@ the generator knows nothing of it.
 | within 85 | instead, all of its outside, with levels of detail | 120,000 |
 | within 34, or 64 through an open door or over the counter of a shop | also the rooms, the doors, the fires and their light | 111,000 more |
 
-- **It is read long before one sees it**, by other threads: its outside from 120 m on, its rooms from 64 m. What is solid comes in blocks of 4 m, one a frame. Who is put down inside has it at once.
+- **It is read long before one sees it**, by other threads: its outside from 120 m on, its rooms from 64 m. What is solid of it is in blocks of 4 m. The physics builds the shape of a block when it is in the world for the first time, which takes up to 1 ms, and the Hall of Goldthorpe has 260: so they are built before the rooms come, for 1.5 ms of each frame (`TownHouse.BUILDS`). Before that, one stood still for 0.1 s at 64 m from the Hall (#505). Who is put down inside has it all at once.
 - **From afar** it is the same house with a sixth of the triangles: every surface goes as coarse as 0.46 m allows by Godot's own measure, and what faces nearly the same way at one place is one corner.
 - **The panes hide that there are no rooms**: from 30 m on they are dark, and in the evening those of a room with a fire glow, as much as that fire lights it.
 - **A door to outside is lit on its outer side as the outside is**, near by and from afar, and no light of the rooms falls there. With the material of the rooms, as `generate_houses.gd` makes it, it turned brighter at once where the real doors came, and the shutters beside it didn't.

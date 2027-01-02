@@ -6,7 +6,7 @@ Which towns there are, where they lie and who lives there is in
 
 Decided with the owner on 2026-12-30 (#490), unless it says otherwise. **[Honeywell](../towns/honeywell.md) is built** (#497): its people were
 written first (#491), then came their [houses](houses.md) (#492, #494), its fields (#496) and what lies round each house
-(#495). [Reedby](../towns/reedby.md) is built too (#500), and [Goldthorpe](../towns/goldthorpe.md) as far as its square, the good houses, the Hall (#505), the trades of its east road (#569), the Row (#571, #579) and the last farm over the brook (#579). What is not written here is not
+(#495). [Reedby](../towns/reedby.md) is built too (#500), and so is [Goldthorpe](../towns/goldthorpe.md), all of it (#505). What is not written here is not
 decided; what we know to be open is [at the end](#still-open).
 
 ## A town
@@ -94,7 +94,7 @@ lie between 4 and 88 degrees, and no two are nearer to each other than 6.
 | `greens` | Land of everybody, `around` which its outline goes: a green or a square. Its grass is kept short, and what was trodden or cobbled on it is in `ground`. The walk to the front doors goes straight over it. |
 | `ditches` | What is dug into the ground, for water that isn't drawn: an `id`, the `line` that it goes through, how `wide` (2.5 to 16 m) and how `deep` (up to 1.2 m). Its ends come up, so one that is short and wide is a hole where beasts drink. The ground has a height every 2 m: one that is narrower than 4.5 m hardly shows. |
 | `free` | The same for land that is kept free for something else. Nothing of the town, no field, no bush and no tree of the open land comes there (#505), and the trees that the town plants itself are refused there. |
-| `things`, `edges`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
+| `things`, `edges`, `paths`, `ground`, `patches`, `trees` | What stands on the common land, described as on [a plot](plots.md#how-a-plot-is-described), but in places of the world. |
 | `places` | Where one can start a walk: `id`, `name`, `at`, and which way one `looks`. |
 
 - **A path from each gate to the nearest street** comes by itself.
@@ -145,6 +145,9 @@ New with [Goldthorpe](../../data/world/towns/goldthorpe.json) (#505). Honeywell 
   wet land in the west, where a lane goes to it past the back of a saddler. One sees the yellow of the walls [get thinner](houses.md#the-yellow-of-goldthorpe) on the way.
 - **The Hall is seen from afar**: from the roads in the north and the east, from the Row and from the track. Its steward's house stands on the other side of the lane, and what trees stood between it and the track were cut down (`free`, `halls_view`), so that who
   watches the races sees the Hall, and the Hall sees the races.
+
+- **A large floor shows who goes over it** (#505). The Pound is one field of clay, so wheels have drawn their tracks over it, from each road to the next and round what stands in the way, and the grass comes in from its edges where no cart turns.
+- **The commons between the lanes** aren't mown lawn: trees that the sheep left or that an orchard left over, a few together and then none for a while, with flowers and nettles where they are. Whoever knows the way has trodden a path through. What stands there keeps off the line from the Hall to the track.
 
 **A town's land is a circle on the map, and its houses go where its streets go.** Who lives within 60 m of a street of the plan is of the town (`FROM_STREET` in [`towns.py`](../../tools/worldgen/towns.py)).
 

@@ -23,6 +23,8 @@ const HEAD_ROOM := 2.5
 ## A deck may lie before a door, and be this much higher than its sill: one steps up. A door that opens outwards has to go over it.
 const STEPS_UP := 0.3
 const SWINGS_OVER := 0.05
+## Nothing of a plot is higher than this, or lower, in metres from its middle.
+const FAR_UP := 100.0
 ## Metres of an edge that may be as straight as a ruler. A string goes straight from stick to stick.
 const STRAIGHT := 6.0
 ## A place that a plot names is this far from the rooms of the house: a wall is between them, and who is sent there is so wide.
@@ -250,15 +252,12 @@ static func _point(of: Array) -> Vector2:
 	return Vector2(of[0], of[1])
 
 
-## By how it is turned, since of something as long as a stand the box round it is far larger than it is (#506).
+## By how it is turned, since of something as long as a stand the box round it is far larger than it is (#506); also of what was made standing and lies on its side.
 static func _is_on(line: PackedVector2Array, one: Dictionary, solid: Dictionary) -> bool:
 	var box := AABB(-solid.size / 2.0, solid.size)
-	var at := (one.at as Transform3D) * (solid.at as Transform3D)
-	var middle := box.get_center() * Vector3(1, 0, 1)
-	var half: Vector3 = solid.size / 2.0
+	var from_world := ((one.at as Transform3D) * (solid.at as Transform3D)).affine_inverse()
 	for place in line:
-		var away := (at.affine_inverse() * Vector3(place.x, at.origin.y, place.y) - middle).abs()
-		if away.x <= half.x and away.z <= half.z:
+		if box.intersects_segment(from_world * Vector3(place.x, -FAR_UP, place.y), from_world * Vector3(place.x, FAR_UP, place.y)):
 			return true
 	return false
 

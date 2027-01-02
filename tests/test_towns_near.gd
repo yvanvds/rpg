@@ -70,6 +70,41 @@ func test_it_is_there_as_far_as_one_sees_it() -> void:
 	assert_eq(_continent.sun_cycle.fill_share, 1.0)
 
 
+## Goldthorpe's Hall made the game stop for 0.1 s on the road there (#505): the physics built the shapes of all its walls in the frame in which its rooms came.
+func test_its_walls_are_built_before_its_rooms_are_there() -> void:
+	await _start("with")
+	var house := _house()
+	var towns := _continent.towns
+	towns.set_process(false)
+	var made := func() -> bool:
+		house.go_by(50.0)
+		return house._made != null and house._making < 0
+	await wait_until(made, TIMEOUT)
+	assert_false(house.is_solid(), "the frame that builds its first walls doesn't have its rooms too")
+	while not house._unbuilt.is_empty():
+		assert_true(house.go_by(50.0), "and nothing else should come in it")
+		assert_false(house.is_solid())
+	house.go_by(50.0)
+	assert_true(house.is_solid())
+	assert_null(house._made)
+	var body := house.house.find_children("*", "StaticBody3D", true, false)
+	assert_gt(body.size(), 0)
+	assert_true(body.all(func(one: StaticBody3D) -> bool: return one.collision_layer > 0), "and they are as solid as they were")
+
+	# Who is put down in it while they are being built has the same one, and only that one.
+	while house.go_by(200.0):
+		pass
+	assert_false(house.is_solid())
+	await wait_process_frames(2)
+	await wait_until(made, TIMEOUT)
+	house.solidify()
+	assert_true(house.is_solid())
+	assert_null(house._made)
+	assert_eq(house._unbuilt.size(), 0)
+	assert_eq(house.find_children("*", "", false, false).filter(func(one: Node) -> bool: return one is House).size(), 1)
+	assert_eq(house.kind._users[TownHouse.ROOMS], 1)
+
+
 ## The owner saw the doors turn brighter at once, where the real ones came for those that one sees from afar.
 func test_a_door_looks_from_outside_as_it_did_from_afar() -> void:
 	await _start("with", "hobday")
