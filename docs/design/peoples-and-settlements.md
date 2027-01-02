@@ -35,6 +35,31 @@ house or a street. Those are planned when a town is built, one at a time
 The NPCs know this from the [lore](../WORLD.md#what-people-know) (#389): the peoples and the
 cities are common knowledge, and the dryads' part in the Elder Pact is the wardens'.
 
+## How long they live
+
+Decided with the owner on 2027-01-02 (#600). What is proposed and not confirmed is
+[at the end](#still-open). Who lives together in a town, and the ages of partners and parents, are in
+[Towns and houses](towns.md#who-lives-together).
+
+| People | Lives |
+|---|---|
+| Goblin | 30 years |
+| Human | 80 years |
+| Gnome | 200 years |
+| Dwarf | 400 years |
+| Elf | 1000 years |
+| Dryad | as long as the grove that they are bound to |
+| Fairy | immortal |
+
+## Couples of two peoples
+
+Decided with the owner on 2027-01-02 (#600).
+
+- **Wherever more than one people lives**, there are couples of two peoples, and more of them in the mixed
+  cities.
+- **Any two peoples can have children**, who are visibly both.
+- **Half-elves are wanted.** They have no place or customs of their own, and in Stillmere nobody asks.
+
 ## Sizes, and who can go in
 
 - **A gnome is about 0.9 m tall, and gnome houses are gnome-sized**, so tall people
@@ -84,3 +109,13 @@ all on the map** on 2026-12-26, and [the roads](world-building.md#the-roads) joi
 They come before roads and nature, because both need them: roads go from one to the
 next, level plots change the ground, and groves change what grows there. Filling in
 nature first and clearing it for towns later was the alternative.
+
+## Still open
+
+Proposed by Claude on 2027-01-02 (#600), and **not confirmed** by the owner:
+
+- **Goblins**: 30 years is an average, and some reach 40 to 50. They work and have a say from 5.
+- **Dwarves and elves** are adults later than at 18.
+- **Children of two peoples**: a half-elf lives about 250 years, and a half-dwarf about 150. The child of a
+  fairy or a dryad lives as long as the mortal parent, and keeps one gift.
+- **A dryad** can go where they like, but dies with the grove.

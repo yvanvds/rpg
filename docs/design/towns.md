@@ -23,6 +23,29 @@ decided; what we know to be open is [at the end](#still-open).
 - **No people for now.** The towns are built and stay empty; the people move in
   later.
 
+### Who lives together
+
+Decided with the owner on 2027-01-02 (#600). The numbers are a guide for all towns together, not a
+quota for each.
+
+- **The mix is decided first**, before the households are made up.
+- **About one couple in six is same-sex**, women as often as men. They are spread over rich and poor,
+  old and young, with and without children.
+- **Now and then somebody is trans or non-binary.**
+- **Families are made in other ways too**: second marriages, stepchildren, adopted children, friends who
+  raise a child.
+- **None of this is ever somebody's quirk, joke or problem.**
+  [The Tunstalls of Honeywell](../towns/honeywell.md#the-tunstalls) are the example.
+- **Age gaps**: most are 0 to 4 years, many 5 to 10, and a few more than that. 20 or more is an
+  exception, about one couple in two or three towns. The woman is the older about as often as the man.
+  With a long-lived people the stage of life counts, not the years.
+- **Partners and parents are at least 18 in human years.** For the other races a multiplier is applied.
+- **Couples of two peoples** live wherever more than one people does. What that means, and how long each
+  people lives, is in
+  [Peoples and settlements](peoples-and-settlements.md#how-long-they-live).
+- **Acceptance is the default**, and nothing is written about it. Who thinks otherwise has a reason in
+  their own history, which can change. It is no stat.
+
 ## Its land
 
 - **The circle on the map is the town's land**, not its built-up area: the `radius`
@@ -242,10 +265,27 @@ houses are made, and a page for the owner, `docs/towns/<settlement id>.md`, link
 | `means` | `poor`, `getting_by`, `comfortable`, `well_off` or `rich`. |
 | `came` | How many years ago the family came, at most the age of the house. |
 | `lives_from` | |
-| `people` | `id`, `name`, `age`, `race`, `about`, and where it applies `partner` and `parents` (ids, in any household). |
-| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. Who moved to a town with a file of its own is only in that one, since an id is used once. |
+| `people` | `id`, `name`, `age`, `race`, `pronouns` (`he`, `she` or `they`), `about`, and where it applies `half`, `partner` and `parents` (ids, in any household). |
+| `gone` | Who died or left (`how`), and `years_ago`. Their `age` is what it was then. They have the same fields as `people`. Who moved to a town with a file of its own is only in that one, since an id is used once. |
 | `house` | `called`, `kind` (`hovel`, `cottage`, `house`, `farmhouse`, `mansion`, `other`), `door`, `chimneys`, `looks`, `history`. |
 | `plot` | Where it `lies`, `near` and `far_from` (households and landmarks), its `edge`, `garden`, `yard` (what it is `for`, what it `has`) and the `state` it is in. |
+
+- **`half`** is the second people of somebody of two peoples, beside `race`, and another one than that. Who has it
+  has something of each of their `parents`, and is nothing that neither parent is. It may be a people that doesn't live in this
+  town. A child without `half` isn't compared with their parents, since they may be adopted.
+- **Partners are at least 18, and parents at least 18 years older than their child.** The check has the same number for every
+  people so far.
+
+[`tools/town_families.py`](../../tools/town_families.py) (#601) counts the couples of each town and of all together, living and
+with somebody who is gone: how many are of two women, of two men or with somebody who is `they`, how many are of two
+peoples, the age gaps, and who is the older. It lists those with more than 10 years between them. Who is gone is counted as
+old as they would be now. It compares with [Who lives together](#who-lives-together) what one can count, and **never fails on
+the mix**: a quota for each town would make them alike.
+
+```sh
+tools/town_families.py              # every town, and all together
+tools/town_families.py honeywell    # one town
+```
 
 ### The history of a house
 

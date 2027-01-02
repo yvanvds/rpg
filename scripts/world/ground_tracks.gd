@@ -245,7 +245,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(who):
 			continue
 		var to := 0.0
-		if walker.sinks > 0.0 and who.is_physics_processing() and not who.get(&"swimming") == true:
+		if walker.sinks > 0.0 and who.is_physics_processing() and who.get(&"swimming") != true and who.get(&"climbing") != true:
 			# In a jump it stays as it was. That the feet are on the ground, on slopes too, is FootGround's.
 			to = walker.sinks if is_finite(_height_above(who)) else walker.sunk
 		if who.velocity.length() > 0.2 or to == 0.0:

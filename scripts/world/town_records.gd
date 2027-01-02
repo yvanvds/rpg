@@ -25,6 +25,7 @@ const SIDES: Array[String] = ["left", "right", "front", "back"]
 const STAIRS: Array[String] = ["inside", "outside", "ladder"]
 const CORNERS: Array[String] = ["front_left", "front_right", "back_left", "back_right"]
 const TIES: Array[String] = ["kin", "friend", "quarrel", "works_for", "trades_with"]
+const PRONOUNS: Array[String] = ["he", "she", "they"]
 const BEYOND: Array[String] = ["kin", "friend", "quarrel", "trade"]
 ## What a house's history is made of. "side": it stands against one side of an older room. "rooms": it has
 ## one or more. "floors": the floors that those may be on.
@@ -45,7 +46,7 @@ const KINDS := {
 }
 
 ## A parent is at least this much older than a child, and a married person at least this old.
-const PARENT_YEARS := 16
+const PARENT_YEARS := 18
 const MARRIED_AGE := 18
 ## Kin are at most this many steps apart (parent, child, husband or wife).
 const KIN_STEPS := 4
@@ -54,10 +55,10 @@ const TEXT := {"type": "string", "minLength": 1}
 const TEXTS := {"type": "array", "items": TEXT}
 const YEARS := {"type": "integer", "minimum": 0}
 const PERSON := {
-	"id": TEXT, "name": TEXT, "age": YEARS, "race": TEXT, "about": TEXT,
-	"partner": TEXT, "parents": {"type": "array", "items": TEXT, "minItems": 1, "maxItems": 2},
+	"id": TEXT, "name": TEXT, "age": YEARS, "race": TEXT, "half": TEXT, "about": TEXT,
+	"pronouns": {"type": "string", "enum": PRONOUNS}, "partner": TEXT, "parents": {"type": "array", "items": TEXT, "minItems": 1, "maxItems": 2},
 }
-const PERSON_NEEDS: Array[String] = ["id", "name", "age", "race", "about"]
+const PERSON_NEEDS: Array[String] = ["id", "name", "age", "race", "pronouns", "about"]
 const STAIR := {"type": "object", "additionalProperties": false, "required": ["kind", "from"],
 	"properties": {"kind": {"type": "string", "enum": STAIRS}, "from": TEXT}}
 const ROOM := {"type": "object", "additionalProperties": false, "required": ["id", "name", "floor", "use"], "properties": {
@@ -79,8 +80,9 @@ const HOUSEHOLD := {"type": "object", "additionalProperties": false,
 		"id": TEXT, "name": TEXT, "means": {"type": "string", "enum": MEANS}, "came": YEARS, "lives_from": TEXT, "about": TEXT,
 		"people": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false,
 			"required": PERSON_NEEDS, "properties": PERSON}},
-		"gone": {"type": "array", "items": {"type": "object", "required": ["id", "name", "age", "race", "about", "how", "years_ago"],
-			"properties": {"id": TEXT, "name": TEXT, "age": YEARS, "race": TEXT, "about": TEXT, "partner": TEXT,
+		"gone": {"type": "array", "items": {"type": "object", "required": PERSON_NEEDS + ["how", "years_ago"],
+			"properties": {"id": TEXT, "name": TEXT, "age": YEARS, "race": TEXT, "half": TEXT, "about": TEXT, "partner": TEXT,
+				"pronouns": {"type": "string", "enum": PRONOUNS},
 				"parents": TEXTS, "how": {"type": "string", "enum": ["died", "left"]}, "years_ago": YEARS}, "additionalProperties": false}},
 		"house": HOUSE, "plot": PLOT}}
 const NAMED := {"type": "object", "additionalProperties": false, "required": ["id", "name", "what"],
@@ -221,6 +223,39 @@ static func _check_families(all: Dictionary, found: PackedStringArray) -> void:
 				found.append("%s: only %d years younger than parent %s" % [id, parent.born - person.born, parent_id])
 			elif person.born + 1 < parent.get("years_ago", 0):
 				found.append("%s: born after parent %s was gone" % [id, parent_id])
+		if person.has("half"):
+			_check_half(id, all, found)
+
+
+## Somebody of two peoples has something of each parent, and nothing that neither of them is. Who has no "half" isn't
+## compared with their parents: they may be adopted.
+static func _check_half(id: String, all: Dictionary, found: PackedStringArray) -> void:
+	var person: Dictionary = all[id]
+	if person.half == person.race:
+		found.append("%s: their half is %s, and so is their race" % [id, person.half])
+		return
+	var mine := _peoples(person)
+	var of_parents: Array[String] = []
+	var known := 0
+	for parent_id: String in person.get("parents", []):
+		if not all.has(parent_id):
+			continue
+		known += 1
+		var theirs := _peoples(all[parent_id])
+		of_parents.append_array(theirs)
+		if not mine.any(func(people: String) -> bool: return people in theirs):
+			found.append("%s: %s and half %s, and parent %s is neither" % [id, person.race, person.half, parent_id])
+	if known == 2:
+		for people in mine:
+			if not people in of_parents:
+				found.append("%s: %s, and neither parent is" % [id, people])
+
+
+static func _peoples(person: Dictionary) -> Array[String]:
+	var peoples: Array[String] = [person.race]
+	if person.has("half"):
+		peoples.append(person.half)
+	return peoples
 
 
 static func _check_world(town: Dictionary, all: Dictionary, around: Dictionary, found: PackedStringArray) -> void:
@@ -230,10 +265,17 @@ static func _check_world(town: Dictionary, all: Dictionary, around: Dictionary, 
 		return
 	if here.name != town.name:
 		found.append("its name in the layout is \"%s\"" % here.name)
+	var peoples := {}
+	for settlement: Dictionary in around.settlements.values():
+		for people: String in settlement.get("people", []) + settlement.get("others", []):
+			peoples[people] = true
 	for id: String in all:
 		var person: Dictionary = all[id]
 		if not person.race in here.people + here.others:
 			found.append("%s: the layout has no %s in %s" % [id, person.race, town.name])
+		# The other half may be of a people that lives elsewhere.
+		if person.has("half") and not peoples.has(person.half):
+			found.append("%s: the layout has no %s anywhere" % [id, person.half])
 		# Once somebody has a sheet, it is about the same person.
 		var sheet: Dictionary = around.npcs.get(id, {})
 		for field: String in ["name", "age", "race"]:

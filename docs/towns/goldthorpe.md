@@ -149,10 +149,10 @@ They aren't wicked. They pay on the day they said, they ask after one's children
 never understood why a room goes quiet when they come in.
 
 **Lavinia** (58) runs the wheat, and does it well. She rises at five, as her grandfather did, and
-lets it be thought that she rises at nine. **Crispin** (61) married in, for love of her and of the
+lets it be thought that she rises at nine. **Crispin** (55) married in, for love of her and of the
 stables. He cries when a horse wins, and again when it is sold. Their son **Lucian** (33) wants to
 do everything as it is done in the cities, as soon as he has found out how that is. His wife
-**Arabella** (31) has been told that the house is three hundred years old. She has noticed that the
+**Arabella** (36) has been told that the house is three hundred years old. She has noticed that the
 floor drops a step behind the dining room, and that somebody lives there. She is waiting to be told.
 Lucian's sister **Rosamund** (27) rides better than anybody they have ever paid to do it.
 Gildersleeves own horses in the race and don't ride in it, so she is up before light, with a
@@ -211,7 +211,7 @@ back there is still a sty.
 Who wants something from the Hall has to pass their window first. **Mortimer** (59) says who works,
 where, and for how many sacks. He was a labourer's son himself, and in the Row they hold it against
 him more than if he had been born with a hat on. He has more than once written down a sick man as
-working, and looks angry when anybody finds out. **Eudora** (57) hasn't been asked to tea by anybody
+working, and looks angry when anybody finds out. **Eudora** (61) hasn't been asked to tea by anybody
 below the Hall for twenty-six years, nor by anybody in it.
 
 *The house* was drawn by the Hall, with a window at each side: one looks at the Hall and one at the
@@ -223,7 +223,7 @@ nobody has sat yet. The bench in the porch was Eudora's idea, and that one is us
 *Comfortable. They train and feed the Hall's horses. A low house that goes on into the stables.*
 
 **Jocasta** (51) says about ten words a day, eight of them to horses. She limps on days that it will
-rain, and the whole town plans its washing by it. **Tiberius** (53) cooks the porridge, each horse
+rain, and the whole town plans its washing by it. **Tiberius** (44) cooks the porridge, each horse
 its own, and won't tell what is in it. He has been offered a field for the recipe. It is honey from
 Honeywell, and he is ashamed of how simple it is. **Robin** (14) waters the course in the evening,
 and has been told which half. He has begun to wonder why.
@@ -292,9 +292,9 @@ which sixty people once stood to look at a horse. It has been propped up since.
 There is a book with every horse that was ever sold here, and with what was wrong with it. Who buys
 may ask to see it, afterwards. **Ambrosine** (54) is the warden. In fair week her word is law, and
 in the other fifty-one it is only loud. Her mother **Clarimond** (80) sits at the upper window with
-a green flag and a red one, and dealers look up before they give a price. **Jude** (20) is to be
-warden after them, and would rather paint. He draws the horses in the book. They come out more
-beautiful than they were, and it has led to complaints.
+a green flag and a red one, and dealers look up before they give a price. **Jude** (20) is to be the
+next warden, and would rather paint. They draw the horses in the book. Each comes out more beautiful
+than it was, and it has led to complaints.
 
 *The house* was one room that every horse had to pass. Before it had an upper floor, they lived at
 the inn, and paid in places at the fair.
@@ -305,9 +305,11 @@ the inn, and paid in places at the fair.
 
 They know what everybody has. They have never said a word about it, and everybody has heard them not
 say it. **Horatio** (63) puts his arm in a sack up to the elbow, and says which field it is from.
-**Cordelia** (60) keeps the book. Three families in the Row are written down in pencil, and that is
+**Cordelia** (51) keeps the book. Three families in the Row are written down in pencil, and that is
 all that she has ever said about it. **Eugene** (29) would like to sell something other than wheat.
-He has tried oats. The town still talks about it.
+He has tried oats. The town still talks about it. Now it is combs, of horn, which Linus Hindmarsh
+carves. Eugene wants to send them to the ships with the right name on them. He has walked out there
+four times to talk about the price, and they haven't got to it yet.
 
 *The house* shows that it was paid for in the order in which it was built. In the yard hangs a beam
 with two pans, in which one can weigh a cart, a horse or a bride.
@@ -332,7 +334,7 @@ spring there was a shop, with a chair. Verity sleeps where the cat slept.
 All winter there is a bench against that chimney, and whoever is cold sits there and needs no
 reason. **Nicodemus** (50) speaks to dough and not to people until nine in the morning. Rupert
 Larkin learned it here, before he went to Reedby. Nicodemus has never said that he misses him, but
-his peel still hangs there, oiled. **Griselda** (48) cuts every loaf in half if one asks her, and
+his peel still hangs there, oiled. **Griselda** (53) cuts every loaf in half if one asks her, and
 always gives the larger half. **Miles** (21) is courting Celestine next door by way of a bun in a
 different shape each day. She has them all on a shelf. **Pip** (12) brings the bread round, and
 knows what everybody has for breakfast.
@@ -344,7 +346,7 @@ upstairs, nor in August a blanket.
 
 *Getting by. Tailors. A narrow house, a bit too tall for how wide it is.*
 
-**Araminta** (47) cuts the same coat for everybody, and only takes another cloth. **Ludovic** (50)
+**Araminta** (47) cuts the same coat for everybody, and only takes another cloth. **Ludovic** (41)
 has the news from people who are standing still with pins in them. **Celestine** (16) sews the
 riders' colours. She once put a wrong one in on purpose, to see who would say something. It was the
 horse.
@@ -369,12 +371,12 @@ happens to be paid for.
 *Gnomes. Comfortable. The bookmaker. A tall house in which everything happens below the height of a
 table.*
 
-They came from Gearhaven for two days, seventeen years ago. **Ozwin** (47) has never cheated. He
+They came from Gearhaven for two days, seventeen years ago. **Ozwin** (112) has never cheated. He
 says that he has never had to, and that it is the sorrow of his life. He stands on a crate that says
-THIS WAY UP. In the year that Bix won he paid out in full, and he hasn't got over it. **Tansy** (45)
-keeps the book. Pindle, who made the clock, is her brother, and when she wants to annoy her husband
-she tells him what time it is. Of the twins **Ib** (11) and **Ab** (11) one has a scar on the chin.
-They won't say which, and take bets on it.
+THIS WAY UP. In the year that Bix won he paid out in full, and he hasn't got over it. **Tansy**
+(110) keeps the book. Pindle, who made the clock, is her brother, and when she wants to annoy her
+husband she tells him what time it is. Of the twins **Ib** (11) and **Ab** (11) one has a scar on
+the chin. They won't say which, and take bets on it.
 
 *The house* was built by a man who had heard that oats were the future. The large red door is only
 paint. Under it is a small green one that opens.
@@ -387,11 +389,13 @@ Smoke, wheels and lime, a bit away from the straw roofs, as the town had asked.
 
 *Dwarves. Comfortable. The smithy. Half of it an open front, half a house from Underfrost.*
 
-They came to shoe one horse at one fair, and the queue behind it has never stopped. **Dagna** (71)
-shoes the front half of a horse standing up straight, and has a box for the back half. **Orm** (74)
-sharpens the sickles of the whole Row before the harvest, and gives those of the poorest the longest
-time. **Sigga** (29) has never seen Underfrost, and is asked about it every day. She has begun to
-make it up. In her version there are more stairs.
+They had gone from forge to forge for a hundred and fifty years. Then they came to shoe one horse at
+one fair, and the queue behind it has never stopped. **Dagna** (252) shoes the front half of a horse
+standing up straight, and has a box for the back half. **Orm** (248) sharpens the sickles of the
+whole Row before the harvest, and gives those of the poorest the longest time. **Sigga** (140) was
+born on the road. She has never seen Underfrost, and is asked about it every day. She has begun to
+make it up. In her version there are more stairs. Hob Maltby, who is courting her, has heard all of
+it, and asks what is at the bottom of them.
 
 *The house* has walls into which one could put another house. Under it is a deep room that isn't for
 anything. They felt better when there was something below them. Sigga wanted a room with a view,
@@ -402,11 +406,12 @@ upstairs. Her parents have been up once, and held on to the bed.
 *Comfortable. Wheels and carts. A workshop with a house sitting on top of it.*
 
 **Nathaniel** (44) rolls each new wheel down the lane by itself, and runs after it, laughing.
-**Imogen** (43) paints a small mouse on every cart, where the owner won't find it for a year.
-Lavinia Gildersleeve found hers after eleven months, and has told nobody. **Basil** (17) is building
-something with three wheels behind the shed, and Bix has been seen going in there. **Maisie** (10)
-can walk on a rolling wheel as far as the brook, and is waiting for somebody to be impressed who
-isn't her mother.
+**Imogen** (104) is a gnome. She came from Gearhaven for four small wheels, and went back only to
+fetch her brushes. She paints a mouse on every cart, at the height of her own eyes, where the owner
+won't find it for a year. Lavinia Gildersleeve found hers after eleven months, and has told nobody.
+**Basil** (17) is building something with three wheels behind the shed, and Bix has been seen going
+in there. **Maisie** (10), who is as tall as her mother by now, can walk on a rolling wheel as far
+as the brook, and is waiting for somebody to be impressed who isn't her mother.
 
 *The house* was a workshop with a bed in it. Imogen had said yes to him, and no to the bed. So he
 built a floor on top, of cart parts, and it springs. On the wall hang four good yellow wheels that
@@ -429,10 +434,10 @@ sick stable is a hearth, and on the stair a board that Beatrix knows not to step
 
 *Dwarves. Comfortable. Stone, brick and lime. The only straight house in the town.*
 
-**Balfrid** (92) has worked on the Hall for fifty years, and is the only one who knows where all its
-walls go. He was paid double to forget it, and told them that he would do his best. It was he who
-lost the measuring stick. He has known for forty-nine years where it is: in the wall. **Ingrid**
-(88) mixes the colours. She could say from any wall how long it is since there was something left
+**Balfrid** (310) has worked on the Hall for fifty years, and is the only one who knows where all
+its walls go. He was paid double to forget it, and told them that he would do his best. It was he
+who lost the measuring stick. He has known for forty-nine years where it is: in the wall. **Ingrid**
+(290) mixes the colours. She could say from any wall how long it is since there was something left
 over in that house.
 
 *The house* was built in four days, for a bet, and in the next four years properly. Everything in it
@@ -445,24 +450,25 @@ hiding behind it.*
 
 Since the Hall pays, the sums are about wheat. **Evander** (62) writes them himself. If a man has
 one field, and another man has all the fields round it, how long is it until he has none? It was in
-the exercise book for one day. Since then the sums have been about apples. **Adelaide** (59) teaches
-grown people to read in the evening, behind a closed shutter. There is nothing forbidden about it.
-They would rather that it wasn't known.
+the exercise book for one day. Since then the sums have been about apples. His husband **Alaric**
+(54) teaches grown people to read in the evening, behind a closed shutter. There is nothing
+forbidden about it. They would rather that it wasn't known.
 
 *The house* was to have two rooms, but there was no wood left over, so it was one. The schoolroom
-has more windows than were drawn. He had moved the pegs at night.
+has more windows than were drawn. Evander had moved the pegs at night.
 
 ### The Fidgewheels
 
 *Gnomes. Getting by. Clocks. A cottage that looks as if it had sunk in, and hasn't.*
 
 Before them a race was won by who people said had won it. It could take until Thursday, with a good
-deal of fighting, and people still say that it was nicer. **Pindle** (42) made the clock at the
+deal of fighting, and people still say that it was nicer. **Pindle** (104) made the clock at the
 Headland. He isn't angry about the bread. He knows to the second when it was done, and is waiting
-for somebody to ask. Nobody has paid for the clock yet. What they eat comes from **Ottilie** (40),
-who mends spits, pumps, locks and a wooden leg, and has never mentioned it. **Hobbin** (88), his
-father, makes a clock that runs backwards, in order to see what it was about. **Bix** (20) won the
-race when she was fourteen. She has the cup, and no horse.
+for somebody to ask. Nobody has paid for the clock yet. What they eat comes from **Ottilie** (108),
+who mends spits, pumps, locks and a wooden leg, and has never mentioned it. **Hobbin** (175), his
+father, made clocks in Gearhaven for a hundred and thirty years. Now he makes one that runs
+backwards, in order to see what it was about. **Bix** (48) won the race six years ago. At forty-two
+a gnome still looks as if somebody should have asked her mother. She has the cup, and no horse.
 
 *The house* was built in the gap between two carts, in fair week. When the carts drove off it stood
 there.
@@ -503,8 +509,10 @@ for the first time.
 
 Otherwise there are sheets in front of it. One can read the town on those lines like a letter.
 **Marjorie** (53) knew of two weddings and a bankruptcy before those concerned. She doesn't gossip.
-She hangs it out in a certain order. **Flora** (19) carries the basket to the Hall and back, and
-between the sheets there are slips for the bookmaker, from the best bedrooms.
+She hangs it out in a certain order. Her wife is Drusilla Maltby, of the alehouse. They married nine
+years ago, and each has kept her own house: Drusilla can't sleep where it drips, and Marjorie can't
+where somebody sings. **Flora** (19) carries the basket to the Hall and back, and between the sheets
+there are slips for the bookmaker, from the best bedrooms.
 
 *The house* was built round the copper, after a wet autumn. Marjorie sleeps in the drying loft, in a
 white wood.
@@ -514,9 +522,10 @@ white wood.
 *Getting by. Carters, to Hazelmouth and back. A cottage beside a shelter that is larger than
 itself.*
 
-They take wheat, and bring back slate, salt herring, and once a stuffed seal. **Gus** (37) talks
-without a stop, and the horses walk faster to hear less. **Rhea** (34) says nothing at all for
-miles. **Toddy** (7) was born between two towns. They each think that he is from the other.
+They take wheat, and bring back slate, salt herring, and once a stuffed seal. **Gus** (37), who is
+Augusta on the bill, talks without a stop, and the horses walk faster to hear less. Her wife
+**Rhea** (34) says nothing at all for miles. **Toddy** (7) was born between two towns, which each
+think that he is from the other.
 
 *The house* has one room and two doors, from an old drover who wanted to be able to leave at once.
 The carts had a roof three years before they had a bedroom.
@@ -554,10 +563,11 @@ in the Row.
 
 The beer is thinner than at the Nosebag, and one may sit longer over it. **Drusilla** (61) keeps a
 jar on the shelf. One puts something in when one has had a good day, and something is missing when
-somebody has had a bad one. She has never looked who. Her son **Hob** (35) has a plan for how
-everybody can win together. It needs forty people who can keep a secret. He has told forty-three.
-When the steward comes in, they all begin to talk about the weather. He has never stayed for a
-second glass, and they have never asked themselves whether he would have liked to.
+somebody has had a bad one. She has never looked who. On Sunday evening she shuts early, and goes
+down to the brook with a jug, to Marjorie Suddaby, her wife. Drusilla's son **Hob** (35) has a plan
+for how everybody can win together. It needs forty people who can keep a secret. He has told
+forty-three. When the steward comes in, they all begin to talk about the weather. He has never
+stayed for a second glass, and they have never asked themselves whether he would have liked to.
 
 *The house* was a window through which beer was sold. One wet harvest the reapers all came in, and
 they have never quite left. In the brewhouse, which was made from the first stand, one bench still
@@ -594,7 +604,7 @@ horses.*
 The horses are the Hall's, and they say: ours. **Angus** (55) takes his hat off for a well-ploughed
 field, and not for everybody who owns one. **Bethany** (52) sows by hand. She has walked as far as
 the city and back eleven times, she has worked out, and has never been to it. **Duncan** (25) can
-lift a foal, a gate or Lysander Threlfall over a fence, and blushes. **Lorna** (24) came from
+lift a foal, a gate or Lysander Threlfall over a fence, and blushes. **Lorna** (28) came from
 Lapwing Green for one harvest. In the evening, behind the barn, she is teaching Dumpling's daughter
 to trot. She isn't a plough horse if she has never ploughed. **Roy** (1) falls asleep only on a
 horse.
@@ -634,7 +644,7 @@ course with jumps as high as a hen. The hens don't see what it is for.
 door in it.*
 
 **Esmond** (39) twists rope while he talks, and when he is moved it comes out thicker. **Phoebe**
-(37) makes the straw horses that stand on the ridges. Each looks like whoever lives below.
+(45) makes the straw horses that stand on the ridges. Each looks like whoever lives below.
 **Bertie** (13) sneezes from June to November. **Cressida** (8) plaits everything, also the fringe
 of the steward's scarf, while he wore it. **Lally** (4) has been lost in the stack twice, and was
 asleep both times.
@@ -656,7 +666,7 @@ door hangs a key, and it is that of the gate in the wheat. **Reuben** (79) digs 
 slantwise, as the furrows ran. He and Ambrose Mallory of Reedby were boys together. He once asked
 the carrier how he was, and then talked about the fish. His son **Clement** (51) was fourteen when
 they moved, and carried the clock. He wound it on the way so that it wouldn't stop, and it hasn't.
-**Rowena** (50) isn't from here. She once asked what happened, and was given three different answers
+**Rowena** (44) isn't from here. She once asked what happened, and was given three different answers
 by three people who had been there. **Bess** (22) wants a field. She has said it aloud, at the
 Stubble, and it became so quiet that one heard the beer.
 
@@ -732,11 +742,13 @@ small doors. Before the big one grows mint, against the smell, and it has done w
 The last small farm. They sell everybody milk, and nobody the field. Every New Year a letter comes
 from the Hall, with a figure in it. **Ursula** (66) reads it aloud to the cows, and puts it in the
 box. There are thirty-eight. When people ask her why she was the one who kept hers, she says that it
-was luck, and looks as if she would rather have had none. Her brother **Bevis** (63) lays the hedge:
-eleven kinds of wood, and a nest in every metre. He asked her once whether they shouldn't. She
-didn't talk to him until the swallows left. Their father **Godfrey** went up to Puddle End one
-evening, thirty-eight years ago, and came back late. He never told anybody what he had been asked,
-or what he had answered. Nobody of the other farms visited after that. He died 27 years ago.
+was luck, and looks as if she would rather have had none. In the book of the farm their father wrote
+down the birth of a second daughter and, under it, nineteen years later, that it was a son, and is
+called Bevis. Her brother **Bevis** (63) lays the hedge: eleven kinds of wood, and a nest in every
+metre. He asked her once whether they shouldn't. She didn't talk to him until the swallows left.
+Their father **Godfrey** went up to Puddle End one evening, thirty-eight years ago, and came back
+late. He never told anybody what he had been asked, or what he had answered. Nobody of the other
+farms visited after that. He died 27 years ago.
 
 *The house* is the fifth of the nine farms. The beam over its hearth came from the same oak as the
 one in the middle of the Hall. At the back is a barn for the corn of six fields, built 39 years ago.
@@ -752,14 +764,15 @@ can't pay, with MUDGE, YELM, GLEED and DUNNOCK on them, and it isn't talked abou
 *Comfortable. Dead horses, and what comes of them. A handsome house with roses, and nobody near it.*
 
 Glue, hides, buttons, brushes: nobody has a day without something of theirs in it, and everybody is
-very polite to them, from two metres off. They have never cheated at anything, and nobody has noticed.
-**Caspar** (56) walks beside the cart with his hat off, and has the name of each horse in a book. It
-doesn't always say the same as the book of the fair. **Salome** (54) has lost her sense of smell,
-and has beautiful roses. She doesn't know why people look so surprised when they smell of roses.
-**Linus** (27) carves combs of horn, which are sold at the saddler's as being from Barleymoot. He is
-in love with somebody, and has washed.
+very polite to them, from two metres off. They have never cheated at anything, and nobody has
+noticed. **Caspar** (49) walks beside the cart with his hat off, and has the name of each horse in a
+book. It doesn't always say the same as the book of the fair. **Salome** (61) has lost her sense of
+smell, and has beautiful roses. She doesn't know why people look so surprised when they smell of
+roses. **Linus** (27) carves combs of horn, which are sold at the saddler's as being from
+Barleymoot. He is in love with Eugene Pennyfeather, and has washed.
 
-*The house* has a parlour with six chairs. Salome airs it every Saturday.
+*The house* has a parlour with six chairs. Salome airs it every Saturday. Eugene has sat on one of
+them, and she has told everybody which.
 
 ## Who depends on whom
 
@@ -786,6 +799,9 @@ Hall it looks the other way round.
 - **Bevis and Reuben** lay the hedge together every winter, and after that they stand at the gate
   for a bit.
 - **Marjorie and Percival.** When the back door has shut, she hears him laugh behind it.
+- **Drusilla and Marjorie.** On Sunday the one comes down to the brook with a jug, and on Wednesday
+  the other goes up to the Row with clean cloths for the tables. Who wants to know how it stands
+  between them looks whether the good cloth is on the line.
 - **Ozwin and Pindle** haven't shared a table for six years. Ozwin had lived off the doubt, and then
   there was a clock.
 - **The miller and the heir.** Lucian would like the mill moved, as it stands in his view. Roland

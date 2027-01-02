@@ -9,6 +9,7 @@ radius = 0.4
 height = 2.0
 
 [node name="Npc" type="CharacterBody3D"]
+collision_mask = 3
 floor_constant_speed = true
 floor_snap_length = 0.4
 script = ExtResource("1_npc")

@@ -103,6 +103,22 @@ const PIVOT_OVER_NECK := 0.45
 const KIT: Array[String] = ["brass_lantern"]
 ## How far the flame of the lantern is under the hand, about, in metres.
 const LANTERN_HANGS := 0.2
+## Who lets go of a ladder goes so fast away from it, in m/s, and who is moved so far in a step while they climb is put somewhere else.
+const LADDER_PUSH := 0.5
+const LADDER_MOVED := 0.05
+## How fast the camera comes round behind who gets on a ladder, a second, unless they turn it themselves.
+const LADDER_VIEW := 3.5
+## How near the camera comes on a ladder before the model is hidden: through the hole in a floor it is near for a moment.
+const LADDER_HIDES := 0.35
+## Where the camera looks at who goes through a floor on a ladder: it waits so far under that floor, is through it while they climb this middle share of the way
+## ([method _pass_the_floor]), and waits for them so far over it. Meanwhile it is so near. And how fast it takes that up, a second.
+const LADDER_CAMERA_UNDER := 0.5
+const LADDER_CAMERA_OVER := 0.4
+const LADDER_CAMERA_PASSES := 0.24
+const LADDER_CAMERA_NEAR := 0.12
+const LADDER_CAMERA_PACE := 14.0
+## So far behind them it has to be that floor that is in its way.
+const LADDER_CAMERA_BACK := 1.2
 ## Seconds between looks at whether it rains on the player.
 const LOOK_AT_RAIN := 0.25
 
@@ -177,6 +193,10 @@ var water: WaterLevel = null
 ## at the surface.
 var swimming := false
 var diving := false
+## Whether the player is on a [Ladder] ([method climb]).
+var climbing: bool:
+	get:
+		return _climb != null and _climb.is_on()
 ## False while something else has the controls (a conversation): the player
 ## stands still, ignores its actions and offers no interactable.
 var controls_enabled := true
@@ -216,6 +236,17 @@ var _watched: Node3D
 var _turns_to := Vector3.ZERO
 ## The step up to the NPC as a talk opens ([method step_up_to]), or null.
 var _talk_step: TalkStep
+## Their way to a ladder and on it, or null; what puts the body there; where they were at the last step, in the world; what is left of how far from their place on it they began, and
+## whether the camera still comes round.
+var _climb: PlayerClimbing
+var _ladder_hold: LadderHold
+var _climbed_to := Vector3.ZERO
+var _ladder_gap := Vector3.ZERO
+var _ladder_view := false
+## How much higher the camera's pivot is than it would be as they go through a floor, and how near the camera is then, from 0 to 1, now and at the step before.
+var _ladder_lift := 0.0
+var _ladder_near := 0.0
+var _ladder_near_before := 0.0
 var _body_size := 1.0
 ## 0 on foot to 1 in the water, and 0 treading water to 1 swimming: the model goes over as
 ## its clips do.
@@ -332,6 +363,7 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_bring_camera_round(delta)
 	_place_camera(delta)
 	if _face_life == null:
 		return
@@ -347,16 +379,24 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	var here := water.at(global_position) if water != null else null
 	_start_or_stop_swimming(here)
-	var direction := _swim(here, input, delta) if swimming else _walk(here, input, delta)
+	_look_after_ladder()
+	var direction: Vector3
+	if swimming:
+		direction = _swim(here, input, delta)
+	elif _climb != null and _climb.phase != PlayerClimbing.COMES:
+		direction = _go_on_ladder(input, delta)
+	else:
+		direction = _walk(here, input, delta)
 	_jump_requested = false
 
 	if Vector2(direction.x, direction.z).length_squared() > 0.01:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y,
 				PlayerMovement.yaw_facing(direction), 1.0 - exp(-turn_speed * delta))
-	elif _turns_to != Vector3.ZERO and not controls_enabled:
+	elif _turns_to != Vector3.ZERO and not controls_enabled and _climb == null:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y,
 				PlayerMovement.yaw_facing(_turns_to), 1.0 - exp(-turn_speed * TALK_TURN * delta))
 	_update_animation(here)
+	_pass_the_floor(delta)
 	_fit_camera_arm()
 	if water != null:
 		here = water.at(global_position)
@@ -368,7 +408,7 @@ func _physics_process(delta: float) -> void:
 	_light_lantern(here)
 	_update_interactable()
 	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
-			else _drawn_reach >= hide_model_within
+			else _drawn_reach >= (LADDER_HIDES if climbing else hide_model_within)
 	_look()
 
 
@@ -392,10 +432,13 @@ func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 			change = TalkStep.START
 		if _talk_step.is_over:
 			_talk_step = null
+	if _climb != null:
+		wanted = _climb.come(global_position, body_walk_speed(), delta)
+		direction = wanted.normalized()
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(wanted.x, wanted.z), change * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.y
-	if on_floor and _jump_requested:
+	if on_floor and _jump_requested and _climb == null:
 		velocity.y = jump_velocity
 	elif not on_floor:
 		velocity.y -= _gravity * delta
@@ -404,6 +447,120 @@ func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 		_step_up(delta, wanted)
 	move_and_slide()
 	return direction
+
+
+## Gets on [param ladder], at its foot or [param at_top]: they step to it by themselves, turn round when that is needed, and take hold.
+func climb(ladder: Ladder, at_top: bool) -> void:
+	if swimming or _climb != null or not is_on_floor() or _ladder_hold == null:
+		return
+	_climb = PlayerClimbing.new(ladder, PlayerClimbing.Body.of(_skeleton), at_top, body_speed_scale())
+	_talk_step = null
+	_update_interactable()
+
+
+## They leave the ladder where they are. With [param falls] they push themselves off and fall; otherwise they stand, or something else has put them where they are.
+func leave_ladder(falls := false) -> void:
+	if _climb == null:
+		return
+	var was_on := climbing
+	var ladder_ahead := _climb.get_facing() if _climb.is_sound() else get_facing()
+	_climb = null
+	if not was_on:
+		return
+	_ladder_hold.let_go(not falls)
+	_put_weapon_away()
+	velocity = -ladder_ahead * LADDER_PUSH if falls else Vector3.DOWN * 0.1
+	if falls:
+		# It tells whether they are on a floor, which nobody asked as they climbed.
+		move_and_slide()
+
+
+## Ends the climbing when it is over: they gave it up, somebody has put them elsewhere or taken the ladder away, or they swim.
+func _look_after_ladder() -> void:
+	if _climb == null:
+		return
+	if not _climb.is_sound() or swimming:
+		leave_ladder(true)
+	elif _climb.phase == PlayerClimbing.OVER or (_climb.phase == PlayerClimbing.COMES and not controls_enabled):
+		leave_ladder()
+	elif climbing and global_position.distance_to(_climbed_to) > LADDER_MOVED:
+		leave_ladder()
+
+
+## One step of turning to the ladder, or on it: no physics hold them there, but what [PlayerClimbing] says. Forward is up, whichever way they look. Returns nothing, for
+## they keep their face to it.
+func _go_on_ladder(input: Vector2, delta: float) -> Vector3:
+	var facing := PlayerMovement.yaw_facing(_climb.get_facing())
+	_visual.rotation.y = rotate_toward(_visual.rotation.y, facing, PlayerClimbing.TURN * delta)
+	if _climb.phase == PlayerClimbing.TURNS:
+		velocity = Vector3.DOWN * 0.1
+		move_and_slide()
+		if absf(angle_difference(_visual.rotation.y, facing)) > PlayerClimbing.FACES:
+			_ladder_view = _ladder_view or _climb.lasted == 0.0
+			_climb.lasted += delta
+			return Vector3.ZERO
+		_take_hold()
+	if controls_enabled and _jump_requested and _climb.can_let_go():
+		leave_ladder(true)
+		return Vector3.ZERO
+	_climb.climb(0 if absf(input.y) < 0.3 else int(signf(-input.y)), controls_enabled and Input.is_action_pressed(&"sprint"), delta)
+	_ladder_gap *= exp(-PlayerClimbing.SETTLES * delta)
+	global_position = _climb.ladder.to_global(_climb.place(_climb.way)) + _ladder_gap
+	_climbed_to = global_position
+	velocity = Vector3.ZERO
+	if _climb.phase == PlayerClimbing.OVER:
+		_climb.phase = PlayerClimbing.CLIMBS
+		leave_ladder()
+		move_and_slide()
+	return Vector3.ZERO
+
+
+## Brings the camera behind who gets on a ladder, for in a hole there is no room elsewhere.
+func _bring_camera_round(delta: float) -> void:
+	if not _ladder_view:
+		return
+	if _climb == null or not _climb.is_sound():
+		_ladder_view = false
+		return
+	var behind := PlayerMovement.yaw_facing(_climb.get_facing()) + PI
+	camera_yaw = wrapf(lerp_angle(camera_yaw, behind, 1.0 - exp(-LADDER_VIEW * delta)), -PI, PI)
+	_ladder_view = absf(angle_difference(camera_yaw, behind)) > 0.02
+	_apply_camera_rotation()
+
+
+## Has the camera pass the floor that they climb through. In the hole there is no room behind them, so there it is where their eyes are, and if it only went along with them
+## that would take a small body seconds. So it waits under the floor, comes near, is through it quickly, and waits above. All of it follows from how high they are, and so it
+## is the same on the way down.
+func _pass_the_floor(delta: float) -> void:
+	var lift := 0.0
+	_ladder_near_before = _ladder_near
+	_ladder_near = 0.0
+	if climbing:
+		var ladder := _climb.ladder
+		var top := ladder.to_global(Vector3(0.0, ladder.height, -ladder.lean))
+		var behind := top - _climb.get_facing() * PlayerClimbing.AWAY + Vector3(sin(camera_yaw), 0.0, cos(camera_yaw)) * LADDER_CAMERA_BACK
+		var query := PhysicsRayQueryParameters3D.create(behind + Vector3.DOWN, behind, _spring_arm.collision_mask, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var lowest: float = hit.position.y - LADDER_CAMERA_UNDER
+			var highest := top.y + LADDER_CAMERA_OVER
+			var eyes := global_position.y + _pivot_height
+			var part := clampf((eyes - lowest) / (highest - lowest), 0.0, 1.0)
+			var from := 0.5 - LADDER_CAMERA_PASSES * 0.5
+			lift = lerpf(lowest, highest, smoothstep(from, 1.0 - from, part)) - clampf(eyes, lowest, highest)
+			_ladder_near = smoothstep(0.1, from, part) * (1.0 - smoothstep(1.0 - from, 0.9, part))
+	_ladder_lift = lerpf(_ladder_lift, lift, 1.0 - exp(-LADDER_CAMERA_PACE * delta))
+	if not climbing and absf(_ladder_lift) < 0.001:
+		_ladder_lift = 0.0
+	_camera_pivot.position.y = _pivot_height + _ladder_lift
+
+
+func _take_hold() -> void:
+	_climb.phase = PlayerClimbing.CLIMBS
+	_ladder_view = _ladder_view or _climb.lasted == 0.0
+	_ladder_gap = global_position - _climb.ladder.to_global(_climb.place(_climb.way))
+	_ladder_hold.hold(_climb)
+	_put_weapon_away()
 
 
 ## One step of swimming in [param here], which carries the player along. At the surface they
@@ -477,9 +634,14 @@ func _has_footing() -> bool:
 	return test_move(global_transform, Vector3.DOWN * 0.1, hit) and hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle
 
 
-## Puts the player on their feet at once, with the camera as it is on land. For whoever moves
+## Puts the player on their feet at once, off a ladder too, with the camera as it is on land. For whoever moves
 ## them somewhere else: in water they swim again at the next step.
 func leave_water() -> void:
+	leave_ladder()
+	_ladder_view = false
+	_ladder_lift = 0.0
+	_ladder_near = 0.0
+	_ladder_near_before = 0.0
 	_set_swimming(false)
 	_afloat = 0.0
 	_stroke = 0.0
@@ -564,8 +726,8 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 		var back := lerpf(here.surface - at.y, PlayerSwimming.STROKE_LIFT * _body_size,
 				smoothstep(0.0, 1.0, under / (PlayerSwimming.UNDER_AT * _body_size)))
 		height = lerpf(height, back + SWIM_PIVOT, smoothstep(0.0, 1.0, _afloat))
-	_camera_pivot.position.y = height
-	height += at.y
+	_camera_pivot.position.y = height + _ladder_lift
+	height += at.y + _ladder_lift
 
 	var there := water.at(_eye_at(_camera_pivot.global_position, _camera_pivot.basis, _spring_arm.get_hit_length()))
 	var surface := there.surface if there != null else -INF
@@ -625,8 +787,11 @@ func _place_camera(delta: float) -> void:
 	# In flight (the walk on the continent) there are no steps, and nothing holds the camera.
 	var walks := is_physics_processing()
 	var now := _camera_step()
+	var near := 0.0
 	if walks:
-		now = _step_before.lerp(_step, Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() else 1.0)
+		var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() else 1.0
+		now = _step_before.lerp(_step, part)
+		near = lerpf(_ladder_near_before, _ladder_near, part)
 	var pivot := get_drawn_place() + Vector3.UP * now.x
 	var angles := _camera_angles(now.z)
 	var turned := Basis.from_euler(angles)
@@ -635,6 +800,8 @@ func _place_camera(delta: float) -> void:
 	var held := now.y - _free_reach(pivot + Vector3.UP * lift, turned, now.y)
 	_held_back = maxf(held, lerpf(_held_back, held, 1.0 - exp(-CAMERA_GOES_BACK * delta))) if delta > 0.0 else held
 	var reach := maxf(now.y - _held_back, 0.0)
+	if near > 0.0:
+		reach = minf(reach, lerpf(now.y, LADDER_CAMERA_NEAR, near))
 	_drawn_reach = reach
 	if water != null and walks:
 		lift = _lift_over(water.at(_eye_at(pivot, turned, reach)), pivot.y, angles.x, reach, now.w, delta)
@@ -768,6 +935,7 @@ func set_controls_enabled(enabled: bool) -> void:
 
 ## Turns the camera by a mouse motion of [param relative] pixels.
 func rotate_camera(relative: Vector2) -> void:
+	_ladder_view = false
 	camera_yaw = wrapf(camera_yaw - relative.x * mouse_sensitivity, -PI, PI)
 	camera_pitch = clampf(camera_pitch - relative.y * mouse_sensitivity,
 			deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
@@ -821,8 +989,10 @@ func look_toward(direction: Vector3) -> void:
 
 ## Where the player is and looks, for a save (SaveSystem).
 func save_state() -> Dictionary:
+	# Who is on a ladder is found at its nearer end, standing.
+	var at := _climb.get_nearer_end() if climbing and _climb.is_sound() else global_position
 	var state := {
-		"position": [global_position.x, global_position.y, global_position.z],
+		"position": [at.x, at.y, at.z],
 		"facing": _visual.rotation.y,
 		"camera_yaw": camera_yaw,
 		"camera_pitch": camera_pitch,
@@ -890,6 +1060,7 @@ func get_model() -> Node3D:
 ## (CharacterAppearance.bake), takes the model's place and goes on with the
 ## animation. Returns false (and keeps the model) if it could not be baked.
 func set_appearance(looks: CharacterAppearance) -> bool:
+	leave_ladder(true)
 	var old := get_model()
 	var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
 	model.name = "Shaped"
@@ -1016,8 +1187,11 @@ func watch(who: Node3D) -> void:
 	_watched = who
 
 
-## Uses the current interactable, if there is one. Returns whether it did.
+## Uses the current interactable, if there is one. On a ladder they let go. Returns whether they did something.
 func interact() -> bool:
+	if climbing and _climb.can_let_go():
+		leave_ladder(true)
+		return true
 	if current_interactable == null:
 		return false
 	current_interactable.interact(self)
@@ -1083,30 +1257,31 @@ func _show_gear() -> void:
 	_put_weapon_away()
 
 
-## The lantern burns while the player has it on and it is out of the water. A swimmer has no hand for it.
+## The lantern burns while the player has it on and it is out of the water. A swimmer has no hand for it, nor has who climbs.
 func _light_lantern(here: WaterLevel.Water) -> void:
 	var lantern := CharacterGear.lantern_of(get_model())
 	if lantern != null:
-		lantern.burning = lantern_lit and not swimming and (here == null or lantern.global_position.y - LANTERN_HANGS > here.surface)
+		lantern.burning = lantern_lit and not swimming and not climbing and (here == null or lantern.global_position.y - LANTERN_HANGS > here.surface)
 
 
 ## A swimmer has no weapon in the hand, which would be in the way of every stroke, and no
-## ground to keep the toes out of.
+## ground to keep the toes out of. Nor has who is on a ladder.
 func _put_weapon_away() -> void:
 	var model := get_model() if _visual != null and _visual.get_child_count() > 0 else null
 	if model == null:
 		return
-	CharacterGear.put_weapon_away(model, swimming)
-	CharacterGear.put_weapon_away(model, swimming, "off_hand")
+	var is_away := swimming or climbing
+	CharacterGear.put_weapon_away(model, is_away)
+	CharacterGear.put_weapon_away(model, is_away, "off_hand")
 	var toes := model.find_children(ToeGround.NODE, "ToeGround", true, false)
 	if not toes.is_empty():
-		(toes[0] as ToeGround).active = not swimming
+		(toes[0] as ToeGround).active = not is_away
 
 
 func _look() -> void:
 	if _gaze == null:
 		return
-	if is_instance_valid(_watched) and _watched.is_inside_tree() and not swimming:
+	if is_instance_valid(_watched) and _watched.is_inside_tree() and not swimming and not climbing:
 		_gaze.look_at_point(_watched.eye_position())
 	else:
 		_gaze.let_go()
@@ -1117,6 +1292,8 @@ func _measure_body() -> void:
 	_skeleton = Gaze.skeleton_of(model)
 	_gaze = Gaze.of(model)
 	FootGround.put_on(model, self)
+	# After it, for on a ladder it is this that has the feet.
+	_ladder_hold = LadderHold.put_on(model)
 	var moving_face := CharacterFace.of(model)
 	_face_life = FaceLife.new(moving_face, hash("player")) if moving_face != null else null
 	if _skeleton == null:
@@ -1258,6 +1435,8 @@ func _update_animation(here: WaterLevel.Water) -> void:
 			_animation_player.speed_scale = clampf(through / (stroke_speed * body_speed_scale()), 0.6, 1.8) if swims else 1.0
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
+	if _climb != null and _climb.phase == PlayerClimbing.TURNS:
+		speed = walk_speed * body_speed_scale() * 0.5  # They step round.
 	var body_scale := body_speed_scale()
 	var animation := PlayerMovement.animation_for_speed(speed, walk_speed * body_scale, sprint_speed * body_scale)
 	_play(animation, AFLOAT_SEC if _afloat > 0.0 else 0.2)
@@ -1295,7 +1474,7 @@ func _play(animation: StringName, blend := 0.2) -> void:
 
 func _update_interactable() -> void:
 	var nearest: Interactable = null
-	if controls_enabled and is_inside_tree():
+	if controls_enabled and is_inside_tree() and _climb == null:
 		var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
 		nearest = Interactable.pick(global_position, get_facing(), candidates,
 				interact_range, deg_to_rad(interact_max_angle_deg))

@@ -91,7 +91,7 @@ func step(delta: float) -> Array[Fall]:
 	if not is_instance_valid(_skeleton) or not _skeleton.is_inside_tree():
 		_find_feet()
 	# Flying (the walk on the continent), and in the water.
-	var walks: bool = character.is_physics_processing() and not character.get(&"swimming") == true
+	var walks: bool = character.is_physics_processing() and character.get(&"swimming") != true and character.get(&"climbing") != true
 	_in_air = 0.0 if character.is_on_floor() and walks else _in_air + delta
 	if _in_air > 0.0:
 		_hardest = maxf(_hardest, _in_air)

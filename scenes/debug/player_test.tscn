@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/workbench.glb" id="3_bench"]
 [ext_resource type="Script" path="res://scripts/debug/log_interactable.gd" id="4_log"]
+[ext_resource type="Script" path="res://scripts/interaction/ladder.gd" id="5_ladder"]
+[ext_resource type="Script" path="res://scripts/debug/player_test.gd" id="6_test"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.45, 0.6, 0.3, 1)
@@ -79,7 +81,113 @@ size = Vector3(3, 1, 3)
 [sub_resource type="BoxShape3D" id="BoxShape3D_bench"]
 size = Vector3(1.3, 1.15, 1.2)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Front"]
+size = Vector3(6, 0.25, 3.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Front"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(6, 0.25, 3.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Back"]
+size = Vector3(6, 0.25, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Back"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(6, 0.25, 2.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Left"]
+size = Vector3(2.55, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Left"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(2.55, 0.25, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Right"]
+size = Vector3(2.55, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Right"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(2.55, 0.25, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Post1"]
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Post1"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Post2"]
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Post2"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Post3"]
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Post3"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Loft_Post4"]
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Loft_Post4"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.3, 3.05, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Front"]
+size = Vector3(4, 0.15, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Front"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(4, 0.15, 2.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Left"]
+size = Vector3(1.65, 0.15, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Left"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(1.65, 0.15, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Right"]
+size = Vector3(1.65, 0.15, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Right"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(1.65, 0.15, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Post1"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Post1"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Post2"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Post2"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Post3"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Post3"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LowLoft_Post4"]
+size = Vector3(0.2, 1.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_LowLoft_Post4"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(0.2, 1.5, 0.2)
+
 [node name="PlayerTest" type="Node3D"]
+script = ExtResource("6_test")
 
 [node name="WorldEnvironment" parent="." instance=ExtResource("1_env")]
 
@@ -165,6 +273,163 @@ shape = SubResource("BoxShape3D_StepPlatform")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Level/StepPlatform"]
 mesh = SubResource("BoxMesh_StepPlatform")
+
+[node name="Loft" type="Node3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -6)
+
+[node name="Front" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.175, -2.25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Front"]
+shape = SubResource("BoxShape3D_Loft_Front")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Front"]
+mesh = SubResource("BoxMesh_Loft_Front")
+
+[node name="Back" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.175, 1.75)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Back"]
+shape = SubResource("BoxShape3D_Loft_Back")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Back"]
+mesh = SubResource("BoxMesh_Loft_Back")
+
+[node name="Left" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.725, 3.175, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Left"]
+shape = SubResource("BoxShape3D_Loft_Left")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Left"]
+mesh = SubResource("BoxMesh_Loft_Left")
+
+[node name="Right" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.725, 3.175, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Right"]
+shape = SubResource("BoxShape3D_Loft_Right")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Right"]
+mesh = SubResource("BoxMesh_Loft_Right")
+
+[node name="Post1" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 1.525, -3.85)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Post1"]
+shape = SubResource("BoxShape3D_Loft_Post1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Post1"]
+mesh = SubResource("BoxMesh_Loft_Post1")
+
+[node name="Post2" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 1.525, -3.85)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Post2"]
+shape = SubResource("BoxShape3D_Loft_Post2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Post2"]
+mesh = SubResource("BoxMesh_Loft_Post2")
+
+[node name="Post3" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 1.525, 2.85)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Post3"]
+shape = SubResource("BoxShape3D_Loft_Post3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Post3"]
+mesh = SubResource("BoxMesh_Loft_Post3")
+
+[node name="Post4" type="StaticBody3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 1.525, 2.85)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Loft/Post4"]
+shape = SubResource("BoxShape3D_Loft_Post4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Loft/Post4"]
+mesh = SubResource("BoxMesh_Loft_Post4")
+
+[node name="Ladder" type="Node3D" parent="Level/Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.06)
+script = ExtResource("5_ladder")
+height = 3.3
+
+[node name="LowLoft" type="Node3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -6)
+
+[node name="Front" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.575, -1.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Front"]
+shape = SubResource("BoxShape3D_LowLoft_Front")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Front"]
+mesh = SubResource("BoxMesh_LowLoft_Front")
+
+[node name="Left" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.175, 1.575, 0.25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Left"]
+shape = SubResource("BoxShape3D_LowLoft_Left")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Left"]
+mesh = SubResource("BoxMesh_LowLoft_Left")
+
+[node name="Right" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.175, 1.575, 0.25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Right"]
+shape = SubResource("BoxShape3D_LowLoft_Right")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Right"]
+mesh = SubResource("BoxMesh_LowLoft_Right")
+
+[node name="Post1" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.75, -2.65)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Post1"]
+shape = SubResource("BoxShape3D_LowLoft_Post1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Post1"]
+mesh = SubResource("BoxMesh_LowLoft_Post1")
+
+[node name="Post2" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.75, -2.65)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Post2"]
+shape = SubResource("BoxShape3D_LowLoft_Post2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Post2"]
+mesh = SubResource("BoxMesh_LowLoft_Post2")
+
+[node name="Post3" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.75, 0.65)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Post3"]
+shape = SubResource("BoxShape3D_LowLoft_Post3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Post3"]
+mesh = SubResource("BoxMesh_LowLoft_Post3")
+
+[node name="Post4" type="StaticBody3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.75, 0.65)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/LowLoft/Post4"]
+shape = SubResource("BoxShape3D_LowLoft_Post4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/LowLoft/Post4"]
+mesh = SubResource("BoxMesh_LowLoft_Post4")
+
+[node name="Ladder" type="Node3D" parent="Level/LowLoft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.05)
+script = ExtResource("5_ladder")
+height = 1.65
+lean = 0.25
+width = 0.42
+gap = 0.17
+above = 0.5
+thick = 0.027
+variant = 2
 
 [node name="Workbench" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)

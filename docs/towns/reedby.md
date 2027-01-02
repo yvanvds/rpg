@@ -125,11 +125,13 @@ why only the ducks' peg is in.
 *Gnomes. Getting by. The walking boat, and everybody's kettles. A house within a house, on the shore.*
 
 They came from Cogwater for three years, six years ago. Everybody asks them, kindly, when it will be
-finished. The answer is spring. **Wilhelmina** (58) is certain of the legs. At night, when nobody
-sees her, she goes and pushes at the hull, to feel whether it leans. Her husband **Thaddeus** (61)
-keeps the boiler warm, since it took him eleven weeks to light it, and bakes on it. Their daughter
-**Juniper** (24) keeps the list. She has found a third sum, by which it could work. It would mean that
-both were wrong, so she is waiting for a good moment. Wilhelmina's father **Erasmus** (83) has the
+finished. The answer is spring. A gnome gets to two hundred, and doesn't call that late.
+
+**Wilhelmina** (112) is certain of the legs. At night, when nobody sees her, she goes and pushes at
+the hull, to feel whether it leans. Her husband **Thaddeus** (108) keeps the boiler warm, since it
+took him eleven weeks to light it, and bakes on it. Their daughter **Juniper** (60), who is young for
+a gnome, keeps the list. She has found a third sum, by which it could work. It would mean that both
+were wrong, so she is waiting for a good moment. Wilhelmina's father **Erasmus** (165) has the
 captain's cabin in his care. It has been ready for years. He sleeps in it after lunch, as a test.
 
 *The house* was built by a fisher who dried his nets indoors, so it was one room up to the ridge.
@@ -139,11 +141,15 @@ can. The upper half of the large one opens like a cupboard. Then one sees two fl
 doll's house, and Wilhelmina stands on the upper one, eye to eye with whoever wants something. The
 boat shed at the side has kept its height. It is the drawing office, with one chair for tall people.
 
+In the evening it is Sim Dace who sits in that chair, to hear what is new on the list. Juniper sits on
+the drawing table, and then their eyes are level. Her father knocks before he brings the biscuits.
+Sim has told her everything except what he has bet, and she him everything except the third sum.
+
 ### Bodkin Plum
 
 *A gnome. Poor. Small work in brass, and a line out of the window. A crate on a brass leg.*
 
-**Bodkin** (45) made the knees of the Punctual, and left on the day of the smokehouse. It was said
+**Bodkin** (110) made the knees of the Punctual, and left on the day of the smokehouse. It was said
 that it was the knee. It wasn't the knee. There was no money left to pay him, so he took what he was
 owed: leg six. On Saturdays, when it is dark, he goes and oils the other five.
 
@@ -171,7 +177,7 @@ stood empty. She gave the gnomes the key, and hasn't thought of a rent.
 
 *Getting by. Smoked fish. A brown cottage, and a smokehouse with a round window in its roof.*
 
-None of the three can smell anything at all. **Dorcas** (55) knows by the colour when it is done, and
+None of the three can smell anything at all. **Dorcas** (63) knows by the colour when it is done, and
 by the neighbours when it burns. **Amos** (57) was in the smokehouse when the foot came down, on his
 left and on his right, he says, and he is still thinking about that. The gnomes come every Friday to
 say sorry, with biscuits. It takes three hours by now. **Jabez** (26) loads the donkeys at midnight,
@@ -187,13 +193,13 @@ captain's cabin. Behind the glass one sees fish.
 
 *Comfortable. Perch, with three boats. The largest house on piles.*
 
-**Luke** (47) is broad, red and certain. **Judith** (45), a Sallow by birth, sells the catch across a
+**Luke** (43) is broad, red and certain. **Judith** (45), a Sallow by birth, sells the catch across a
 table without a word, and gets what she had in mind. **Sim** (21) has bet a boat that the Punctual
-will walk before he marries, and hasn't told the girl. **Hannah** (17) steers the third boat and has
-never lost a net. **Micah** (12) said pike on the water on four days in a row, to be home for the
-pies. **Bet** (9) has the best nose of Reedby. She sits at the brook, and when it smells of mead from
-Honeywell she waves her father's red shirt: then the perch swim in circles, and one can take them out
-with a hat.
+will walk before he marries. It is Juniper Tumblewick whom he wants to marry, and he hasn't told her
+about the bet. **Hannah** (17) steers the third boat and has never lost a net. **Micah** (12) said
+pike on the water on four days in a row, to be home for the pies. **Bet** (9) has the best nose of
+Reedby. She sits at the brook, and when it smells of mead from Honeywell she waves her father's red
+shirt: then the perch swim in circles, and one can take them out with a hat.
 
 *The house* grew from one room, built by a man who was thrown out of Goldthorpe for his opinions and
 wanted a place where nobody could stand next to him. The new landing stage has twelve steps, of which
@@ -204,7 +210,7 @@ three are dry. Luke counted in the dry summer how many it would have taken.
 *Getting by. One boat, two nets. A narrow cottage on thin legs, which moves a little in a storm.*
 
 The family of Jem, who lives at Honeywell and gets sick in a boat. He was sick in this house too, when
-the wind stood on it. **Abel** (51) tells everybody that his son works on the brook. **Nessa** (48)
+the wind stood on it. **Abel** (51) tells everybody that his son works on the brook. **Nessa** (56)
 rows better than he does, and lets him think that it is the current. She knits for the grandchild that
 comes in winter, with net knots, since she knows no others. The cradle is there already. Abel once
 made it for Jem in the shape of a boat, so that he would get used to it. **Davy** (20) is good in a
@@ -221,9 +227,11 @@ Abel's mother **Keturah** (76) sits by the hatch in the floor with a line round 
 In most springs the lake comes in for a week, a hand deep, and one is served all the same: that is
 what the high benches are for. **Mabel** (53) keeps the beer, the peace and the book of wagers, and
 never bets. The largest pot is for the day on which the Punctual walks. It is by now more than was in
-the chest. **Cuthbert** (55) has believed everything that he was told over that counter for thirty
-years, and has had a wonderful life. **Barty** (18) has worked out the chances of every wager, and
-shows them to nobody, because his mother asked him to.
+the chest. Her husband **Cuthbert** (76) has believed everything that he was told over that counter
+for fifty years, and has had a wonderful life. Thirty-three years ago she came in for a bowl of soup,
+and told him what was wrong with it. He believed that too, and she has had the kitchen since the
+wedding. **Barty** (18) has worked out the chances of every wager, and shows them to nobody, because
+his mother asked him to.
 
 *The house*: under the roof hang hammocks for eight. In a storm nobody can sail home, and in a calm
 hardly anybody wants to.
@@ -297,9 +305,10 @@ shore after the roll, and says how it went. **June** (1) rises when put in a war
 
 *Getting by. Mats, also those inside every wall of the town. A long low cottage that seems to breathe.*
 
-**Tace** (64) and **Unity** (62) are sisters, who talk both at once, the whole day, about different
-things, and answer each other. Tace is an old word for being silent. Their mother had two wishes, and
-got neither.
+**Tace** (64) and **Unity** (70) talk both at once, the whole day, about different things, and answer
+each other. Tace was born here. Unity came to the gate with a cart of rushes, 45 years ago, and they
+were married before either had finished what she was saying. Tace is an old word for being silent. So
+each of their mothers had a wish, and neither got it.
 
 *The house* has no walls inside, only mats, which they hang differently whenever they feel like it. One
 doesn't know where one will find the bed.
@@ -311,7 +320,7 @@ doesn't know where one will find the bed.
 **Eli** (33) came from Eelstow two years ago, after **Ruth** died. He sailed until there was no more
 river, and turned the barge over, so that he couldn't change his mind. Forty people came to help,
 without being asked. He is only here until spring, he says, and has planted an apple tree. **Minnow**
-(4) is at the Withers sisters' by day. She calls the ceiling the floor, and asks in the evening which
+(4) is at Tace and Unity's by day. She calls the ceiling the floor, and asks in the evening which
 way it was going.
 
 ## By the reed, and behind
@@ -337,9 +346,13 @@ her husband **Ralph** were that the reed was good this year. It was.
 
 A thatcher sits for days beside a smoke hole, and hears everything. **Silas** (46) tells it all, but
 changes the town. He has known for a year that Jem Sallow works at a honey press. When Abel asks, he
-says that the boy has his hands wet all day. **Blanche** (45) ties the bundles and the bargains.
-**Una** (20) is better than he is. She puts a bird of straw on each ridge that she did herself, and he
-has counted eleven on roofs that he thought were his.
+says that the boy has his hands wet all day. His husband **Osbert** (49) ties the bundles and the
+bargains, and each autumn he puts the bucket under the leak a little closer to Silas's chair.
+
+Twenty-one years ago Silas's sister was to have a child and wanted to go to sea, and the two of them
+wanted a child and to stay on land, so that was soon settled. **Una** (20) gets a feather from each
+harbour where her aunt's ship has been. She is a better thatcher than Silas is. She puts a bird of
+straw on each ridge that she did herself, and he has counted eleven on roofs that he thought were his.
 
 *The house* has eleven kinds of ridge and nine kinds of edge, on the side of the road. Customers
 point. The other side leaks.
@@ -350,7 +363,7 @@ point. The other side leaks.
 
 In the dry summer **Septimus** (54) put up the price of salt. It was sound business, and since then
 everybody pays him and nobody greets him. He gave more for the walking boat than anybody, and his name
-is on a brass plate, larger than that of the boat. **Honoria** (50) says good morning first, and
+is on a brass plate, larger than that of the boat. **Honoria** (56) says good morning first, and
 counts: of ten, four answer. Last year it was three. She sets the table for twelve, and puts eight
 clean plates back. **Leonora** (21) cuts reed on the ice each winter with her hair under a cap, beside
 Noll Rushworth. The whole town knows. Her father has remarked that they have a good new lad.

@@ -229,6 +229,10 @@ TOOLS = {
         "tests": ["test_plots.gd"],
         "paths": ["tools/plots/*.gd", "tools/houses/*.gd", "scripts/world/plot.gd", "scripts/world/plot_gate.gd", "scripts/world/bees.gd", "scripts/world/sun_hive.gd", "scripts/world/hive_guest.gd", "scripts/world/walking_leg.gd", "scripts/world/mill_sails.gd", "scripts/world/clock_hands.gd", "scripts/world/lap_clock.gd", "scripts/world/lap_run.gd", "scenes/world/steam_burst.gdshader", "scripts/world/hand_words.gd", "scenes/world/hand_words.gdshader", "scripts/world/cut_words.gd", "scripts/world/town_records.gd", "scripts/world/house_door.gd", "scripts/world/sign_tree.gd"],
     },
+    "town_families": {
+        "tests": ["test_town_families.gd"],
+        "paths": ["tools/town_families.py"],
+    },
     "gpu_time": {
         "tests": ["test_gpu_time.gd"],
         "paths": ["tools/gpu_time.gd"],
@@ -315,6 +319,7 @@ WITHOUT_TESTS = [
     "tools/generate_wonder_textures.py",
     "tools/generate_wonders.gd",
     "tools/render_cave_look.gd",
+    "tools/render_climb_look_test.gd",
     "tools/render_dryads.gd",
     "tools/render_face_look_test.gd",
     "tools/render_forest.gd",
@@ -414,6 +419,8 @@ SECONDS = {
     "tests/test_loose_ground.gd": 11,
     "tests/test_npc_bodies_village.gd": 11,
     "tests/test_penance_village.gd": 5,
+    "tests/test_player_climbing.gd": 26,
+    "tests/test_player_climbing_stops.gd": 12,
     "tests/test_player_controller.gd": 34,
     "tests/test_player_steps.gd": 7,
     "tests/test_player_swimming.gd": 44,

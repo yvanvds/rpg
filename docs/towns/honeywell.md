@@ -43,7 +43,7 @@ what honey costs. Nobody says so aloud, but everybody has tasted it, and it isn'
 *Well off. Dark mead of heather honey, and the mead house. A farmhouse with a purple door.*
 
 The first family of Honeywell, and it doesn't say so more than once an evening. **Aldous** (58)
-makes the mead and is praised for it. **Gwenna** (55) sells it, keeps the house standing, and isn't.
+makes the mead and is praised for it. **Gwenna** (61) sells it, keeps the house standing, and isn't.
 She closes at nine, by turning the chairs over, also those in use. Their son **Corin** (29) has a
 barrel of beet syrup hidden, to try something. His wife **Tibby** (27) is a Brindle, and waves at
 her aunt next door when nobody looks. Their children: **Wat** (6), who tells the bees things that
@@ -64,7 +64,7 @@ the wall towards the Pellows is a door that was boarded up 19 years ago. The ste
 *Getting by. Light mead of clover honey, in bottles. A cottage, the wrong way round, with a white door.*
 
 **Damaris** (54) wanted to make mead from clover, and to drink it in the year itself. Her brother
-said that that was lemonade. She married **Joss** (56) the same summer and built a house with its
+said that that was lemonade. She married **Joss** (46) the same summer and built a house with its
 back to Aldous. They haven't spoken for nineteen years, except to their bees. Each day at noon he
 opens his hatch and tells his hives the family news, loudly. She opens hers, and tells her own that
 somebody ought to see to his cough.
@@ -83,7 +83,7 @@ sideways. Its thatch has four colours by now.
 
 *Getting by. Thirty hives, honey and wax. A timber house with a yellow door.*
 
-Three generations and one table. Somebody is always shouting, and never in anger. **Rafe** (43) hums
+Three generations and one table. Somebody is always shouting, and never in anger. **Rafe** (41) hums
 three notes when he works, for which both bees and children go quiet. **Linnet** (42) boils the
 honey out, and settles with the neighbour's wife what the men can't. Their eldest, Posy, married
 last year. At home are **Jory** (16), who loads carts and asks what is behind each hill; **Peg**
@@ -205,11 +205,13 @@ and the brass cowl on the chimney came from a gnome. She has never been sorry ab
 *Comfortable. Two carts, and the shared oven. A house and a stable with a room over the gate between them, and an orange door.*
 
 **Bronwen** (38) drives out mead and candles, and brings back straw, flour and gossip. She is away
-five days of seven, and one hears her come home from as far as the clover. **Ifor** (40) keeps the
-oven, plaits hair, and is afraid of horses. He knows how everybody is by what they ask him to bake.
-They are the happiest couple in town, and both say that it is because of the five days. Their twins
-are **Gethin** (9), who wants to be a baker, as his mother isn't often told, and **Carys** (9), who
-sleeps with a bridle under her pillow.
+five days of seven, and one hears her come home from as far as the clover. **Nesta** (45) keeps the
+oven, plaits hair, and is afraid of horses. She knows how everybody is by what they ask her to bake.
+They are the happiest couple in town, and both say that it is because of the five days.
+
+Nine years ago the healer at Brookholt had a child that needed a home. Bronwen went to fetch it, and
+there were two. **Gethin** (9) wants to be a baker, which Bronwen isn't often told. **Carys** (9)
+sleeps with a bridle under her pillow. Each of them is the elder by ten minutes, and says so.
 
 *The house*: they had reckoned with one child, and the only place left was over the gate. Everybody
 who drives in knocks on the twins' floor with a whip, for luck.
@@ -253,8 +255,9 @@ there is always one bee in it.
 Fairies, from Poppy Ring. People say that a fairy never forgets a promise. **Quillwort** (58) says
 that that is nonsense: she writes them down. She left the grove because nobody there ever finished a
 sum. She keeps the other half of every debt in Honeywell, and they are afraid of her for one evening
-a year, when she reads out what is still open. Her son **Nib** (22) carries the sticks round, and
-rounds down when he likes somebody. His mother has noticed, and rounds up.
+a year, when she reads out what is still open. Waiting doesn't help, since a fairy doesn't die of old
+age. Her wings are grey from chalk: she wipes the slate with them. Her son **Nib** (22) carries the
+sticks round, and rounds down when he likes somebody. His mother has noticed, and rounds up.
 
 *The house* was built for doves, and none ever came: too many bees. Out of each of its hundred holes
 stick the ends of hazel sticks. The ground floor is large enough for whoever owes something. They
