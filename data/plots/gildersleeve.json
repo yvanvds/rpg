@@ -72,7 +72,7 @@
 		{"thing": "bench", "at": [31.7, 24.9], "faces": -96, "dice": [64, 3426]},
 		{"thing": "chair", "at": [-7.15, -3.5], "faces": 172, "dice": [65, 3433]},
 		{"_comment": "Peas, to be shelled.", "thing": "basket", "at": [-7.75, -3.55], "faces": 30, "how": {"holds": "peas"}, "dice": [66, 3440]},
-		{"thing": "shelter", "at": [25.3, -20.3], "faces": -50, "how": {"wide": 2.7, "deep": 2.1, "roof": "thatch", "high": 1.55, "walls": ["back", "left", "right"]}, "dice": [67, 3447]},
+		{"_comment": "The sty of Puddle End, that was there before the house had three chimneys. It is kept as well as the rest is.", "thing": "shelter", "at": [25.3, -20.3], "faces": -50, "how": {"wide": 2.7, "deep": 2.1, "roof": "thatch", "high": 1.55, "years": 65, "footing": 0.72, "posts": ["newer", "fork", "hewn", "hewn"], "walls": {"back": [["lying", 0]], "left": [["boards", 0]], "right": [["lying", 1.2], ["boards", 0]]}, "patch": [0.4, 0.72, 1.7, "thatch"], "bend": {"leans": [0.13, -0.06], "sinks": "back_right", "by": 0.14, "sags": 0.05}}, "dice": [67, 3447]},
 		{"thing": "trough", "at": [23.4, -16.6], "faces": 14, "how": {"long": 1.5, "of": "stone"}, "dice": [68, 3454]},
 		{"thing": "spade", "at": [11.0, -16.4], "faces": 40, "dice": [69, 3461]},
 		{"thing": "watering_can", "at": [9.4, -14.6], "faces": 120, "dice": [70, 3468]},

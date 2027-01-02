@@ -6,8 +6,8 @@ const OPEN := "--house reedby_punctual --plot reedby_punctual --hour 15 --at sta
 ## The way up, seen from her: to the foot of the stairs, up to where they turn, over the rail, down the two steps to her deck, and in by the door of her cabin.
 const TO_DECK: Array[Vector2] = [Vector2(4.05, 1.9), Vector2(4.05, 6.95), Vector2(2.87, 6.95), Vector2(2.87, 2.15), Vector2(0.3, 2.1)]
 const TO_CABIN: Array[Vector2] = [Vector2(0.85, 0.6), Vector2(0.19, -1.7), Vector2(0.19, -3.3)]
-## How high her deck is over the ground in her middle.
-const DECK := 5.05
+## How high her deck is over the ground in her middle, where she hangs through (#583).
+const DECK := 4.99
 ## Seconds after which it is at its highest, and after which it is done.
 const HIGHEST := 4.9
 const DONE := 16.0

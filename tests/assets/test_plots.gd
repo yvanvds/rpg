@@ -386,7 +386,7 @@ func test_every_thing_edge_and_gate_can_be_made() -> void:
 				assert_false(Array(stuff.skin.surfaces[name].colors).any(func(color: Color) -> bool: return color.r == 1.0 and color.g == 0.0), "%s of %s has no colour" % [name, id])
 		# A boat with a cabin on it and stairs before it is as large as a house (#501), and the stable and the dovecote are buildings, which only the mansion has (#504). So is a windmill, of which a town has one (#505), and a lime kiln is a small building of stones (#569). The stand at the races is for two hundred, and across its course lies a whole row of barrels (#506).
 		# What only rises from the ground is no mesh of its own (#579).
-		assert_between(count, int(stuff.moves.is_empty()), {"punctual": 60000, "stable": 50000, "team_stable": 50000, "dovecote": 50000, "windmill": 30000, "lime_kiln": 20000, "race_stand": 70000, "jump_barrels": 20000}.get(id, 12000), id)
+		assert_between(count, int(stuff.moves.is_empty()), {"punctual": 70000, "stable": 50000, "team_stable": 50000, "dovecote": 50000, "windmill": 55000, "lime_kiln": 20000, "race_stand": 70000, "jump_barrels": 20000}.get(id, 12000), id)
 	for kind: String in PlotEdges.KINDS:
 		var stuff := PlotEdges.new(7)
 		stuff.ground = _slope
@@ -677,11 +677,19 @@ func test_what_is_round_or_turned_is_as_large_as_it_is() -> void:
 		assert_eq(CheckPlots._is_in_other(stands.call(solid, Vector3.ZERO, 40.0), stands.call(case[0], case[1], case[2])), case[3], "%s" % [case.slice(1)])
 
 
+## A shed with all that can have happened to one (#583), and one that was made longer.
+const MENDED := {"wide": 3.4, "deep": 2.8, "roof": "slate", "ridge": true, "high": 2.5, "years": 60, "footing": 0.6, "posts": ["fork", "pad", "mast", "newer"], "window": "left", "pipe": [-0.8, -0.5], "stones": 3, "patch": [0.5, 0.7, 1.1, "sail"],
+	"props": [[2.5, -1.0, 1.7, -1.4]], "walls": {"back": [["boards", 1.2], ["staves", 1.1, 25], ["iron", 0]], "left": [["crates", 1.0], ["lying", 0]], "right": [["door", 0.9, 40], ["strakes", 0]]},
+	"bend": {"leans": [0.15, -0.05], "sinks": "front_left", "by": 0.12, "sags": 0.1}}
+const LONGER := {"wide": 4.6, "deep": 2.6, "roof": "boards", "high": 2.4, "years": 48, "walls": {"back": [["lying", 1.2], ["boards", 0]], "left": [["stone", 0]]}, "bend": {"leans": [-0.15, 0.05], "sinks": "back_left", "by": 0.12},
+	"longer": {"side": "right", "wide": 1.8, "years": 6, "walls": {"back": [["boards", 0]], "right": [["wattle", 0]]}}}
+
+
 ## Who stands in it sees no sky but through the open front and what an old shed has between its boards: the sides of a roof meet, and it lies on its walls.
 func test_a_shed_is_closed_where_its_roof_and_walls_meet() -> void:
 	var walls := ["back", "left", "right"]
 	for one: Array in [["hut", {}, 0.01], ["shelter", {"roof": "boards", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "walls": walls}, 0.03], ["shelter", {"roof": "slate", "ridge": true, "walls": walls}, 0.03],
-			["shelter", {"roof": "thatch", "walls": walls}, 0.03]]:
+			["shelter", {"roof": "thatch", "walls": walls}, 0.03], ["shelter", MENDED, 0.03], ["shelter", LONGER, 0.03]]:
 		for seed_number: int in [3, 7]:
 			var stuff := PlotEdges.new(seed_number)
 			stuff.make(one[0], one[1])
@@ -699,13 +707,75 @@ func test_a_shed_is_closed_where_its_roof_and_walls_meet() -> void:
 			assert_lt(float(open) / count, one[2], "%s %s: %d of %d" % [one[0], one[1], open, count])
 
 
+## A plot says what each wall of a shed was closed with, and hears it when nobody can make that.
+func test_a_wall_of_a_shed_is_of_something_that_can_be_made() -> void:
+	for of: String in PlotEdges.WALLS:
+		for side: String in ["back", "left", "right"]:
+			var stuff := PlotEdges.new(7)
+			stuff.make("shelter", {"walls": {side: [[of, 0.0]]}})
+			assert_eq(stuff.problems, PackedStringArray(), of)
+			var out: Vector3 = {"back": Vector3.FORWARD, "left": Vector3.LEFT, "right": Vector3.RIGHT}[side]
+			var all := _triangles_of(stuff)
+			var hit := 0
+			for up in 10:
+				hit += int(not all.intersect_ray(Vector3(0.1, 0.4 + 0.12 * up, 0.1), out).is_empty())
+			# The clay came off a wall of rods, and a wall of laths is there to let the wind through.
+			assert_gt(hit, 1 if of in ["slats", "wattle"] else 7, "a %s wall of %s" % [side, of])
+	var wrong := PlotEdges.new(7)
+	wrong.make("shelter", {"walls": {"back": [["paper", 0.0]]}})
+	assert_string_contains("; ".join(wrong.problems), "can't be of 'paper'")
+
+
+## The sails go round past a gallery, a foot and a store that time has bent (#583): none of it comes where one of them passes.
+func test_the_sails_of_a_mill_pass_clear_of_it() -> void:
+	const WIDE := 0.25
+	for seed_number: int in [3, 7, 12]:
+		var mill := PlotEdges.new(seed_number)
+		mill.make("windmill", {})
+		var sails: Dictionary = mill.moves[0].parts[0]
+		# How far back they come, for each step away from their middle.
+		var back := {}
+		for at: Vector3 in _triangles_of(sails.stuff).get_faces():
+			var on: Vector3 = (sails.at as Transform3D) * at
+			for far: int in [-1, 0, 1]:
+				var step := int(Vector2(on.x, on.y).length() / WIDE) + far
+				back[step] = minf(back.get(step, INF), on.z)
+		var least := INF
+		var seen := (mill.moves[0].at as Transform3D).affine_inverse()
+		for at: Vector3 in _triangles_of(mill).get_faces():
+			var on := seen * at
+			var step := int(Vector2(on.x, on.y).length() / WIDE)
+			# Their axle goes into the cap.
+			if step > 4 and back.has(step):
+				least = minf(least, float(back[step]) - on.z)
+		assert_gt(least, 0.1, "%d: %.2f m between them" % [seed_number, least])
+
+
+## The walking boat hangs through and is patched, but she doesn't lean, which is what she is called after; and each sole is on the ground, also that of the leg that moves (#583).
+func test_the_walking_boat_stands_upright_on_her_legs() -> void:
+	for seed_number: int in [3, 7, 12]:
+		var boat := PlotEdges.new(seed_number)
+		boat.make("punctual", {})
+		assert_eq(boat.problems, PackedStringArray())
+		var leg: Dictionary = boat.moves.filter(func(one: Dictionary) -> bool: return "walking_leg" in String(one.script))[0]
+		var lowest := INF
+		var at: Transform3D = leg.at
+		# The thigh, the shin on it and the foot on that.
+		for part: Dictionary in leg.parts:
+			at = at * part.at
+			for corner: Vector3 in _triangles_of(part.stuff).get_faces():
+				lowest = minf(lowest, (at * corner).y)
+		# It sank a little way into what it stands on.
+		assert_between(lowest, -0.18, 0.0)
+
+
 ## Every piece of a thing touches another, down to the ground. Rough: it goes by the boxes round them, and leaves out single straws.
 func test_no_part_of_a_thing_floats() -> void:
-	for id: String in PlotEdges.THINGS:
-		if PlotEdges.THINGS[id] == "wall":
-			continue
+	var all: Array = PlotEdges.THINGS.keys().filter(func(id: String) -> bool: return PlotEdges.THINGS[id] != "wall").map(func(id: String) -> Array: return [id, {}])
+	for one: Array in all + [["shelter", MENDED], ["shelter", LONGER]]:
+		var id: String = one[0]
 		var stuff := PlotEdges.new(7)
-		stuff.make(id, {})
+		stuff.make(id, one[1])
 		var left := _pieces_of(stuff)
 		var held := left.filter(func(piece: AABB) -> bool: return piece.position.y < 0.03)
 		left = left.filter(func(piece: AABB) -> bool: return piece.position.y >= 0.03)

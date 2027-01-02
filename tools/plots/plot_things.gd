@@ -860,82 +860,6 @@ func _splitting_block(_how: Dictionary) -> void:
 		stick(Vector3(at.x, 0.012, at.z) - way, Vector3(at.x, 0.012, at.z) + way, 0.008, 0.007, TIMBER, 4)
 
 
-## A roof on posts, for what may not get wet: "wide" and "deep", as "high" as its front; "roof" of "thatch", "boards" or "slate"; "falls" to the back, or with "ridge" to both sides. "walls": the sides with
-## boards, of "back", "left" and "right".
-func _shelter(how: Dictionary) -> void:
-	var half := Vector2(how.get("wide", 3.4), how.get("deep", 2.6)) / 2.0
-	var high: float = how.get("high", 2.35)
-	var of: String = how.get("roof", "thatch")
-	var is_ridge: bool = how.get("ridge", of == "thatch")
-	var drop := 0.55 if of != "slate" else 0.4
-	var chance := rng.randf() * 10.0
-	var under := func(at: Vector2) -> float:
-		if is_ridge:
-			return high + (half.y - absf(at.y)) * 0.85
-		return high - (half.y - at.y) / (2.0 * half.y) * drop
-	var over := Vector2(half.x + 0.35, half.y + 0.4)
-	var tops := []
-	var count := 2 if half.x < 1.9 else 3
-	for i in count:
-		var x := lerpf(-half.x, half.x, float(i) / (count - 1)) + off(0.04)
-		for z: float in [-half.y, half.y]:
-			var top := Vector3(x + off(0.04), under.call(Vector2(x, z)) - 0.1, z)
-			var foot := Vector3(x + off(0.05), -0.9, z + off(0.05))
-			if how.get("hewn", of == "slate"):
-				beam(foot, top, 0.15, 0.14, Vector3.BACK)
-			else:
-				stick(foot, top, 0.085, 0.07, BARK, 9)
-			solid(Vector3(x, top.y / 2.0, z), Vector3(0.17, top.y + 0.8, 0.17))
-			tops.append(top)
-			for side: float in [-1.0, 1.0]:
-				if (i > 0 or side > 0.0) and (i < count - 1 or side < 0.0):
-					beam(top + Vector3(side * 0.03, -0.6, 0), top + Vector3(side * 0.5, -0.04, 0), 0.07, 0.07, Vector3.BACK)
-	for z: float in [-half.y, half.y]:
-		beam(Vector3(-over.x + 0.1, under.call(Vector2(0, z)) - 0.05, z), Vector3(over.x - 0.1, under.call(Vector2(0, z)) - 0.05, z), 0.13, 0.12, Vector3.BACK)
-	for i in 6 if half.x < 1.9 else 9:
-		var x := lerpf(-half.x - 0.1, half.x + 0.1, i / (5.0 if half.x < 1.9 else 8.0)) + off(0.04)
-		if is_ridge:
-			for side: float in [-1.0, 1.0]:
-				beam(Vector3(x, under.call(Vector2(x, over.y)) + 0.02, side * over.y * 0.97), Vector3(x, under.call(Vector2(x, 0)) + 0.02, 0), 0.07, 0.07, Vector3.RIGHT)
-		else:
-			beam(Vector3(x, under.call(Vector2(x, -over.y)) + 0.05, -over.y * 0.97), Vector3(x, under.call(Vector2(x, over.y)) + 0.05, over.y * 0.97), 0.08, 0.07, Vector3.RIGHT)
-	if is_ridge:
-		for i in count:
-			var x := lerpf(-half.x, half.x, float(i) / (count - 1))
-			beam(Vector3(x, high - 0.06, -half.y), Vector3(x, high - 0.06, half.y), 0.12, 0.12, Vector3.RIGHT)
-			beam(Vector3(x, high, 0), Vector3(x, under.call(Vector2.ZERO) - 0.02, 0), 0.1, 0.1, Vector3.BACK)
-	match of:
-		"thatch":
-			thatch(over, func(at: Vector2) -> float: return under.call(at) + 0.33 - 0.07 * sin(at.x * 1.1 + chance) * absf(at.x) / over.x - 0.05 * cos(at.x / over.x * PI / 2.0) - 0.05 * smoothstep(0.7, 1.0, absf(at.y) / over.y) + 0.025 * sin(at.x * 3.1 + at.y * 2.0 + chance) - (0.12 * (1.0 - smoothstep(0.0, 0.25, absf(at.y))) if is_ridge else 0.0), 0.25)
-		_:
-			var rows := 5 if is_ridge else 9
-			for side: float in [-1.0, 1.0] if is_ridge else [1.0]:
-				for row in rows:
-					var z0: float = over.y * (1.0 - float(row) / rows) * side if is_ridge else lerpf(-over.y, over.y, float(row) / rows)
-					var z1: float = over.y * (1.0 - (row + 1.12) / rows) * side if is_ridge else lerpf(-over.y, over.y, minf((row + 1.3) / rows, 1.02))
-					var a := Vector3(0, under.call(Vector2(0, z0)) + (0.13 if is_ridge else 0.122), z0)
-					var b := Vector3(0, under.call(Vector2(0, z1)) + 0.1, z1)
-					var x := -over.x + off(0.04)
-					while x < over.x - 0.1:
-						var wide := minf(rng.randf_range(0.28, 0.5) if of == "slate" else rng.randf_range(1.2, 2.2), over.x - x)
-						var aside := Vector3(x + wide / 2.0, off(0.006), 0)
-						var up := (b - a).normalized()
-						box("outside/slate" if of == "slate" else BOARDS, (a + b) / 2.0 + aside, Vector3(wide - 0.008, a.distance_to(b), 0.026), Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up)), 0)
-						x += wide
-			if is_ridge:
-				stick(Vector3(-over.x, under.call(Vector2.ZERO) + 0.15, 0), Vector3(over.x, under.call(Vector2.ZERO) + 0.15, 0), 0.06, 0.055, "outside/slate" if of == "slate" else TIMBER, 6)
-	# So that the rain stays out and nobody falls through.
-	if is_ridge:
-		for side: float in [-1.0, 1.0]:
-			var lean := atan(0.85)
-			solid(Vector3(0, high + half.y * 0.85 / 2.0 + 0.2, side * half.y / 2.0), Vector3(over.x * 2.0, 0.2, half.y * 1.5), Basis(Vector3.RIGHT, side * lean))
-	else:
-		solid(Vector3(0, high - drop / 2.0 + 0.12, 0), Vector3(over.x * 2.0, 0.12, over.y * 2.0), Basis(Vector3.RIGHT, -atan(drop / (2.0 * half.y))))
-	for side: String in how.get("walls", []):
-		# Up between the rafters, to what lies on them.
-		_board_wall(side, half, func(at: Vector2) -> float: return under.call(at) + 0.07, float(how.get("walls_high", INF)))
-
-
 ## Boards side by side up to what is over them: [param top] says how high that is, at a place seen from above. Not higher than [param most]; what ends there does so unevenly. In an old shed one is gone here and there.
 func _board_wall(side: String, half: Vector2, top: Callable, most := INF, is_old := true) -> void:
 	var long := half.x if side == "back" else half.y
@@ -957,44 +881,6 @@ func _board_wall(side: String, half: Vector2, top: Callable, most := INF, is_old
 		solid(Vector3(0, high / 2.0, -half.y), Vector3(half.x * 2.0, high + 0.6, 0.08))
 	else:
 		solid(Vector3(half.x * (1.0 if side == "right" else -1.0), high / 2.0, 0), Vector3(0.08, high + 0.6, half.y * 2.0))
-
-
-## A very small house at a gate, with a counter that one pays at.
-func _hut(how: Dictionary) -> void:
-	var half := Vector2(0.95, 0.8)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			beam(Vector3(x * half.x, -0.7, z * half.y), Vector3(x * half.x, 2.0, z * half.y), 0.12, 0.12)
-	var eaves := 1.98
-	var top := 2.62
-	for side: String in ["back", "left", "right"]:
-		_board_wall(side, half, func(_at: Vector2) -> float: return eaves, INF, false)
-	# The way in, at the back, and shut.
-	for i in 3:
-		board(PAINT, Vector3(0.21 * (i - 1), 0.03, -half.y - 0.03), Vector3(0.21 * (i - 1), 1.78, -half.y - 0.03), 0.206, 0.025, Vector3.RIGHT)
-	for y: float in [0.35, 1.45]:
-		box(IRON, Vector3(-0.08, y, -half.y - 0.047), Vector3(0.46, 0.045, 0.01))
-	ring(IRON, Vector3(0.23, 0.95, -half.y - 0.055), 0.04, 0.008, Vector3.FORWARD)
-	var s := -half.x
-	while s < half.x - 0.02:
-		var wide := minf(rng.randf_range(0.18, 0.26), half.x - s)
-		board(PAINT, Vector3(s + wide / 2.0, -0.35, half.y), Vector3(s + wide / 2.0, 0.95, half.y), wide - 0.01, 0.025, Vector3.RIGHT)
-		s += wide
-	board(TIMBER, Vector3(-half.x - 0.1, 1.0, half.y + 0.05), Vector3(half.x + 0.1, 1.0, half.y + 0.05), 0.4, 0.05, Vector3.BACK)
-	board(PAINT, Vector3(-half.x - 0.05, 1.87, half.y + 0.035), Vector3(half.x + 0.05, 1.87, half.y + 0.035), 0.3, 0.025, UP, true)
-	solid(Vector3(0, 0.95, 0), Vector3(half.x * 2.0 + 0.1, 2.3, half.y * 2.0 + 0.1))
-	# The book for the opinions, the pen, and the basket for the eggs.
-	tint(Color(0.36, 0.16, 0.1), func() -> void: box(MATTE, Vector3(0.28, 1.05, half.y + 0.06), Vector3(0.36, 0.035, 0.26), Basis(UP, -0.12)))
-	tint(PAPER, func() -> void: box(MATTE, Vector3(0.28, 1.06, half.y + 0.06), Vector3(0.34, 0.035, 0.24), Basis(UP, -0.12)))
-	_woven(Vector3(-0.42, 1.02, half.y + 0.05), 0.3, 0.13)
-	_fill("eggs", Vector3(-0.42, 1.14, half.y + 0.05), 0.13)
-	gable_roof("outside/slate", half.y * 2.0 + 0.4, half.x, eaves, top, 0.16, 3, Transform3D(Basis(UP, PI / 2.0), Vector3.ZERO))
-	# The boards of its gables hang over the tops of the walls.
-	for z: float in [-1.0, 1.0]:
-		var one := PackedVector3Array([Vector3(-half.x, eaves, z * (half.y + 0.02)), Vector3(half.x, eaves, z * (half.y + 0.02)), Vector3(0, top, z * (half.y + 0.02))])
-		for turned: float in [-1.0, 1.0]:
-			skin.face(BOARDS, one, Vector3(0, 0, turned), Vector3.RIGHT, Vector3.ZERO, HouseSkin.SEEN)
-	say(how.get("text", "ONE EGG\nOR AN OPINION"), Transform3D(Basis.IDENTITY, Vector3(0, 1.87, half.y + 0.056)), Vector2(half.x * 2.0 + 0.1, 0.3), 0.075, "brush", "paint", Color(0.88, 0.85, 0.72))
 
 
 ## The well of a town: a ring of field stones with a small roof of thatch over it, that keeps the leaves out. Bees moved in under it, before anybody can remember (docs/towns/honeywell.md).

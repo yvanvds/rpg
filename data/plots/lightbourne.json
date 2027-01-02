@@ -29,7 +29,7 @@
 		{"thing": "copper", "at": [-14.0, 0.4], "dice": [24, 536]},
 		{"_comment": "Since the fire. Where one grabs them without looking.", "thing": "bucket", "apart": 0.4, "groups": [{"at": [-15.6, 1.2], "count": 3, "faces": 80, "dice": [34, 606, 628]}], "how": {"holds": "sand", "iron": true}, "paint": "#7a1f1a"},
 		{"thing": "bucket", "apart": 0.4, "groups": [{"at": [-15.8, -0.8], "count": 3, "faces": 80, "dice": [37, 655, 686]}], "how": {"holds": "water", "iron": true}},
-		{"thing": "shelter", "at": [-15.8, -9.6], "faces": 40, "how": {"wide": 3.2, "deep": 2.6, "roof": "boards", "walls": ["back", "left", "right"], "high": 2.3}, "dice": [25, 543]},
+		{"_comment": "Florian built it himself, of what the boats bring things in and of two boilers that didn't hold.", "thing": "shelter", "at": [-15.8, -9.6], "faces": 40, "how": {"wide": 3.2, "deep": 2.6, "roof": "iron", "high": 2.3, "years": 14, "posts": ["mast", "newer", "stick", "hewn"], "walls": {"back": [["crates", 1.9], ["iron", 0]], "left": [["crates", 0]], "right": [["door", 0.9, 40], ["lying", 0]]}, "window": "left", "pipe": [-0.9, -0.6], "stones": 3, "bend": {"leans": [0.1, 0.1], "sinks": "front_left", "by": 0.09, "sags": 0.03, "built": "scrap"}}, "dice": [25, 543]},
 		{"thing": "kettle", "at": [-12.3, -7.0], "faces": 50, "dice": [26, 550]},
 		{"thing": "wheel", "at": [-9.3, -3.21], "faces": 176, "how": {"wide": 0.7, "leans": 0.4}, "dice": [27, 557]},
 		{"thing": "crate", "at": [-10.0, -10.9], "faces": 64, "how": {"long": 0.8, "loose": true}, "dice": [28, 564]},

@@ -237,7 +237,7 @@ func test_what_is_no_structure_is_as_it_was() -> void:
 	for how_kept: float in [-1.0, 0.0, 1.0]:
 		var stuff := PlotEdges.new(5)
 		stuff.kept = how_kept
-		stuff.make("shelter", {})
+		stuff.make("well", {})
 		assert_eq(stuff.carries(Vector3(0.3, 0.0, 0.2)), Transform3D.IDENTITY)
 		made.append(stuff.skin.surfaces[PlotEdges.TIMBER].arrays())
 	assert_eq(made[0], made[1])

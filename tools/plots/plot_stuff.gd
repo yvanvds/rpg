@@ -313,6 +313,14 @@ func mended(among: float, makes: Callable) -> void:
 		part(rng.randi_range(0, maxi(1, skin.hand.years / 3)), {}, makes)
 
 
+## One in [param among] of its pieces is newer than the rest, and none is missing: it has to keep the rain out, or somebody walks on it.
+func _or_newer(among: float, makes: Callable) -> void:
+	if _is_off(among):
+		part(rng.randi_range(2, maxi(4, skin.hand.years / 3)), {}, makes)
+	else:
+		makes.call()
+
+
 ## How what stands at [param place] has moved with it: on a structure that leans it does too, and everywhere else it hasn't.
 func carries(place: Vector3) -> Transform3D:
 	for i in range(_structures.size() - 1, -1, -1):

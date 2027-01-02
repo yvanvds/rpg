@@ -79,15 +79,14 @@ decides what is mended and what is gone, how crooked it got, and how long ago wh
 
 [`test_plot_structures.gd`](../../tests/assets/test_plot_structures.gd) checks all this on a small barn that stands nowhere.
 
+**The first that were made so** (#583) are good to look at before a new one: [the windmill](plots.md#a-town-of-wheat-and-horses), which has four ages, [the sheds](plots.md#the-sheds), which say in their plots what happened to them, and [the walking boat](plots.md#the-punctual), which hangs through and doesn't lean.
+
 ## What doesn't follow them yet
 
 All of these were built before these rules were written down for them. They bend by piece and not as a whole, and have one age. They are [approved](plots.md#each-thing-keeps-its-look) as they are, until an issue or the owner asks for one.
 
 | What | Where it is made | |
 |---|---|---|
-| The windmill | `plot_town.gd` | #583 rebuilds it |
-| Sheds (`shelter`) and the toll hut | `plot_things.gd` | #583 |
-| The walking boat Punctual | `plot_punctual.gd` | #583 |
 | The stand of the race track | `plot_track.gd` | see below |
 | The stalls behind it | `plot_track.gd` | each has its own roof, and each is straight |
 | The stables of the Gildersleeves, and the Coulters' | `plot_grand.gd`, `plot_bank.gd` | |

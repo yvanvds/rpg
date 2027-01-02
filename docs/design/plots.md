@@ -145,6 +145,17 @@ and what may be said in `how` is written above the function of that thing.
 - **Not twice the same**: each is made anew, with its own warp, wear and boards. So the same bench in two
   gardens is not the same bench.
 
+### The sheds
+
+A `shelter` is a roof on posts, and what people closed it with (`tools/plots/plot_sheds.gd`). Until #583 each was the same four posts under the same roof in another size. **Now a plot says what happened to it**, in the words that stand above `_shelter()`: how long ago it was built (`years`), what each of its `posts`
+and each piece of its `walls` is, whether a bay was added (`longer`), what props it, what lies on its roof where that leaked (`patch`, `stones`), and how it stands by now (`bend`). It [bends as a whole](buildings.md#how-a-large-structure-bends).
+
+- **Each has one reason for what is crooked**, which one can see, and it is in the `_comment` of its plot. The Cobbs' wood shed got a lower bay when one oven became two. Half of Thrupp's leans and the other half doesn't, for she measured hers. The Merrydews' slates are heavy: the ridge hangs through, one post has a
+  stone for a foot, another is propped. Florian Lightbourne built his of crates and two boilers. The one on the June is nobody's, so everybody mended it once, with rods, with a boat, with a piece of a sail. The sty of the Gildersleeves is older than their chimneys.
+- **A wall is of what there was**: one of `WALLS`, each piece with how wide it is and how long ago it came. A word that isn't there is a problem of the plot.
+- **No two alike.** A new shed gets its own reason before it gets its size.
+- **The toll hut of the museum** (`hut`) is a shed for one person: it leans on its counter, and what it costs hangs on the edge of an awning that came later.
+
 **A new trade** is a new file with things that exist. When a trade needs something that nobody has, it is
 one function in that file and one line in its `THINGS`; every plot can then have it.
 
@@ -233,6 +244,8 @@ Goldthorpe (#505) has trades that the other two towns don't. What is new for the
 
 - **The `windmill`** is a thing and not a house: tarred boards on a round foot of field stones, and over 18 m to the tip of a sail. Its `Sails` go round as hard as [the wind](wind.md) blows, and stand in a calm
   ([`MillSails`](../../scripts/world/mill_sails.gd)). It is higher than anything else in the plain, so its plot is there from 520 m (`far`), and one knows the way to the town by it.
+- **The mill has four ages** (#583; it was one drawing with rough boards on it before), and `years` says them: the foot and the tower; the cap, which came after a storm and sits a little aside; the small store against its foot; and the last repairs, which are the boards on the side of the rain, a stretch of the gallery and one
+  sail, of paler wood. The ground gave way at one corner, so it leans, and a pier of stones holds it up there. One sail lost its tip when it hit something, and another has a tablecloth for a patch. A test turns the sails past all of it, and there has to be 0.1 m between them.
 - **Each trade by what lies about**: at the smithy an `anvil`, a `horseshoe_tree`, `wheel_rims`, `ploughshares` past mending and `iron_daisies` by a child; at the saddler's a `wooden_horse` on a chain, a `standing`, `hides` and a `wax_frame`; at the
   corn merchant's the `weighing` scales and `sacks`; a `bread_rack` at the baker's, a `dummy` at the tailor's, `lasts`, `soles` and a `boot_sign` at the shoemaker's, and a `booth` that says what it isn't.
 - **What a wall bears**: `wall_rings`, `knot_ropes`, a `fair_bell`, a `nosebag`, which is the sign of the inn.
@@ -334,6 +347,8 @@ A net is cord that one sees through (`scenes/world/net.gdshader`). From afar it 
   a rack with fish and a path that goes straight through under her. Her cabin has curtains, a bed somebody slept in and bread on the boiler: that part was ready first.
 - **What is written is a bonus**: her name on one plank, and the name of who paid on a larger one; the list of what is still to be done, which went on under its board on two planks and then on paper; and
   [both sums](../../data/towns/reedby.json), one beside the other. All of it is in the town's file.
+- **She stood outside unfinished while people went on with her** (#583). Her keel hangs through between the beams that bear her, and her deck with it, by 0.1 m. Her planks are of all widths, and some come out of older boats and still have their paint. There are boards, tar and old copper over what leaked, and a
+  sail over what isn't closed yet. A forked trunk props her keel and a pole her stern, two poles of the scaffold were spliced, and the roof of the cabin was mended. What she is stayed: her legs, where everything stands, and the joke, for **she doesn't lean**.
 - **Brass is dull, and copper and leather don't shine**: out of doors what shines is as blue as the sky.
 
 **What is so large that the land falls under it `spans` that** (`THINGS` in `plot_things.gd`). It stands upright, `under` says how high the ground is at any place below it, and each leg, post and stair goes down to there. What is made so writes down its `feet`, and
@@ -469,7 +484,10 @@ the owner's effects at 2560 x 1440, from the gate and the middle (the same lapto
 In Honeywell it makes 0.1 to 0.35 ms on Medium, where the GPU was not at work all of the time, so that is a rough guide, and from nothing to 0.5 ms with the owner's effects, from the gate, the middle and the path
 to it 50 m off, with 140 to 340 more draw calls.
 
-The *Punctual* has 87,000 triangles and takes 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
+The mill and the walking boat as they are since #583 cost what they did before it. The plot of the mill has 85,000 triangles and takes 170 draw calls, and that of the *Punctual* 105,000 triangles and 90. From 20 to 25 m before each, with and without its plot, the graphics card needs at most 0.1 ms more on Medium at
+1920 x 1080 (7 ms for a frame), and as little with the owner's effects at 2560 x 1440 (18.5 ms); the processor 0.05 to 0.1 ms (the laptop with the 8 GB card, 2027-01-02, one turn after another).
+
+Before #583 the *Punctual* had 87,000 triangles and took 50 to 115 draw calls. From the strand, the side of the fishers and the June she takes at most 0.15 ms on Medium at 1920 x 1080, and at most 0.8 ms with the owner's effects at
 2560 x 1440, where the turns lay 1 ms apart. Who is on her deck gains 1.2 to 2.6 ms, as she hides what is behind her (the same laptop, 2027-01-01, in Reedby, with and without her).
 
 The gnome's clock and its small track (62,000 triangles) take 0.3 to 0.6 ms on Medium at 1920 x 1080 by day, and 0.7 to 0.8 ms by night, with its two lanterns; with the owner's effects at 2560 x 1440 0.6 to 1.5 ms, and 1.2 to 1.9 ms

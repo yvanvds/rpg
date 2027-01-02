@@ -23,7 +23,7 @@
 	],
 	"things": [
 		{"thing": "museum_notice", "at": [-2.6, 12.5], "faces": 7, "paint": "#3f5a3c", "how": {"text": "THIS IS A HOUSE.\nTHE MUSEUM IS\nBEHIND IT."}, "dice": [31, 1392]},
-		{"thing": "shelter", "at": [8.8, -6.0], "faces": 5, "how": {"wide": 4.6, "deep": 3.0, "roof": "boards", "high": 2.55, "hewn": true, "walls": ["back"]}, "dice": [32, 1399]},
+		{"_comment": "Her father's half leans. Hers doesn't: she measured it.", "thing": "shelter", "at": [8.8, -6.0], "faces": 5, "how": {"wide": 4.6, "deep": 3.0, "roof": "boards", "high": 2.55, "hewn": true, "years": 48, "posts": ["hewn", "fork", "hewn", "pad"], "walls": {"back": [["lying", 1.2], ["boards", 0]]}, "patch": [-1.4, 0.5, 1.2, "boards"], "bend": {"leans": [-0.16, 0.06], "sinks": "back_left", "by": 0.13, "sags": 0.05}, "longer": {"side": "right", "wide": 2.0, "high": 2.3, "years": 5, "roof": "boards", "posts": ["newer", "newer"], "walls": {"back": [["lying", 0]]}, "bend": {"turns": 0.0, "by": 0.0, "leans": 0.0}}}, "dice": [32, 1399]},
 		{"thing": "workbench", "at": [8.6, -6.7], "faces": 5, "how": {"drawing": true}, "dice": [33, 1406]},
 		{"thing": "hive_half_done", "at": [10.5, -5.4], "faces": -16, "dice": [34, 1413]},
 		{"thing": "wheel", "at": [6.9, -6.89], "faces": 8, "how": {"wide": 1.25}, "dice": [35, 1420]},

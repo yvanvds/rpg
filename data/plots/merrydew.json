@@ -22,7 +22,7 @@
 	],
 	"things": [
 		{"thing": "cauldron_rack", "at": [-20.2, 9.0], "faces": 97, "how": {"count": 3}, "dice": [21, 4048]},
-		{"thing": "shelter", "at": [-18.7, 1.2], "faces": 82, "how": {"wide": 4.2, "deep": 3.0, "roof": "slate", "high": 2.6, "walls": ["back"]}, "dice": [22, 4055]},
+		{"_comment": "Slates are heavy: its ridge hangs through, a post got a stone for a foot and another is propped. The hole in its back was closed with barrels that leaked.", "thing": "shelter", "at": [-18.7, 1.2], "faces": 82, "how": {"wide": 4.2, "deep": 3.0, "roof": "slate", "high": 2.6, "years": 60, "posts": ["hewn", "pad", "fork", "hewn", "hewn", "newer"], "walls": {"back": [["boards", 1.35], ["staves", 1.5, 25], ["boards", 0]]}, "props": [[2.95, -1.15, 2.12, -1.5]], "patch": [1.0, 0.7, 1.1, "boards"], "bend": {"leans": [0.2, -0.05], "sinks": "back_right", "by": 0.13, "sags": 0.11}}, "dice": [22, 4055]},
 		{"thing": "press", "at": [-19.1, 1.9], "faces": 88, "dice": [23, 4062]},
 		{"thing": "tub", "at": [-18.8, -0.2], "how": {"cloth": true}, "dice": [24, 4069]},
 		{"thing": "barrel_rack", "at": [-20.2, 14.1], "faces": 74, "how": {"count": 4, "high": 2, "years": [3, 3, 2, 2]}, "dice": [25, 4076]},

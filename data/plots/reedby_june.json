@@ -36,7 +36,7 @@
 		{"thing": "trough", "at": [-24.4, -2.7], "faces": 112, "how": {"of": "wood", "long": 2.5}, "dice": [16, 7]},
 		{"thing": "bucket", "at": [-25.6, -0.5], "faces": 70, "dice": [17, 14]},
 		{"thing": "rubbing_post", "at": [-8.4, -1.0], "faces": 216, "dice": [18, 21]},
-		{"thing": "shelter", "at": [-5.0, -23.3], "faces": 24, "how": {"wide": 5.0, "deep": 2.9, "high": 2.0, "roof": "thatch", "walls": ["back", "left"]}, "dice": [19, 28]},
+		{"_comment": "It is nobody's, so everybody mended it once: with rods, with a boat, with a piece of a sail.", "thing": "shelter", "at": [-5.0, -23.3], "faces": 24, "how": {"wide": 5.0, "deep": 2.9, "high": 2.0, "roof": "thatch", "years": 55, "posts": ["fork", "stick", "stick", "stick", "fork", "stick"], "walls": {"back": [["wattle", 1.6], ["strakes", 0, 30]], "left": [["slats", 1.3], ["wattle", 0]]}, "props": [[1.95, 1.75, 1.05, 1.45], [1.9, -2.1, 1.1, -1.45]], "patch": [-0.9, 0.98, 1.25, "sail"], "stones": 0, "bend": {"leans": [0.27, 0.05], "sinks": "back_right", "by": 0.16, "sags": 0.12}, "longer": {"side": "right", "wide": 1.5, "high": 1.72, "years": 20, "roof": "thatch", "posts": ["stick", "mast"], "walls": {"back": [["slats", 0]]}, "bend": {"turns": 4.0, "by": 0.08}}}, "dice": [19, 28]},
 		{"thing": "salt_lick", "at": [-0.2, -21.5], "faces": 80, "dice": [20, 35]},
 		{"thing": "hurdles", "at": [-9.0, -21.8], "faces": 250, "how": {}, "dice": [21, 42]},
 		{"thing": "pond", "at": [12.2, 22.8], "faces": 24, "how": {"wide": 7.0, "deep": 4.8}, "dice": [22, 49]},
